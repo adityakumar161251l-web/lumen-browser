@@ -255,6 +255,7 @@ public class MainActivity extends Activity {
     private View nativeFloatDot = null;
     private FrameLayout adBannerHost = null;
     private AdView adMobBanner = null;
+    private volatile boolean anySheetOrModalOpen = false;
     private final Runnable floatFadeRunnable = () -> {
         if (nativeFloatBall != null && nativeFloatBall.getVisibility() == View.VISIBLE) {
             nativeFloatBall.animate().alpha(0.36f).setDuration(300).start();
@@ -379,7 +380,7 @@ public class MainActivity extends Activity {
             uiWebView.bringToFront();
         }
         if (adBannerHost != null) {
-            boolean showAd = onHomeScreen && !lastOverlayFullscreen && imeInsetPx <= 0;
+            boolean showAd = onHomeScreen && !anySheetOrModalOpen && imeInsetPx <= 0;
             adBannerHost.setVisibility(showAd ? View.VISIBLE : View.GONE);
             if (showAd) adBannerHost.bringToFront();
         }
@@ -822,17 +823,15 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams hostLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL
+                android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.CENTER_HORIZONTAL
             );
-            hostLp.bottomMargin = dp(dockHeightDp + 10) + navInsetPx;
+            hostLp.topMargin = dp(24);
             adBannerHost.setLayoutParams(hostLp);
-            adBannerHost.setVisibility(onHomeScreen ? View.VISIBLE : View.GONE);
+            adBannerHost.setVisibility(onHomeScreen && !anySheetOrModalOpen ? View.VISIBLE : View.GONE);
 
             adMobBanner = new AdView(this);
             adMobBanner.setAdUnitId(BuildConfig.ADMOB_BANNER_ID);
-            int widthDp = Math.max(320, Math.round(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density) - 24);
-            AdSize adaptive = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, widthDp);
-            adMobBanner.setAdSize(adaptive);
+            adMobBanner.setAdSize(AdSize.BANNER);
             FrameLayout.LayoutParams adLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -840,6 +839,7 @@ public class MainActivity extends Activity {
             );
             adBannerHost.addView(adMobBanner, adLp);
             rootLayout.addView(adBannerHost);
+            adBannerHost.bringToFront();
             adMobBanner.loadAd(new AdRequest.Builder().build());
         } catch (Throwable ignored) {}
     }
@@ -2156,6 +2156,14 @@ public class MainActivity extends Activity {
                 if (rootLayout != null) rootLayout.setBackgroundColor(bootBgColor);
                 if (onHomeScreen && uiWebView != null) uiWebView.setBackgroundColor(bootBgColor);
                 styleNativeFloatBall();
+            });
+        }
+
+        @JavascriptInterface
+        public void setAnySheetOpen(boolean open) {
+            runOnUiThread(() -> {
+                anySheetOrModalOpen = open;
+                updateUiWebViewBounds();
             });
         }
 

@@ -10,14 +10,14 @@ android {
         applicationId "com.lumen.browser"
         minSdk 26
         targetSdk 37
-        versionCode 41
-        versionName "1.41.0"
+        versionCode 42
+        versionName "1.42.0"
 
         // Replace with your real AdMob App ID & Banner ID when ready for release:
         manifestPlaceholders = [
             admobAppId: "ca-app-pub-3940256099942544~3347511713"
         ]
-        buildConfigField "String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\""
+        buildConfigField "String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/6300978111\""
     }
 
     buildFeatures {

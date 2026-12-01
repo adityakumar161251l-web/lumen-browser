@@ -3633,7 +3633,9 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
     const findOpen = $('#findBar').classList.contains('show');
     const onHome = currentEntry().type === 'home';
     screenEl.classList.toggle('on-web', !onHome);
-    const liveBrowsing = !onHome && !anySheet && !tabsOpen && !pinOpen && !sugOpen && !findOpen;
+    const modalOpen = !!(anySheet || tabsOpen || pinOpen || sugOpen || findOpen);
+    try{ if(N && N.setAnySheetOpen) N.setAnySheetOpen(modalOpen); }catch(_){}
+    const liveBrowsing = !onHome && !modalOpen;
 
     clearTimeout(_overlayShrinkTimer);
 
