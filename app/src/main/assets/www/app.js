@@ -498,6 +498,7 @@ function applyUiStyle(){
     btn.classList.toggle('active', btn.dataset.uistyle === nextStyle);
   });
   renderQuickLinks();
+  if(typeof window.syncNativeAdSlot === "function") setTimeout(window.syncNativeAdSlot, 30);
 
   if(changed){
     const inner = document.querySelector('#homeView .home-inner');
@@ -3635,6 +3636,7 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
     screenEl.classList.toggle('on-web', !onHome);
     const modalOpen = !!(anySheet || tabsOpen || pinOpen || sugOpen || findOpen);
     try{ if(N && N.setAnySheetOpen) N.setAnySheetOpen(modalOpen); }catch(_){}
+    if(typeof window.syncNativeAdSlot === "function") window.syncNativeAdSlot();
     const liveBrowsing = !onHome && !modalOpen;
 
     clearTimeout(_overlayShrinkTimer);
@@ -4531,4 +4533,59 @@ function getOmniboxDisplayText(entry){
     toastMsg('Page reloaded after renderer recovery', '#FF9500');
     setTimeout(() => { try{ window.renderActiveTab(false); }catch(_){} }, 250);
   };
+})();
+
+
+/* ---------- NATIVE AD SLOT SYNC (NEO/GLASS CAPSULE & CALMLY VIDEO CARD) ---------- */
+(function(){
+  const adState = { capsule: false, calm: false };
+  const slot = document.getElementById('homeAdSlot');
+  const homeView = document.getElementById('homeView');
+  const dockEl = document.querySelector('.dock');
+
+  function updateSlotVisibility(){
+    if(!slot) return;
+    const style = (state && state.uiStyle) || 'neo';
+    const ready = style === 'calm' ? adState.calm : adState.capsule;
+    slot.classList.toggle('ad-ready', !!ready);
+  }
+
+  function syncNativeAdSlot(){
+    updateSlotVisibility();
+    try{
+      if(!N || !N.syncNativeAdSlot) return;
+      const style = (state && state.uiStyle) || 'neo';
+      const isDark = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo'));
+      const onHome = currentEntry().type === 'home';
+      const anySheet = !!document.querySelector('.sheet.show, .sheet.sheet-prep');
+      const tabsOpen = $('#tabsView').classList.contains('show') || $('#tabsView').classList.contains('tabs-prep');
+      const pinOpen = $('#pinOverlay').classList.contains('show') || ($('#imgPreviewOverlay') && $('#imgPreviewOverlay').classList.contains('show'));
+      const sugOpen = $('#suggestions').classList.contains('show');
+      const findOpen = $('#findBar').classList.contains('show');
+      const modalOpen = !!(anySheet || tabsOpen || pinOpen || sugOpen || findOpen);
+      if(!slot || !onHome || modalOpen || !slot.classList.contains('ad-ready')){
+        N.syncNativeAdSlot(style, isDark, false, 0, 0, 0, 0);
+        return;
+      }
+      const r = slot.getBoundingClientRect();
+      const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight;
+      const visible = r.width > 40 && r.height > 40 && r.top >= 8 && r.bottom <= (dockTop - 6);
+      N.syncNativeAdSlot(style, isDark, visible, r.left, r.top, r.width, r.height);
+    }catch(_){}
+  }
+
+  window.syncNativeAdSlot = syncNativeAdSlot;
+  window.onNativeAdReady = function(kind, ready){
+    if(kind === 'calm') adState.calm = !!ready;
+    else adState.capsule = !!ready;
+    syncNativeAdSlot();
+  };
+
+  if(homeView) homeView.addEventListener('scroll', syncNativeAdSlot, { passive: true });
+  window.addEventListener('resize', () => setTimeout(syncNativeAdSlot, 40));
+  if(slot && typeof ResizeObserver !== 'undefined'){
+    new ResizeObserver(() => syncNativeAdSlot()).observe(slot);
+  }
+  setTimeout(syncNativeAdSlot, 250);
+  setTimeout(syncNativeAdSlot, 900);
 })();
