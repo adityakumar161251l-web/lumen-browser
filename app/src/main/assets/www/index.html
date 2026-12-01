@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta id="viewportMeta" name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Lumen — iOS One-Hand Browser</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="phone">
+  <div class="screen" id="screen">
+
+    <!-- wallpaper & aurora bg -->
+    <div class="wallpaper-layer" id="wallpaperLayer"></div>
+    <div class="wallpaper-scrim" id="wallpaperScrim"></div>
+    <div class="aurora" id="auroraLayer"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
+
+    <!-- background media notification control -->
+    <div class="media-notif" id="mediaNotif" role="region" aria-label="Background media player">
+      <div class="mn-art" id="mnArt">
+        <div class="mn-eq"><span></span><span></span><span></span></div>
+      </div>
+      <div class="mn-info">
+        <b id="mnTitle">Lo-Fi Focus Radio</b>
+        <span id="mnSub">YouTube · Background Play</span>
+        <div class="mn-prog"><div class="mn-prog-fill" id="mnProgFill"></div></div>
+      </div>
+      <div class="mn-ctrls">
+        <button class="mn-btn" id="mnPrev" aria-label="Previous track">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button class="mn-btn play" id="mnPlayPause" aria-label="Play or pause">
+          <svg id="mnPlayIco" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+        <button class="mn-btn" id="mnNext" aria-label="Next track">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+        </button>
+        <button class="mn-btn close" id="mnClose" aria-label="Stop background player">×</button>
+      </div>
+    </div>
+
+    <!-- home: Supports BOTH UI 1 (Lumen Glass) and UI 2 (Browse Calmly) -->
+    <main class="content" id="homeView">
+      <div class="home-inner">
+
+        <!-- NEO AURA UI (NEW STYLE, NEW DESIGN, NEW WIDGETS) -->
+        <section class="neo-shell" id="neoShell" aria-label="Neo Aura Home">
+          <!-- Top Floating Status Pill -->
+          <div class="neo-topbar">
+            <div class="neo-greet-wrap">
+              <span class="neo-dot" id="neoNetDot"></span>
+              <span class="neo-greet" id="neoGreet">Good Afternoon</span>
+              <span class="neo-date-sep">·</span>
+              <span class="neo-date" id="neoDate">Sat, 28 Nov</span>
+            </div>
+            <div class="neo-top-actions">
+              <button class="neo-chip-btn" id="neoWpCycle" title="Next Wallpaper">✦</button>
+              <button class="neo-chip-btn" id="neoThemeBtn" title="Toggle Dark/Light">◐</button>
+            </div>
+          </div>
+
+          <!-- New Widgets Bento Grid -->
+          <div class="neo-widgets-grid">
+            <!-- WIDGET 1: Big Analog Clock + Aligned Digital Time (Same baseline as Weather temp) -->
+            <div class="neo-card neo-clock-card" id="neoClockCard" title="Tap to switch 12h / 24h">
+              <div class="neo-analog-big">
+                <svg class="neo-analog" viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="na-ring-bg" cx="50" cy="50" r="44"/>
+                  <circle class="na-ring-prog" id="neoDayRing" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="160"/>
+                  <g class="na-ticks">
+                    <line x1="50" y1="12" x2="50" y2="17"/><line x1="88" y1="50" x2="83" y2="50"/>
+                    <line x1="50" y1="88" x2="50" y2="83"/><line x1="12" y1="50" x2="17" y2="50"/>
+                  </g>
+                  <line class="na-hand na-hr" id="naHr" x1="50" y1="50" x2="50" y2="27"/>
+                  <line class="na-hand na-min" id="naMin" x1="50" y1="50" x2="50" y2="20"/>
+                  <line class="na-hand na-sec" id="naSec" x1="50" y1="50" x2="50" y2="17"/>
+                  <circle class="na-center" cx="50" cy="50" r="3.6"/>
+                </svg>
+              </div>
+              <div class="neo-clock-col">
+                <span class="neo-card-kicker">Time</span>
+                <div class="neo-wx-mid neo-time-mid">
+                  <strong id="neoTime">05:47</strong>
+                  <span class="neo-ampm-inline" id="neoAmPm">PM</span>
+                </div>
+                <div class="neo-wx-foot" id="neoDayPct">74% Day</div>
+              </div>
+            </div>
+
+            <!-- WIDGET 2: Live Weather Glass Card (Exact same baseline as Clock) -->
+            <div class="neo-card neo-wx-card" id="neoWxCard" title="Tap for live weather & city search">
+              <div class="neo-wx-top">
+                <span class="neo-card-kicker" id="neoWxCity">Dhanbad</span>
+                <span class="neo-wx-ico" id="neoWxIcon">☀️</span>
+              </div>
+              <div class="neo-wx-mid">
+                <strong id="neoWxTemp">--°</strong>
+                <span id="neoWxCond">Tap to load</span>
+              </div>
+              <div class="neo-wx-foot" id="neoWxExtra">H:--° · L:--°</div>
+            </div>
+
+            <!-- NEW WIDGET 4: Shield Gauge + Quick Orbit Controls -->
+            <div class="neo-card neo-shield-card">
+              <div class="neo-sh-top" id="neoShieldOpen">
+                <div>
+                  <span class="neo-card-kicker">Privacy Shield</span>
+                  <div class="neo-sh-num"><b id="neoBlockedNum">0</b> <span id="neoDataSaved">0.0 MB saved</span></div>
+                </div>
+                <button class="switch" id="neoAdSwitch" data-on="true" aria-label="Toggle ad blocking"></button>
+              </div>
+              <div class="neo-orbit-row">
+                <button class="neo-orb-btn" id="neoPrivBtn" title="Private Mode (No History)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
+                  <span>Private</span>
+                </button>
+                <button class="neo-orb-btn" id="neoIncBtn" title="Incognito Tab">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 11h18M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.3"/><circle cx="16" cy="16.5" r="2.3"/></svg>
+                  <span>Incognito</span>
+                </button>
+                <button class="neo-orb-btn" id="neoDnsBtn" title="Secure DNS">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                  <span>DNS</span>
+                </button>
+                <button class="neo-orb-btn" id="neoBmBtn" title="Bookmarks">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>
+                  <span>Saved</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CALMLY UI TOP HERO (Visible only in UI 2: Browse Calmly) -->
+        <section class="calm-hero" id="calmHero" aria-label="Browse calmly search">
+          <div class="calm-date"><span class="calm-date-dot"></span><span id="calmDate">Saturday, 28 November</span></div>
+          <h1 class="calm-title">Browse<br><span>calmly.</span></h1>
+          <div class="calm-search">
+            <svg class="calm-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="calmOmni" type="text" placeholder="Search Google or enter website name" autocomplete="off" spellcheck="false">
+            <button class="calm-go-btn" id="calmGoBtn">Go</button>
+          </div>
+          <div class="calm-engines" id="calmEnginesBar"></div>
+        </section>
+
+        <!-- TOP WIDGETS (Top in UI 1, Bottom below Favorites in UI 2) -->
+        <section class="widgets-area" aria-label="Home widgets">
+          <div class="calm-widgets-head" id="calmWidgetsHead">
+            <span>Today</span>
+            <span class="calm-widgets-tag">Live Widgets</span>
+          </div>
+          <!-- 1. Live Time & Date Glass Widget -->
+          <div class="clock-widget" id="clockWidget" title="Tap to switch 12h / 24h">
+            <div class="clock-left">
+              <div class="clock-time-row">
+                <span class="clock-digits" id="widgetTime">09:04</span>
+                <span class="clock-secs" id="widgetSecs">:00</span>
+                <span class="clock-ampm" id="widgetAmPm">AM</span>
+              </div>
+              <div class="clock-date" id="widgetDate">Saturday, 28 Nov</div>
+            </div>
+            <div class="clock-right">
+              <span class="greet-pill" id="widgetGreeting">Good Morning</span>
+              <span class="status-chip"><span class="live-dot" id="netDot"></span><span id="netText">Online · Protected</span></span>
+            </div>
+          </div>
+
+          <!-- 2. Bento 2-Card Widgets Row -->
+          <div class="bento-row">
+            <!-- Left Bento: Live Free Weather Widget (Open-Meteo) -->
+            <div class="bento-card" id="bentoWeatherBtn" style="cursor:pointer" title="Tap for live weather details">
+              <div class="bento-top">
+                <span class="bento-label" id="wxCityLabel">Dhanbad</span>
+                <span class="wx-ico" id="wxIcon">⛅</span>
+              </div>
+              <div>
+                <div class="wx-row">
+                  <div class="bento-val" id="wxTemp">--°</div>
+                  <span class="wx-meta" id="wxHiLo">H:--° L:--°</span>
+                </div>
+                <div class="bento-sub" id="wxCond">Loading weather…</div>
+              </div>
+              <div class="wx-meta" id="wxExtra">Live · Open-Meteo</div>
+            </div>
+
+            <!-- Right Bento: Quick Controls + Day Progress -->
+            <div class="bento-card">
+              <div class="bento-top">
+                <span class="bento-label">Quick Mode</span>
+                <span class="bento-label" id="dayPct" style="color:var(--blue)">38% day</span>
+              </div>
+              <div class="day-bar" aria-hidden="true"><div class="day-bar-fill" id="dayBarFill" style="width:38%"></div></div>
+              <div class="quick-toggles">
+                <button class="qt-btn" id="qtDns" aria-label="Secure DNS" title="Secure DNS">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                </button>
+                <button class="qt-btn" id="qtPrivate" aria-label="Toggle private mode (history off)" title="Private Mode (No History)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
+                </button>
+                <button class="qt-btn" id="qtIncognito" aria-label="Open Incognito tab" title="Incognito Mode">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18"/><path d="M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.5"/><circle cx="16" cy="16.5" r="2.5"/><path d="M10.5 16.5h3"/></svg>
+                </button>
+                <button class="qt-btn" id="qtBookmarks" aria-label="Open bookmarks" title="Bookmarks">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>
+                </button>
+              </div>
+              <div class="bento-sub" id="bentoModeSub">Light · 4 saved</div>
+            </div>
+          </div>
+
+          <!-- Mode status pills (no forced dark screen!) -->
+          <div class="mode-banners" id="modeBanners">
+            <div class="mode-pill private-pill" id="privateBanner">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
+              <span>Private Mode · History Off</span>
+            </div>
+            <div class="mode-pill incognito-pill" id="incognitoBanner">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.2"/><circle cx="16" cy="16.5" r="2.2"/></svg>
+              <span>Incognito · Nothing Saved (Clears on Close)</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- QUICK LINKS & AD-BLOCKER SECTION -->
+        <section class="thumb-zone" aria-label="Quick links and ad blocker">
+          <!-- Calmly Favorites Header (Visible only in UI 2) -->
+          <div class="calm-fav-head" id="calmFavHead">
+            <span>Favorites</span>
+            <button class="calm-saved-link" id="calmSavedLink">Saved · 4</button>
+          </div>
+          <!-- Neo Aura Launcher Header (Visible only in UI 3: Neo Aura) -->
+          <div class="neo-launch-head" id="neoLaunchHead">
+            <span>Quick Launch</span>
+            <span class="neo-launch-hint">Hold icon to edit</span>
+          </div>
+
+          <div class="quicklinks" id="quickLinksGrid"></div>
+
+          <div class="adcard" id="adCard">
+            <div class="adcard-main" id="openShieldBtn">
+              <div class="adico" id="adCardIco">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9.2 12.2l2 2 3.6-4"/></svg>
+              </div>
+              <div class="adtxt">
+                <b id="adCardTitle">Ad-blocking on</b>
+                <span id="adStat">0 ads & trackers blocked</span>
+              </div>
+            </div>
+            <button class="switch" id="adSwitch" data-on="true" aria-label="Toggle ad blocking"></button>
+          </div>
+          <div class="wp-credit" id="wpCredit"></div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- active page view (100% Full-Screen Top — Controls live in Bottom Dock!) -->
+    <div class="pageview" id="pageview">
+      <div class="page-scroll" id="pageBody"></div>
+    </div>
+
+    <!-- find in page -->
+    <div class="findbar" id="findBar">
+      <input id="findInput" type="text" placeholder="Find on page…">
+      <span class="find-count" id="findCount">0/0</span>
+      <button class="find-btn" id="findPrev" aria-label="Previous match">↑</button>
+      <button class="find-btn" id="findNext" aria-label="Next match">↓</button>
+      <button class="find-btn" id="findClose" aria-label="Close find">×</button>
+    </div>
+
+    <!-- omnibox suggestions -->
+    <div class="suggestions" id="suggestions"></div>
+
+    <!-- bottom-anchored one-handed tabs switcher -->
+    <div class="tabs-view" id="tabsView">
+      <div class="tabs-drawer v15-tabs-drawer" id="tabsDrawer">
+        <div class="grabber"></div>
+        <div class="v15-tabs-top">
+          <div class="v15-tabs-title">
+            <h3 id="tabsDrawerTitle">Tabs</h3>
+            <span class="tabs-count-pill" id="tabsCountPill">1</span>
+          </div>
+          <button class="pill-btn danger" id="closeAllTabsBtn">Close All</button>
+        </div>
+
+        <div class="ai-search-box v15-tabs-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="text" id="tabsSearchInput" placeholder="Search tabs" autocomplete="off">
+        </div>
+
+        <div class="tabs-grid v15-tabs-grid" id="tabsGrid"></div>
+
+        <!-- 5-second temporary Undo bar (auto-hides after 5s) -->
+        <div class="v15-undo-bar hidden" id="tabUndoBanner">
+          <span id="tabUndoText">Tab closed</span>
+          <button class="pill-btn" id="undoClosedTabBtn">Undo</button>
+        </div>
+
+        <!-- Clean 13616.png Bottom Dock: Regular/Incognito + (+) + Done -->
+        <div class="v15-tabs-bottom">
+          <div class="tabs-seg v15-tabs-seg">
+            <button class="seg-btn active" id="segNormal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>
+              <span>Regular</span>
+              <em class="v15-cnt" id="segNormalCnt">1</em>
+            </button>
+            <button class="seg-btn" id="segIncognito">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 11h18M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.2"/><circle cx="16" cy="16.5" r="2.2"/></svg>
+              <span>Incognito</span>
+              <em class="v15-cnt" id="segIncCnt">0</em>
+            </button>
+          </div>
+          <button class="v15-plus-btn" id="newTabFromGridBtn" aria-label="New tab">+</button>
+          <button class="v15-done-btn" id="closeTabsViewBtn">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- dock -->
+    <div class="dock-wrap">
+      <div class="zapper-bar" id="zapperBar">
+        <span class="bar-label" id="zapperStatus">⚡ Zapper — Tap any element to hide</span>
+        <div class="reader-ctrl">
+          <button class="rbtn zap-undo hidden" id="undoZapperBtn" aria-label="Undo last hidden element">Undo</button>
+          <button class="rbtn" id="exitZapperBtn">Done</button>
+        </div>
+      </div>
+      <div class="reader-bar" id="readerBar">
+        <span class="bar-label">Reader · <b id="readerSizeLbl">15px</b></span>
+        <div class="reader-ctrl">
+          <button class="rbtn" id="fontDec" aria-label="Decrease reader font size">A-</button>
+          <button class="rbtn" id="fontInc" aria-label="Increase reader font size">A+</button>
+          <button class="rbtn" id="sepiaBtn" aria-label="Switch reader theme">Sepia</button>
+          <button class="rbtn rbtn-exit" id="exitReaderBtn">Exit</button>
+        </div>
+      </div>
+      <div class="dock">
+        <div class="omnibox" id="dockOmnibox">
+          <button class="engine-btn" id="engineBtn" aria-label="Choose search engine"></button>
+          <button class="engine-btn dock-globe-btn hidden" id="urlChipBtn" aria-label="Site info & permissions" title="Site Info, Security & Cookies">
+            <svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          </button>
+          <input id="omni" type="text" placeholder="Search Google or enter website" autocomplete="off" spellcheck="false">
+          <span class="desk-tag hidden" id="deskTag">PC</span>
+          <button class="mini hidden" id="clearOmniBtn" aria-label="Clear search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+          <button class="mini dock-shield-btn hidden" id="pageShieldBtn" aria-label="Ad Shield" title="Ad & Tracker Shield">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.4-3.6"/></svg>
+          </button>
+          <button class="mini hidden" id="reloadBtn" aria-label="Reload page" title="Reload">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>
+
+          <button class="mini omni-pos-btn hidden" id="omniPosBtn" aria-label="Move search bar up or down" title="Move search bar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M7 9l5-4 5 4M7 15l5 4 5-4"/></svg>
+          </button>
+          <button class="mini" id="micBtn" aria-label="Voice search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>
+          </button>
+        </div>
+        <div class="navrow">
+          <button class="navbtn disabled" id="backBtn" aria-label="Back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <button class="navbtn disabled" id="fwdBtn" aria-label="Forward">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <button class="navbtn" id="shareBtn" aria-label="Share">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M8.2 7.5L12 3.7l3.8 3.8"/><path d="M5 13v5.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V13"/></svg>
+          </button>
+          <button class="navbtn" id="homeBtn" aria-label="Home" title="Home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5a1.5 1.5 0 0 1 3 0V21h4a1 1 0 0 0 1-1V9.5"/></svg>
+          </button>
+          <button class="navbtn" id="tabsBtn" aria-label="Tabs">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="7.5" width="12" height="12" rx="3"/><path d="M8 7.5V6a2.5 2.5 0 0 1 2.5-2.5H17A2.5 2.5 0 0 1 19.5 6v7"/></svg>
+            <span class="badge" id="tabBadge">2</span>
+          </button>
+          <button class="navbtn" id="menuBtn" aria-label="Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- toast -->
+    <div class="toast" id="toast">
+      <svg id="toastIco" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
+      <span id="toastText">Ready</span>
+      <button class="toast-undo hidden" id="toastUndoBtn">Undo</button>
+    </div>
+
+    <!-- scrim -->
+    <div class="scrim" id="scrim"></div>
+
+    <!-- 1. Search Engine Sheet -->
+    <div class="sheet" id="engineSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Search engine</h3><button class="pill-btn" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div id="engineList"></div>
+        <button class="engine-item" id="openCustomEngSheetBtn" style="margin-top:4px">
+          <span class="eng-logo" style="background:var(--omni-bg);color:var(--blue);font-size:20px;box-shadow:none">+</span>
+          <span class="eng-txt">
+            <span class="eng-name">Add Custom Search Engine</span>
+            <span class="eng-hint">Add your own search URL with %s</span>
+          </span>
+          <span style="color:var(--muted);font-weight:700;font-size:16px">›</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 1B. Add Custom Search Engine Sheet -->
+    <div class="sheet" id="customEngineSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Add Custom Search Engine</h3><button class="pill-btn" data-close>Cancel</button></div>
+      <div class="sheet-body">
+        <div class="sec-label">ENGINE NAME</div>
+        <input class="sheet-input" id="customEngName" type="text" placeholder="e.g. Startpage, Perplexity">
+        <div class="sec-label">SEARCH URL (%s FOR QUERY)</div>
+        <input class="sheet-input" id="customEngUrl" type="text" placeholder="e.g. https://www.perplexity.ai/search?q=%s">
+        <button class="pill-btn primary-solid" id="addCustomEngBtn" style="width:100%;padding:12px;margin-top:6px">Save Search Engine</button>
+      </div>
+    </div>
+
+    <!-- 2. Menu Sheet (AI Studio Lumen Command Layout) -->
+    <div class="sheet" id="menuSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h3>Lumen Command</h3>
+        <button class="pill-btn" data-close>Done</button>
+      </div>
+      <div class="sheet-body">
+        <div class="ai-menu-hero">
+          <button class="ai-hero-btn ai-hero-blue" id="mNewTab">
+            <span class="ai-hero-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            <span class="ai-hero-txt"><b>New Tab</b><span>Fresh start page</span></span>
+          </button>
+          <button class="ai-hero-btn ai-hero-purple" id="mIncognito">
+            <span class="ai-hero-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg></span>
+            <span class="ai-hero-txt"><b>Incognito</b><span>Zero local trace</span></span>
+          </button>
+        </div>
+
+        <div class="ai-lib-grid">
+          <button class="ai-lib-card" id="mSaved">
+            <span class="ai-lib-ico" style="background:rgba(245,158,11,.15);color:#f59e0b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></span>
+            <b>Bookmarks</b>
+            <span class="ai-lib-cnt" id="mBmCount">4</span>
+          </button>
+          <button class="ai-lib-card" id="mHistory">
+            <span class="ai-lib-ico" style="background:rgba(139,92,246,.15);color:#8b5cf6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+            <b>History</b>
+            <span class="ai-lib-cnt" id="mHistCount">0</span>
+          </button>
+          <button class="ai-lib-card" id="mDownloads">
+            <span class="ai-lib-ico" style="background:rgba(16,185,129,.15);color:#10b981"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11.5l4 4 4-4"/><path d="M5 19h14"/></svg></span>
+            <b>Downloads</b>
+            <span class="ai-lib-cnt" id="mDlCount">0</span>
+          </button>
+          <button class="ai-lib-card" id="mPrivate">
+            <span class="ai-lib-ico" style="background:rgba(14,165,233,.15);color:#0ea5e9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg></span>
+            <b>Private</b>
+            <span class="ai-lib-cnt" id="mPrivState">Off</span>
+          </button>
+        </div>
+
+        <!-- Clean 2x3 Power Tools Grid (BG Player & Site Perms moved to Settings) -->
+        <div class="ai-tools-grid">
+          <button class="ai-tool-card" id="mFind">
+            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>
+            <span class="ai-tool-txt"><b>Find in Page</b><span>Highlight text</span></span>
+          </button>
+          <button class="ai-tool-card" id="mReader">
+            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 6h7v13H4zM13 6h7v13h-7z"/></svg></span>
+            <span class="ai-tool-txt"><b>Reader Mode</b><span>Clean view</span></span>
+          </button>
+          <button class="ai-tool-card" id="mDesktopSite">
+            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+            <span class="ai-tool-txt"><b>Desktop Site</b><span>PC layout</span></span>
+          </button>
+          <button class="ai-tool-card" id="mForceDark">
+            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></span>
+            <span class="ai-tool-txt"><b>AMOLED Dark</b><span>Force dark web</span></span>
+          </button>
+          <button class="ai-tool-card" id="mZapper">
+            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 10-12h-7l1-8z"/></svg></span>
+            <span class="ai-tool-txt"><b>Ad Zapper</b><span>Hide clutter</span></span>
+          </button>
+          <button class="ai-tool-card" id="mFloatBall">
+            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8" fill="currentColor" stroke="none"/></svg></span>
+            <span class="ai-tool-txt"><b>Float Ball</b><span id="mFloatState">Off</span></span>
+          </button>
+        </div>
+
+        <div class="ai-zoom-inline" id="menuZoomBar">
+          <span class="ai-zoom-lbl">Zoom</span>
+          <div class="ai-zoom-ctrls">
+            <button class="ai-zbtn" id="mzDec" aria-label="Zoom out">−</button>
+            <input class="zoom-slider" id="menuZoomSlider" type="range" min="50" max="200" step="5" value="100">
+            <button class="ai-zbtn" id="mzInc" aria-label="Zoom in">+</button>
+            <button class="ai-zpct" id="mzReset"><strong id="menuZoomVal">100%</strong></button>
+          </div>
+        </div>
+
+        <div class="row-toggle ai-ad-row">
+          <div class="row-ico" id="menuAdIco"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg></div>
+          <div style="flex:1">
+            <div class="row-t">Ad Shield</div>
+            <div class="row-s" id="menuAdSub">Block ads &amp; trackers everywhere</div>
+          </div>
+          <button class="switch" id="adSwitch2" data-on="true" aria-label="Toggle ad blocking"></button>
+        </div>
+
+        <div class="ai-menu-footer">
+          <button class="ai-foot-btn ai-foot-danger" id="mClearData">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+            <span>Clear Data</span>
+          </button>
+          <button class="ai-foot-btn ai-foot-settings" id="mSettings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/></svg>
+            <span>All Settings</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Ad Shield Details Sheet -->
+    <div class="sheet" id="shieldSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Ad Shield</h3><button class="pill-btn" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="shield-grid">
+          <div class="shield-box"><strong id="shAds">0</strong><span>Ads Blocked</span></div>
+          <div class="shield-box"><strong id="shTrackers">0</strong><span>Trackers</span></div>
+          <div class="shield-box"><strong id="shData">0.0 MB</strong><span>Data Saved</span></div>
+        </div>
+        <div class="row-toggle">
+          <div class="row-ico" id="shieldMainIco"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg></div>
+          <div style="flex:1"><div class="row-t">Master Ad-Blocker</div><div class="row-s">Enable or pause global protection</div></div>
+          <button class="switch" id="adSwitch3" data-on="true" aria-label="Master ad blocker"></button>
+        </div>
+        <div class="row-toggle">
+          <div class="row-ico blue"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18"/></svg></div>
+          <div style="flex:1"><div class="row-t">Block Trackers & Analytics</div><div class="row-s">Stops cross-site tracking scripts</div></div>
+          <button class="switch" id="swTrackers" data-on="true" aria-label="Block trackers"></button>
+        </div>
+        <div class="row-toggle">
+          <div class="row-ico purple"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>
+          <div style="flex:1"><div class="row-t">Block Cookie Pop-ups</div><div class="row-s">Auto-hide annoying consent banners</div></div>
+          <button class="switch" id="swPopups" data-on="true" aria-label="Block popups"></button>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px">
+          <button class="pill-btn danger" id="resetShieldStatsBtn">Reset Stats</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Bookmarks Sheet -->
+    <div class="sheet" id="bookmarksSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h3>Bookmarks</h3>
+        <div style="display:flex;gap:6px">
+          <button class="pill-btn" id="toggleCurrentBmBtn">+ Save Page</button>
+          <button class="pill-btn" data-close>Done</button>
+        </div>
+      </div>
+      <div class="sheet-body" id="bookmarksList"></div>
+    </div>
+
+    <!-- 5. History Sheet -->
+    <div class="sheet" id="historySheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h3>History</h3>
+        <div style="display:flex;gap:6px">
+          <button class="pill-btn danger" id="clearHistoryBtn">Clear</button>
+          <button class="pill-btn" data-close>Done</button>
+        </div>
+      </div>
+      <div class="sheet-body" id="historyList"></div>
+    </div>
+
+    <!-- 6. Downloads Sheet (Chrome + Modern iOS Liquid Glass Style) -->
+    <div class="sheet" id="downloadsSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <div class="dl-head-title">
+          <h3>Downloads</h3>
+          <span class="tabs-count-pill" id="dlCountBadge">0</span>
+        </div>
+        <button class="pill-btn" data-close>Done</button>
+      </div>
+      <div class="sheet-body">
+        <div class="dl-filter-row" id="dlFilterRow">
+          <button class="dl-fchip active" data-dlf="all">All</button>
+          <button class="dl-fchip" data-dlf="music">Music</button>
+          <button class="dl-fchip" data-dlf="video">Video</button>
+          <button class="dl-fchip" data-dlf="image">Images</button>
+          <button class="dl-fchip" data-dlf="zip">ZIP</button>
+          <button class="dl-fchip" data-dlf="apk">APK</button>
+          <button class="dl-fchip" data-dlf="doc">Docs</button>
+        </div>
+        <div id="downloadsList"></div>
+      </div>
+    </div>
+
+    <!-- 7. Share Sheet -->
+    <div class="sheet" id="shareSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Share</h3><button class="pill-btn" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="list-item" style="cursor:default">
+          <div class="list-ico" id="shareFav">S</div>
+          <div class="list-main">
+            <b id="shareTitle">Start Page</b>
+            <span id="shareUrl">browser://home</span>
+          </div>
+        </div>
+        <div class="menu-grid" style="margin-top:12px">
+          <button class="mi" id="shCopy"><span class="mib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>Copy Link</button>
+          <button class="mi" id="shBm"><span class="mib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></span>Bookmark</button>
+          <button class="mi" id="shPin"><span class="mib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span>Pin Home</button>
+          <button class="mi" id="shNativeShare"><span class="mib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></span>Share App</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. Settings Sheet (All Sections Stacked Vertically — Modern iOS Liquid Glass) -->
+    <div class="sheet" id="settingsSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Settings</h3><button class="pill-btn" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="sec-label">HOME &amp; LOOK</div>
+        <div class="ai-set-card">
+          <div class="ai-card-kicker">HOME PAGE STYLE (3 CLASSIC LAYOUTS)</div>
+          <div class="ai-home-grid" id="uiSwitchRow">
+            <button class="theme-opt ai-home-opt active" data-uistyle="neo">
+              <div class="ai-home-thumb th-neo"><span></span><div><i></i><i></i><i></i></div></div>
+              <b>Neo Aura</b>
+              <small>Clock, weather &amp; launch</small>
+            </button>
+            <button class="theme-opt ai-home-opt" data-uistyle="lumen">
+              <div class="ai-home-thumb th-lumen"><span></span><div><i></i><i></i><i></i></div></div>
+              <b>Lumen Glass</b>
+              <small>Unified hero &amp; grid</small>
+            </button>
+            <button class="theme-opt ai-home-opt" data-uistyle="calm">
+              <div class="ai-home-thumb th-calm"><span></span><div><i></i><i></i><i></i></div></div>
+              <b>Calmly</b>
+              <small>Editorial search style</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="ai-set-card">
+          <div class="ai-inline-row">
+            <div>
+              <div class="row-t">Appearance Mode</div>
+              <div class="row-s">Light, Dark, or follow system</div>
+            </div>
+            <div class="theme-row ai-mini-seg">
+              <button class="theme-opt active" data-theme="light">Light</button>
+              <button class="theme-opt" data-theme="dark">Dark</button>
+              <button class="theme-opt" data-theme="auto">Auto</button>
+            </div>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setWallpaperRow">
+            <div class="row-ico purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-4 4-2-2-7 7"/></svg></div>
+            <div style="flex:1"><div class="row-t">Wallpaper</div><div class="row-s" id="setWallpaperSub">Aurora Glass · Auto Off · 1080p</div></div>
+            <span class="row-chev">›</span>
+          </div>
+
+        </div>
+
+        <div class="sec-label">SEARCH &amp; DNS</div>
+        <div class="ai-set-card">
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setEngineRow">
+            <div class="row-ico blue" id="setEngineIco"></div>
+            <div style="flex:1"><div class="row-t">Search Engine &amp; Custom</div><div class="row-s" id="setEngineName">Google</div></div>
+            <span class="row-chev">›</span>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setDnsRow">
+            <div class="row-ico" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+            <div style="flex:1"><div class="row-t">Secure DNS</div><div class="row-s" id="setDnsName">Off (System Default)</div></div>
+            <span class="row-chev">›</span>
+          </div>
+        </div>
+
+        <div class="sec-label">ZOOM &amp; MEDIA</div>
+        <div class="zoom-card" style="margin-bottom:10px">
+          <div class="zoom-head">
+            <span>Default Page Zoom</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <strong id="setZoomVal">100%</strong>
+              <button class="pill-btn" id="setZoomReset" style="padding:5px 10px;font-size:11.5px">Reset</button>
+            </div>
+          </div>
+          <input class="zoom-slider" id="setZoomSlider" type="range" min="50" max="200" step="5" value="100">
+          <div class="zoom-scale"><span>50%</span><span>100%</span><span>150%</span><span>200%</span></div>
+        </div>
+        <div class="ai-set-card">
+          <div class="row-toggle ai-flat-row">
+            <div class="row-ico blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg></div>
+            <div style="flex:1"><div class="row-t">Show Zoom in Main Menu</div><div class="row-s">Quick zoom bar inside Menu</div></div>
+            <button class="switch" id="swMenuZoom" data-on="true" aria-label="Show zoom in main menu"></button>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row">
+            <div class="row-ico purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></div>
+            <div style="flex:1"><div class="row-t">Force Enable Zoom</div><div class="row-s">Override site zoom restrictions</div></div>
+            <button class="switch" id="swForceZoom" data-on="false" aria-label="Force enable zoom"></button>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row">
+            <div class="row-ico" style="background:linear-gradient(145deg,#ec4899,#be185d)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+            <div style="flex:1"><div class="row-t">Background Video / Audio Play</div><div class="row-s">Keep playing with Android Notification</div></div>
+            <button class="switch" id="swBgPlay" data-on="true" aria-label="Toggle background media play"></button>
+          </div>
+        </div>
+
+        <div class="sec-label">PRIVACY &amp; POWER</div>
+        <div class="ai-set-card">
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setSiteSettingsRow">
+            <div class="row-ico blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <div style="flex:1"><div class="row-t">Site Settings &amp; Permissions</div><div class="row-s" id="setSitePermsSub">Camera, Mic, Location, JS, Cookies &amp; Pop-ups</div></div>
+            <span class="row-chev">›</span>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row">
+            <div class="row-ico" style="background:linear-gradient(145deg,#334155,#0f172a)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></div>
+            <div style="flex:1"><div class="row-t">Force Web Dark Mode (AMOLED)</div><div class="row-s">Darken all web pages manually</div></div>
+            <button class="switch" id="swForceWebDark" data-on="false" aria-label="Force web dark mode"></button>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row">
+            <div class="row-ico purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+            <div style="flex:1"><div class="row-t">Bottom Bar Swipe Gestures</div><div class="row-s">Swipe left/right for tabs, up for drawer</div></div>
+            <button class="switch" id="swSwipeGestures" data-on="true" aria-label="Toggle swipe gestures"></button>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row">
+            <div class="row-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+            <div style="flex:1"><div class="row-t">Clean Shared URLs</div><div class="row-s">Strip utm_, fbclid &amp; tracking tags</div></div>
+            <button class="switch" id="swCleanUrl" data-on="true" aria-label="Toggle clean URL sharing"></button>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setPinLockRow">
+            <div class="row-ico" style="background:linear-gradient(145deg,#7c3aed,#5b21b6)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <div style="flex:1"><div class="row-t">Privacy PIN Lock</div><div class="row-s" id="setPinSub">Off · Tap to set 4-digit PIN</div></div>
+            <span class="row-chev">›</span>
+          </div>
+        </div>
+
+        <div class="sec-label">SHORTCUTS &amp; DATA</div>
+        <div class="ai-set-card">
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setShortcutRow">
+            <div class="row-ico blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg></div>
+            <div style="flex:1"><div class="row-t">Home Shortcuts</div><div class="row-s">Add custom sites or reset Quick Launch (max 8)</div></div>
+            <span class="row-chev">›</span>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setClearAllBtn">
+            <div class="row-ico" style="background:linear-gradient(145deg,#FF3B30,#d70015)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></div>
+            <div style="flex:1"><div class="row-t" style="color:var(--red)">Delete Browsing Data</div><div class="row-s">History, cookies, downloads, tabs &amp; bookmarks</div></div>
+            <span class="row-chev">›</span>
+          </div>
+          <div class="ai-hairline"></div>
+          <div class="row-toggle ai-flat-row" style="cursor:pointer" id="setExportV35Row">
+            <div class="row-ico" style="background:linear-gradient(145deg,#19D3FF,#1D70FF,#312E9C)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><polygon points="15.5 8.5 13.4 13.4 8.5 15.5 10.6 10.6 15.5 8.5" fill="currentColor" stroke="none"/></svg></div>
+            <div style="flex:1"><div class="row-t">Lumen V35 Source &amp; App Icon</div><div class="row-s">Redesigned icon &amp; crash-free APK source</div></div>
+            <span class="row-chev">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9. Voice Search Sheet -->
+    <div class="sheet" id="voiceSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Voice Search</h3><button class="pill-btn" data-close>Cancel</button></div>
+      <div class="sheet-body" style="text-align:center">
+        <div class="voice-wave">
+          <span class="voice-bar"></span><span class="voice-bar"></span><span class="voice-bar"></span><span class="voice-bar"></span><span class="voice-bar"></span>
+        </div>
+        <div id="voiceStatus" style="font-size:14px;font-weight:650;margin-bottom:6px">Listening… Speak now</div>
+        <div style="font-size:12px;color:var(--muted)">Or tap a quick voice query below:</div>
+        <div class="voice-chips" id="voiceChips">
+          <button class="vchip" data-vq="Latest tech news">Latest tech news</button>
+          <button class="vchip" data-vq="Weather today">Weather today</button>
+          <button class="vchip" data-vq="Best iOS design tips">Best iOS design tips</button>
+          <button class="vchip" data-vq="wikipedia.org">Open Wikipedia</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. Live Weather Sheet -->
+    <div class="sheet" id="weatherSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h3 id="wxSheetTitle">Weather</h3>
+        <div style="display:flex;gap:6px">
+          <button class="pill-btn" id="wxUnitBtn">°C / °F</button>
+          <button class="pill-btn" data-close>Done</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div class="wx-hero">
+          <div>
+            <div class="wx-hero-temp" id="wxHeroTemp">--°</div>
+            <div class="wx-hero-sub" id="wxHeroCond">Tap refresh to load live weather</div>
+          </div>
+          <div style="font-size:44px;line-height:1" id="wxHeroIcon">⛅</div>
+        </div>
+        <div class="wx-grid">
+          <div class="wx-box"><strong id="wxFeels">--°</strong><span>Feels Like</span></div>
+          <div class="wx-box"><strong id="wxHum">--%</strong><span>Humidity</span></div>
+          <div class="wx-box"><strong id="wxWind">-- km/h</strong><span>Wind</span></div>
+        </div>
+        <div class="sec-label">SEARCH LOCATION (VILLAGE, BLOCK, OR CITY)</div>
+        <div class="wx-search-wrap">
+          <input class="sheet-input" id="wxCityInput" type="text" placeholder="Type village, block, or city (e.g. Babua Kalan)" style="margin-bottom:8px">
+        </div>
+        <div class="wx-results" id="wxResultsList"></div>
+        <div class="wx-actions">
+          <button class="pill-btn" id="wxSearchBtn" style="flex:1;padding:11px">Search</button>
+          <button class="pill-btn" id="wxGpsBtn" style="padding:11px 14px">📍 GPS</button>
+          <button class="pill-btn" id="wxRefreshBtn" style="padding:11px 14px">↻</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);text-align:center" id="wxUpdated">Powered by Open-Meteo (100% Free, No API Key)</div>
+      </div>
+    </div>
+
+    <!-- 11. Secure DNS Sheet (Chrome Exact Providers + Custom DoH) -->
+    <div class="sheet" id="dnsSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Secure DNS</h3><button class="pill-btn" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="dns-hero ai-dns-banner" id="dnsHero">
+          <div class="dns-hero-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          </div>
+          <div class="dns-hero-txt">
+            <div class="dns-status-line"><span class="dns-live-dot" id="dnsLiveDot"></span><span id="dnsHeroState">Current Service Provider</span></div>
+            <b id="dnsHeroTitle">Off (System Default)</b>
+          </div>
+          <span class="dns-proto-tag" id="dnsProtoTag">STD</span>
+        </div>
+
+        <div class="sec-label">CHOOSE DNS PROVIDER (CHROME PRESETS)</div>
+        <div class="ai-dns-grid" id="dnsList"></div>
+
+        <div class="ai-set-card" style="padding:13px;margin-top:10px">
+          <div class="ai-card-kicker">CUSTOMISED DoH URL</div>
+          <input class="sheet-input" id="customDnsInput" type="text" placeholder="e.g. https://doh.opendns.com/dns-query">
+          <div style="display:flex;gap:8px">
+            <button class="pill-btn primary-solid" id="saveCustomDnsBtn" style="flex:1.25;padding:11px">Use Custom DNS</button>
+            <button class="pill-btn" id="openAndroidDnsBtn" style="flex:0.8;padding:11px">System DNS ↗</button>
+          </div>
+          <div class="proxy-hint-note">
+            Applies <b>only to Lumen Browser</b> (other phone apps stay unaffected). Android displays the key icon while encrypted DNS is active and turns off automatically when you close Lumen.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 12. Wallpaper Sheet -->
+    <div class="sheet" id="wallpaperSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h3>Wallpaper</h3>
+        <div class="wp-head-actions">
+          <button class="pill-btn wp-next-btn" id="nextWpBtn">Next ↻</button>
+          <button class="pill-btn primary-solid wp-done-btn" data-close>Done</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div class="sec-label">AUTO CHANGE WALLPAPER</div>
+        <div class="theme-row" id="wpAutoRow">
+          <button class="theme-opt active" data-wpauto="off">Auto Off</button>
+          <button class="theme-opt" data-wpauto="hourly">Every Hour</button>
+          <button class="theme-opt" data-wpauto="every_open">Every Open</button>
+        </div>
+
+        <div class="sec-label">6 WALLPAPERS (OFFLINE)</div>
+        <div class="wp-grid wp-grid-3" id="artWpGrid"></div>
+
+        <div class="sec-label" style="margin-top:14px">6 COLOUR GRADIENTS</div>
+        <div class="wp-grid wp-grid-3" id="gradWpGrid"></div>
+
+        <div class="wp-sec-head" style="margin-top:14px">
+          <div class="sec-label" style="margin:0">6 INTERNET WALLPAPERS (<span id="wpQualLabel">1080p</span>)</div>
+          <button class="pill-btn wp-reset-btn" id="resetNetWpBtn">↻ Reset New 6</button>
+        </div>
+        <div class="wp-grid wp-grid-3" id="onlineWpGrid"></div>
+      </div>
+    </div>
+
+    <!-- 13. Delete Browsing Data Sheet -->
+    <div class="sheet" id="clearDataSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Delete Browsing Data</h3><button class="pill-btn" data-close>Cancel</button></div>
+      <div class="sheet-body">
+        <label class="chk-row"><input type="checkbox" id="cdHistory" checked><div><b>Browsing History</b><span id="cdHistoryCount">0 items</span></div></label>
+        <label class="chk-row"><input type="checkbox" id="cdCache" checked><div><b>Cached Pages &amp; Cookies</b><span>Site data &amp; ad stats cache</span></div></label>
+        <label class="chk-row"><input type="checkbox" id="cdDownloads" checked><div><b>Downloads List</b><span id="cdDownloadsCount">0 items</span></div></label>
+        <label class="chk-row"><input type="checkbox" id="cdTabs"><div><b>Open Regular Tabs</b><span id="cdTabsCount">2 tabs</span></div></label>
+        <label class="chk-row"><input type="checkbox" id="cdBookmarks"><div><b>Saved Bookmarks</b><span id="cdBookmarksCount">4 saved</span></div></label>
+        <button class="pill-btn danger-solid" id="confirmClearDataBtn" style="width:100%;padding:13px;margin-top:10px">Delete Selected Data</button>
+      </div>
+    </div>
+
+    <!-- 13A. Manage Home Shortcuts Sheet (from Settings -> Shortcuts & Data) -->
+    <div class="sheet" id="manageShortcutsSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Home Shortcuts</h3><button class="pill-btn primary-solid" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="ai-set-card" style="padding:14px">
+          <div class="ai-card-kicker">ADD HOME SHORTCUT (MAX 8)</div>
+          <input class="sheet-input" id="customQlName" type="text" placeholder="Shortcut name (e.g. News, Reddit)">
+          <input class="sheet-input" id="customQlUrl" type="text" placeholder="Website URL (e.g. reddit.com)">
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button class="pill-btn primary-solid" id="addQlBtn" style="flex:1;padding:11px">+ Add to Home</button>
+            <button class="pill-btn" id="resetQlBtn" style="padding:11px 16px;white-space:nowrap">Reset 8</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 13B. Quick Add Shortcut Sheet (from + Add tile on Home) -->
+    <div class="sheet" id="addShortcutSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Add Shortcut</h3><button class="pill-btn" data-close>Cancel</button></div>
+      <div class="sheet-body">
+        <div class="sec-label">WEBSITE NAME</div>
+        <input class="sheet-input" id="homeAddQlName" type="text" placeholder="e.g. ChatGPT, Reddit, FlipKart">
+        <div class="sec-label">WEBSITE URL</div>
+        <input class="sheet-input" id="homeAddQlUrl" type="text" placeholder="e.g. chatgpt.com">
+        <button class="pill-btn primary-solid" id="homeAddQlSaveBtn" style="width:100%;padding:12px;margin-top:6px">+ Add to Home</button>
+      </div>
+    </div>
+
+    <!-- 14. Edit / Delete Home Shortcut Sheet -->
+    <div class="sheet" id="shortcutSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Edit Shortcut</h3><button class="pill-btn" data-close>Cancel</button></div>
+      <div class="sheet-body">
+        <div class="sec-label">SHORTCUT NAME</div>
+        <input class="sheet-input" id="editQlName" type="text" placeholder="Website name">
+        <div class="sec-label">WEBSITE URL</div>
+        <input class="sheet-input" id="editQlUrl" type="text" placeholder="https://example.com">
+        <div style="display:flex;gap:10px;margin-top:8px">
+          <button class="pill-btn danger" id="deleteQlBtn" style="padding:12px 18px">Delete</button>
+          <button class="pill-btn primary-solid" id="saveQlBtn" style="flex:1;padding:12px">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 14B. Brave-Style Site Info Sheet (Connection, Cookies & Site Data, Certificate Viewer) -->
+    <div class="sheet" id="siteInfoSheet">
+      <div class="grabber"></div>
+      <div class="si-head">
+        <button class="si-back hidden" id="siBackBtn" aria-label="Back">←</button>
+        <div class="si-domain-row">
+          <span class="si-fav" id="siFav">🌐</span>
+          <span class="si-domain" id="siDomain">example.com</span>
+        </div>
+        <button class="pill-btn" data-close>Done</button>
+      </div>
+      <div class="sheet-body">
+        <!-- View 1: Main Brave Site Info -->
+        <div id="siMainView">
+          <button class="si-row" id="siConnRow">
+            <span class="si-ico lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+            <span class="si-txt"><b id="siConnTitle">Connection is secure</b><span id="siConnSub">Tap to view certificate details</span></span>
+            <span class="si-chev">›</span>
+          </button>
+          <button class="si-row" id="siCookiesRow">
+            <span class="si-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="9.5" r="1" fill="currentColor"/><circle cx="13.5" cy="14.5" r="1" fill="currentColor"/><circle cx="9" cy="14.5" r="1" fill="currentColor"/></svg></span>
+            <span class="si-txt"><b>Cookies and site data</b><span id="siCookiesSub">Third-party cookies blocked</span></span>
+            <span class="si-chev">›</span>
+          </button>
+          <button class="si-row" id="siHistoryRow">
+            <span class="si-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <span class="si-txt"><b id="siLastVisited">Last visited today</b><span id="siVisitCount">Tap to view site history</span></span>
+            <span class="si-chev">›</span>
+          </button>
+          <button class="si-row" id="siOpenPermsRow">
+            <span class="si-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg></span>
+            <span class="si-txt"><b>Site permissions</b><span>Location, Camera, Mic, JS &amp; Pop-ups</span></span>
+            <span class="si-chev">›</span>
+          </button>
+        </div>
+
+        <!-- View 2: Cookies and Site Data (Brave Style) -->
+        <div id="siCookiesView" class="hidden">
+          <div class="si-sub-title">Cookies and site data</div>
+          <p class="si-desc">Cookies and other site data are used to remember you, for example, to sign you in or to personalise content. To manage cookies for all sites, open Settings.</p>
+          <div class="si-data-row">
+            <span class="si-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+            <b id="siStoredBytes" style="flex:1">0 B stored data</b>
+            <button class="icon-del" id="siClearSiteDataBtn" title="Clear site data">🗑</button>
+          </div>
+          <div class="si-divider"></div>
+          <div class="si-sub-title" style="font-size:13.5px">Site not working?</div>
+          <p class="si-desc">Try allowing third-party cookies, which means less browsing protection but site features are more likely to work as expected.</p>
+          <div class="row-toggle" style="margin-top:8px">
+            <div style="flex:1">
+              <div class="row-t">Third-party cookies</div>
+              <div class="row-s" id="si3pStatus">Blocked</div>
+            </div>
+            <button class="switch" id="si3pSwitch" data-on="false" aria-label="Allow third-party cookies"></button>
+          </div>
+        </div>
+
+        <!-- View 3: Certificate Viewer (Brave Style) -->
+        <div id="siCertView" class="hidden">
+          <div class="si-sub-title">Certificate viewer</div>
+          <div class="cert-card">
+            <div class="cert-host" id="certHost">www.example.com</div>
+            <div class="cert-sec">ISSUED TO</div>
+            <div class="cert-k">Common Name (CN)</div><div class="cert-v" id="certCn">example.com</div>
+            <div class="cert-k">Organization (O)</div><div class="cert-v" id="certOrg">—</div>
+            <div class="cert-sec">ISSUED BY</div>
+            <div class="cert-k">Certificate Authority</div><div class="cert-v" id="certIssuer">Verified Trusted Root CA</div>
+            <div class="cert-sec">VALIDITY PERIOD</div>
+            <div class="cert-k">Valid From</div><div class="cert-v" id="certValidFrom">—</div>
+            <div class="cert-k">Expires On</div><div class="cert-v" id="certValidUntil">—</div>
+            <div class="cert-sec">FINGERPRINTS &amp; SERIAL</div>
+            <div class="cert-k">Serial Number</div><div class="cert-v" id="certSerial" style="word-break:break-all;font-family:monospace;font-size:11px">—</div>
+            <div class="cert-k">SHA-256 Fingerprint</div><div class="cert-v" id="certSha256" style="word-break:break-all;font-family:monospace;font-size:10.5px">—</div>
+            <div class="cert-k">Protocol</div><div class="cert-v" id="certProto">HTTPS · TLS 1.3</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 15. Site Settings & Site Permissions Sheet -->
+    <div class="sheet" id="siteSettingsSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h3 id="siteSheetTitle">Site Settings</h3>
+        <button class="pill-btn" data-close>Done</button>
+      </div>
+      <div class="sheet-body">
+        <div class="tabs-seg" id="siteScopeSeg" style="margin-bottom:12px">
+          <button class="seg-btn active" id="siteScopeGlobal">All Sites (Default)</button>
+          <button class="seg-btn" id="siteScopeCurrent">Current Site</button>
+        </div>
+        <div class="site-domain-banner hidden" id="siteDomainBanner"></div>
+        <div id="sitePermsList"></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px">
+          <button class="pill-btn danger" id="resetSitePermsBtn">Reset Permissions</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 16. Privacy PIN Setup Sheet -->
+    <div class="sheet" id="pinSheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Privacy PIN Lock</h3><button class="pill-btn" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="sec-label">SET OR CHANGE 4-DIGIT PIN</div>
+        <input class="sheet-input" id="pinSetupInput" type="password" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit PIN (e.g. 1234)">
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button class="pill-btn primary-solid" id="savePinBtn" style="flex:1;padding:12px">Save PIN</button>
+          <button class="pill-btn" id="lockNowBtn" style="padding:12px 16px">🔒 Lock Now</button>
+        </div>
+        <button class="pill-btn danger" id="removePinBtn" style="width:100%;padding:11px">Disable PIN Lock</button>
+      </div>
+    </div>
+
+    <!-- 17. Full-Screen Privacy PIN Lock Overlay -->
+    <div class="pin-overlay" id="pinOverlay">
+      <div class="pin-box">
+        <div class="pin-ico">🔒</div>
+        <h3>Lumen Locked</h3>
+        <p>Enter your 4-digit PIN to continue</p>
+        <input class="sheet-input pin-entry" id="pinUnlockInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+        <button class="pill-btn primary-solid" id="pinUnlockBtn" style="width:100%;padding:12px">Unlock</button>
+        <div class="pin-err" id="pinErr"></div>
+      </div>
+    </div>
+
+    <!-- 18. Chrome-Style Long-Press Context Menu Sheet -->
+    <div class="sheet" id="contextMenuSheet">
+      <div class="grabber"></div>
+      <div class="ctx-head">
+        <img class="ctx-thumb hidden" id="ctxThumb" alt="">
+        <div class="ctx-meta">
+          <b id="ctxTitle">Link / Image</b>
+          <span id="ctxSub">https://...</span>
+        </div>
+        <button class="pill-btn" data-close>Done</button>
+      </div>
+      <div class="sheet-body" id="ctxActions"></div>
+    </div>
+
+    <!-- 19. Fullscreen Image Preview Overlay -->
+    <div class="img-preview-overlay" id="imgPreviewOverlay">
+      <button class="img-preview-close" id="imgPreviewClose" aria-label="Close preview">×</button>
+      <img id="imgPreviewEl" alt="Preview">
+      <div class="img-preview-actions">
+        <button class="pill-btn primary-solid" id="imgPreviewDl">Download</button>
+        <button class="pill-btn" id="imgPreviewShare">Share</button>
+      </div>
+    </div>
+
+    <!-- 20. Lumen V35 Source & Redesigned App Icon Sheet -->
+    <div class="sheet" id="exportV35Sheet">
+      <div class="grabber"></div>
+      <div class="sheet-head"><h3>Lumen V35 &amp; App Icon</h3><button class="pill-btn" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="v35-icon-showcase">
+          <div class="v35-icon-col">
+            <div class="v35-icon-frame squircle">
+              <img src="lumen-icon.svg" alt="Lumen Redesigned Squircle Icon" />
+            </div>
+            <span>Adaptive Squircle</span>
+          </div>
+          <div class="v35-icon-col">
+            <div class="v35-icon-frame circle">
+              <img src="lumen-icon.svg" alt="Lumen Redesigned Circle Icon" />
+            </div>
+            <span>Android Round</span>
+          </div>
+        </div>
+        <div class="ai-set-card" style="padding:13px;margin-top:10px">
+          <div class="ai-card-kicker">V35 ENGINE &amp; STABILITY UPGRADES</div>
+          <div class="v35-upgrade-list">
+            <div><b>Zero Memory Leaks:</b> Safe WebView teardown, WeakReference activity bridge, LRU thumbnail cap, and clearable intervals.</div>
+            <div><b>Low-End &amp; Flagship Ready:</b> Adaptive RAM tab pool + <code>onTrimMemory</code> eviction + compositor-only 60/120Hz springs.</div>
+            <div><b>Online + Offline Resilient:</b> Native offline fallback page, cached offline loading, timed weather fetch, and Android 14–17 safe DNS VPN.</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="pill-btn primary-solid" id="downloadV35CodeBtn" style="flex:1.18;padding:11px 10px;font-size:13px;white-space:nowrap">Download V35 Code</button>
+            <button class="pill-btn" id="copyV35IconXmlBtn" style="flex:0.92;padding:11px 10px;font-size:13px;white-space:nowrap">Copy Icon XML</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

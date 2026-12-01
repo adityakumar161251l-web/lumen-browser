@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs>
+    <linearGradient id="lumenBg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1938"/>
+      <stop offset="48%" stop-color="#0A6CFF"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <radialGradient id="lumenGlow" cx="30" cy="24" r="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5CE1FF" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lumenRing" x1="22" y1="22" x2="86" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="needleNorth" x1="54" y1="30" x2="76" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+    <linearGradient id="needleSouth" x1="32" y1="76" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A5B4FC"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- Squircle Backdrop -->
+  <rect x="0" y="0" width="108" height="108" rx="26" fill="url(#lumenBg)"/>
+  <rect x="0" y="0" width="108" height="108" rx="26" fill="url(#lumenGlow)"/>
+  <!-- Subtle Top Glass Specular Rim -->
+  <path d="M26,2.5 L82,2.5 Q105.5,2.5 105.5,26 L105.5,32 Q105.5,8 82,8 L26,8 Q2.5,8 2.5,32 L2.5,26 Q2.5,2.5 26,2.5 Z" fill="#FFFFFF" fill-opacity="0.22"/>
+  <!-- Frosted Inner Aura Disc -->
+  <circle cx="54" cy="54" r="32" fill="#FFFFFF" fill-opacity="0.12"/>
+  <!-- Outer Compass Ring -->
+  <circle cx="54" cy="54" r="31.5" fill="none" stroke="url(#lumenRing)" stroke-width="4.5"/>
+  <!-- Cardinal Precision Ticks -->
+  <path d="M54,17 L54,23 M54,85 L54,91 M17,54 L23,54 M85,54 L91,54" stroke="#E0F2FE" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.85"/>
+  <!-- Luminous Prism Compass Needle (North-East Bright) -->
+  <path d="M74.5,33.5 L59.8,59.8 L48.2,48.2 Z" fill="url(#needleNorth)"/>
+  <!-- South-West Frosted Prism Half -->
+  <path d="M33.5,74.5 L48.2,48.2 L59.8,59.8 Z" fill="url(#needleSouth)" fill-opacity="0.82"/>
+  <!-- Center Jewel Pivot -->
+  <circle cx="54" cy="54" r="5.2" fill="#0B1938"/>
+  <circle cx="54" cy="54" r="2.8" fill="#FFFFFF"/>
+</svg>
