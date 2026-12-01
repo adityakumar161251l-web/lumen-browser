@@ -4553,6 +4553,7 @@ function getOmniboxDisplayText(entry){
   function syncNativeAdSlot(){
     updateSlotVisibility();
     try{
+      const N = window.LumenNative;
       if(!N || !N.syncNativeAdSlot) return;
       const style = (state && state.uiStyle) || 'neo';
       const isDark = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo'));
@@ -4588,4 +4589,5 @@ function getOmniboxDisplayText(entry){
   }
   setTimeout(syncNativeAdSlot, 250);
   setTimeout(syncNativeAdSlot, 900);
+  new MutationObserver(() => setTimeout(syncNativeAdSlot, 40)).observe(screenEl, { attributes:true, attributeFilter:['class'] });
 })();
