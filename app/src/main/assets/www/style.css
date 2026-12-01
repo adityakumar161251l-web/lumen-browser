@@ -5333,7 +5333,8 @@ body.native-apk #setExportV35Row{
 .screen:not(.ui-calm):not(.ui-neo) .home-ad-slot{order:1;height:78px}
 .screen:not(.ui-calm):not(.ui-neo) .thumb-zone{order:2}
 .screen.ui-neo .home-ad-slot{order:2;height:78px}
-.screen.ui-calm .home-ad-slot{order:3;height:210px;border-radius:24px}
+.screen.ui-calm .home-ad-slot{order:3;height:192px;border-radius:24px}
 
-/* v46: Restore original Calmly hero & spacing, hide Calmly adcard, show Video Ad above Widgets */
+/* v47: Keep original Calmly hero, tighten section gap slightly so Video Ad shows at scroll=0 */
 .screen.ui-calm .adcard{display:none !important}
+.screen.ui-calm .home-inner{gap:clamp(14px,2vh,20px) !important}

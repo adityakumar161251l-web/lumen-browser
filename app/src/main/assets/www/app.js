@@ -4570,7 +4570,7 @@ function getOmniboxDisplayText(entry){
       }
       const r = slot.getBoundingClientRect();
       const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight;
-      const visible = r.width > 40 && r.height > 40 && r.top >= 8 && r.bottom <= (dockTop - 6);
+      const visible = r.width > 40 && r.height > 40 && r.top >= 4 && r.bottom <= (dockTop + 10);
       N.syncNativeAdSlot(style, isDark, visible, r.left, r.top, r.width, r.height);
     }catch(_){}
   }
