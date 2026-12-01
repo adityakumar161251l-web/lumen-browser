@@ -10,7 +10,7 @@ android {
         applicationId "com.lumen.browser"
         minSdk 26
         targetSdk 37
-        versionCode 48
+        versionCode 49
         versionName "1.47.0"
 
         // Replace with your real AdMob App ID & Native Unit IDs when ready for release:
