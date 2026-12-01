@@ -644,7 +644,7 @@ async function resetAndDownloadNewWallpapers(){
     state.wallpaperId = newBatch[0].id;
   }
   saveState();
-  renderWallpaperGrids();
+  renderWallpaperGrids(true);
   applyWallpaper();
   toastMsg(`Downloading 6 new ${state.wallpaperQuality.toUpperCase()} wallpapers…`, '#0A84FF');
 
@@ -655,10 +655,20 @@ async function resetAndDownloadNewWallpapers(){
   });
 }
 
-function renderWallpaperGrids(){
+let _v48WpBatchKey = '';
+function renderWallpaperGrids(forceRebuild){
   const artG = $('#artWpGrid');
   const gradG = $('#gradWpGrid');
   const netG = $('#onlineWpGrid');
+  if(!artG || !gradG || !netG) return;
+  const batchKey = String(state.wallpaperBatch || 0) + ':' + String(state.wallpaperQuality || '1080p');
+  if(!forceRebuild && _v48WpBatchKey === batchKey && artG.childElementCount > 0 && netG.childElementCount > 0){
+    document.querySelectorAll('.wp-tile').forEach(el => {
+      el.classList.toggle('sel', el.dataset.wp === state.wallpaperId);
+    });
+    return;
+  }
+  _v48WpBatchKey = batchKey;
   artG.innerHTML = '';
   gradG.innerHTML = '';
   netG.innerHTML = '';
@@ -732,7 +742,7 @@ document.querySelectorAll('[data-wpqual]').forEach(btn => {
   btn.addEventListener('click', () => {
     state.wallpaperQuality = btn.dataset.wpqual;
     saveState();
-    renderWallpaperGrids();
+    renderWallpaperGrids(false);
     applyWallpaper();
     toastMsg(`Wallpaper quality: ${state.wallpaperQuality.toUpperCase()}`, '#0A84FF');
   });
@@ -2298,11 +2308,15 @@ function openTabsDrawer(){
     dr.style.removeProperty('--sheet-close-fade');
   }
   tv.classList.add('tabs-prep');
-  if(typeof window.__lumenMarkAnimating === 'function') window.__lumenMarkAnimating(520);
+  void tv.offsetHeight;
+  if(typeof window.__lumenMarkAnimating === 'function') window.__lumenMarkAnimating(660);
   _tabsOpenRaf = requestAnimationFrame(() => {
-    _tabsOpenRaf = 0;
-    tv.classList.remove('tabs-prep');
-    tv.classList.add('show');
+    _tabsOpenRaf = requestAnimationFrame(() => {
+      _tabsOpenRaf = 0;
+      if(!tv.classList.contains('tabs-prep')) return;
+      tv.classList.remove('tabs-prep');
+      tv.classList.add('show');
+    });
   });
 }
 function closeTabsDrawer(customDurMs){
@@ -2312,11 +2326,11 @@ function closeTabsDrawer(customDurMs){
   tv.classList.remove('tabs-prep', 'dragging-scrim');
   tv.style.opacity = '';
   if(!tv.classList.contains('show')) return;
-  const dur = Math.max(220, Math.min(460, Number(customDurMs) || 380));
+  const dur = Math.max(300, Math.min(580, Number(customDurMs) || 480));
   const dr = $('#tabsDrawer');
   if(dr){
     dr.style.setProperty('--sheet-close-dur', `${dur}ms`);
-    dr.style.setProperty('--sheet-close-fade', `${Math.max(200, dur - 50)}ms`);
+    dr.style.setProperty('--sheet-close-fade', `${Math.max(260, dur - 80)}ms`);
   }
   tv.classList.add('tabs-closing');
   tv.classList.remove('show');
@@ -2333,10 +2347,13 @@ function closeTabsDrawer(customDurMs){
 }
 
 $('#tabsBtn').addEventListener('click', () => {
+  if(document.querySelector('.sheet.show, .sheet.sheet-prep')) closeSheets();
+  tabsViewIncognito = !!activeIncognito;
+  renderTabsGrid();
+  openTabsDrawer();
   if(typeof window.LumenNative !== 'undefined' && window.LumenNative.captureActiveTabThumb){
-    try{ window.LumenNative.captureActiveTabThumb(); }catch(_){}
+    setTimeout(() => { try{ window.LumenNative.captureActiveTabThumb(); }catch(_){} }, 260);
   }
-  closeSheets(); tabsViewIncognito = !!activeIncognito; renderTabsGrid(); openTabsDrawer();
 });
 $('#tabsView').addEventListener('click', ev => { if(ev.target === $('#tabsView')) closeTabsDrawer(); });
 $('#closeTabsViewBtn').addEventListener('click', () => closeTabsDrawer());
@@ -2699,38 +2716,44 @@ function openSheet(id){
   if(!target) return;
   if(id === 'menuSheet' && typeof window.syncMenuBadges === 'function') window.syncMenuBadges();
 
-  // Smoothly cross-swap any currently visible sheet without touching the other 15 hidden sheets
+  // Smoothly cross-swap any currently visible sheet without touching other hidden sheets
   document.querySelectorAll('.sheet.show, .sheet.sheet-prep').forEach(s => {
     if(s !== target){
       const r = _sheetOpenRafs.get(s);
       if(r){ cancelAnimationFrame(r); _sheetOpenRafs.delete(s); }
-      s.classList.remove('show', 'sheet-prep', 'dragging', 'snapping', 'dismissing', 'sheet-closing');
+      s.classList.remove('show', 'sheet-prep', 'sheet-warm', 'dragging', 'snapping', 'dismissing', 'sheet-closing');
       s.classList.add('sheet-swap-out');
-      const t = setTimeout(() => s.classList.remove('sheet-swap-out'), 260);
+      const t = setTimeout(() => s.classList.remove('sheet-swap-out'), 400);
       _sheetCloseTimers.set(s, t);
     }
   });
 
   resetSheetDragStyles(target);
+  target.classList.remove('sheet-warm');
   clearTimeout(_scrimCloseTimer);
   scrim.classList.remove('dragging-scrim', 'scrim-closing');
   scrim.style.opacity = '';
   scrim.classList.add('show');
 
-  // Frame 0: pre-warm GPU texture layer offscreen so Frame 1 slides at locked 60/120fps
+  // V48 Double-rAF GPU Commit: Frame 0 unhides & flushes layout, Frame 1 uploads GPU texture, Frame 2 glides smoothly
   target.classList.add('sheet-prep');
-  window.__lumenMarkAnimating(520);
-  const raf = requestAnimationFrame(() => {
-    _sheetOpenRafs.delete(target);
-    if(!target.classList.contains('sheet-prep')) return;
-    target.classList.remove('sheet-prep');
-    target.classList.add('show');
+  void target.offsetHeight;
+  window.__lumenMarkAnimating(660);
+  const raf1 = requestAnimationFrame(() => {
+    if(!target.classList.contains('sheet-prep')){ _sheetOpenRafs.delete(target); return; }
+    const raf2 = requestAnimationFrame(() => {
+      _sheetOpenRafs.delete(target);
+      if(!target.classList.contains('sheet-prep')) return;
+      target.classList.remove('sheet-prep');
+      target.classList.add('show');
+    });
+    _sheetOpenRafs.set(target, raf2);
   });
-  _sheetOpenRafs.set(target, raf);
+  _sheetOpenRafs.set(target, raf1);
 }
 function closeSheets(stopRec=true, customDurMs=0){
-  const dur = customDurMs ? Math.max(220, Math.min(460, Math.round(customDurMs))) : 380;
-  const fadeDur = Math.max(200, dur - 55);
+  const dur = customDurMs ? Math.max(300, Math.min(580, Math.round(customDurMs))) : 480;
+  const fadeDur = Math.max(260, dur - 80);
   let closedAny = false;
 
   document.querySelectorAll('.sheet.show, .sheet.sheet-prep').forEach(s => {
@@ -2812,8 +2835,8 @@ if($('#mBgAudio')) $('#mBgAudio').addEventListener('click', () => {
   toastMsg(state.bgPlay ? 'Background Play ON · Controls in Android Notification' : 'Background Play OFF', state.bgPlay ? '#16a34a' : '#FF9500');
 });
 $('#mClearData').addEventListener('click', () => openClearDataSheet());
-if($('#mWallpaper')) $('#mWallpaper').addEventListener('click', () => { renderWallpaperGrids(); openSheet('wallpaperSheet'); });
-$('#mSettings').addEventListener('click', () => { renderDnsSheet(); applyZoomSettings(); applyUiStyle(); openSheet('settingsSheet'); });
+if($('#mWallpaper')) $('#mWallpaper').addEventListener('click', () => { renderWallpaperGrids(false); openSheet('wallpaperSheet'); });
+$('#mSettings').addEventListener('click', () => { openSheet('settingsSheet'); requestAnimationFrame(() => { try{ renderDnsSheet(); }catch(_){} }); });
 
 document.querySelectorAll('.theme-opt[data-theme]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -2821,7 +2844,7 @@ document.querySelectorAll('.theme-opt[data-theme]').forEach(btn => {
     toastMsg(`Theme: ${btn.textContent}`);
   });
 });
-$('#setWallpaperRow').addEventListener('click', () => { renderWallpaperGrids(); openSheet('wallpaperSheet'); });
+$('#setWallpaperRow').addEventListener('click', () => { renderWallpaperGrids(false); openSheet('wallpaperSheet'); });
 $('#setEngineRow').addEventListener('click', () => openSheet('engineSheet'));
 $('#setDnsRow').addEventListener('click', () => { renderDnsSheet(); openSheet('dnsSheet'); });
 $('#addQlBtn').addEventListener('click', () => {
@@ -2856,7 +2879,7 @@ renderActiveTab();
 setTimeout(() => {
   try{ renderEngines(); }catch(_){}
   try{ renderDnsSheet(); }catch(_){}
-  try{ renderWallpaperGrids(); }catch(_){}
+  try{ renderWallpaperGrids(false); }catch(_){}
   try{ renderWeatherUI(); }catch(_){}
 }, 140);
 fetchLiveWeather(state.weather.lat, state.weather.lon, state.weather.city, false, state.weather.region);
@@ -4590,4 +4613,34 @@ function getOmniboxDisplayText(entry){
   setTimeout(syncNativeAdSlot, 250);
   setTimeout(syncNativeAdSlot, 900);
   new MutationObserver(() => setTimeout(syncNativeAdSlot, 40)).observe(screenEl, { attributes:true, attributeFilter:['class'] });
+})();
+
+
+/* ========== V48: SILENT IDLE GPU PRE-WARMER FOR FIRST-CLICK ZERO-STUTTER ========== */
+(function v48InitSmoothPrewarm(){
+  const queue = [
+    'menuSheet', 'settingsSheet', 'shieldSheet', 'bookmarksSheet',
+    'historySheet', 'downloadsSheet', 'wallpaperSheet', 'engineSheet',
+    'dnsSheet', 'siteInfoSheet', 'siteSettingsSheet', 'clearDataSheet',
+    'manageShortcutsSheet', 'weatherSheet'
+  ];
+  let idx = 0;
+  function warmNext(){
+    if(idx >= queue.length) return;
+    if(document.hidden || document.querySelector('.sheet.show, .sheet.sheet-prep, .tabs-view.show')){
+      setTimeout(warmNext, 600);
+      return;
+    }
+    const el = document.getElementById(queue[idx++]);
+    if(!el){ setTimeout(warmNext, 40); return; }
+    el.classList.add('sheet-warm');
+    void el.offsetHeight;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.classList.remove('sheet-warm');
+        setTimeout(warmNext, 80);
+      });
+    });
+  }
+  setTimeout(warmNext, 650);
 })();
