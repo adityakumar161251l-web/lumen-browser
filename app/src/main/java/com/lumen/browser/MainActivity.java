@@ -980,6 +980,7 @@ public class MainActivity extends Activity {
         adView.setBodyView(bodyView);
         adView.setCallToActionView(ctaView);
 
+        mediaView.setImageScaleType(ImageView.ScaleType.CENTER_CROP);
         if (ad.getMediaContent() != null) {
             mediaView.setMediaContent(ad.getMediaContent());
         }
