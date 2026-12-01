@@ -261,8 +261,33 @@ function loadState(){
     return JSON.parse(JSON.stringify(defaultState));
   }
 }
-function saveState(){
+let _saveStateTimer = 0;
+let _saveStateDirty = false;
+function flushStateNow(){
+  if(!_saveStateDirty) return;
+  _saveStateDirty = false;
+  if(_saveStateTimer){ clearTimeout(_saveStateTimer); _saveStateTimer = 0; }
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(_){}
+}
+function saveState(){
+  _saveStateDirty = true;
+  if(_saveStateTimer) clearTimeout(_saveStateTimer);
+  _saveStateTimer = setTimeout(() => {
+    _saveStateTimer = 0;
+    if(typeof window.requestIdleCallback === 'function'){
+      window.requestIdleCallback(flushStateNow, { timeout: 600 });
+    } else {
+      flushStateNow();
+    }
+  }, 320);
+}
+window.addEventListener('pagehide', flushStateNow);
+window.addEventListener('beforeunload', flushStateNow);
+document.addEventListener('visibilitychange', () => { if(document.hidden) flushStateNow(); });
+function _setTxt(el, val){ if(el && el.textContent !== val) el.textContent = val; }
+function _setAttr(el, k, val){ if(el && el.getAttribute(k) !== val) el.setAttribute(k, val); }
+function _scheduleDeferredRender(fn){
+  requestAnimationFrame(() => { try{ fn(); }catch(_){} });
 }
 
 let state = loadState();
@@ -487,27 +512,28 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- DOUBLE UI STYLE (LUMEN GLASS vs BROWSE CALMLY) ---------- */
 let _lastAppliedUiStyle = null;
 let _uiSwitchTimer = null;
-function applyUiStyle(){
+function applyUiStyle(forceRender){
   const nextStyle = state.uiStyle;
-  const changed = _lastAppliedUiStyle !== null && _lastAppliedUiStyle !== nextStyle;
+  const isFirst = _lastAppliedUiStyle === null;
+  const changed = !isFirst && _lastAppliedUiStyle !== nextStyle;
+  if(!isFirst && !changed && !forceRender) return;
   _lastAppliedUiStyle = nextStyle;
-
   screenEl.classList.toggle('ui-calm', nextStyle === 'calm');
   screenEl.classList.toggle('ui-neo', nextStyle === 'neo');
   document.querySelectorAll('[data-uistyle]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.uistyle === nextStyle);
   });
   renderQuickLinks();
-  if(typeof window.syncNativeAdSlot === "function") setTimeout(window.syncNativeAdSlot, 30);
-
+  if(typeof window.syncNativeAdSlot === "function") requestAnimationFrame(window.syncNativeAdSlot);
   if(changed){
     const inner = document.querySelector('#homeView .home-inner');
     if(inner){
       inner.classList.remove('ui-switching');
-      void inner.offsetWidth;
-      inner.classList.add('ui-switching');
-      clearTimeout(_uiSwitchTimer);
-      _uiSwitchTimer = setTimeout(() => inner.classList.remove('ui-switching'), 350);
+      requestAnimationFrame(() => {
+        inner.classList.add('ui-switching');
+        clearTimeout(_uiSwitchTimer);
+        _uiSwitchTimer = setTimeout(() => inner.classList.remove('ui-switching'), 360);
+      });
     }
   }
 }
@@ -527,12 +553,16 @@ calmOmni.addEventListener('keydown', e => {
   if(e.key === 'Enter' && calmOmni.value.trim()) navigateTo(calmOmni.value);
 });
 $('#calmSavedLink').addEventListener('click', () => {
-  renderBookmarks();
   openSheet('bookmarksSheet');
+  _scheduleDeferredRender(renderBookmarks);
 });
 
 /* ---------- WALLPAPERS (6 ART + 6 GRADIENTS + 6 INTERNET 1080p/2K + RESET) ---------- */
-function applyWallpaper(){
+let _lastWallpaperSig = '';
+function applyWallpaper(force){
+  const _wpSig = [state.wallpaperId, state.customWallpaperUrl || '', state.wallpaperAuto, state.wallpaperQuality, screenEl.classList.contains('dark') ? 1 : 0].join('|');
+  if(!force && _lastWallpaperSig === _wpSig) return;
+  _lastWallpaperSig = _wpSig;
   const all = getAllActiveWallpapers();
   let wp = all.find(w => w.id === state.wallpaperId);
   if(!wp){
@@ -780,16 +810,17 @@ function applyTheme(){
   $('#incognitoBanner').classList.toggle('show', !!activeIncognito);
 
   const modeLabel = activeIncognito ? 'Incognito' : (state.privateMode ? 'Private' : (isDark ? 'Dark' : 'Light'));
-  $('#bentoModeSub').textContent = `${modeLabel} · ${state.bookmarks.length} saved`;
-  $('#calmSavedLink').textContent = `Saved · ${state.bookmarks.length}`;
-
+  _setTxt($('#bentoModeSub'), `${modeLabel} · ${state.bookmarks.length} saved`);
+  _setTxt($('#calmSavedLink'), `Saved · ${state.bookmarks.length}`);
   document.querySelectorAll('.theme-opt[data-theme]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.theme === state.theme);
   });
   applyUiStyle();
   applyWallpaper();
-  if(typeof window.LumenNative !== 'undefined' && typeof window.LumenNative.setAppTheme === 'function'){
-    try{ window.LumenNative.setAppTheme(state.theme || (isDark ? 'dark' : 'light')); }catch(_){}
+  const _nativeThemeVal = state.theme || (isDark ? 'dark' : 'light');
+  if(window.__lastNativeThemeSent !== _nativeThemeVal && typeof window.LumenNative !== 'undefined' && typeof window.LumenNative.setAppTheme === 'function'){
+    window.__lastNativeThemeSent = _nativeThemeVal;
+    try{ window.LumenNative.setAppTheme(_nativeThemeVal); }catch(_){}
   }
 }
 window.onNativeSystemThemeChanged = function(){
@@ -803,14 +834,11 @@ if(window.matchMedia){
   }catch(_){}
 }
 
-$('#qtDns').addEventListener('click', () => {
-  renderDnsSheet();
-  openSheet('dnsSheet');
-});
+$('#qtDns').addEventListener('click', () => { openSheet('dnsSheet'); _scheduleDeferredRender(renderDnsSheet); });
 $('#qtPrivate').addEventListener('click', () => togglePrivateMode());
 $('#qtIncognito').addEventListener('click', () => toggleIncognitoMode());
-$('#qtBookmarks').addEventListener('click', () => { renderBookmarks(); openSheet('bookmarksSheet'); });
-$('#bentoWeatherBtn').addEventListener('click', () => { renderWeatherUI(); openSheet('weatherSheet'); });
+$('#qtBookmarks').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
+$('#bentoWeatherBtn').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
 
 /* ---------- PAGE ZOOM & ACCESSIBILITY ---------- */
 function applyZoomSettings(){
@@ -1405,12 +1433,16 @@ function openShortcutEditor(ql){
   openSheet('shortcutSheet');
 }
 
-function renderQuickLinks(){
+let _lastQlSig = '';
+function renderQuickLinks(force){
   const grid = $('#quickLinksGrid');
-  grid.innerHTML = '';
+  if(!grid) return;
   const maxAllowed = getMaxShortcutsForUi();
   const visibleLinks = state.quickLinks.slice(0, maxAllowed);
-
+  const qlSig = maxAllowed + '|' + (navigator.onLine === false ? 0 : 1) + '|' + visibleLinks.map(q => q.id + ':' + q.name + ':' + q.url + ':' + (q.icon||'') + ':' + (q.color||'')).join(',');
+  if(!force && _lastQlSig === qlSig && grid.childElementCount > 0) return;
+  _lastQlSig = qlSig;
+  const frag = document.createDocumentFragment();
   visibleLinks.forEach(ql => {
     const btn = document.createElement('button');
     btn.className = 'ql';
@@ -1463,9 +1495,8 @@ function renderQuickLinks(){
       if(longPressed){ ev.preventDefault(); longPressed = false; return; }
       navigateTo(ql.url, ql.name, ql);
     });
-    grid.appendChild(btn);
+    frag.appendChild(btn);
   });
-
   // Show "+ Add" icon whenever count is below maxAllowed (8 for Neo/Calmly, 12 for Lumen); hide when full!
   if(visibleLinks.length < maxAllowed){
     const addBtn = document.createElement('button');
@@ -1477,8 +1508,9 @@ function renderQuickLinks(){
       $('#homeAddQlUrl').value = '';
       openSheet('addShortcutSheet');
     });
-    grid.appendChild(addBtn);
+    frag.appendChild(addBtn);
   }
+  grid.replaceChildren(frag);
 }
 
 $('#saveQlBtn').addEventListener('click', () => {
@@ -1772,8 +1804,7 @@ function renderActiveTab(resetScroll=true){
   badgeEl.classList.toggle('inc', !!activeIncognito);
   if(prevCount && prevCount !== String(tabCount)){
     badgeEl.classList.remove('badge-pop');
-    void badgeEl.offsetWidth;
-    badgeEl.classList.add('badge-pop');
+    requestAnimationFrame(() => badgeEl.classList.add('badge-pop'));
     setTimeout(() => badgeEl.classList.remove('badge-pop'), 320);
   }
 
@@ -2298,7 +2329,7 @@ function openTabsDrawer(){
   if(!tv) return;
   clearTimeout(_tabsCloseTimer);
   if(_tabsOpenRaf){ cancelAnimationFrame(_tabsOpenRaf); _tabsOpenRaf = 0; }
-  tv.classList.remove('tabs-closing', 'dragging-scrim');
+  tv.classList.remove('tabs-closing', 'tabs-prep', 'dragging-scrim');
   tv.style.opacity = '';
   const dr = $('#tabsDrawer');
   if(dr){
@@ -2307,16 +2338,10 @@ function openTabsDrawer(){
     dr.style.removeProperty('--sheet-close-dur');
     dr.style.removeProperty('--sheet-close-fade');
   }
-  tv.classList.add('tabs-prep');
-  void tv.offsetHeight;
-  if(typeof window.__lumenMarkAnimating === 'function') window.__lumenMarkAnimating(660);
+  if(typeof window.__lumenMarkAnimating === 'function') window.__lumenMarkAnimating(490);
   _tabsOpenRaf = requestAnimationFrame(() => {
-    _tabsOpenRaf = requestAnimationFrame(() => {
-      _tabsOpenRaf = 0;
-      if(!tv.classList.contains('tabs-prep')) return;
-      tv.classList.remove('tabs-prep');
-      tv.classList.add('show');
-    });
+    _tabsOpenRaf = 0;
+    tv.classList.add('show');
   });
 }
 function closeTabsDrawer(customDurMs){
@@ -2326,15 +2351,15 @@ function closeTabsDrawer(customDurMs){
   tv.classList.remove('tabs-prep', 'dragging-scrim');
   tv.style.opacity = '';
   if(!tv.classList.contains('show')) return;
-  const dur = Math.max(300, Math.min(580, Number(customDurMs) || 480));
+  const dur = Math.max(260, Math.min(460, Number(customDurMs) || 400));
   const dr = $('#tabsDrawer');
   if(dr){
     dr.style.setProperty('--sheet-close-dur', `${dur}ms`);
-    dr.style.setProperty('--sheet-close-fade', `${Math.max(260, dur - 80)}ms`);
+    dr.style.setProperty('--sheet-close-fade', `${Math.max(220, dur - 80)}ms`);
   }
   tv.classList.add('tabs-closing');
   tv.classList.remove('show');
-  if(typeof window.__lumenMarkAnimating === 'function') window.__lumenMarkAnimating(dur + 40);
+  if(typeof window.__lumenMarkAnimating === 'function') window.__lumenMarkAnimating(dur + 35);
   clearTimeout(_tabsCloseTimer);
   _tabsCloseTimer = setTimeout(() => {
     tv.classList.remove('tabs-closing');
@@ -2343,16 +2368,15 @@ function closeTabsDrawer(customDurMs){
       dr.style.removeProperty('--sheet-close-dur');
       dr.style.removeProperty('--sheet-close-fade');
     }
-  }, dur + 35);
+  }, dur + 30);
 }
-
 $('#tabsBtn').addEventListener('click', () => {
-  if(document.querySelector('.sheet.show, .sheet.sheet-prep')) closeSheets();
+  if(document.querySelector('.sheet.show')) closeSheets();
   tabsViewIncognito = !!activeIncognito;
-  renderTabsGrid();
   openTabsDrawer();
+  _scheduleDeferredRender(renderTabsGrid);
   if(typeof window.LumenNative !== 'undefined' && window.LumenNative.captureActiveTabThumb){
-    setTimeout(() => { try{ window.LumenNative.captureActiveTabThumb(); }catch(_){} }, 260);
+    setTimeout(() => { try{ window.LumenNative.captureActiveTabThumb(); }catch(_){} }, 520);
   }
 });
 $('#tabsView').addEventListener('click', ev => { if(ev.target === $('#tabsView')) closeTabsDrawer(); });
@@ -2389,7 +2413,7 @@ function renderBookmarks(){
   $('#toggleCurrentBmBtn').style.display = canSave ? '' : 'none';
 
   if(!state.bookmarks.length){ list.innerHTML = `<div class="empty-state">No bookmarks saved yet.</div>`; return; }
-  list.innerHTML = '';
+  const frag = document.createDocumentFragment();
   state.bookmarks.forEach((b, idx) => {
     const row = document.createElement('div');
     row.className = 'list-item';
@@ -2400,8 +2424,9 @@ function renderBookmarks(){
       saveState(); renderBookmarks(); renderActiveTab(false);
       toastMsg('Bookmark removed');
     });
-    list.appendChild(row);
+    frag.appendChild(row);
   });
+  list.replaceChildren(frag);
 }
 
 function toggleCurrentBookmark(){
@@ -2436,14 +2461,16 @@ function renderHistory(){
     list.appendChild(bar);
     bar.querySelector('#showAllHistBtn').addEventListener('click', () => { historyFilterDomain = ''; renderHistory(); });
   }
+  const frag = document.createDocumentFragment();
   items.forEach(({ h, i: idx }) => {
     const row = document.createElement('div');
     row.className = 'list-item';
     row.innerHTML = `<div class="list-ico">🕒</div><div class="list-main"><b>${escHtml(h.title)}</b><span>${escHtml(h.domain)} · ${escHtml(h.time)}</span></div><button class="icon-del" aria-label="Delete history item">×</button>`;
     row.addEventListener('click', () => { closeSheets(); navigateTo(h.url, h.title); });
     row.querySelector('.icon-del').addEventListener('click', ev => { ev.stopPropagation(); state.history.splice(idx, 1); saveState(); renderHistory(); });
-    list.appendChild(row);
+    frag.appendChild(row);
   });
+  list.appendChild(frag);
 }
 
 let activeDlFilter = 'all';
@@ -2715,66 +2742,50 @@ function openSheet(id){
   const target = document.getElementById(id);
   if(!target) return;
   if(id === 'menuSheet' && typeof window.syncMenuBadges === 'function') window.syncMenuBadges();
-
-  // Smoothly cross-swap any currently visible sheet without touching other hidden sheets
   document.querySelectorAll('.sheet.show, .sheet.sheet-prep').forEach(s => {
     if(s !== target){
       const r = _sheetOpenRafs.get(s);
       if(r){ cancelAnimationFrame(r); _sheetOpenRafs.delete(s); }
+      const pt = _sheetCloseTimers.get(s);
+      if(pt){ clearTimeout(pt); _sheetCloseTimers.delete(s); }
       s.classList.remove('show', 'sheet-prep', 'sheet-warm', 'dragging', 'snapping', 'dismissing', 'sheet-closing');
       s.classList.add('sheet-swap-out');
-      const t = setTimeout(() => s.classList.remove('sheet-swap-out'), 400);
+      const t = setTimeout(() => { s.classList.remove('sheet-swap-out'); _sheetCloseTimers.delete(s); }, 340);
       _sheetCloseTimers.set(s, t);
     }
   });
-
+  const prevOpen = _sheetOpenRafs.get(target);
+  if(prevOpen){ cancelAnimationFrame(prevOpen); _sheetOpenRafs.delete(target); }
+  const prevClose = _sheetCloseTimers.get(target);
+  if(prevClose){ clearTimeout(prevClose); _sheetCloseTimers.delete(target); }
   resetSheetDragStyles(target);
-  target.classList.remove('sheet-warm');
+  target.classList.remove('sheet-warm', 'sheet-prep', 'sheet-closing', 'sheet-swap-out');
   clearTimeout(_scrimCloseTimer);
   scrim.classList.remove('dragging-scrim', 'scrim-closing');
   scrim.style.opacity = '';
   scrim.classList.add('show');
-
-  // V48 Double-rAF GPU Commit: Frame 0 unhides & flushes layout, Frame 1 uploads GPU texture, Frame 2 glides smoothly
-  target.classList.add('sheet-prep');
-  void target.offsetHeight;
-  window.__lumenMarkAnimating(660);
-  const raf1 = requestAnimationFrame(() => {
-    if(!target.classList.contains('sheet-prep')){ _sheetOpenRafs.delete(target); return; }
-    const raf2 = requestAnimationFrame(() => {
-      _sheetOpenRafs.delete(target);
-      if(!target.classList.contains('sheet-prep')) return;
-      target.classList.remove('sheet-prep');
-      target.classList.add('show');
-    });
-    _sheetOpenRafs.set(target, raf2);
+  window.__lumenMarkAnimating(490);
+  // Zero-reflow single-VSync GPU compositor glide (no void offsetHeight stall, no 2-frame latency)
+  const rafId = requestAnimationFrame(() => {
+    _sheetOpenRafs.delete(target);
+    target.classList.add('show');
   });
-  _sheetOpenRafs.set(target, raf1);
+  _sheetOpenRafs.set(target, rafId);
 }
 function closeSheets(stopRec=true, customDurMs=0){
-  const dur = customDurMs ? Math.max(300, Math.min(580, Math.round(customDurMs))) : 480;
-  const fadeDur = Math.max(260, dur - 80);
+  const dur = customDurMs ? Math.max(260, Math.min(460, Math.round(customDurMs))) : 400;
+  const fadeDur = Math.max(220, dur - 80);
   let closedAny = false;
-
   document.querySelectorAll('.sheet.show, .sheet.sheet-prep').forEach(s => {
     closedAny = true;
     const prevRaf = _sheetOpenRafs.get(s);
     if(prevRaf){ cancelAnimationFrame(prevRaf); _sheetOpenRafs.delete(s); }
     const prevTimer = _sheetCloseTimers.get(s);
     if(prevTimer){ clearTimeout(prevTimer); _sheetCloseTimers.delete(s); }
-
-    const wasPrepOnly = s.classList.contains('sheet-prep') && !s.classList.contains('show');
     s.classList.remove('sheet-prep', 'dragging', 'snapping', 'dismissing');
     s.style.removeProperty('--drag-y');
     s.style.transform = '';
     s.style.transition = '';
-
-    if(wasPrepOnly){
-      s.classList.remove('show', 'sheet-closing');
-      return;
-    }
-
-    // Lock GPU layer during full downward slide so Android WebView never de-promotes mid-close
     s.style.setProperty('--sheet-close-dur', `${dur}ms`);
     s.style.setProperty('--sheet-close-fade', `${fadeDur}ms`);
     s.classList.add('sheet-closing');
@@ -2785,18 +2796,17 @@ function closeSheets(stopRec=true, customDurMs=0){
       s.style.removeProperty('--sheet-close-fade');
       _sheetCloseTimers.delete(s);
       if(typeof window.syncOverlayState === 'function') window.syncOverlayState();
-    }, dur + 35);
+    }, dur + 30);
     _sheetCloseTimers.set(s, t);
   });
-
   if(scrim.classList.contains('show') || closedAny){
     clearTimeout(_scrimCloseTimer);
     scrim.classList.remove('dragging-scrim');
     scrim.style.opacity = '';
     scrim.classList.add('scrim-closing');
     scrim.classList.remove('show');
-    _scrimCloseTimer = setTimeout(() => scrim.classList.remove('scrim-closing'), dur + 35);
-    window.__lumenMarkAnimating(dur + 40);
+    _scrimCloseTimer = setTimeout(() => scrim.classList.remove('scrim-closing'), dur + 30);
+    window.__lumenMarkAnimating(dur + 35);
   }
   if(stopRec && recognition){ try{ recognition.stop(); }catch(_){} recognition = null; }
 }
@@ -2812,9 +2822,9 @@ $('#pageShieldBtn').addEventListener('click', () => openSheet('shieldSheet'));
 $('#mNewTab').addEventListener('click', () => openNewTab(activeIncognito));
 $('#mIncognito').addEventListener('click', () => toggleIncognitoMode());
 $('#mPrivate').addEventListener('click', () => togglePrivateMode());
-$('#mSaved').addEventListener('click', () => { renderBookmarks(); openSheet('bookmarksSheet'); });
-$('#mHistory').addEventListener('click', () => { historyFilterDomain = ''; renderHistory(); openSheet('historySheet'); });
-$('#mDownloads').addEventListener('click', () => { renderDownloads(); openSheet('downloadsSheet'); });
+$('#mSaved').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
+$('#mHistory').addEventListener('click', () => { historyFilterDomain = ''; openSheet('historySheet'); _scheduleDeferredRender(renderHistory); });
+$('#mDownloads').addEventListener('click', () => { openSheet('downloadsSheet'); _scheduleDeferredRender(renderDownloads); });
 $('#mFind').addEventListener('click', () => { closeSheets(); openFind(); });
 $('#mReader').addEventListener('click', () => {
   if(currentEntry().type === 'home'){ toastMsg('Open a page first for Reader Mode', '#FF9500'); return; }
@@ -2835,18 +2845,17 @@ if($('#mBgAudio')) $('#mBgAudio').addEventListener('click', () => {
   toastMsg(state.bgPlay ? 'Background Play ON · Controls in Android Notification' : 'Background Play OFF', state.bgPlay ? '#16a34a' : '#FF9500');
 });
 $('#mClearData').addEventListener('click', () => openClearDataSheet());
-if($('#mWallpaper')) $('#mWallpaper').addEventListener('click', () => { renderWallpaperGrids(false); openSheet('wallpaperSheet'); });
-$('#mSettings').addEventListener('click', () => { openSheet('settingsSheet'); requestAnimationFrame(() => { try{ renderDnsSheet(); }catch(_){} }); });
-
+if($('#mWallpaper')) $('#mWallpaper').addEventListener('click', () => { openSheet('wallpaperSheet'); _scheduleDeferredRender(() => renderWallpaperGrids(false)); });
+$('#mSettings').addEventListener('click', () => { openSheet('settingsSheet'); _scheduleDeferredRender(renderDnsSheet); });
 document.querySelectorAll('.theme-opt[data-theme]').forEach(btn => {
   btn.addEventListener('click', () => {
     state.theme = btn.dataset.theme; saveState(); applyTheme();
     toastMsg(`Theme: ${btn.textContent}`);
   });
 });
-$('#setWallpaperRow').addEventListener('click', () => { renderWallpaperGrids(false); openSheet('wallpaperSheet'); });
+$('#setWallpaperRow').addEventListener('click', () => { openSheet('wallpaperSheet'); _scheduleDeferredRender(() => renderWallpaperGrids(false)); });
 $('#setEngineRow').addEventListener('click', () => openSheet('engineSheet'));
-$('#setDnsRow').addEventListener('click', () => { renderDnsSheet(); openSheet('dnsSheet'); });
+$('#setDnsRow').addEventListener('click', () => { openSheet('dnsSheet'); _scheduleDeferredRender(renderDnsSheet); });
 $('#addQlBtn').addEventListener('click', () => {
   const maxAllowed = typeof getMaxShortcutsForUi === 'function' ? getMaxShortcutsForUi() : 16;
   if(state.quickLinks.length >= maxAllowed){
@@ -2888,8 +2897,8 @@ fetchLiveWeather(state.weather.lat, state.weather.lon, state.weather.city, false
 function setClockHand(el, deg, len){
   if(!el) return;
   const rad = (deg - 90) * Math.PI / 180;
-  el.setAttribute('x2', (50 + Math.cos(rad) * len).toFixed(1));
-  el.setAttribute('y2', (50 + Math.sin(rad) * len).toFixed(1));
+  _setAttr(el, 'x2', (50 + Math.cos(rad) * len).toFixed(1));
+  _setAttr(el, 'y2', (50 + Math.sin(rad) * len).toFixed(1));
 }
 function syncNeoWidgets(){
   const now = new Date();
@@ -2899,44 +2908,37 @@ function syncNeoWidgets(){
   const mins = String(m).padStart(2, '0');
   const daysShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const monthsShort = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-
   if(state.use24h){
-    $('#neoTime').textContent = `${String(h24).padStart(2,'0')}:${mins}`;
-    $('#neoAmPm').textContent = '24H';
+    _setTxt($('#neoTime'), `${String(h24).padStart(2,'0')}:${mins}`);
+    _setTxt($('#neoAmPm'), '24H');
   } else {
-    $('#neoTime').textContent = `${h24 % 12 || 12}:${mins}`;
-    $('#neoAmPm').textContent = h24 >= 12 ? 'PM' : 'AM';
+    _setTxt($('#neoTime'), `${h24 % 12 || 12}:${mins}`);
+    _setTxt($('#neoAmPm'), h24 >= 12 ? 'PM' : 'AM');
   }
-  $('#neoDate').textContent = `${daysShort[now.getDay()]}, ${now.getDate()} ${monthsShort[now.getMonth()]}`;
-  $('#neoGreet').textContent = h24 < 12 ? 'Good Morning' : (h24 < 17 ? 'Good Afternoon' : 'Good Evening');
-
-  // Explicit trig coordinates for analog clock hands (works in every WebView)
+  _setTxt($('#neoDate'), `${daysShort[now.getDay()]}, ${now.getDate()} ${monthsShort[now.getMonth()]}`);
+  _setTxt($('#neoGreet'), h24 < 12 ? 'Good Morning' : (h24 < 17 ? 'Good Afternoon' : 'Good Evening'));
   setClockHand($('#naHr'), ((h24 % 12) + m / 60) * 30, 22);
   setClockHand($('#naMin'), (m + s / 60) * 6, 30);
   setClockHand($('#naSec'), s * 6, 33);
-
   const pct = Math.round(((h24 * 60 + m) / 1440) * 100);
-  $('#neoDayPct').textContent = `${pct}% Day`;
-  $('#neoDayRing').setAttribute('stroke-dashoffset', String((276.46 * (1 - pct / 100)).toFixed(1)));
-
+  _setTxt($('#neoDayPct'), `${pct}% Day`);
+  _setAttr($('#neoDayRing'), 'stroke-dashoffset', String((276.46 * (1 - pct / 100)).toFixed(1)));
   const online = navigator.onLine !== false;
-  $('#neoNetDot').classList.toggle('offline', !online);
-
+  const netDot = $('#neoNetDot'); if(netDot) netDot.classList.toggle('offline', !online);
   const w = state.weather || defaultState.weather;
   const [cond, ico] = WMO_MAP[w.code] || ['Partly Cloudy','⛅'];
-  $('#neoWxCity').textContent = w.city || 'Weather';
-  $('#neoWxIcon').textContent = ico;
-  $('#neoWxTemp').textContent = fmtTemp(w.tempC);
-  $('#neoWxCond').textContent = w.tempC !== null ? cond : 'Tap to load';
-  $('#neoWxExtra').textContent = (w.highC !== null && w.lowC !== null)
+  _setTxt($('#neoWxCity'), w.city || 'Weather');
+  _setTxt($('#neoWxIcon'), ico);
+  _setTxt($('#neoWxTemp'), fmtTemp(w.tempC));
+  _setTxt($('#neoWxCond'), w.tempC !== null ? cond : 'Tap to load');
+  _setTxt($('#neoWxExtra'), (w.highC !== null && w.lowC !== null)
     ? `H:${fmtTemp(w.highC)} · L:${fmtTemp(w.lowC)}`
-    : 'Live · Open-Meteo';
-
-  $('#neoBlockedNum').textContent = state.adblock ? state.blocked : 'OFF';
-  $('#neoDataSaved').textContent = state.adblock ? `${state.dataSavedMB.toFixed(1)} MB saved` : 'Paused';
-  $('#neoAdSwitch').dataset.on = String(!!state.adblock);
-  $('#neoPrivBtn').classList.toggle('on', !!state.privateMode);
-  $('#neoIncBtn').classList.toggle('inc-on', !!activeIncognito);
+    : 'Live · Open-Meteo');
+  _setTxt($('#neoBlockedNum'), state.adblock ? String(state.blocked) : 'OFF');
+  _setTxt($('#neoDataSaved'), state.adblock ? `${state.dataSavedMB.toFixed(1)} MB saved` : 'Paused');
+  const adSw = $('#neoAdSwitch'); if(adSw) adSw.dataset.on = String(!!state.adblock);
+  const pb = $('#neoPrivBtn'); if(pb) pb.classList.toggle('on', !!state.privateMode);
+  const ib = $('#neoIncBtn'); if(ib) ib.classList.toggle('inc-on', !!activeIncognito);
   const neoDns = $('#neoDnsBtn'); if(neoDns) neoDns.classList.toggle('on', state.dnsMode !== 'off');
 }
 
@@ -2944,7 +2946,7 @@ $('#neoClockCard').addEventListener('click', () => {
   state.use24h = !state.use24h; saveState(); updateWidgets(); syncNeoWidgets();
   toastMsg(state.use24h ? '24-hour clock' : '12-hour clock', '#0A84FF');
 });
-$('#neoWxCard').addEventListener('click', () => { renderWeatherUI(); openSheet('weatherSheet'); });
+$('#neoWxCard').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
 $('#neoWpCycle').addEventListener('click', () => rotateWallpaper(false));
 $('#neoThemeBtn').addEventListener('click', () => {
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
@@ -2955,11 +2957,8 @@ $('#neoAdSwitch').addEventListener('click', ev => { ev.stopPropagation(); setAdb
 $('#neoShieldOpen').addEventListener('click', () => openSheet('shieldSheet'));
 $('#neoPrivBtn').addEventListener('click', () => { togglePrivateMode(); syncNeoWidgets(); });
 $('#neoIncBtn').addEventListener('click', () => { toggleIncognitoMode(); syncNeoWidgets(); });
-$('#neoDnsBtn').addEventListener('click', () => {
-  renderDnsSheet();
-  openSheet('dnsSheet');
-});
-$('#neoBmBtn').addEventListener('click', () => { renderBookmarks(); openSheet('bookmarksSheet'); });
+$('#neoDnsBtn').addEventListener('click', () => { openSheet('dnsSheet'); _scheduleDeferredRender(renderDnsSheet); });
+$('#neoBmBtn').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
 
 syncNeoWidgets();
 
@@ -2995,11 +2994,14 @@ $('#homeAddQlSaveBtn').addEventListener('click', () => {
 
 // Temporary color flash + click animation on ALL bottom nav buttons
 document.querySelectorAll('.navrow .navbtn').forEach(btn => {
+  let _tapTimer = 0;
   btn.addEventListener('click', () => {
     btn.classList.remove('tap-flash');
-    void btn.offsetWidth;
-    btn.classList.add('tap-flash');
-    setTimeout(() => btn.classList.remove('tap-flash'), 380);
+    clearTimeout(_tapTimer);
+    requestAnimationFrame(() => {
+      btn.classList.add('tap-flash');
+      _tapTimer = setTimeout(() => btn.classList.remove('tap-flash'), 320);
+    });
   });
 });
 
@@ -3058,12 +3060,13 @@ function triggerTabSwitchMotion(dir){
   if(!target) return;
   const cls = dir === 'next' ? 'tab-switch-next' : (dir === 'prev' ? 'tab-switch-prev' : 'tab-switch-fade');
   target.classList.remove('tab-switch-next', 'tab-switch-prev', 'tab-switch-fade');
-  void target.offsetWidth;
-  target.classList.add(cls);
   clearTimeout(_tabMotionTimer);
-  _tabMotionTimer = setTimeout(() => {
-    target.classList.remove('tab-switch-next', 'tab-switch-prev', 'tab-switch-fade');
-  }, 310);
+  requestAnimationFrame(() => {
+    target.classList.add(cls);
+    _tabMotionTimer = setTimeout(() => {
+      target.classList.remove('tab-switch-next', 'tab-switch-prev', 'tab-switch-fade');
+    }, 320);
+  });
 }
 
 // Working Drag-to-Dismiss Handle (.grabber) on ALL Sheets & Tabs Drawer (60Hz/120Hz Spring Physics)
@@ -3516,8 +3519,7 @@ function showSiView(view){
   const activeEl = views[view];
   if(changed && activeEl){
     activeEl.classList.remove('si-sub-enter');
-    void activeEl.offsetWidth;
-    activeEl.classList.add('si-sub-enter');
+    requestAnimationFrame(() => activeEl.classList.add('si-sub-enter'));
   }
 }
 
@@ -3648,7 +3650,17 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
   };
 
   let _overlayShrinkTimer = 0;
-
+  let _lastModalSent = null;
+  let _lastOverlayFsSent = null;
+  let _lastDarkBarIconsSent = null;
+  let _dockHeightRaf = 0;
+  function _scheduleDockSync(){
+    if(_dockHeightRaf) return;
+    _dockHeightRaf = requestAnimationFrame(() => {
+      _dockHeightRaf = 0;
+      if(typeof window.syncNativeDockHeight === 'function') window.syncNativeDockHeight();
+    });
+  }
   function syncOverlayState(){
     const anySheet = !!document.querySelector('.sheet.show, .sheet.sheet-prep');
     const tabsOpen = $('#tabsView').classList.contains('show') || $('#tabsView').classList.contains('tabs-prep');
@@ -3658,27 +3670,31 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
     const onHome = currentEntry().type === 'home';
     screenEl.classList.toggle('on-web', !onHome);
     const modalOpen = !!(anySheet || tabsOpen || pinOpen || sugOpen || findOpen);
-    try{ if(N && N.setAnySheetOpen) N.setAnySheetOpen(modalOpen); }catch(_){}
+    if(_lastModalSent !== modalOpen){
+      _lastModalSent = modalOpen;
+      try{ if(N && N.setAnySheetOpen) N.setAnySheetOpen(modalOpen); }catch(_){}
+    }
     if(typeof window.syncNativeAdSlot === "function") window.syncNativeAdSlot();
     const liveBrowsing = !onHome && !modalOpen;
-
     clearTimeout(_overlayShrinkTimer);
-
     const applyLiveState = (targetLive) => {
       screenEl.classList.toggle('browsing-live', targetLive);
-      try{
-        N.setOverlayFullscreen(!targetLive);
-        const isDarkUi = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo'));
-        N.setSystemBarDarkIcons(!isDarkUi || targetLive);
-      }catch(_){}
-      window.syncNativeDockHeight();
+      const wantFs = !targetLive;
+      if(_lastOverlayFsSent !== wantFs){
+        _lastOverlayFsSent = wantFs;
+        try{ N.setOverlayFullscreen(wantFs); }catch(_){}
+      }
+      const isDarkUi = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo'));
+      const wantDarkIcons = !isDarkUi || targetLive;
+      if(_lastDarkBarIconsSent !== wantDarkIcons){
+        _lastDarkBarIconsSent = wantDarkIcons;
+        try{ N.setSystemBarDarkIcons(wantDarkIcons); }catch(_){}
+      }
+      _scheduleDockSync();
     };
-
     if(!liveBrowsing){
-      // Opening an overlay/sheet or returning Home: bring UI layer forward immediately WITHOUT disabling CSS animations!
       applyLiveState(false);
     } else {
-      // Returning to live webpage: if a sheet/drawer is still animating down, wait until close completes
       const stillAnimating = performance.now() < _uiAnimatingUntil;
       if(stillAnimating){
         const waitMs = Math.max(40, Math.min(440, Math.ceil(_uiAnimatingUntil - performance.now())));
@@ -3708,24 +3724,25 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
   const _openTabsDrawer = window.openTabsDrawer;
   if(typeof _openTabsDrawer === 'function'){
     window.openTabsDrawer = function(){
-      try{
-        clearTimeout(_overlayShrinkTimer);
-        screenEl.classList.remove('browsing-live');
-        N.setOverlayFullscreen(true);
-      }catch(_){}
+      clearTimeout(_overlayShrinkTimer);
+      screenEl.classList.remove('browsing-live');
+      if(_lastOverlayFsSent !== true){
+        _lastOverlayFsSent = true;
+        try{ N.setOverlayFullscreen(true); }catch(_){}
+      }
       _openTabsDrawer();
-      syncOverlayState();
+      _scheduleOverlaySync();
     };
   }
   window.openSheet = function(id){
-    // Bring UI WebView in front BEFORE frame-0 GPU prep so opening animation never clips
-    try{
-      clearTimeout(_overlayShrinkTimer);
-      screenEl.classList.remove('browsing-live');
-      N.setOverlayFullscreen(true);
-    }catch(_){}
+    clearTimeout(_overlayShrinkTimer);
+    screenEl.classList.remove('browsing-live');
+    if(_lastOverlayFsSent !== true){
+      _lastOverlayFsSent = true;
+      try{ N.setOverlayFullscreen(true); }catch(_){}
+    }
     _openSheet(id);
-    syncOverlayState();
+    _scheduleOverlaySync();
   };
   window.closeSheets = function(stopRec, customDurMs){
     _closeSheets(stopRec, customDurMs);
@@ -3784,10 +3801,15 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
 
   omni.addEventListener('focus', () => { try{ N.setOverlayFullscreen(true); }catch(_){} });
   omni.addEventListener('blur', () => setTimeout(syncOverlayState, 180));
+  let _obsSyncRaf = 0;
+  const _scheduleOverlaySync = () => {
+    if(_obsSyncRaf) return;
+    _obsSyncRaf = requestAnimationFrame(() => { _obsSyncRaf = 0; syncOverlayState(); });
+  };
   ['tabsView','suggestions','findBar','pinOverlay','imgPreviewOverlay'].forEach(id => {
     const el = document.getElementById(id);
     if(el){
-      new MutationObserver(syncOverlayState).observe(el, { attributes:true, attributeFilter:['class'] });
+      new MutationObserver(_scheduleOverlaySync).observe(el, { attributes:true, attributeFilter:['class'] });
     }
   });
 
@@ -4102,11 +4124,16 @@ window.onNativeContextMenu = function(type, imgUrl, linkUrl, title){
     });
   }
   if(tabsSearch) tabsSearch.addEventListener('input', syncTabsExtras);
+  let _tabsExtRaf = 0;
+  const _schedTabsExtras = () => {
+    if(_tabsExtRaf) return;
+    _tabsExtRaf = requestAnimationFrame(() => { _tabsExtRaf = 0; syncTabsExtras(); });
+  };
   ['tabsBtn', 'segNormal', 'segIncognito', 'closeAllTabsBtn'].forEach(id => {
     const el = $('#' + id);
-    if(el) el.addEventListener('click', () => setTimeout(syncTabsExtras, 20));
+    if(el) el.addEventListener('click', _schedTabsExtras);
   });
-  const gridObs = new MutationObserver(syncTabsExtras);
+  const gridObs = new MutationObserver(_schedTabsExtras);
   const tg = $('#tabsGrid');
   if(tg) gridObs.observe(tg, { childList: true });
 })();
@@ -4140,15 +4167,16 @@ window.onNativeDnsStatus = function(active, name, count){
     clearTimeout(hideTimer);
     if(pct <= 0){
       line.classList.remove('active');
-      line.style.width = '0%';
+      line.style.setProperty('--prog-scale', '0');
       return;
     }
     line.classList.add('active');
-    line.style.width = Math.max(8, Math.min(100, Number(pct) || 0)) + '%';
+    const sc = Math.max(0.08, Math.min(1, (Number(pct) || 0) / 100));
+    line.style.setProperty('--prog-scale', String(sc));
     if(pct >= 100){
       hideTimer = setTimeout(() => {
         line.classList.remove('active');
-        setTimeout(() => { if(!line.classList.contains('active')) line.style.width = '0%'; }, 200);
+        setTimeout(() => { if(!line.classList.contains('active')) line.style.setProperty('--prog-scale', '0'); }, 200);
       }, 220);
     }
   };
@@ -4461,14 +4489,14 @@ function getOmniboxDisplayText(entry){
     dlBtn.addEventListener('click', async () => {
       try{
         const a = document.createElement('a');
-        a.href = '/lumen_v35_full_code.txt';
-        a.download = 'lumen_v35_full_code.txt';
+        a.href = '/lumen_v48_full_code.txt';
+        a.download = 'lumen_v48_full_code.txt';
         document.body.appendChild(a);
         a.click();
         a.remove();
-        toastMsg('Downloading lumen_v35_full_code.txt', '#0A84FF');
+        toastMsg('Downloading lumen_v48_full_code.txt', '#0A84FF');
       }catch(_){
-        toastMsg('Open /lumen_v35_full_code.txt to save', '#FF9500');
+        toastMsg('Open /lumen_v48_full_code.txt to save', '#FF9500');
       }
     });
   }
@@ -4559,21 +4587,22 @@ function getOmniboxDisplayText(entry){
 })();
 
 
-/* ---------- NATIVE AD SLOT SYNC (NEO/GLASS CAPSULE & CALMLY VIDEO CARD) ---------- */
+/* ---------- NATIVE AD SLOT SYNC (rAF-THROTTLED + DIFF-CACHED FOR 120HZ SCROLL) ---------- */
 (function(){
   const adState = { capsule: false, calm: false };
   const slot = document.getElementById('homeAdSlot');
   const homeView = document.getElementById('homeView');
   const dockEl = document.querySelector('.dock');
-
+  let _adSyncRaf = 0;
+  let _lastAdSig = '';
   function updateSlotVisibility(){
     if(!slot) return;
     const style = (state && state.uiStyle) || 'neo';
     const ready = style === 'calm' ? adState.calm : adState.capsule;
     slot.classList.toggle('ad-ready', !!ready);
   }
-
-  function syncNativeAdSlot(){
+  function _doSyncNativeAdSlot(){
+    _adSyncRaf = 0;
     updateSlotVisibility();
     try{
       const N = window.LumenNative;
@@ -4581,66 +4610,78 @@ function getOmniboxDisplayText(entry){
       const style = (state && state.uiStyle) || 'neo';
       const isDark = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo'));
       const onHome = currentEntry().type === 'home';
-      const anySheet = !!document.querySelector('.sheet.show, .sheet.sheet-prep');
-      const tabsOpen = $('#tabsView').classList.contains('show') || $('#tabsView').classList.contains('tabs-prep');
+      const anySheet = !!document.querySelector('.sheet.show');
+      const tabsOpen = $('#tabsView').classList.contains('show');
       const pinOpen = $('#pinOverlay').classList.contains('show') || ($('#imgPreviewOverlay') && $('#imgPreviewOverlay').classList.contains('show'));
       const sugOpen = $('#suggestions').classList.contains('show');
       const findOpen = $('#findBar').classList.contains('show');
       const modalOpen = !!(anySheet || tabsOpen || pinOpen || sugOpen || findOpen);
       if(!slot || !onHome || modalOpen || !slot.classList.contains('ad-ready')){
-        N.syncNativeAdSlot(style, isDark, false, 0, 0, 0, 0);
+        const sig = style + '|' + (isDark?1:0) + '|0';
+        if(_lastAdSig !== sig){
+          _lastAdSig = sig;
+          N.syncNativeAdSlot(style, isDark, false, 0, 0, 0, 0);
+        }
         return;
       }
       const r = slot.getBoundingClientRect();
       const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight;
       const visible = r.width > 40 && r.height > 40 && r.top >= 4 && r.bottom <= (dockTop + 10);
-      N.syncNativeAdSlot(style, isDark, visible, r.left, r.top, r.width, r.height);
+      const lx = Math.round(r.left), ty = Math.round(r.top), rw = Math.round(r.width), rh = Math.round(r.height);
+      const sig = style + '|' + (isDark?1:0) + '|' + (visible?1:0) + '|' + lx + '|' + ty + '|' + rw + '|' + rh;
+      if(_lastAdSig !== sig){
+        _lastAdSig = sig;
+        N.syncNativeAdSlot(style, isDark, visible, lx, ty, rw, rh);
+      }
     }catch(_){}
   }
-
+  function syncNativeAdSlot(){
+    if(_adSyncRaf) return;
+    _adSyncRaf = requestAnimationFrame(_doSyncNativeAdSlot);
+  }
   window.syncNativeAdSlot = syncNativeAdSlot;
   window.onNativeAdReady = function(kind, ready){
     if(kind === 'calm') adState.calm = !!ready;
     else adState.capsule = !!ready;
     syncNativeAdSlot();
   };
-
-  if(homeView) homeView.addEventListener('scroll', syncNativeAdSlot, { passive: true });
-  window.addEventListener('resize', () => setTimeout(syncNativeAdSlot, 40));
+  if(homeView) homeView.addEventListener('scroll', () => {
+    if(!adState.capsule && !adState.calm) return;
+    syncNativeAdSlot();
+  }, { passive: true });
+  window.addEventListener('resize', syncNativeAdSlot, { passive: true });
   if(slot && typeof ResizeObserver !== 'undefined'){
-    new ResizeObserver(() => syncNativeAdSlot()).observe(slot);
+    new ResizeObserver(() => {
+      if(adState.capsule || adState.calm) syncNativeAdSlot();
+    }).observe(slot);
   }
-  setTimeout(syncNativeAdSlot, 250);
-  setTimeout(syncNativeAdSlot, 900);
-  new MutationObserver(() => setTimeout(syncNativeAdSlot, 40)).observe(screenEl, { attributes:true, attributeFilter:['class'] });
+  setTimeout(syncNativeAdSlot, 400);
 })();
 
-
-/* ========== V48: SILENT IDLE GPU PRE-WARMER FOR FIRST-CLICK ZERO-STUTTER ========== */
-(function v48InitSmoothPrewarm(){
-  const queue = [
-    'menuSheet', 'settingsSheet', 'shieldSheet', 'bookmarksSheet',
-    'historySheet', 'downloadsSheet', 'wallpaperSheet', 'engineSheet',
-    'dnsSheet', 'siteInfoSheet', 'siteSettingsSheet', 'clearDataSheet',
-    'manageShortcutsSheet', 'weatherSheet'
+/* ========== V48 KERNEL: SILENT IDLE DATA PRE-HYDRATION (ZERO LAYOUT THRASH) ========== */
+(function v48IdleHydrate(){
+  const tasks = [
+    () => { try{ renderBookmarks(); }catch(_){} },
+    () => { try{ renderHistory(); }catch(_){} },
+    () => { try{ renderDownloads(); }catch(_){} },
+    () => { try{ renderTabsGrid(); }catch(_){} },
+    () => { try{ renderSitePermissions(); }catch(_){} }
   ];
   let idx = 0;
-  function warmNext(){
-    if(idx >= queue.length) return;
-    if(document.hidden || document.querySelector('.sheet.show, .sheet.sheet-prep, .tabs-view.show')){
-      setTimeout(warmNext, 600);
+  function runNext(){
+    if(idx >= tasks.length) return;
+    if(document.hidden || (typeof _uiAnimatingUntil === 'number' && performance.now() < _uiAnimatingUntil)){
+      setTimeout(runNext, 450);
       return;
     }
-    const el = document.getElementById(queue[idx++]);
-    if(!el){ setTimeout(warmNext, 40); return; }
-    el.classList.add('sheet-warm');
-    void el.offsetHeight;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        el.classList.remove('sheet-warm');
-        setTimeout(warmNext, 80);
-      });
-    });
+    const task = tasks[idx++];
+    if(typeof window.requestIdleCallback === 'function'){
+      window.requestIdleCallback(() => { task(); setTimeout(runNext, 120); }, { timeout: 1000 });
+    } else {
+      setTimeout(() => { task(); setTimeout(runNext, 120); }, 60);
+    }
   }
-  setTimeout(warmNext, 650);
+  setTimeout(runNext, 500);
 })();
+
+

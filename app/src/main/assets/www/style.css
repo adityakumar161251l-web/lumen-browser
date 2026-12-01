@@ -2389,7 +2389,8 @@ button.urlchip{border:none;font-family:inherit;cursor:pointer;text-align:left}
   transition:transform .40s var(--spring),opacity .28s ease !important;
 }
 .content,.page-scroll,.sheet-body,.tabs-grid{
-  scroll-behavior:smooth;
+  scroll-behavior:auto;
+  overscroll-behavior-y:contain;
   -webkit-overflow-scrolling:touch;
 }
 @media (prefers-reduced-motion:reduce){
@@ -5340,59 +5341,58 @@ body.native-apk #setExportV35Row{
 .screen.ui-calm .home-inner{gap:clamp(14px,2vh,20px) !important}
 
 /* ============================================================================
-   V48: ZERO-STUTTER GPU COMPOSITOR + SLOW & SILKY SMOOTH MOTION ENGINE
-   - Eliminates ALL remaining backdrop-filter & filter:blur(52px) GPU stalls
-   - Stops continuous background aurora/pulse frame-burning animations
-   - Slow, calm, unhurried glide curves (zero fast/cluttered jump or bounce)
-   - Offscreen idle pre-warm (.sheet-warm) so even the 1st tap is butter-smooth
+   V48 KERNEL: 120Hz BUTTER-SMOOTH iOS FLUID MOTION & ZERO-STUTTER COMPOSITOR
+   - Eliminates 100% of backdrop-filter & blur stalls across EVERY overlay/bar
+   - Replaces abrupt fast-start curves with true iOS critically-damped fluid curves
+   - Keeps sheet GPU layers ready offscreen (zero 1st-click cold raster spike)
+   - Removes forced-reflow prep state & enables native 120Hz touch momentum
    ============================================================================ */
 :root{
-  --v48-open-curve: cubic-bezier(0.22, 0.84, 0.30, 1.00);
-  --v48-close-curve: cubic-bezier(0.32, 0.08, 0.24, 1.00);
-  --v48-fade-curve: cubic-bezier(0.25, 0.10, 0.25, 1.00);
-  --ios-spring-open: var(--v48-open-curve);
-  --ios-spring-close: var(--v48-close-curve);
-  --ios-spring-snap: var(--v48-open-curve);
-  --ios-fade: var(--v48-fade-curve);
-  --ios-tactile: cubic-bezier(0.25, 0.80, 0.35, 1.00);
+  /* True Apple iOS UISheetPresentationController fluid deceleration curve (calm, silky, zero fast jump) */
+  --v48-ios-curve: cubic-bezier(0.32, 0.72, 0.00, 1.00);
+  --v48-ios-close: cubic-bezier(0.32, 0.72, 0.00, 1.00);
+  --v48-ios-fade: cubic-bezier(0.25, 0.10, 0.25, 1.00);
+  --v48-ios-tactile: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --v48-open-curve: var(--v48-ios-curve);
+  --v48-close-curve: var(--v48-ios-close);
+  --v48-fade-curve: var(--v48-ios-fade);
+  --ios-spring-open: var(--v48-ios-curve);
+  --ios-spring-close: var(--v48-ios-close);
+  --ios-spring-snap: var(--v48-ios-curve);
+  --ios-fade: var(--v48-ios-fade);
+  --ios-tactile: var(--v48-ios-tactile);
 }
 
-/* 1. Kill EVERY remaining backdrop-filter across the entire app (zero GPU readback) */
-.scrim,
-.tabs-view,
-.sheet,
-.tabs-drawer,
-.suggestions,
-.findbar,
-.toast,
-.pin-overlay,
-.img-preview-overlay,
-.clock-widget,
-.bento-card,
-.adcard,
-.dock,
-.neo-card,
-.neo-topbar,
-.screen.ui-neo .thumb-zone,
-.screen:not(.ui-neo) .widgets-area,
-.calm-search-bar,
-.calm-search,
-.media-notif,
-.mode-pill,
-.qi,
-.wp-dl-btn,
-.screen.ui-calm .ce-pill,
-.screen.ui-calm .qt-btn,
-.native-apk .screen.on-web.top-omni #dockOmnibox{
+/* 1. Universal zero-lag touch responsiveness & 120Hz native momentum scrolling */
+*, *::before, *::after{
+  -webkit-tap-highlight-color:transparent !important;
+}
+button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo-chip-btn,
+.ai-tool-card, .ai-lib-card, .ai-set-card, .ai-hero-btn, .row-toggle, .list-item,
+.engine-item, .si-row, .wp-tile, .v15-tab-card, .theme-opt, .uistyle-opt, .switch, .ce-pill{
+  touch-action:manipulation;
+}
+.content, .page-scroll, .sheet-body, .tabs-grid, #homeView, .suggestions, .sug-list{
+  scroll-behavior:auto !important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+}
+
+/* 2. Kill 100% of backdrop-filter GPU framebuffer readbacks across every UI surface */
+.scrim, .tabs-view, .sheet, .tabs-drawer, .suggestions, .findbar, .toast, .pin-overlay,
+.img-preview-overlay, .clock-widget, .bento-card, .adcard, .dock, .neo-card, .neo-topbar,
+.screen.ui-neo .thumb-zone, .screen:not(.ui-neo) .widgets-area, .calm-search-bar, .calm-search,
+.media-notif, .mode-pill, .qi, .wp-dl-btn, .screen.ui-calm .ce-pill, .screen.ui-calm .qt-btn,
+.native-apk .screen.on-web.top-omni #dockOmnibox, .screen.on-web.top-omni #dockOmnibox,
+.context-menu, .zapper-bar, .reader-bar, .float-ball, .web-float-ball, .undo-toast,
+.tabs-top-bar, .tabs-seg, .v15-tab-card, .omnibox, .sheet-head, .dock-pill{
   backdrop-filter:none !important;
   -webkit-backdrop-filter:none !important;
 }
 
-/* 2. Kill the 52px continuous aurora blur blobs & infinite pulse loops */
-.blob,
-.b1,
-.b2,
-.b3{
+/* 3. Stop continuous 52px aurora blur & idle infinite animations that burn GPU frames */
+.blob, .b1, .b2, .b3{
   filter:none !important;
   -webkit-filter:none !important;
   animation:none !important;
@@ -5407,61 +5407,52 @@ body.native-apk #setExportV35Row{
 .b3{
   background:radial-gradient(circle, rgba(52,199,89,.16) 0%, rgba(52,199,89,.04) 45%, transparent 72%) !important;
 }
-.live-dot,
-.neo-dot{
+.live-dot, .neo-dot{
   animation:none !important;
 }
 
-/* 3. Lighter, crisp shadows on inner sheet cards for instant 1st-paint rasterization */
-.ai-tool-card,
-.ai-lib-card,
-.ai-set-card,
-.wp-tile,
-.v15-tab-card,
-.list-item,
-.engine-item,
-.si-row{
+/* 4. Paint & layout containment on cards/rows + crisp lightweight shadows for 120Hz scrolling */
+.ai-tool-card, .ai-lib-card, .ai-set-card, .wp-tile, .v15-tab-card, .list-item, .engine-item, .si-row, .ql{
+  contain:layout style;
+}
+.ai-tool-card, .ai-lib-card, .ai-set-card, .wp-tile, .v15-tab-card, .list-item, .engine-item, .si-row{
   box-shadow:0 2px 8px rgba(10,16,32,.07) !important;
 }
-.screen.dark .ai-tool-card,
-.screen.dark .ai-lib-card,
-.screen.dark .ai-set-card,
-.screen.dark .wp-tile,
-.screen.dark .v15-tab-card,
-.screen.dark .list-item,
-.screen.dark .engine-item,
-.screen.dark .si-row{
+.screen.dark .ai-tool-card, .screen.dark .ai-lib-card, .screen.dark .ai-set-card, .screen.dark .wp-tile,
+.screen.dark .v15-tab-card, .screen.dark .list-item, .screen.dark .engine-item, .screen.dark .si-row{
   box-shadow:0 2px 10px rgba(0,0,0,.26) !important;
 }
 
-/* 4. Offscreen silent GPU pre-warm state (warms fonts/SVGs/paint before 1st tap) */
-.sheet.sheet-warm{
-  visibility:visible !important;
-  opacity:0 !important;
-  pointer-events:none !important;
-  transform:translate3d(-50%, calc(100% + 28px), 0) !important;
-  transition:none !important;
-  will-change:transform,opacity !important;
+/* 5. Pure-GPU compositor progress bar (scaleX instead of layout-thrashing width) */
+.omni-prog-line{
+  width:100% !important;
+  transform-origin:left center;
+  transform:scaleX(var(--prog-scale, 0));
+  transition:transform .22s var(--v48-ios-curve), opacity .24s var(--v48-ios-fade) !important;
+  will-change:transform, opacity;
 }
 
-/* 5. SLOW & SILKY SMOOTH BOTTOM SHEETS (zero fast jump, zero clutter) */
+/* 6. ZERO-STUTTER FIRST-TAP iOS BOTTOM SHEETS
+   Always mounted on GPU transform track -> NO forced offsetHeight reflow & NO 2-frame delay! */
 .sheet{
+  z-index:29;
   opacity:0 !important;
   visibility:hidden;
   pointer-events:none;
-  transform:translate3d(-50%, calc(100% + 28px), 0) !important;
+  transform:translate3d(-50%, calc(100% + 24px), 0) !important;
   backface-visibility:hidden;
   -webkit-backface-visibility:hidden;
   contain:layout style paint;
-  transition:none !important;
+  transition:
+    transform var(--sheet-close-dur, 400ms) var(--v48-ios-close),
+    opacity var(--sheet-close-fade, 300ms) var(--v48-ios-fade),
+    visibility 0s linear var(--sheet-close-dur, 400ms) !important;
 }
-.sheet.sheet-prep{
-  visibility:visible !important;
-  opacity:0 !important;
-  pointer-events:none !important;
-  transform:translate3d(-50%, calc(100% + 28px), 0) !important;
-  will-change:transform,opacity !important;
-  transition:none !important;
+/* Pre-promote frequently used sheets onto lightweight GPU layers so even 1st tap starts at 120fps */
+#menuSheet, #settingsSheet, #shieldSheet, #bookmarksSheet, #historySheet,
+#downloadsSheet, #engineSheet, #dnsSheet, #weatherSheet, #wallpaperSheet,
+#siteInfoSheet, #siteSettingsSheet{
+  will-change:transform, opacity;
 }
 .sheet.show{
   z-index:30 !important;
@@ -5469,133 +5460,134 @@ body.native-apk #setExportV35Row{
   visibility:visible !important;
   pointer-events:auto !important;
   transform:translate3d(-50%, 0, 0) !important;
-  will-change:transform,opacity !important;
+  will-change:transform, opacity !important;
   transition:
-    transform .58s var(--v48-open-curve),
-    opacity .44s var(--v48-fade-curve) !important;
+    transform .46s var(--v48-ios-curve),
+    opacity .34s var(--v48-ios-fade),
+    visibility 0s linear 0s !important;
 }
 .sheet.sheet-closing{
   z-index:30 !important;
   opacity:0 !important;
   visibility:visible !important;
   pointer-events:none !important;
-  transform:translate3d(-50%, calc(100% + 28px), 0) !important;
-  will-change:transform,opacity !important;
+  transform:translate3d(-50%, calc(100% + 24px), 0) !important;
+  will-change:transform, opacity !important;
   transition:
-    transform var(--sheet-close-dur, 480ms) var(--v48-close-curve),
-    opacity var(--sheet-close-fade, 380ms) var(--v48-fade-curve) !important;
+    transform var(--sheet-close-dur, 400ms) var(--v48-ios-close),
+    opacity var(--sheet-close-fade, 300ms) var(--v48-ios-fade),
+    visibility 0s linear 0s !important;
 }
 .sheet.sheet-swap-out{
   z-index:29 !important;
   opacity:0 !important;
   visibility:visible !important;
   pointer-events:none !important;
-  transform:translate3d(-50%, 24px, 0) !important;
-  will-change:transform,opacity !important;
+  transform:translate3d(-50%, 20px, 0) !important;
+  will-change:transform, opacity !important;
   transition:
-    transform .38s var(--v48-close-curve),
-    opacity .30s var(--v48-fade-curve) !important;
+    transform .32s var(--v48-ios-close),
+    opacity .26s var(--v48-ios-fade),
+    visibility 0s linear 0s !important;
+}
+.sheet.dragging, .tabs-drawer.dragging{
+  transition:none !important;
+  will-change:transform !important;
 }
 .sheet.snapping{
   transition:
-    transform .50s var(--v48-open-curve),
-    opacity .34s var(--v48-fade-curve) !important;
-  will-change:transform,opacity !important;
+    transform .42s var(--v48-ios-curve),
+    opacity .30s var(--v48-ios-fade) !important;
+  will-change:transform, opacity !important;
 }
 
-/* 6. SLOW & SILKY SCRIM + TABS DRAWER */
+/* 7. SILKY iOS SCRIM & TABS DRAWER */
 .scrim{
-  transition:opacity .44s var(--v48-fade-curve), visibility 0s linear .46s !important;
+  will-change:opacity;
+  transition:opacity .36s var(--v48-ios-fade), visibility 0s linear .36s !important;
 }
 .scrim.show{
-  transition:opacity .46s var(--v48-fade-curve), visibility 0s linear 0s !important;
+  transition:opacity .38s var(--v48-ios-fade), visibility 0s linear 0s !important;
 }
 .scrim.scrim-closing{
-  transition:opacity .44s var(--v48-fade-curve) !important;
+  transition:opacity .36s var(--v48-ios-fade) !important;
 }
 .tabs-view{
-  transition:opacity .44s var(--v48-fade-curve), visibility 0s linear .48s !important;
+  will-change:opacity;
+  transition:opacity .38s var(--v48-ios-fade), visibility 0s linear .40s !important;
 }
 .tabs-view.show{
-  transition:opacity .46s var(--v48-fade-curve), visibility 0s linear 0s !important;
+  transition:opacity .40s var(--v48-ios-fade), visibility 0s linear 0s !important;
 }
 .tabs-view.tabs-closing{
-  transition:opacity .44s var(--v48-fade-curve) !important;
+  transition:opacity .38s var(--v48-ios-fade) !important;
+}
+.tabs-drawer{
+  will-change:transform, opacity;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+  contain:layout style paint;
+  transition:
+    transform var(--sheet-close-dur, 400ms) var(--v48-ios-close),
+    opacity var(--sheet-close-fade, 300ms) var(--v48-ios-fade) !important;
 }
 .tabs-view.show .tabs-drawer{
   transition:
-    transform .58s var(--v48-open-curve),
-    opacity .44s var(--v48-fade-curve) !important;
+    transform .46s var(--v48-ios-curve),
+    opacity .34s var(--v48-ios-fade) !important;
 }
 .tabs-view.tabs-closing .tabs-drawer{
   transition:
-    transform var(--sheet-close-dur, 480ms) var(--v48-close-curve),
-    opacity var(--sheet-close-fade, 380ms) var(--v48-fade-curve) !important;
+    transform var(--sheet-close-dur, 400ms) var(--v48-ios-close),
+    opacity var(--sheet-close-fade, 300ms) var(--v48-ios-fade) !important;
 }
 .tabs-drawer.snapping{
   transition:
-    transform .50s var(--v48-open-curve),
-    opacity .34s var(--v48-fade-curve) !important;
+    transform .42s var(--v48-ios-curve),
+    opacity .30s var(--v48-ios-fade) !important;
 }
 
-/* 7. CALM, UNHURRIED TOASTS, POPUPS & MICRO-INTERACTIONS (no fast snap clutter) */
+/* 8. CALM, FLUID iOS TOASTS, POPUPS & TACTILE PRESS (zero cluttered snap or bounce) */
 .toast{
   transition:
-    transform .40s var(--v48-close-curve),
-    opacity .32s var(--v48-fade-curve),
-    visibility 0s linear .40s !important;
+    transform .36s var(--v48-ios-close),
+    opacity .28s var(--v48-ios-fade),
+    visibility 0s linear .36s !important;
 }
 .toast.show{
   transition:
-    transform .44s var(--v48-open-curve),
-    opacity .34s var(--v48-fade-curve),
+    transform .40s var(--v48-ios-curve),
+    opacity .30s var(--v48-ios-fade),
     visibility 0s linear 0s !important;
 }
-.suggestions,
-.findbar,
-.pin-overlay,
-.img-preview-overlay{
+.suggestions, .findbar, .pin-overlay, .img-preview-overlay{
   animation:none !important;
+  will-change:transform, opacity;
   transition:
-    transform .42s var(--v48-open-curve),
-    opacity .36s var(--v48-fade-curve) !important;
+    transform .34s var(--v48-ios-curve),
+    opacity .28s var(--v48-ios-fade) !important;
 }
 .navbtn{
-  transition:transform .26s var(--v48-open-curve), background-color .24s ease, color .24s ease !important;
+  transition:transform .24s var(--v48-ios-tactile), opacity .22s ease !important;
 }
 .navbtn:active{
-  transform:scale(.94) !important;
+  transform:scale(.94) translateZ(0) !important;
+  transition-duration:.12s !important;
 }
-.ql .qi,
-.neo-orb-btn,
-.neo-chip-btn,
-.qt-btn,
-.ai-hero-btn,
-.ai-tool-card,
-.pill-btn,
-.v15-plus-btn,
-.v15-done-btn{
-  transition:transform .28s var(--v48-open-curve), background-color .24s ease, opacity .24s ease !important;
+.ql .qi, .neo-orb-btn, .neo-chip-btn, .qt-btn, .ai-hero-btn, .ai-tool-card,
+.pill-btn, .v15-plus-btn, .v15-done-btn, .row-toggle{
+  transition:transform .24s var(--v48-ios-tactile), opacity .22s ease !important;
 }
-.ql:active .qi,
-.neo-orb-btn:active,
-.neo-chip-btn:active,
-.qt-btn:active,
-.ai-hero-btn:active,
-.ai-tool-card:active,
-.pill-btn:active,
-.v15-plus-btn:active,
+.ql:active .qi, .neo-orb-btn:active, .neo-chip-btn:active, .qt-btn:active,
+.ai-hero-btn:active, .ai-tool-card:active, .pill-btn:active, .v15-plus-btn:active,
 .v15-done-btn:active{
-  transform:scale(.96) !important;
-  transition-duration:.18s !important;
+  transform:scale(.965) translateZ(0) !important;
+  transition-duration:.12s !important;
 }
-
-/* Keep perf-low smooth & unhurried instead of rushing to 0.24s */
-.screen.perf-low .sheet.show,
-.screen.perf-low .tabs-view.show .tabs-drawer{
-  transition-duration:.52s !important;
+/* Keep low-RAM devices smooth & fluid without rushing animations */
+.screen.perf-low .sheet.show, .screen.perf-low .tabs-view.show .tabs-drawer{
+  transition-duration:.42s !important;
 }
-.screen.perf-low .sheet.sheet-closing,
-.screen.perf-low .tabs-view.tabs-closing .tabs-drawer{
-  transition-duration:.44s !important;
+.screen.perf-low .sheet.sheet-closing, .screen.perf-low .tabs-view.tabs-closing .tabs-drawer{
+  transition-duration:.36s !important;
 }
