@@ -2092,13 +2092,11 @@ public class MainActivity extends Activity {
             });
             adView.setClipToOutline(true);
 
-            // Outer vertical container (0dp side padding -> full-bleed edge-to-edge)
             LinearLayout cardCol = new LinearLayout(this);
             cardCol.setOrientation(LinearLayout.VERTICAL);
             cardCol.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-            // Top Full-Bleed Media Container (MediaView + floating Sponsored badge + AdChoices)
             FrameLayout mediaWrap = new FrameLayout(this);
             LinearLayout.LayoutParams mediaWrapLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f);
@@ -2118,7 +2116,6 @@ public class MainActivity extends Activity {
             adView.setMediaView(mediaView);
             smartMediaView = mediaView;
 
-            // Top-left floating Sponsored badge (matches screenshot 1)
             TextView sponsoredBadge = new TextView(this);
             sponsoredBadge.setText("Sponsored");
             sponsoredBadge.setTextSize(11f);
@@ -2136,7 +2133,6 @@ public class MainActivity extends Activity {
             badgeLp.setMargins(dpToPx(10), dpToPx(10), 0, 0);
             mediaWrap.addView(sponsoredBadge, badgeLp);
 
-            // Top-right AdChoices view (required by AdMob policy)
             AdChoicesView adChoices = new AdChoicesView(this);
             FrameLayout.LayoutParams acLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
@@ -2147,7 +2143,6 @@ public class MainActivity extends Activity {
 
             cardCol.addView(mediaWrap);
 
-            // Bottom Frosted Bar (Headline + Body + Explore CTA pill)
             LinearLayout footer = new LinearLayout(this);
             footer.setOrientation(LinearLayout.HORIZONTAL);
             footer.setGravity(Gravity.CENTER_VERTICAL);
@@ -2214,7 +2209,6 @@ public class MainActivity extends Activity {
             rootLayout.addView(adView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dpToPx(256)));
 
-            // Notify JS so #homeAdSlot opens smoothly to exact card height
             int mediaDp = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
             int totalDp = mediaDp + 66;
             if (uiWebView != null) {
@@ -2247,8 +2241,7 @@ public class MainActivity extends Activity {
                 new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"))) {
             StringBuilder sb = new StringBuilder();
             String line;
-            while ((line = br.readLine()) != null) sb.append(line).append('
-');
+            while ((line = br.readLine()) != null) sb.append(line).append('\n');
             return sb.toString();
         } finally {
             conn.disconnect();
@@ -2257,9 +2250,7 @@ public class MainActivity extends Activity {
 
     private String jsonEsc(String s) {
         if (s == null) return "";
-        return s.replace("\", "\\").replace(""", "\"").replace("
-", " ").replace("
-", " ");
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
     }
 
     public class LumenBridge {
@@ -3061,18 +3052,18 @@ public class MainActivity extends Activity {
                     try {
                         String u = "https://query1.finance.yahoo.com/v8/finance/chart/" + java.net.URLEncoder.encode(item[1], "UTF-8") + "?interval=1d&range=2d";
                         String body = httpGetText(u, 6000);
-                        Matcher mp = Pattern.compile(""regularMarketPrice":([0-9.]+)").matcher(body);
-                        Matcher mc = Pattern.compile(""chartPreviousClose":([0-9.]+)").matcher(body);
+                        Matcher mp = Pattern.compile("\"regularMarketPrice\":([0-9.]+)").matcher(body);
+                        Matcher mc = Pattern.compile("\"chartPreviousClose\":([0-9.]+)").matcher(body);
                         if (mp.find()) {
                             double price = Double.parseDouble(mp.group(1));
                             double prev = mc.find() ? Double.parseDouble(mc.group(1)) : price;
                             double pct = prev > 0 ? ((price - prev) / prev) * 100.0 : 0.0;
                             if (!first) json.append(",");
                             first = false;
-                            json.append(""").append(item[0]).append("":{")
-                                .append(""name":"").append(item[2]).append("",")
-                                .append(""price":").append(String.format(java.util.Locale.US, "%.2f", price)).append(",")
-                                .append(""pct":").append(String.format(java.util.Locale.US, "%.2f", pct))
+                            json.append("\"").append(item[0]).append("\":{")
+                                .append("\"name\":\"").append(item[2]).append("\",")
+                                .append("\"price\":").append(String.format(java.util.Locale.US, "%.2f", price)).append(",")
+                                .append("\"pct\":").append(String.format(java.util.Locale.US, "%.2f", pct))
                                 .append("}");
                         }
                     } catch (Throwable ignored) {}
@@ -3113,7 +3104,7 @@ public class MainActivity extends Activity {
                     int count = 0;
                     while (itemM.find() && count < 6) {
                         String block = itemM.group(1);
-                        Matcher tm = Pattern.compile("<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", Pattern.DOTALL).matcher(block);
+                        Matcher tm = Pattern.compile("<title>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</title>", Pattern.DOTALL).matcher(block);
                         Matcher lm = Pattern.compile("<link>(.*?)</link>", Pattern.DOTALL).matcher(block);
                         Matcher sm = Pattern.compile("<source[^>]*>(.*?)</source>", Pattern.DOTALL).matcher(block);
                         String title = tm.find() ? tm.group(1).trim() : "";
@@ -3126,9 +3117,9 @@ public class MainActivity extends Activity {
                         }
                         if (title.isEmpty()) continue;
                         if (count > 0) arr.append(",");
-                        arr.append("{"title":"").append(jsonEsc(title))
-                           .append("","url":"").append(jsonEsc(link))
-                           .append("","src":"").append(jsonEsc(src)).append(""}");
+                        arr.append("{\"title\":\"").append(jsonEsc(title))
+                           .append("\",\"url\":\"").append(jsonEsc(link))
+                           .append("\",\"src\":\"").append(jsonEsc(src)).append("\"}");
                         count++;
                     }
                     arr.append("]");
@@ -3136,7 +3127,7 @@ public class MainActivity extends Activity {
                     final String safeCat = jsonEsc(catKey);
                     runOnUiThread(() -> {
                         if (uiWebView != null && outArr.length() > 4) {
-                            uiWebView.evaluateJavascript("if(window.onNativeNewsData) window.onNativeNewsData("" + safeCat + ""," + outArr + ");", null);
+                            uiWebView.evaluateJavascript("if(window.onNativeNewsData) window.onNativeNewsData(\"" + safeCat + "\"," + outArr + ");", null);
                         }
                     });
                 } catch (Throwable ignored) {}
