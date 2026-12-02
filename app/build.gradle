@@ -3,26 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.lumen.browser'
-    compileSdk 37
+    namespace 'com.smartbrowser.app'
+    compileSdk 35
 
     defaultConfig {
-        applicationId "com.lumen.browser"
+        applicationId "com.smartbrowser.app"
         minSdk 26
-        targetSdk 37
-        versionCode 48
-        versionName "1.48.0"
-
-        // Replace with your real AdMob App ID & Native Unit IDs when ready for release:
-        manifestPlaceholders = [
-            admobAppId: "ca-app-pub-3940256099942544~3347511713"
-        ]
-        buildConfigField "String", "ADMOB_NATIVE_ID", "\"ca-app-pub-3940256099942544/2247696110\""
-        buildConfigField "String", "ADMOB_NATIVE_VIDEO_ID", "\"ca-app-pub-3940256099942544/1044960115\""
-    }
-
-    buildFeatures {
-        buildConfig true
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
     }
 
     buildTypes {
@@ -30,14 +19,17 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        debug {
+            minifyEnabled false
+        }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 }
 
 dependencies {
-    implementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
 }

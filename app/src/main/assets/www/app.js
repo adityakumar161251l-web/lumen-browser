@@ -134,7 +134,7 @@ const BG_TRACKS = [
 /* ---------- PERSISTENT STATE ---------- */
 const STORAGE_KEY = 'lumen_ios_browser_v10';
 const defaultState = {
-  uiStyle: 'neo',         // 'neo' (New) | 'lumen' | 'calm'
+  uiStyle: 'home',        // 'home' | 'bento' | 'shield' | 'media'
   engineId: 'google',
   customEngines: [],
   dnsMode: 'off',
@@ -287,7 +287,9 @@ document.addEventListener('visibilitychange', () => { if(document.hidden) flushS
 function _setTxt(el, val){ if(el && el.textContent !== val) el.textContent = val; }
 function _setAttr(el, k, val){ if(el && el.getAttribute(k) !== val) el.setAttribute(k, val); }
 function _scheduleDeferredRender(fn){
-  requestAnimationFrame(() => { try{ fn(); }catch(_){} });
+  setTimeout(() => {
+    requestAnimationFrame(() => { try{ fn(); }catch(_){} });
+  }, 330);
 }
 
 let state = loadState();
@@ -368,7 +370,7 @@ function getActiveDnsShort(){
 }
 
 function getNetUrl(item){
-  return `${item.base}?auto=format&fit=crop&w=1920&q=85`;
+  return `${item.base}?auto=format&fit=crop&w=1080&q=80`;
 }
 function getCurrentInternetBatch(){
   const totalBatches = Math.floor(INTERNET_POOL.length / 6);
@@ -378,7 +380,7 @@ function getCurrentInternetBatch(){
     name: item.name,
     credit: `${item.credit} (1080p)`,
     url: getNetUrl(item),
-    thumb: `${item.base}?auto=format&fit=crop&w=480&q=75`,
+    thumb: `${item.base}?auto=format&fit=crop&w=220&q=55`,
     fallback: item.fb,
     tone: item.tone || 'dark',
     isNet: true
@@ -432,54 +434,10 @@ function toastMsg(text, iconColor='#34C759', undoFn=null){
 }
 
 /* ---------- LIVE TIME, DATE & STATUS WIDGET ---------- */
+var _homeUiReady = false;
 function updateWidgets(){
-  const now = new Date();
-  const h24 = now.getHours();
-  const mins = String(now.getMinutes()).padStart(2, '0');
-  const secs = String(now.getSeconds()).padStart(2, '0');
-  if(state.use24h){
-    $('#widgetTime').textContent = `${String(h24).padStart(2,'0')}:${mins}`;
-    $('#widgetAmPm').textContent = '24H';
-  } else {
-    const h12 = h24 % 12 || 12;
-    $('#widgetTime').textContent = `${h12}:${mins}`;
-    $('#widgetAmPm').textContent = h24 >= 12 ? 'PM' : 'AM';
-  }
-  $('#widgetSecs').textContent = `:${secs}`;
-  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  const monthsShort = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const monthsFull = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-  $('#widgetDate').textContent = `${days[now.getDay()]}, ${now.getDate()} ${monthsShort[now.getMonth()]}`;
-  $('#calmDate').textContent = `${days[now.getDay()]}, ${now.getDate()} ${monthsFull[now.getMonth()]}`;
-
-  let greet = 'Good Evening';
-  if(h24 < 12) greet = 'Good Morning';
-  else if(h24 < 17) greet = 'Good Afternoon';
-  $('#widgetGreeting').textContent = greet;
-
-  const dayPct = Math.round(((h24 * 60 + now.getMinutes()) / 1440) * 100);
-  $('#dayPct').textContent = `${dayPct}% day`;
-  const dbf = $('#dayBarFill');
-  if(dbf) dbf.style.width = `${dayPct}%`;
-
-  const online = navigator.onLine !== false;
-  const dnsShort = getActiveDnsShort();
-  $('#netDot').classList.toggle('offline', !online);
-  if(!online){
-    $('#netText').textContent = 'Offline Mode';
-  } else {
-    const base = state.adblock ? 'Protected' : 'Ads Visible';
-    $('#netText').textContent = dnsShort ? `${base} · DNS ${dnsShort}` : `Online · ${base}`;
-  }
+  if(_homeUiReady && typeof syncHomeUIs === 'function') syncHomeUIs();
 }
-
-$('#clockWidget').addEventListener('click', () => {
-  state.use24h = !state.use24h;
-  saveState();
-  updateWidgets();
-  if(typeof syncNeoWidgets === 'function') syncNeoWidgets();
-  toastMsg(state.use24h ? '24-hour clock' : '12-hour clock', '#0A84FF');
-});
 
 function handleNetworkStateChange(){
   updateWidgets();
@@ -509,21 +467,33 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-/* ---------- DOUBLE UI STYLE (LUMEN GLASS vs BROWSE CALMLY) ---------- */
+/* ---------- 4 LIQUID GLASS HOME UIs (HOME / BENTO / SHIELD / MEDIA) ---------- */
+var VALID_UI_STYLES = ['home', 'bento', 'shield', 'media'];
+var LEGACY_UI_MAP = { neo: 'shield', calm: 'bento', lumen: 'home' };
+function normalizeUiStyle(s){
+  if(s === 'home' || s === 'bento' || s === 'shield' || s === 'media') return s;
+  if(s === 'neo') return 'shield';
+  if(s === 'calm') return 'bento';
+  return 'home';
+}
+state.uiStyle = normalizeUiStyle(state.uiStyle);
+
 let _lastAppliedUiStyle = null;
 let _uiSwitchTimer = null;
 function applyUiStyle(forceRender){
-  const nextStyle = state.uiStyle;
+  const nextStyle = normalizeUiStyle(state.uiStyle);
+  state.uiStyle = nextStyle;
   const isFirst = _lastAppliedUiStyle === null;
   const changed = !isFirst && _lastAppliedUiStyle !== nextStyle;
   if(!isFirst && !changed && !forceRender) return;
   _lastAppliedUiStyle = nextStyle;
-  screenEl.classList.toggle('ui-calm', nextStyle === 'calm');
-  screenEl.classList.toggle('ui-neo', nextStyle === 'neo');
+  VALID_UI_STYLES.forEach(s => screenEl.classList.toggle('ui-' + s, nextStyle === s));
+  screenEl.classList.remove('ui-neo', 'ui-calm');
   document.querySelectorAll('[data-uistyle]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.uistyle === nextStyle);
   });
-  renderQuickLinks();
+  renderQuickLinks(true);
+  if(typeof syncHomeUIs === 'function') syncHomeUIs();
   if(typeof window.syncNativeAdSlot === "function") requestAnimationFrame(window.syncNativeAdSlot);
   if(changed){
     const inner = document.querySelector('#homeView .home-inner');
@@ -532,17 +502,22 @@ function applyUiStyle(forceRender){
       requestAnimationFrame(() => {
         inner.classList.add('ui-switching');
         clearTimeout(_uiSwitchTimer);
-        _uiSwitchTimer = setTimeout(() => inner.classList.remove('ui-switching'), 360);
+        _uiSwitchTimer = setTimeout(() => inner.classList.remove('ui-switching'), 300);
       });
     }
   }
 }
 document.querySelectorAll('[data-uistyle]').forEach(btn => {
   btn.addEventListener('click', () => {
-    state.uiStyle = btn.dataset.uistyle;
+    state.uiStyle = normalizeUiStyle(btn.dataset.uistyle);
     saveState();
     applyUiStyle();
-    toastMsg({ neo:'UI: Neo Aura', lumen:'UI: Lumen Glass', calm:'UI: Browse Calmly' }[state.uiStyle] || 'UI Updated', '#0A84FF');
+    toastMsg({
+      home: 'UI: Liquid Home',
+      bento: 'UI: Editorial Bento',
+      shield: 'UI: Shield & Pulse',
+      media: 'UI: Media Stream'
+    }[state.uiStyle] || 'UI Updated', '#0A84FF');
   });
 });
 
@@ -559,6 +534,26 @@ $('#calmSavedLink').addEventListener('click', () => {
 
 /* ---------- WALLPAPERS (6 ART + 6 GRADIENTS + 6 INTERNET 1080p/2K + RESET) ---------- */
 let _lastWallpaperSig = '';
+let _wpApplyToken = 0;
+const _wpImgCache = new Map();
+function _preloadImage(url){
+  if(_wpImgCache.has(url)) return _wpImgCache.get(url);
+  const pr = new Promise(resolve => {
+    const img = new Image();
+    img.decoding = 'async';
+    let done = false;
+    const fin = ok => { if(done) return; done = true; resolve(ok); };
+    img.onload = () => {
+      if(typeof img.decode === 'function') img.decode().then(() => fin(true), () => fin(true));
+      else fin(true);
+    };
+    img.onerror = () => { _wpImgCache.delete(url); fin(false); };
+    setTimeout(() => { if(!done){ _wpImgCache.delete(url); fin(false); } }, 15000);
+    img.src = url;
+  });
+  _wpImgCache.set(url, pr);
+  return pr;
+}
 function applyWallpaper(force){
   const _wpSig = [state.wallpaperId, state.customWallpaperUrl || '', state.wallpaperAuto, state.wallpaperQuality, screenEl.classList.contains('dark') ? 1 : 0].join('|');
   if(!force && _lastWallpaperSig === _wpSig) return;
@@ -582,8 +577,14 @@ function applyWallpaper(force){
     screenEl.classList.add('has-wallpaper');
     screenEl.classList.toggle('wp-photo', isDarkPhoto);
     screenEl.classList.toggle('wp-light', !isDarkPhoto);
-    layer.style.backgroundImage = `url("${wp.url}"), ${wp.fallback}`;
+    // v53: show fallback gradient instantly, swap in the photo only after it is decoded (no main-thread stall)
+    layer.style.backgroundImage = wp.fallback;
     credit.textContent = wp.credit;
+    const _tok = ++_wpApplyToken;
+    _preloadImage(wp.url).then(ok => {
+      if(!ok || _tok !== _wpApplyToken) return;
+      layer.style.backgroundImage = `url("${wp.url}"), ${wp.fallback}`;
+    });
   } else {
     screenEl.classList.add('has-wallpaper');
     screenEl.classList.toggle('wp-photo', !!wp.photoTone);
@@ -678,11 +679,8 @@ async function resetAndDownloadNewWallpapers(){
   applyWallpaper();
   toastMsg(`Downloading 6 new ${state.wallpaperQuality.toUpperCase()} wallpapers…`, '#0A84FF');
 
-  // Preload & cache the new 6 HD wallpapers in background
-  newBatch.forEach(wp => {
-    const img = new Image();
-    img.src = wp.url;
-  });
+  // v53: only the small thumbnails are fetched now; the full image loads when a wallpaper is tapped
+  hydrateWpThumbs();
 }
 
 let _v48WpBatchKey = '';
@@ -738,7 +736,9 @@ function renderWallpaperGrids(forceRebuild){
     const tile = document.createElement('div');
     tile.className = 'wp-tile' + (wp.id === state.wallpaperId ? ' sel' : '');
     tile.dataset.wp = wp.id;
-    tile.style.backgroundImage = `url("${wp.thumb}"), ${wp.fallback}`;
+    tile.style.backgroundImage = wp.fallback;
+    tile.dataset.thumb = wp.thumb;
+    tile.dataset.fb = wp.fallback;
     tile.innerHTML = `
       <span class="wp-badge">${qTag}</span>
       <button class="wp-dl-btn" aria-label="Download ${escHtml(wp.name)}" title="Download ${qTag}">↓</button>
@@ -757,6 +757,21 @@ function renderWallpaperGrids(forceRebuild){
   });
 }
 
+function hydrateWpThumbs(){
+  const tiles = Array.from(document.querySelectorAll('#onlineWpGrid .wp-tile[data-thumb]'));
+  let i = 0;
+  const next = () => {
+    if(i >= tiles.length) return;
+    const t = tiles[i++];
+    const th = t.dataset.thumb, fb = t.dataset.fb || '';
+    if(!th || t.dataset.thumbDone){ next(); return; }
+    _preloadImage(th).then(ok => {
+      if(ok){ t.style.backgroundImage = `url("${th}"), ${fb}`; t.dataset.thumbDone = '1'; }
+      setTimeout(next, 60);   // one at a time so the UI thread never stalls
+    });
+  };
+  next();
+}
 $('#nextWpBtn').addEventListener('click', () => rotateWallpaper(false));
 $('#resetNetWpBtn').addEventListener('click', resetAndDownloadNewWallpapers);
 document.querySelectorAll('[data-wpauto]').forEach(btn => {
@@ -800,17 +815,13 @@ function applyTheme(){
   _lastAppliedDark = isDark;
   screenEl.classList.toggle('dark', isDark);
 
-  const qtDns = $('#qtDns'); if(qtDns) qtDns.classList.toggle('on', state.dnsMode !== 'off');
-  $('#qtPrivate').classList.toggle('on', !!state.privateMode);
-  $('#qtIncognito').classList.toggle('inc-on', !!activeIncognito);
+  if(typeof syncHomeUIs === 'function') syncHomeUIs();
   $('#mPrivate').classList.toggle('on', !!state.privateMode);
   $('#mIncognito').classList.toggle('inc-on', !!activeIncognito);
 
-  $('#privateBanner').classList.toggle('show', !!state.privateMode && !activeIncognito);
-  $('#incognitoBanner').classList.toggle('show', !!activeIncognito);
+  const _pb = $('#privateBanner'); if(_pb) _pb.classList.toggle('show', !!state.privateMode && !activeIncognito);
+  const _ib = $('#incognitoBanner'); if(_ib) _ib.classList.toggle('show', !!activeIncognito);
 
-  const modeLabel = activeIncognito ? 'Incognito' : (state.privateMode ? 'Private' : (isDark ? 'Dark' : 'Light'));
-  _setTxt($('#bentoModeSub'), `${modeLabel} · ${state.bookmarks.length} saved`);
   _setTxt($('#calmSavedLink'), `Saved · ${state.bookmarks.length}`);
   document.querySelectorAll('.theme-opt[data-theme]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.theme === state.theme);
@@ -834,11 +845,7 @@ if(window.matchMedia){
   }catch(_){}
 }
 
-$('#qtDns').addEventListener('click', () => { openSheet('dnsSheet'); _scheduleDeferredRender(renderDnsSheet); });
-$('#qtPrivate').addEventListener('click', () => togglePrivateMode());
-$('#qtIncognito').addEventListener('click', () => toggleIncognitoMode());
-$('#qtBookmarks').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
-$('#bentoWeatherBtn').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
+// Old qt*/bentoWeatherBtn listeners replaced by 4-UI bindings
 
 /* ---------- PAGE ZOOM & ACCESSIBILITY ---------- */
 function applyZoomSettings(){
@@ -1067,7 +1074,7 @@ function renderDnsSheet(){
   const protoTag = $('#dnsProtoTag'); if(protoTag) protoTag.textContent = dnsOn ? 'DoH' : 'STD';
   const heroBox = $('#dnsHero'); if(heroBox) heroBox.classList.toggle('active-dns', dnsOn);
   const qtDns = $('#qtDns'); if(qtDns) qtDns.classList.toggle('on', dnsOn);
-  const neoDns = $('#neoDnsBtn'); if(neoDns) neoDns.classList.toggle('on', dnsOn);
+  const h3Dns = $('#h3DnsBtn'); if(h3Dns) h3Dns.classList.toggle('on', dnsOn);
 }
 
 const openAndroidDnsBtn = $('#openAndroidDnsBtn');
@@ -1096,7 +1103,7 @@ $('#saveCustomDnsBtn').addEventListener('click', () => {
 });
 
 /* ---------- FREE LIVE WEATHER (SMART CITY + STATE GEOCODING) ---------- */
-const WMO_MAP = {
+var WMO_MAP = {
   0:['Clear Sky','☀️'], 1:['Mainly Clear','🌤️'], 2:['Partly Cloudy','⛅'], 3:['Overcast','☁️'],
   45:['Foggy','🌫️'], 48:['Rime Fog','🌫️'],
   51:['Light Drizzle','🌦️'], 53:['Drizzle','🌦️'], 55:['Dense Drizzle','🌧️'],
@@ -1112,15 +1119,8 @@ function fmtTemp(c){
 }
 function renderWeatherUI(){
   const w = state.weather || defaultState.weather;
-  const [cond, ico] = WMO_MAP[w.code] || ['Partly Cloudy','⛅'];
-  $('#wxCityLabel').textContent = w.city || 'Weather';
-  $('#wxIcon').textContent = ico;
-  $('#wxTemp').textContent = fmtTemp(w.tempC);
-  $('#wxHiLo').textContent = (w.highC !== null && w.lowC !== null)
-    ? `H:${fmtTemp(w.highC)} L:${fmtTemp(w.lowC)}`
-    : 'Tap to load';
-  $('#wxCond').textContent = w.tempC !== null ? cond : 'Tap for live weather';
-  $('#wxExtra').textContent = w.humidity !== null ? `Humidity ${w.humidity}% · ${w.windKmh} km/h` : 'Free · Open-Meteo';
+  const [cond, ico] = (WMO_MAP && WMO_MAP[w.code]) || ['Partly Cloudy','⛅'];
+  if(typeof syncHomeUIs === 'function') syncHomeUIs();
 
   const fullTitle = w.region ? `${w.city}, ${w.region}` : w.city;
   $('#wxSheetTitle').textContent = `${w.city} Weather`;
@@ -1156,7 +1156,7 @@ async function fetchLiveWeather(lat, lon, cityName, showToast=false, regionName=
     return;
   }
   try{
-    $('#wxCond').textContent = 'Updating…';
+    _setTxt($('#h1WxCond'), 'Updating…'); _setTxt($('#h2WxMeta'), 'Updating…'); _setTxt($('#h4WxCond'), 'Updating…');
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
     const res = await fetchWithTimeout(url, 6000);
     if(!res.ok) throw new Error('Weather API error');
@@ -1375,7 +1375,8 @@ function renderEngines(){
   $('#setEngineIco').innerHTML = `<div style="width:24px;height:24px;background:#fff;border-radius:7px;display:grid;place-items:center;padding:2px">${cur.svg}</div>`;
   if(currentEntry().type === 'home'){
     omni.placeholder = `Search ${cur.name} or enter website`;
-    calmOmni.placeholder = `Search ${cur.name} or enter website name`;
+    if(calmOmni) calmOmni.placeholder = `Search ${cur.name} or enter website name`;
+    const h4o = $('#h4Omni'); if(h4o) h4o.placeholder = `Search ${cur.name}, news, or URL`;
   }
 }
 
@@ -1435,16 +1436,83 @@ function openShortcutEditor(ql){
 
 let _lastQlSig = '';
 function renderQuickLinks(force){
-  const grid = $('#quickLinksGrid');
-  if(!grid) return;
-  const maxAllowed = getMaxShortcutsForUi();
+  const ui = normalizeUiStyle(state.uiStyle);
+  const maxAllowed = ui === 'home' ? 9 : getMaxShortcutsForUi();
   const visibleLinks = state.quickLinks.slice(0, maxAllowed);
-  const qlSig = maxAllowed + '|' + (navigator.onLine === false ? 0 : 1) + '|' + visibleLinks.map(q => q.id + ':' + q.name + ':' + q.url + ':' + (q.icon||'') + ':' + (q.color||'')).join(',');
+  const qlSig = ui + '|' + maxAllowed + '|' + (navigator.onLine === false ? 0 : 1) + '|' + visibleLinks.map(q => q.id + ':' + q.name + ':' + q.url + ':' + (q.icon||'') + ':' + (q.color||'')).join(',');
+
+  if(ui === 'media'){
+    const strip = $('#qlStripMedia');
+    if(!strip) return;
+    if(!force && _lastQlSig === qlSig && strip.childElementCount > 0) return;
+    _lastQlSig = qlSig;
+    const frag = document.createDocumentFragment();
+    const addPill = document.createElement('button');
+    addPill.type = 'button';
+    addPill.className = 'lg-app-pill';
+    addPill.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add App</span>';
+    addPill.addEventListener('click', () => {
+      $('#homeAddQlName').value = '';
+      $('#homeAddQlUrl').value = '';
+      openSheet('addShortcutSheet');
+      setTimeout(() => $('#homeAddQlName').focus(), 220);
+    });
+    frag.appendChild(addPill);
+
+    visibleLinks.forEach(ql => {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'lg-app-pill';
+      pill.title = `${ql.name} — Hold to edit`;
+      const dot = document.createElement('span');
+      dot.className = 'lg-pill-dot';
+      dot.style.background = ql.color || '#0A84FF';
+      dot.textContent = (ql.name || '?')[0].toUpperCase();
+      pill.appendChild(dot);
+      pill.appendChild(document.createTextNode(ql.name));
+      let pt = null, lp = false;
+      const sp = () => { lp = false; pt = setTimeout(() => { lp = true; openShortcutEditor(ql); }, 480); };
+      const cp = () => clearTimeout(pt);
+      pill.addEventListener('pointerdown', sp);
+      pill.addEventListener('pointerup', cp);
+      pill.addEventListener('pointerleave', cp);
+      pill.addEventListener('pointercancel', cp);
+      pill.addEventListener('contextmenu', ev => { ev.preventDefault(); cp(); openShortcutEditor(ql); });
+      pill.addEventListener('click', () => { if(!lp) navigateTo(ql.url); });
+      frag.appendChild(pill);
+    });
+    strip.innerHTML = '';
+    strip.appendChild(frag);
+    return;
+  }
+
+  const gridId = ui === 'home' ? '#qlGridHome' : (ui === 'bento' ? '#qlGridBento' : '#qlGridShield');
+  const grid = $(gridId);
+  if(!grid) return;
   if(!force && _lastQlSig === qlSig && grid.childElementCount > 0) return;
   _lastQlSig = qlSig;
   const frag = document.createDocumentFragment();
+
+  const makeAddBtn = () => {
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'ql ql-add';
+    addBtn.title = 'Add quick shortcut';
+    addBtn.innerHTML = `<span class="qi"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>Add`;
+    addBtn.addEventListener('click', () => {
+      $('#homeAddQlName').value = '';
+      $('#homeAddQlUrl').value = '';
+      openSheet('addShortcutSheet');
+      setTimeout(() => $('#homeAddQlName').focus(), 220);
+    });
+    return addBtn;
+  };
+
+  if(ui === 'home') frag.appendChild(makeAddBtn());
+
   visibleLinks.forEach(ql => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'ql';
     btn.title = `${ql.name} — Hold to edit or delete`;
     const qi = document.createElement('span');
@@ -1491,26 +1559,18 @@ function renderQuickLinks(force){
       cancelPress();
       openShortcutEditor(ql);
     });
-    btn.addEventListener('click', ev => {
-      if(longPressed){ ev.preventDefault(); longPressed = false; return; }
-      navigateTo(ql.url, ql.name, ql);
+    btn.addEventListener('click', () => {
+      if(longPressed) return;
+      navigateTo(ql.url);
     });
     frag.appendChild(btn);
   });
-  // Show "+ Add" icon whenever count is below maxAllowed (8 for Neo/Calmly, 12 for Lumen); hide when full!
-  if(visibleLinks.length < maxAllowed){
-    const addBtn = document.createElement('button');
-    addBtn.className = 'ql ql-add';
-    addBtn.title = 'Add new website shortcut';
-    addBtn.innerHTML = `<span class="qi">+</span>Add`;
-    addBtn.addEventListener('click', () => {
-      $('#homeAddQlName').value = '';
-      $('#homeAddQlUrl').value = '';
-      openSheet('addShortcutSheet');
-    });
-    frag.appendChild(addBtn);
+
+  if(ui !== 'home' && visibleLinks.length < maxAllowed){
+    frag.appendChild(makeAddBtn());
   }
-  grid.replaceChildren(frag);
+  grid.innerHTML = '';
+  grid.appendChild(frag);
 }
 
 $('#saveQlBtn').addEventListener('click', () => {
@@ -1545,14 +1605,12 @@ function updateAdblockUI(){
   $('#swPopups').dataset.on = String(state.blockPopups);
   $('#swBgPlay').dataset.on = String(state.bgPlay);
 
-  $('#adCardIco').classList.toggle('off', !on);
+  const _aci = $('#adCardIco'); if(_aci) _aci.classList.toggle('off', !on);
   $('#menuAdIco').classList.toggle('off', !on);
   $('#shieldMainIco').classList.toggle('off', !on);
 
-  $('#adCardTitle').textContent = on ? 'Ad-blocking on' : 'Ad-blocking off';
-  $('#adStat').textContent = on
-    ? `${state.blocked} ads & trackers blocked`
-    : 'Protection paused · Ads visible';
+  _setTxt($('#adCardTitle'), on ? 'Ad-blocking on' : 'Ad-blocking off');
+  _setTxt($('#adStat'), on ? `${state.blocked} ads & trackers blocked` : 'Protection paused · Ads visible');
   $('#menuAdSub').textContent = on
     ? 'Block ads & trackers everywhere'
     : 'Paused — tap to re-enable';
@@ -1576,8 +1634,9 @@ function setAdblock(on, silent=false){
   }
 }
 
-['#adSwitch','#adSwitch2','#adSwitch3'].forEach(sel => {
-  $(sel).addEventListener('click', () => setAdblock(!state.adblock));
+['#adSwitch','#adSwitch2','#adSwitch3','#h3AdSwitch'].forEach(sel => {
+  const el = $(sel);
+  if(el) el.addEventListener('click', ev => { ev.stopPropagation(); setAdblock(!state.adblock); });
 });
 $('#swTrackers').addEventListener('click', () => {
   state.blockTrackers = !state.blockTrackers;
@@ -2741,17 +2800,16 @@ function resetSheetDragStyles(el){
 function openSheet(id){
   const target = document.getElementById(id);
   if(!target) return;
-  if(id === 'menuSheet' && typeof window.syncMenuBadges === 'function') window.syncMenuBadges();
+  if(id === 'menuSheet' && typeof window.syncMenuBadges === 'function'){
+    setTimeout(() => { try{ window.syncMenuBadges(); }catch(_){} }, 360);
+  }
   document.querySelectorAll('.sheet.show, .sheet.sheet-prep').forEach(s => {
     if(s !== target){
       const r = _sheetOpenRafs.get(s);
       if(r){ cancelAnimationFrame(r); _sheetOpenRafs.delete(s); }
       const pt = _sheetCloseTimers.get(s);
       if(pt){ clearTimeout(pt); _sheetCloseTimers.delete(s); }
-      s.classList.remove('show', 'sheet-prep', 'sheet-warm', 'dragging', 'snapping', 'dismissing', 'sheet-closing');
-      s.classList.add('sheet-swap-out');
-      const t = setTimeout(() => { s.classList.remove('sheet-swap-out'); _sheetCloseTimers.delete(s); }, 340);
-      _sheetCloseTimers.set(s, t);
+      s.classList.remove('show', 'sheet-prep', 'sheet-warm', 'dragging', 'snapping', 'dismissing', 'sheet-closing', 'sheet-swap-out');
     }
   });
   const prevOpen = _sheetOpenRafs.get(target);
@@ -2764,17 +2822,13 @@ function openSheet(id){
   scrim.classList.remove('dragging-scrim', 'scrim-closing');
   scrim.style.opacity = '';
   scrim.classList.add('show');
-  window.__lumenMarkAnimating(490);
-  // Zero-reflow single-VSync GPU compositor glide (no void offsetHeight stall, no 2-frame latency)
-  const rafId = requestAnimationFrame(() => {
-    _sheetOpenRafs.delete(target);
-    target.classList.add('show');
-  });
-  _sheetOpenRafs.set(target, rafId);
+  window.__lumenMarkAnimating(420);
+  // v54 FluidUI compositor open: zero root-class recalc, zero visibility flip, instant GPU glide
+  target.classList.add('show');
 }
 function closeSheets(stopRec=true, customDurMs=0){
-  const dur = customDurMs ? Math.max(260, Math.min(460, Math.round(customDurMs))) : 400;
-  const fadeDur = Math.max(220, dur - 80);
+  const dur = customDurMs ? Math.max(300, Math.min(420, Math.round(customDurMs))) : 340;
+  const fadeDur = Math.max(240, dur - 60);
   let closedAny = false;
   document.querySelectorAll('.sheet.show, .sheet.sheet-prep').forEach(s => {
     closedAny = true;
@@ -2799,6 +2853,7 @@ function closeSheets(stopRec=true, customDurMs=0){
     }, dur + 30);
     _sheetCloseTimers.set(s, t);
   });
+
   if(scrim.classList.contains('show') || closedAny){
     clearTimeout(_scrimCloseTimer);
     scrim.classList.remove('dragging-scrim');
@@ -2816,7 +2871,7 @@ document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click
 /* ---------- BUTTON WIRING ---------- */
 $('#engineBtn').addEventListener('click', () => openSheet('engineSheet'));
 $('#menuBtn').addEventListener('click', () => openSheet('menuSheet'));
-$('#openShieldBtn').addEventListener('click', () => openSheet('shieldSheet'));
+if($('#openShieldBtn')) $('#openShieldBtn').addEventListener('click', () => openSheet('shieldSheet'));
 $('#pageShieldBtn').addEventListener('click', () => openSheet('shieldSheet'));
 
 $('#mNewTab').addEventListener('click', () => openNewTab(activeIncognito));
@@ -2845,15 +2900,15 @@ if($('#mBgAudio')) $('#mBgAudio').addEventListener('click', () => {
   toastMsg(state.bgPlay ? 'Background Play ON · Controls in Android Notification' : 'Background Play OFF', state.bgPlay ? '#16a34a' : '#FF9500');
 });
 $('#mClearData').addEventListener('click', () => openClearDataSheet());
-if($('#mWallpaper')) $('#mWallpaper').addEventListener('click', () => { openSheet('wallpaperSheet'); _scheduleDeferredRender(() => renderWallpaperGrids(false)); });
-$('#mSettings').addEventListener('click', () => { openSheet('settingsSheet'); _scheduleDeferredRender(renderDnsSheet); });
+if($('#mWallpaper')) $('#mWallpaper').addEventListener('click', () => { openSheet('wallpaperSheet'); _scheduleDeferredRender(() => { renderWallpaperGrids(false); hydrateWpThumbs(); }); });
+$('#mSettings').addEventListener('click', () => openSheet('settingsSheet'));
 document.querySelectorAll('.theme-opt[data-theme]').forEach(btn => {
   btn.addEventListener('click', () => {
     state.theme = btn.dataset.theme; saveState(); applyTheme();
     toastMsg(`Theme: ${btn.textContent}`);
   });
 });
-$('#setWallpaperRow').addEventListener('click', () => { openSheet('wallpaperSheet'); _scheduleDeferredRender(() => renderWallpaperGrids(false)); });
+$('#setWallpaperRow').addEventListener('click', () => { openSheet('wallpaperSheet'); _scheduleDeferredRender(() => { renderWallpaperGrids(false); hydrateWpThumbs(); }); });
 $('#setEngineRow').addEventListener('click', () => openSheet('engineSheet'));
 $('#setDnsRow').addEventListener('click', () => { openSheet('dnsSheet'); _scheduleDeferredRender(renderDnsSheet); });
 $('#addQlBtn').addEventListener('click', () => {
@@ -2883,6 +2938,7 @@ checkAutoWallpaper(true);
 setInterval(() => checkAutoWallpaper(false), 60000);
 applyUiStyle();
 renderQuickLinks();
+try{ renderEngines(); }catch(_){}
 applyZoomSettings();
 renderActiveTab();
 setTimeout(() => {
@@ -2894,73 +2950,241 @@ setTimeout(() => {
 fetchLiveWeather(state.weather.lat, state.weather.lon, state.weather.city, false, state.weather.region);
 
 /* ---------- NEO AURA LIVE WIDGETS SYNC ---------- */
-function setClockHand(el, deg, len){
-  if(!el) return;
-  const rad = (deg - 90) * Math.PI / 180;
-  _setAttr(el, 'x2', (50 + Math.cos(rad) * len).toFixed(1));
-  _setAttr(el, 'y2', (50 + Math.sin(rad) * len).toFixed(1));
-}
-function syncNeoWidgets(){
+function syncHomeUIs(){
   const now = new Date();
   const h24 = now.getHours();
   const m = now.getMinutes();
-  const s = now.getSeconds();
   const mins = String(m).padStart(2, '0');
+  const daysFull = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   const daysShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const monthsShort = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  if(state.use24h){
-    _setTxt($('#neoTime'), `${String(h24).padStart(2,'0')}:${mins}`);
-    _setTxt($('#neoAmPm'), '24H');
-  } else {
-    _setTxt($('#neoTime'), `${h24 % 12 || 12}:${mins}`);
-    _setTxt($('#neoAmPm'), h24 >= 12 ? 'PM' : 'AM');
-  }
-  _setTxt($('#neoDate'), `${daysShort[now.getDay()]}, ${now.getDate()} ${monthsShort[now.getMonth()]}`);
-  _setTxt($('#neoGreet'), h24 < 12 ? 'Good Morning' : (h24 < 17 ? 'Good Afternoon' : 'Good Evening'));
-  setClockHand($('#naHr'), ((h24 % 12) + m / 60) * 30, 22);
-  setClockHand($('#naMin'), (m + s / 60) * 6, 30);
-  setClockHand($('#naSec'), s * 6, 33);
+  const monthsFull = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  const timeNum = state.use24h ? `${String(h24).padStart(2,'0')}:${mins}` : `${h24 % 12 || 12}:${mins}`;
+  const ampm = state.use24h ? '24H' : (h24 >= 12 ? 'PM' : 'AM');
+  const greet = h24 < 12 ? 'Good Morning' : (h24 < 17 ? 'Good Afternoon' : 'Good Evening');
   const pct = Math.round(((h24 * 60 + m) / 1440) * 100);
-  _setTxt($('#neoDayPct'), `${pct}% Day`);
-  _setAttr($('#neoDayRing'), 'stroke-dashoffset', String((276.46 * (1 - pct / 100)).toFixed(1)));
-  const online = navigator.onLine !== false;
-  const netDot = $('#neoNetDot'); if(netDot) netDot.classList.toggle('offline', !online);
+  const dateFull = `${daysFull[now.getDay()]}, ${now.getDate()} ${monthsFull[now.getMonth()]}`;
+  const dateMed = `${daysFull[now.getDay()]}, ${now.getDate()} ${monthsShort[now.getMonth()]}`;
+  const dateShort = `${daysShort[now.getDay()]}, ${now.getDate()} ${monthsShort[now.getMonth()]}`;
+
   const w = state.weather || defaultState.weather;
-  const [cond, ico] = WMO_MAP[w.code] || ['Partly Cloudy','⛅'];
-  _setTxt($('#neoWxCity'), w.city || 'Weather');
-  _setTxt($('#neoWxIcon'), ico);
-  _setTxt($('#neoWxTemp'), fmtTemp(w.tempC));
-  _setTxt($('#neoWxCond'), w.tempC !== null ? cond : 'Tap to load');
-  _setTxt($('#neoWxExtra'), (w.highC !== null && w.lowC !== null)
-    ? `H:${fmtTemp(w.highC)} · L:${fmtTemp(w.lowC)}`
-    : 'Live · Open-Meteo');
-  _setTxt($('#neoBlockedNum'), state.adblock ? String(state.blocked) : 'OFF');
-  _setTxt($('#neoDataSaved'), state.adblock ? `${state.dataSavedMB.toFixed(1)} MB saved` : 'Paused');
-  const adSw = $('#neoAdSwitch'); if(adSw) adSw.dataset.on = String(!!state.adblock);
-  const pb = $('#neoPrivBtn'); if(pb) pb.classList.toggle('on', !!state.privateMode);
-  const ib = $('#neoIncBtn'); if(ib) ib.classList.toggle('inc-on', !!activeIncognito);
-  const neoDns = $('#neoDnsBtn'); if(neoDns) neoDns.classList.toggle('on', state.dnsMode !== 'off');
+  const [cond, ico] = (WMO_MAP && WMO_MAP[w.code]) || ['Partly Cloudy','⛅'];
+  const tempStr = fmtTemp(w.tempC);
+  const hiLo = (w.highC !== null && w.lowC !== null) ? `H:${fmtTemp(w.highC)} · L:${fmtTemp(w.lowC)}` : 'Tap to load';
+  const condStr = w.tempC !== null ? cond : 'Tap for live weather';
+  const blockedStr = state.adblock ? String(state.blocked) : 'OFF';
+  const savedMB = state.adblock ? `${state.dataSavedMB.toFixed(1)} MB` : 'Paused';
+  const online = navigator.onLine !== false;
+  const ui = normalizeUiStyle(state.uiStyle);
+
+  if(ui === 'home'){
+    _setTxt($('#h1Greet'), greet);
+    _setTxt($('#h1ShieldCount'), blockedStr);
+    _setTxt($('#h1PopTitle'), state.adblock ? 'Privacy Shield Active' : 'Privacy Shield Paused');
+    _setTxt($('#h1PopSub'), state.adblock ? `${state.blocked} ads & trackers blocked · ${savedMB} saved` : 'Tap to re-enable protection');
+    _setTxt($('#h1PopBadge'), state.adblock ? 'Protected' : 'Paused');
+    const hp = $('#h1PrivBtn'); if(hp){ hp.classList.toggle('on', !!state.privateMode); hp.setAttribute('aria-pressed', String(!!state.privateMode)); }
+    _setTxt($('#h1Time'), timeNum);
+    _setTxt($('#h1AmPm'), ampm);
+    _setTxt($('#h1Date'), dateMed);
+    _setTxt($('#h1DayPct'), `${pct}% day`);
+    _setTxt($('#h1WxCity'), w.city || 'Weather');
+    _setTxt($('#h1WxIcon'), ico);
+    _setTxt($('#h1WxTemp'), tempStr);
+    _setTxt($('#h1WxCond'), condStr);
+    _setTxt($('#h1WxHiLo'), hiLo);
+    _setTxt($('#h1BlockedStat'), state.adblock ? `${state.blocked} blocked` : 'Paused');
+    _setTxt($('#h1SavedStat'), savedMB);
+    _setTxt($('#h1ShieldSub'), state.adblock ? 'Ads & trackers filtered' : 'Tap to re-enable');
+  } else if(ui === 'bento'){
+    _setTxt($('#calmDate'), dateFull);
+    _setTxt($('#h2StatusPill'), !online ? 'Offline' : (state.adblock ? 'Protected' : 'Ads Visible'));
+    _setTxt($('#h2Time'), state.use24h ? timeNum : `${timeNum} ${ampm}`);
+    _setTxt($('#h2DayPct'), `${pct}% of day`);
+    _setTxt($('#h2WxCity'), (w.city || 'Weather').toUpperCase());
+    _setTxt($('#h2WxIcon'), ico);
+    _setTxt($('#h2WxTemp'), tempStr);
+    _setTxt($('#h2WxMeta'), w.tempC !== null ? `${cond} · ${hiLo}` : 'Tap for live weather');
+    _setTxt($('#calmSavedLink'), `Saved · ${state.bookmarks.length}`);
+  } else if(ui === 'shield'){
+    const nd = $('#h3NetDot'); if(nd) nd.classList.toggle('offline', !online);
+    _setTxt($('#h3GreetDate'), `${greet} · ${dateShort}`);
+    _setTxt($('#h3DataSaved'), savedMB);
+    _setTxt($('#h3BlockedCount'), state.adblock ? `${state.blocked} blocked` : 'Ad-block off');
+    const sw = $('#h3AdSwitch'); if(sw) sw.dataset.on = String(!!state.adblock);
+    const pb = $('#h3PrivBtn'); if(pb) pb.classList.toggle('on', !!state.privateMode);
+    const ib = $('#h3IncBtn'); if(ib) ib.classList.toggle('inc-on', !!activeIncognito);
+    const db = $('#h3DnsBtn'); if(db) db.classList.toggle('on', state.dnsMode !== 'off');
+  } else if(ui === 'media'){
+    _setTxt($('#h4ShieldCount'), blockedStr);
+    _setTxt($('#h4WxCity'), w.city || 'Weather');
+    _setTxt($('#h4WxIcon'), ico);
+    _setTxt($('#h4WxTemp'), tempStr);
+    _setTxt($('#h4WxCond'), condStr);
+    _setTxt($('#h4Time'), timeNum);
+    _setTxt($('#h4Date'), dateShort);
+    _setTxt($('#h4DayPct'), `${pct}% of day`);
+    _setTxt($('#h4BlockedStat'), blockedStr);
+    _setTxt($('#h4SavedStat'), state.adblock ? `${savedMB} saved` : 'Paused');
+  }
+}
+function syncNeoWidgets(){ syncHomeUIs(); }
+
+function _toggle12h24h(){
+  state.use24h = !state.use24h; saveState(); syncHomeUIs();
+  toastMsg(state.use24h ? '24-hour clock' : '12-hour clock', '#0A84FF');
+}
+function _swapFeed(el, updateFn){
+  if(!el) return;
+  el.classList.add('lg-swapping');
+  setTimeout(() => {
+    updateFn();
+    requestAnimationFrame(() => el.classList.remove('lg-swapping'));
+  }, 150);
 }
 
-$('#neoClockCard').addEventListener('click', () => {
-  state.use24h = !state.use24h; saveState(); updateWidgets(); syncNeoWidgets();
-  toastMsg(state.use24h ? '24-hour clock' : '12-hour clock', '#0A84FF');
+const _h1ShBtn = $('#h1ShieldBtn'), _h1ShPop = $('#h1ShieldPopover');
+if(_h1ShBtn && _h1ShPop){
+  _h1ShBtn.addEventListener('click', () => {
+    const open = !_h1ShPop.hidden;
+    if(open){
+      _h1ShPop.classList.add('lg-pop-hide');
+      _h1ShBtn.setAttribute('aria-expanded', 'false');
+      setTimeout(() => { _h1ShPop.hidden = true; }, 200);
+    } else {
+      _h1ShPop.hidden = false;
+      _h1ShPop.classList.add('lg-pop-hide');
+      _h1ShBtn.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => _h1ShPop.classList.remove('lg-pop-hide'));
+    }
+  });
+}
+if($('#h1ShieldPopOpen')) $('#h1ShieldPopOpen').addEventListener('click', () => openSheet('shieldSheet'));
+if($('#h1ShieldCard')) $('#h1ShieldCard').addEventListener('click', () => openSheet('shieldSheet'));
+if($('#h1PrivBtn')) $('#h1PrivBtn').addEventListener('click', () => { togglePrivateMode(); syncHomeUIs(); });
+if($('#h1ViewAllBtn')) $('#h1ViewAllBtn').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
+if($('#h1ClockCard')) $('#h1ClockCard').addEventListener('click', _toggle12h24h);
+if($('#h1WxCard')) $('#h1WxCard').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
+
+const H1_CAT_DATA = {
+  foryou: { s1:'Tech', t1:'Next-Gen Mobile Chips Cut Power Use by 40%', s2:'World', t2:'High-Speed Electric Rail Expands Express Routes', r1:'Deep-Ocean Sensor Grid Maps Climate Currents Live', r2:'Global Markets Hold Steady Ahead of Policy Update' },
+  tech:   { s1:'Hardware', t1:'Mobile GPUs Bring Real-Time Ray Tracing to Handhelds', s2:'Web', t2:'Open-Source Engines Adopt Zero-Copy Glass Compositing', r1:'Passkey Adoption Crosses 70% Across Consumer Apps', r2:'Solid-State Battery Prototypes Reach 1,200 Cycles' },
+  finance:{ s1:'Markets', t1:'Semiconductor Index Hits Record High on AI Demand', s2:'Green', t2:'Clean Energy Bond Issuance Climbs 28% Globally', r1:'Central Banks Signal Steady Rates Ahead of Retail Data', r2:'Fintech Platforms Roll Out Instant Cross-Border Payments' },
+  world:  { s1:'Transit', t1:'Nordic Ports Unveil Zero-Emission Autonomous Terminals', s2:'Rail', t2:'Coastal High-Speed Rail Opens All-Electric Express Line', r1:'Ocean Buoy Network Maps North Atlantic Currents Live', r2:'Global Aviation Summit Sets Sustainable Fuel Targets' }
+};
+document.querySelectorAll('[data-h1-cat]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const d = H1_CAT_DATA[btn.dataset.h1Cat]; if(!d) return;
+    document.querySelectorAll('[data-h1-cat]').forEach(p => { p.classList.toggle('active', p === btn); p.setAttribute('aria-selected', String(p === btn)); });
+    _swapFeed($('#h1FeedBody'), () => {
+      _setTxt($('#h1TrendSrc1'), d.s1); _setTxt($('#h1Trend1'), d.t1);
+      _setTxt($('#h1TrendSrc2'), d.s2); _setTxt($('#h1Trend2'), d.t2);
+      _setTxt($('#h1Read1'), d.r1); _setTxt($('#h1Read2'), d.r2);
+    });
+  });
 });
-$('#neoWxCard').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
-$('#neoWpCycle').addEventListener('click', () => rotateWallpaper(false));
-$('#neoThemeBtn').addEventListener('click', () => {
+
+if($('#h2StatusPill')) $('#h2StatusPill').addEventListener('click', () => openSheet('shieldSheet'));
+if($('#h2ClockCard')) $('#h2ClockCard').addEventListener('click', _toggle12h24h);
+if($('#h2WxCard')) $('#h2WxCard').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
+
+const H2_TAB_DATA = {
+  top:      { s1:'Nature', c1:'Solar Orbiter Maps Upper Winds', s2:'Wired', c2:'Photonic Chips Enter Production', r1:'Coastal Electric Rail Cuts Commute Times by 35 Min', r2:'Ocean Buoy Network Releases Live Thermal Forecast' },
+  science:  { s1:'Space', c1:'Deep-Space Relay Tests Laser Downlink', s2:'Quantum', c2:'Quantum Sensors Detect Subsurface Water', r1:'Arctic Research Vessel Completes Autonomous Mapping', r2:'Ocean Buoy Network Releases Live Thermal Forecast' },
+  business: { s1:'Markets', c1:'Clean Tech Funds See Record Inflows', s2:'Chips', c2:'Chipmakers Expand Glass Substrate Lines', r1:'Coastal Electric Rail Cuts Commute Times by 35 Min', r2:'Global Logistics Firms Adopt Predictive Routing' }
+};
+document.querySelectorAll('[data-h2-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const d = H2_TAB_DATA[btn.dataset.h2Tab]; if(!d) return;
+    document.querySelectorAll('[data-h2-tab]').forEach(p => { p.classList.toggle('active', p === btn); p.setAttribute('aria-selected', String(p === btn)); });
+    _swapFeed($('#h2FeedBody'), () => {
+      _setTxt($('#h2CardSrc1'), d.s1); _setTxt($('#h2Card1'), d.c1);
+      _setTxt($('#h2CardSrc2'), d.s2); _setTxt($('#h2Card2'), d.c2);
+      _setTxt($('#h2Row1'), d.r1); _setTxt($('#h2Row2'), d.r2);
+    });
+  });
+});
+
+if($('#h3WpCycle')) $('#h3WpCycle').addEventListener('click', () => rotateWallpaper(false));
+if($('#h3ThemeBtn')) $('#h3ThemeBtn').addEventListener('click', () => {
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
   saveState(); applyTheme();
   toastMsg(state.theme === 'dark' ? 'Dark Mode ON' : 'Light Mode ON', '#0A84FF');
 });
-$('#neoAdSwitch').addEventListener('click', ev => { ev.stopPropagation(); setAdblock(!state.adblock); syncNeoWidgets(); });
-$('#neoShieldOpen').addEventListener('click', () => openSheet('shieldSheet'));
-$('#neoPrivBtn').addEventListener('click', () => { togglePrivateMode(); syncNeoWidgets(); });
-$('#neoIncBtn').addEventListener('click', () => { toggleIncognitoMode(); syncNeoWidgets(); });
-$('#neoDnsBtn').addEventListener('click', () => { openSheet('dnsSheet'); _scheduleDeferredRender(renderDnsSheet); });
-$('#neoBmBtn').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
+if($('#h3ShieldOpen')) $('#h3ShieldOpen').addEventListener('click', () => openSheet('shieldSheet'));
+if($('#h3PrivBtn')) $('#h3PrivBtn').addEventListener('click', () => { togglePrivateMode(); syncHomeUIs(); });
+if($('#h3IncBtn')) $('#h3IncBtn').addEventListener('click', () => { toggleIncognitoMode(); syncHomeUIs(); });
+if($('#h3DnsBtn')) $('#h3DnsBtn').addEventListener('click', () => { openSheet('dnsSheet'); _scheduleDeferredRender(renderDnsSheet); });
+if($('#h3BmBtn')) $('#h3BmBtn').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
+document.querySelectorAll('[data-h3-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.h3Mode;
+    document.querySelectorAll('[data-h3-mode]').forEach(p => p.classList.toggle('active', p === btn));
+    _swapFeed($('#h3PulseBody'), () => {
+      if(mode === 'watch'){
+        _setTxt($('#h3Tag1'), 'Video · 12 min'); _setTxt($('#h3Row1'), 'Watch: Inside Optical Silicon Fabrication Labs');
+        _setTxt($('#h3Tag2'), 'Replay · Live');  _setTxt($('#h3Row2'), 'Watch: Orbital Launch & Telemetry Highlights');
+      } else {
+        _setTxt($('#h3Tag1'), 'Markets · Live');   _setTxt($('#h3Row1'), 'Global tech equities climb as semiconductor demand accelerates');
+        _setTxt($('#h3Tag2'), 'Aerospace · 2h ago'); _setTxt($('#h3Row2'), 'New orbital relay cuts maritime satellite latency in half');
+      }
+    });
+  });
+});
 
-syncNeoWidgets();
+const _h4Omni = $('#h4Omni');
+if(_h4Omni){
+  _h4Omni.addEventListener('keydown', e => {
+    if(e.key === 'Enter' && _h4Omni.value.trim()) navigateTo(_h4Omni.value);
+  });
+}
+if($('#h4ShieldBtn')) $('#h4ShieldBtn').addEventListener('click', () => openSheet('shieldSheet'));
+if($('#h4ShieldCard')) $('#h4ShieldCard').addEventListener('click', () => openSheet('shieldSheet'));
+if($('#h4WxCard')) $('#h4WxCard').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
+if($('#h4ClockCard')) $('#h4ClockCard').addEventListener('click', _toggle12h24h);
+document.querySelectorAll('[data-h4-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.h4Tab;
+    document.querySelectorAll('[data-h4-tab]').forEach(p => p.classList.toggle('active', p === btn));
+    _swapFeed($('#h4StreamBody'), () => {
+      if(mode === 'video'){
+        _setTxt($('#h4LeadSrc'), 'Watch Live · Featured');
+        _setTxt($('#h4Lead'), 'Inside the New Era of All-Electric High-Speed Transit');
+        _setTxt($('#h4Row1'), 'Video: How Ocean Buoys Track Deep Currents');
+        _setTxt($('#h4Row2'), 'Replay: Solar Orbiter Telemetry Highlights');
+      } else {
+        _setTxt($('#h4LeadSrc'), 'Top Story · Bloomberg');
+        _setTxt($('#h4Lead'), 'All-Electric Coastal Express Launches High-Speed Fleet');
+        _setTxt($('#h4Row1'), 'Nordic Ocean Sensors Predict Winter Storm Tracks Early');
+        _setTxt($('#h4Row2'), 'Orbital Research Satellites Test Direct Laser Links');
+      }
+    });
+  });
+});
+
+$('#homeView').addEventListener('click', ev => {
+  const sheetBtn = ev.target.closest('[data-open-sheet]');
+  if(sheetBtn){
+    const sid = sheetBtn.dataset.openSheet;
+    openSheet(sid);
+    if(sid === 'weatherSheet') _scheduleDeferredRender(renderWeatherUI);
+    return;
+  }
+  const navBtn = ev.target.closest('[data-nav]');
+  if(navBtn){
+    navigateTo(navBtn.dataset.nav);
+    return;
+  }
+  const navElBtn = ev.target.closest('[data-nav-el]');
+  if(navElBtn){
+    const targetEl = document.getElementById(navElBtn.dataset.navEl);
+    if(targetEl && targetEl.textContent.trim()) navigateTo(targetEl.textContent.trim());
+  }
+});
+
+_homeUiReady = true;
+syncHomeUIs();
 
 /* ---------- V12 INTERACTIONS: CUSTOM ENGINE SHEET, ADD SHORTCUT, NAV FLASH, DRAG HANDLES ---------- */
 $('#openCustomEngSheetBtn').addEventListener('click', () => openSheet('customEngineSheet'));
@@ -3678,7 +3902,7 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
     const liveBrowsing = !onHome && !modalOpen;
     clearTimeout(_overlayShrinkTimer);
     const applyLiveState = (targetLive) => {
-      screenEl.classList.toggle('browsing-live', targetLive);
+      screenEl.classList.toggle('browsing-live', !onHome);
       const wantFs = !targetLive;
       if(_lastOverlayFsSent !== wantFs){
         _lastOverlayFsSent = wantFs;
@@ -3690,7 +3914,7 @@ $('#siClearSiteDataBtn').addEventListener('click', () => {
         _lastDarkBarIconsSent = wantDarkIcons;
         try{ N.setSystemBarDarkIcons(wantDarkIcons); }catch(_){}
       }
-      _scheduleDockSync();
+      if(!modalOpen) _scheduleDockSync();
     };
     if(!liveBrowsing){
       applyLiveState(false);
@@ -4685,3 +4909,219 @@ function getOmniboxDisplayText(entry){
 })();
 
 
+
+/* v50: Pre-build wallpaper tiles during idle time so first tap opens at 120fps */
+(function(){
+  if(window.__v50PrewarmWp) return;
+  window.__v50PrewarmWp = true;
+  const warm = () => {
+    try{ if(typeof renderWallpaperGrids === 'function') renderWallpaperGrids(false); }catch(_){}
+  };
+  if(typeof requestIdleCallback === 'function'){
+    requestIdleCallback(warm, { timeout: 1800 });
+  } else {
+    setTimeout(warm, 1200);
+  }
+})();
+
+
+/* =====================================================================
+   SMART BROWSER: FULL-BLEED ADMOB SLOT, LIVE MARKETS (IN/US), PERSONALIZED NEWS
+   ===================================================================== */
+(function initSmartBrowserFeatures(){
+  // 1. Full-Bleed AdMob Native Ad Slot Sync
+  let _adReady = false;
+  let _adHeightDp = 256;
+  const host = document.getElementById('homeAdHost');
+  const slot = document.getElementById('homeAdSlot');
+
+  window.onNativeAdReady = function(ready, heightDp){
+    _adReady = !!ready;
+    if(heightDp && heightDp > 140 && heightDp < 360) _adHeightDp = Math.round(heightDp);
+    if(slot) slot.style.height = _adHeightDp + 'px';
+    if(host) host.classList.toggle('ad-active', _adReady);
+    if(typeof window.syncSmartAdPosition === 'function') requestAnimationFrame(window.syncSmartAdPosition);
+  };
+
+  let _adRaf = 0;
+  let _lastSig = '';
+  function _doSyncSmartAd(){
+    _adRaf = 0;
+    try{
+      const N = window.LumenNative;
+      if(!N || typeof N.syncNativeAdSlot !== 'function') return;
+      const onHome = typeof currentEntry === 'function' ? currentEntry().type === 'home' : true;
+      const ui = typeof normalizeUiStyle === 'function' ? normalizeUiStyle(state.uiStyle) : 'home';
+      const isDark = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo') && !screenEl.classList.contains('wp-light'));
+      const modalOpen = !!(document.querySelector('.sheet.show, .tabs-view.show, #pinOverlay.show, #suggestions.show, #findBar.show'));
+      if(!_adReady || !slot || !onHome || ui !== 'home' || modalOpen){
+        const sig = 'hide|' + (isDark ? 1 : 0);
+        if(_lastSig !== sig){ _lastSig = sig; N.syncNativeAdSlot(ui, isDark, false, 0, 0, 0, 0); }
+        return;
+      }
+      const r = slot.getBoundingClientRect();
+      const dockEl = document.querySelector('.dock');
+      const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight;
+      const visible = r.width > 80 && r.height > 80 && r.top >= 4 && r.bottom <= (dockTop - 4);
+      const lx = Math.round(r.left), ty = Math.round(r.top), rw = Math.round(r.width), rh = Math.round(r.height);
+      const sig = `${isDark?1:0}|${visible?1:0}|${lx}|${ty}|${rw}|${rh}`;
+      if(_lastSig !== sig){
+        _lastSig = sig;
+        N.syncNativeAdSlot(ui, isDark, visible, lx, ty, rw, rh);
+      }
+    }catch(_){}
+  }
+  window.syncSmartAdPosition = function(){
+    if(_adRaf) return;
+    _adRaf = requestAnimationFrame(_doSyncSmartAd);
+  };
+  window.syncNativeAdSlot = window.syncSmartAdPosition;
+  const hv = document.getElementById('homeView');
+  if(hv) hv.addEventListener('scroll', window.syncSmartAdPosition, { passive: true });
+  window.addEventListener('resize', window.syncSmartAdPosition, { passive: true });
+
+  // 2. Live Markets Pulse Card (Switchable IN: NIFTY 50 / SENSEX <-> US: S&P 500 / NASDAQ)
+  const MKT_CACHE_KEY = 'smart_market_cache_v1';
+  let mktRegion = localStorage.getItem('smart_mkt_region') || 'IN';
+  let mktData = null;
+  try{ mktData = JSON.parse(localStorage.getItem(MKT_CACHE_KEY) || 'null'); }catch(_){}
+
+  function fmtNum(v){
+    if(typeof v !== 'number' || isNaN(v)) return '--';
+    return v.toLocaleString('en-US', { maximumFractionDigits: v >= 1000 ? 0 : 2 });
+  }
+  function renderMarketCard(){
+    const d = mktData || {};
+    const mainObj = mktRegion === 'IN' ? d.in_main : d.us_main;
+    const subObj  = mktRegion === 'IN' ? d.in_sub  : d.us_sub;
+    const mainName = mktRegion === 'IN' ? 'NIFTY 50' : 'S&P 500';
+    const subName  = mktRegion === 'IN' ? 'SENSEX'   : 'NASDAQ';
+    const priceStr = mainObj ? fmtNum(mainObj.price) : '--';
+    const pctVal   = mainObj ? mainObj.pct : 0;
+    const pctStr   = mainObj ? `${pctVal >= 0 ? '+' : ''}${pctVal.toFixed(2)}%` : 'Live';
+    const isUp     = pctVal >= 0;
+
+    _setTxt($('#h1MktStatus'), mktRegion === 'IN' ? 'India Markets' : 'US Markets');
+    _setTxt($('#h1MktPct'), pctStr);
+    _setTxt($('#h1MktMain'), `${mainName} · ${priceStr}`);
+    _setTxt($('#h1MktSub'), subObj ? `${subName} · ${fmtNum(subObj.price)} (${subObj.pct >= 0 ? '+' : ''}${subObj.pct.toFixed(2)}%)` : `${subName} · Tap to view`);
+    _setTxt($('#h1MktToggle'), mktRegion === 'IN' ? 'IN ⇄ US' : 'US ⇄ IN');
+    const ico = $('#h1MktIco');
+    if(ico) ico.setAttribute('stroke', isUp ? 'var(--green)' : 'var(--red)');
+  }
+
+  window.onNativeMarketData = function(payload){
+    if(!payload || typeof payload !== 'object') return;
+    mktData = payload;
+    try{ localStorage.setItem(MKT_CACHE_KEY, JSON.stringify(payload)); }catch(_){}
+    renderMarketCard();
+  };
+
+  const mktToggle = $('#h1MktToggle');
+  if(mktToggle){
+    mktToggle.addEventListener('click', ev => {
+      ev.stopPropagation();
+      mktRegion = mktRegion === 'IN' ? 'US' : 'IN';
+      try{ localStorage.setItem('smart_mkt_region', mktRegion); }catch(_){}
+      renderMarketCard();
+      toastMsg(mktRegion === 'IN' ? 'Markets: India (NIFTY 50 / SENSEX)' : 'Markets: US (S&P 500 / NASDAQ)', '#0A84FF');
+    });
+  }
+  const mktCard = $('#h1MarketCard');
+  if(mktCard){
+    mktCard.addEventListener('click', () => {
+      navigateTo(mktRegion === 'IN'
+        ? 'https://www.google.com/finance/quote/NIFTY_50:INDEXNSE'
+        : 'https://www.google.com/finance/quote/.INX:INDEXSP');
+    });
+  }
+  renderMarketCard();
+  if(window.LumenNative && typeof window.LumenNative.fetchMarketQuotes === 'function'){
+    setTimeout(() => { try{ window.LumenNative.fetchMarketQuotes(); }catch(_){} }, 500);
+  }
+
+  // 3. Personalized "For You" Live News (Google News RSS + On-Device Interests)
+  const ALL_TOPICS = ['Tech', 'Finance', 'India', 'Cricket', 'World', 'Science', 'Business', 'Auto'];
+  const INT_KEY = 'smart_news_interests_v1';
+  const NEWS_CACHE_KEY = 'smart_news_cache_v1';
+  let userInterests = ['Tech', 'Finance', 'India'];
+  let newsCache = {};
+  let activeNewsCat = 'foryou';
+  try{
+    const saved = JSON.parse(localStorage.getItem(INT_KEY) || 'null');
+    if(Array.isArray(saved) && saved.length) userInterests = saved;
+    newsCache = JSON.parse(localStorage.getItem(NEWS_CACHE_KEY) || '{}') || {};
+  }catch(_){}
+
+  const liveUrlMap = {};
+  function applyLiveNewsToUI(catKey, items){
+    if(!Array.isArray(items) || !items.length || catKey !== activeNewsCat) return;
+    if(items[0]){ _setTxt($('#h1TrendSrc1'), items[0].src || 'Live'); _setTxt($('#h1Trend1'), items[0].title); liveUrlMap.h1Trend1 = items[0].url; }
+    if(items[1]){ _setTxt($('#h1TrendSrc2'), items[1].src || 'Live'); _setTxt($('#h1Trend2'), items[1].title); liveUrlMap.h1Trend2 = items[1].url; }
+    if(items[2]){ _setTxt($('#h1Read1'), items[2].title); _setTxt($('#h1ReadMeta1'), `${items[2].src || 'News'} · Live`); liveUrlMap.h1Read1 = items[2].url; }
+    if(items[3]){ _setTxt($('#h1Read2'), items[3].title); _setTxt($('#h1ReadMeta2'), `${items[3].src || 'News'} · Live`); liveUrlMap.h1Read2 = items[3].url; }
+  }
+
+  window.onNativeNewsData = function(catKey, items){
+    if(!Array.isArray(items) || !items.length) return;
+    newsCache[catKey] = items;
+    try{ localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(newsCache)); }catch(_){}
+    applyLiveNewsToUI(catKey, items);
+  };
+
+  function requestNewsFor(catKey){
+    activeNewsCat = catKey;
+    if(newsCache[catKey]) applyLiveNewsToUI(catKey, newsCache[catKey]);
+    if(window.LumenNative && typeof window.LumenNative.fetchNewsRss === 'function'){
+      const q = catKey === 'foryou' ? userInterests.join(',') : '';
+      try{ window.LumenNative.fetchNewsRss(catKey, q); }catch(_){}
+    }
+  }
+
+  // Open direct article URL if live RSS loaded, and boost local interest score in Normal mode
+  $('#h1FeedBody')?.addEventListener('click', ev => {
+    const card = ev.target.closest('[data-nav-el]');
+    if(!card) return;
+    const key = card.dataset.navEl;
+    if(liveUrlMap[key]){
+      ev.stopImmediatePropagation();
+      navigateTo(liveUrlMap[key]);
+    }
+  }, true);
+
+  document.querySelectorAll('[data-h1-cat]').forEach(btn => {
+    btn.addEventListener('click', () => requestNewsFor(btn.dataset.h1Cat));
+  });
+
+  function renderInterestsGrid(){
+    const grid = $('#newsInterestsGrid');
+    if(!grid) return;
+    grid.innerHTML = '';
+    ALL_TOPICS.forEach(topic => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lg-int-chip' + (userInterests.includes(topic) ? ' active' : '');
+      b.textContent = topic;
+      b.addEventListener('click', () => {
+        if(userInterests.includes(topic)){
+          if(userInterests.length > 1) userInterests = userInterests.filter(t => t !== topic);
+        } else {
+          userInterests.push(topic);
+        }
+        try{ localStorage.setItem(INT_KEY, JSON.stringify(userInterests)); }catch(_){}
+        renderInterestsGrid();
+      });
+      grid.appendChild(b);
+    });
+  }
+  const openIntBtn = $('#openInterestsBtn');
+  if(openIntBtn) openIntBtn.addEventListener('click', () => { renderInterestsGrid(); openSheet('newsInterestsSheet'); });
+  const refBtn = $('#refreshNewsNowBtn');
+  if(refBtn) refBtn.addEventListener('click', () => {
+    closeSheets();
+    requestNewsFor('foryou');
+    toastMsg('Refreshing personalized For You feed…', '#0A84FF');
+  });
+
+  setTimeout(() => requestNewsFor('foryou'), 700);
+})();

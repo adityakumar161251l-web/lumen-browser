@@ -1,4 +1,4 @@
-package com.lumen.browser;
+package com.smartbrowser.app;
 
 import android.net.Uri;
 import java.util.Arrays;

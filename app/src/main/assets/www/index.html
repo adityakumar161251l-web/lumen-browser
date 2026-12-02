@@ -44,221 +44,571 @@
       </div>
     </div>
 
-    <!-- home: Supports BOTH UI 1 (Lumen Glass) and UI 2 (Browse Calmly) -->
+    <!-- home: 4 Optimized Liquid Glass Home UIs (Liquid Home, Editorial Bento, Shield & Pulse, Media Stream) -->
     <main class="content" id="homeView">
       <div class="home-inner">
 
-        <!-- NEO AURA UI (NEW STYLE, NEW DESIGN, NEW WIDGETS) -->
-        <section class="neo-shell" id="neoShell" aria-label="Neo Aura Home">
-          <!-- Top Floating Status Pill -->
-          <div class="neo-topbar">
-            <div class="neo-greet-wrap">
-              <span class="neo-dot" id="neoNetDot"></span>
-              <span class="neo-greet" id="neoGreet">Good Afternoon</span>
-              <span class="neo-date-sep">·</span>
-              <span class="neo-date" id="neoDate">Sat, 28 Nov</span>
+        <!-- Shared Mode Status Pills (Visible across all 4 UIs when Private or Incognito is active) -->
+        <div class="mode-banners" id="modeBanners">
+          <div class="mode-pill private-pill" id="privateBanner">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
+            <span>Private Mode · History Off</span>
+          </div>
+          <div class="mode-pill incognito-pill" id="incognitoBanner">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.2"/><circle cx="16" cy="16.5" r="2.2"/></svg>
+            <span>Incognito · Nothing Saved (Clears on Close)</span>
+          </div>
+        </div>
+
+        <!-- UI 1: LIQUID HOME (Exact 1:1 Layout with Lumen Adaptive Liquid Glass Colors) -->
+        <section class="lg-ui-shell lg-ui-home" id="uiShellHome" aria-label="Liquid Home">
+          <!-- Top Floating Glass Header -->
+          <div class="lg-h1-header">
+            <div class="lg-glass-pill lg-h1-bar">
+              <div class="lg-h1-brand">
+                <div class="lg-h1-avatar">S</div>
+                <div class="lg-h1-titles">
+                  <span class="lg-kicker-sm" id="h1Greet">Good evening</span>
+                  <span class="lg-brand-name">Smart Browser</span>
+                </div>
+              </div>
+              <div class="lg-h1-actions">
+                <button type="button" class="lg-h1-shield-pill" id="h1ShieldBtn" aria-expanded="false" aria-controls="h1ShieldPopover" title="Privacy Shield">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="var(--green)" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>
+                  <span class="lg-num" id="h1ShieldCount">0</span>
+                </button>
+                <button type="button" class="lg-h1-priv-btn" id="h1PrivBtn" aria-pressed="false" title="Private Browsing">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                </button>
+              </div>
             </div>
-            <div class="neo-top-actions">
-              <button class="neo-chip-btn" id="neoWpCycle" title="Next Wallpaper">✦</button>
-              <button class="neo-chip-btn" id="neoThemeBtn" title="Toggle Dark/Light">◐</button>
+            <!-- Expandable Shield Popover -->
+            <div class="lg-glass-strong lg-h1-popover" id="h1ShieldPopover" hidden>
+              <div class="lg-h1-pop-row" id="h1ShieldPopOpen">
+                <div class="lg-h1-pop-left">
+                  <span class="lg-pop-ico">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="var(--green)" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg>
+                  </span>
+                  <div>
+                    <div class="lg-pop-title" id="h1PopTitle">Privacy Shield Active</div>
+                    <div class="lg-pop-sub lg-num" id="h1PopSub">0 trackers &amp; popups blocked today</div>
+                  </div>
+                </div>
+                <span class="lg-status-badge" id="h1PopBadge">Protected</span>
+              </div>
             </div>
           </div>
 
-          <!-- New Widgets Bento Grid -->
-          <div class="neo-widgets-grid">
-            <!-- WIDGET 1: Big Analog Clock + Aligned Digital Time (Same baseline as Weather temp) -->
-            <div class="neo-card neo-clock-card" id="neoClockCard" title="Tap to switch 12h / 24h">
-              <div class="neo-analog-big">
-                <svg class="neo-analog" viewBox="0 0 100 100" aria-hidden="true">
-                  <circle class="na-ring-bg" cx="50" cy="50" r="44"/>
-                  <circle class="na-ring-prog" id="neoDayRing" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="160"/>
-                  <g class="na-ticks">
-                    <line x1="50" y1="12" x2="50" y2="17"/><line x1="88" y1="50" x2="83" y2="50"/>
-                    <line x1="50" y1="88" x2="50" y2="83"/><line x1="12" y1="50" x2="17" y2="50"/>
-                  </g>
-                  <line class="na-hand na-hr" id="naHr" x1="50" y1="50" x2="50" y2="27"/>
-                  <line class="na-hand na-min" id="naMin" x1="50" y1="50" x2="50" y2="20"/>
-                  <line class="na-hand na-sec" id="naSec" x1="50" y1="50" x2="50" y2="17"/>
-                  <circle class="na-center" cx="50" cy="50" r="3.6"/>
-                </svg>
+          <!-- Section 1: Quick Pages & Web Apps -->
+          <div class="lg-h1-sec-group">
+            <div class="lg-glass-card lg-h1-qp-card">
+              <div class="lg-sec-head">
+                <h2 class="lg-sec-kicker">Quick Pages</h2>
+                <button type="button" class="lg-link-btn" id="h1ViewAllBtn">View All</button>
               </div>
-              <div class="neo-clock-col">
-                <span class="neo-card-kicker">Time</span>
-                <div class="neo-wx-mid neo-time-mid">
-                  <strong id="neoTime">05:47</strong>
-                  <span class="neo-ampm-inline" id="neoAmPm">PM</span>
-                </div>
-                <div class="neo-wx-foot" id="neoDayPct">74% Day</div>
-              </div>
+              <div class="quicklinks lg-ql-5" id="qlGridHome"></div>
             </div>
 
-            <!-- WIDGET 2: Live Weather Glass Card (Exact same baseline as Clock) -->
-            <div class="neo-card neo-wx-card" id="neoWxCard" title="Tap for live weather & city search">
-              <div class="neo-wx-top">
-                <span class="neo-card-kicker" id="neoWxCity">Dhanbad</span>
-                <span class="neo-wx-ico" id="neoWxIcon">☀️</span>
-              </div>
-              <div class="neo-wx-mid">
-                <strong id="neoWxTemp">--°</strong>
-                <span id="neoWxCond">Tap to load</span>
-              </div>
-              <div class="neo-wx-foot" id="neoWxExtra">H:--° · L:--°</div>
+            <!-- Web Apps Strip -->
+            <div class="lg-pill-strip no-scrollbar">
+              <button type="button" class="lg-app-pill" data-nav="https://m.youtube.com/shorts">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Shorts</span>
+              </button>
+              <button type="button" class="lg-app-pill" data-nav="https://www.google.com/finance">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                <span>Markets</span>
+              </button>
+              <button type="button" class="lg-app-pill" data-open-sheet="weatherSheet">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+                <span>Weather</span>
+              </button>
+              <button type="button" class="lg-app-pill" data-nav="live cricket scores">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
+                <span>Scores</span>
+              </button>
             </div>
+          </div>
 
-            <!-- NEW WIDGET 4: Shield Gauge + Quick Orbit Controls -->
-            <div class="neo-card neo-shield-card">
-              <div class="neo-sh-top" id="neoShieldOpen">
-                <div>
-                  <span class="neo-card-kicker">Privacy Shield</span>
-                  <div class="neo-sh-num"><b id="neoBlockedNum">0</b> <span id="neoDataSaved">0.0 MB saved</span></div>
+          <!-- Section 2: Full-Bleed Edge-to-Edge AdMob Native Ad Slot (Zero Side Margins) -->
+          <div class="lg-ad-host" id="homeAdHost">
+            <div class="home-ad-slot" id="homeAdSlot" aria-label="Sponsored"></div>
+            <div class="lg-h1-featured lg-glass-strong" id="homeAdFallback" data-open-sheet="wallpaperSheet">
+              <div class="lg-h1-feat-hero">
+                <div class="lg-h1-feat-orb lg-orb-a"></div>
+                <div class="lg-h1-feat-orb lg-orb-b"></div>
+                <div class="lg-h1-feat-badge">Featured</div>
+                <div class="lg-h1-feat-center">
+                  <div class="lg-h1-feat-icon-ring">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M3 12h18"/></svg>
+                  </div>
                 </div>
-                <button class="switch" id="neoAdSwitch" data-on="true" aria-label="Toggle ad blocking"></button>
               </div>
-              <div class="neo-orbit-row">
-                <button class="neo-orb-btn" id="neoPrivBtn" title="Private Mode (No History)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
-                  <span>Private</span>
-                </button>
-                <button class="neo-orb-btn" id="neoIncBtn" title="Incognito Tab">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 11h18M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.3"/><circle cx="16" cy="16.5" r="2.3"/></svg>
-                  <span>Incognito</span>
-                </button>
-                <button class="neo-orb-btn" id="neoDnsBtn" title="Secure DNS">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-                  <span>DNS</span>
-                </button>
-                <button class="neo-orb-btn" id="neoBmBtn" title="Bookmarks">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>
-                  <span>Saved</span>
-                </button>
+              <div class="lg-h1-feat-bar">
+                <div class="lg-h1-feat-txt">
+                  <h3>Smart Wallpaper Studio</h3>
+                  <p>Adaptive 1080p Liquid Glass themes</p>
+                </div>
+                <button type="button" class="lg-h1-explore-btn" data-open-sheet="wallpaperSheet">Explore</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Your Day (Exact 290px 3-Card Rich Glass Carousel) -->
+          <div class="lg-sec-block">
+            <div class="lg-sec-head">
+              <h2 class="lg-sec-title">Your Day</h2>
+              <button type="button" class="lg-link-btn" data-open-sheet="settingsSheet">Customize</button>
+            </div>
+            <div class="lg-snap-row lg-h1-day-row no-scrollbar">
+              <!-- Widget 0: Live Markets Pulse (Switchable IN NIFTY 50 / SENSEX <-> US S&P 500) -->
+              <article class="lg-day-card lg-glass-strong" id="h1MarketCard" title="Tap for market updates">
+                <div class="lg-day-top">
+                  <span class="lg-day-pill lg-pill-green" id="h1MktStatus">Markets Live</span>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span class="lg-day-meta lg-num" id="h1MktPct">+0.00%</span>
+                    <button type="button" class="lg-mkt-sw" id="h1MktToggle" title="Switch India / US Markets">IN / US</button>
+                  </div>
+                </div>
+                <div class="lg-day-mid">
+                  <div style="min-width:0">
+                    <div class="lg-day-big lg-num" id="h1MktMain">NIFTY 50 · --</div>
+                    <div class="lg-day-sub lg-num" id="h1MktSub">SENSEX · Loading…</div>
+                  </div>
+                  <svg id="h1MktIco" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                </div>
+                <div class="lg-day-foot lg-foot-accent">
+                  <span>Check Market Updates</span>
+                  <span>›</span>
+                </div>
+              </article>
+
+              <!-- Widget 1: Accent Card (Live Time & Day Progress) -->
+              <article class="lg-day-card lg-day-accent" id="h1ClockCard" title="Tap to switch 12h / 24h">
+                <div class="lg-day-top">
+                  <span class="lg-day-pill">Local Time · Live</span>
+                  <span class="lg-day-meta lg-num" id="h1DayPct">50% day</span>
+                </div>
+                <div class="lg-day-mid">
+                  <div>
+                    <div class="lg-day-big lg-num"><span id="h1Time">03:30</span> <small id="h1AmPm">PM</small></div>
+                    <div class="lg-day-sub" id="h1Date">Wednesday, 2 Dec</div>
+                  </div>
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                </div>
+                <div class="lg-day-foot">
+                  <span>Switch 12h / 24h Clock</span>
+                  <span>→</span>
+                </div>
+              </article>
+
+              <!-- Widget 2: Strong Glass Card (Live Weather) -->
+              <article class="lg-day-card lg-glass-strong" id="h1WxCard" title="Tap for live weather">
+                <div class="lg-day-top">
+                  <span class="lg-day-pill lg-pill-green" id="h1WxCity">Weather Live</span>
+                  <span class="lg-day-meta lg-num" id="h1WxHiLo">H:--° L:--°</span>
+                </div>
+                <div class="lg-day-mid">
+                  <div style="min-width:0">
+                    <div class="lg-day-big lg-num" id="h1WxTemp">--°</div>
+                    <div class="lg-day-sub" id="h1WxCond">Tap for live forecast</div>
+                  </div>
+                  <span class="lg-day-emoji" id="h1WxIcon">⛅</span>
+                </div>
+                <div class="lg-day-foot lg-foot-accent">
+                  <span>Check Hourly Forecast</span>
+                  <span>›</span>
+                </div>
+              </article>
+
+              <!-- Widget 3: Dark Glass Card (Privacy Shield & Data Saved) -->
+              <article class="lg-day-card lg-day-dark" id="h1ShieldCard" title="Open Privacy Shield">
+                <div class="lg-day-top">
+                  <span class="lg-day-pill">Privacy Shield</span>
+                  <span class="lg-day-meta lg-num" id="h1SavedStat">0.0 MB</span>
+                </div>
+                <div class="lg-day-mid">
+                  <div>
+                    <div class="lg-day-big lg-num" id="h1BlockedStat">0 blocked</div>
+                    <div class="lg-day-sub" id="h1ShieldSub">Trackers &amp; ads filtered</div>
+                  </div>
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+                </div>
+                <div class="lg-day-foot">
+                  <span>Manage Protection</span>
+                  <span>→</span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Section 4: News & Media Hub (Exact 1:1 Frosted Sheet) -->
+          <div class="lg-glass-strong lg-h1-news-sheet">
+            <div class="lg-cat-row no-scrollbar" role="tablist" aria-label="News Categories">
+              <button type="button" role="tab" aria-selected="true" class="lg-cat-pill active" data-h1-cat="foryou">For You</button>
+              <button type="button" role="tab" aria-selected="false" class="lg-cat-pill" data-h1-cat="tech">Tech</button>
+              <button type="button" role="tab" aria-selected="false" class="lg-cat-pill" data-h1-cat="finance">Finance</button>
+              <button type="button" role="tab" aria-selected="false" class="lg-cat-pill" data-h1-cat="world">World</button>
+              <button type="button" class="lg-cat-pill lg-int-btn" id="openInterestsBtn">✦ Interests</button>
+            </div>
+            <div class="lg-feed-body lg-h1-feed-gap" id="h1FeedBody">
+              <!-- Trending Horizontal Cards (240px x 160px) -->
+              <div class="lg-h1-subsec">
+                <div class="lg-sec-head">
+                  <h3 class="lg-sec-kicker">Trending</h3>
+                  <span class="lg-live-tag">● Live</span>
+                </div>
+                <div class="lg-trend-row no-scrollbar">
+                  <article class="lg-trend-card lg-h1-trend lg-grad-1" data-nav-el="h1Trend1">
+                    <div class="lg-trend-overlay">
+                      <span class="lg-trend-src" id="h1TrendSrc1">Verge</span>
+                      <h4 class="lg-trend-title" id="h1Trend1">Optical Silicon Chips Cut Data Center Power by 40%</h4>
+                      <span class="lg-trend-time lg-num">2h ago</span>
+                    </div>
+                  </article>
+                  <article class="lg-trend-card lg-h1-trend lg-grad-2" data-nav-el="h1Trend2">
+                    <div class="lg-trend-overlay">
+                      <span class="lg-trend-src" id="h1TrendSrc2">Bloomberg</span>
+                      <h4 class="lg-trend-title" id="h1Trend2">Coastal High-Speed Rail Opens All-Electric Express Line</h4>
+                      <span class="lg-trend-time lg-num">4h ago</span>
+                    </div>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Read Headlines List (64px right thumbnails) -->
+              <div class="lg-h1-subsec">
+                <div class="lg-sec-head">
+                  <h3 class="lg-sec-kicker">Read</h3>
+                  <button type="button" class="lg-link-btn" data-nav="https://news.google.com">Top Headlines</button>
+                </div>
+                <div class="lg-read-list">
+                  <article class="lg-read-row" data-nav-el="h1Read1">
+                    <div class="lg-read-txt">
+                      <h4 id="h1Read1">Deep-Ocean Sensor Grid Maps North Atlantic Currents in Real Time</h4>
+                      <span id="h1ReadMeta1" class="lg-num">Reuters · 3h ago</span>
+                    </div>
+                    <div class="lg-read-thumb lg-thumb-64 lg-grad-3">🌊</div>
+                  </article>
+                  <article class="lg-read-row" data-nav-el="h1Read2">
+                    <div class="lg-read-txt">
+                      <h4 id="h1Read2">Central Banks Signal Steady Rates Ahead of Winter Retail Report</h4>
+                      <span id="h1ReadMeta2" class="lg-num">Financial Times · 5h ago</span>
+                    </div>
+                    <div class="lg-read-thumb lg-thumb-64 lg-thumb-soft">📰</div>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Watch Section (176px full-width video card) -->
+              <div class="lg-h1-subsec">
+                <div class="lg-sec-head">
+                  <h3 class="lg-sec-kicker">Watch</h3>
+                  <button type="button" class="lg-link-btn" data-nav="https://m.youtube.com">View All</button>
+                </div>
+                <article class="lg-watch-banner lg-h1-watch lg-grad-5" data-nav="https://m.youtube.com/results?search_query=ambient+glass+computing">
+                  <span class="lg-watch-dur lg-num">14:20</span>
+                  <div class="lg-watch-foot">
+                    <span class="lg-play-circle lg-play-40">▶</span>
+                    <h4>Inside the New Era of Ambient Glass Computing</h4>
+                  </div>
+                </article>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- CALMLY UI TOP HERO (Visible only in UI 2: Browse Calmly) -->
-        <section class="calm-hero" id="calmHero" aria-label="Browse calmly search">
-          <div class="calm-date"><span class="calm-date-dot"></span><span id="calmDate">Saturday, 28 November</span></div>
-          <h1 class="calm-title">Browse<br><span>calmly.</span></h1>
-          <div class="calm-search">
-            <svg class="calm-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <input id="calmOmni" type="text" placeholder="Search Google or enter website name" autocomplete="off" spellcheck="false">
-            <button class="calm-go-btn" id="calmGoBtn">Go</button>
+        <!-- UI 2: EDITORIAL BENTO -->
+        <section class="lg-ui-shell lg-ui-bento" id="uiShellBento" aria-label="Editorial Bento">
+          <header class="lg-h2-hero">
+            <div class="lg-h2-toprow">
+              <div class="lg-h2-date-wrap">
+                <span class="lg-accent-dot"></span>
+                <span class="lg-h2-date" id="calmDate">Wednesday, 2 December</span>
+              </div>
+              <button type="button" class="lg-pill-chip" id="h2StatusPill" title="Privacy Shield">Protected</button>
+            </div>
+            <h1 class="lg-h2-title">Explore<br><span>freely.</span></h1>
+          </header>
+
+          <div class="lg-h2-search-wrap">
+            <div class="lg-glass-strong lg-h2-search">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input id="calmOmni" type="text" placeholder="Search web or enter address" autocomplete="off" spellcheck="false">
+              <button type="button" class="lg-go-btn" id="calmGoBtn">Go</button>
+            </div>
+            <div class="calm-engines no-scrollbar" id="calmEnginesBar"></div>
           </div>
-          <div class="calm-engines" id="calmEnginesBar"></div>
+
+          <div class="lg-h2-bento-grid">
+            <article class="lg-glass-strong lg-bento-tile" id="h2ClockCard" title="Tap to switch 12h / 24h">
+              <div class="lg-bento-head">
+                <span class="lg-sec-kicker">LOCAL TIME</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+              </div>
+              <div class="lg-bento-body">
+                <div class="lg-bento-val lg-num" id="h2Time">3:30 PM</div>
+                <div class="lg-bento-sub lg-num" id="h2DayPct">50% of day</div>
+              </div>
+            </article>
+
+            <article class="lg-glass-strong lg-bento-tile" id="h2WxCard" title="Tap for live weather">
+              <div class="lg-bento-head">
+                <span class="lg-sec-kicker" id="h2WxCity">WEATHER</span>
+                <span id="h2WxIcon" style="font-size:17px;line-height:1">⛅</span>
+              </div>
+              <div class="lg-bento-body">
+                <div class="lg-bento-val lg-num" id="h2WxTemp">--°</div>
+                <div class="lg-bento-sub" id="h2WxMeta">Tap to load</div>
+              </div>
+            </article>
+          </div>
+
+          <div class="lg-sec-block">
+            <div class="lg-sec-head">
+              <h2 class="lg-sec-title">Favorites</h2>
+              <button type="button" class="lg-pill-chip" id="calmSavedLink">Saved · 4</button>
+            </div>
+            <div class="quicklinks lg-ql-4" id="qlGridBento"></div>
+          </div>
+
+          <div class="lg-glass-strong lg-pad lg-news-hub">
+            <div class="lg-cat-row no-scrollbar" role="tablist" aria-label="Editorial Feed">
+              <button type="button" role="tab" aria-selected="true" class="lg-cat-pill active" data-h2-tab="top">Top Stories</button>
+              <button type="button" role="tab" aria-selected="false" class="lg-cat-pill" data-h2-tab="science">Science</button>
+              <button type="button" role="tab" aria-selected="false" class="lg-cat-pill" data-h2-tab="business">Business</button>
+            </div>
+            <div class="lg-feed-body" id="h2FeedBody">
+              <div class="lg-2col-cards">
+                <article class="lg-mini-story lg-grad-2" data-nav-el="h2Card1">
+                  <span class="lg-trend-src" id="h2CardSrc1">Nature</span>
+                  <h4 id="h2Card1">Solar Orbiter Maps Upper Winds</h4>
+                </article>
+                <article class="lg-mini-story lg-grad-1" data-nav-el="h2Card2">
+                  <span class="lg-trend-src" id="h2CardSrc2">Wired</span>
+                  <h4 id="h2Card2">Photonic Chips Enter Production</h4>
+                </article>
+              </div>
+              <div class="lg-read-list">
+                <article class="lg-read-row" data-nav-el="h2Row1">
+                  <div class="lg-read-txt">
+                    <h4 id="h2Row1">Coastal Electric Rail Cuts Commute Times by 35 Min</h4>
+                    <span>Bloomberg · 2h ago</span>
+                  </div>
+                  <div class="lg-read-thumb lg-grad-3">🚄</div>
+                </article>
+                <article class="lg-read-row" data-nav-el="h2Row2">
+                  <div class="lg-read-txt">
+                    <h4 id="h2Row2">Ocean Buoy Network Releases Live Thermal Forecast</h4>
+                    <span>Reuters · 4h ago</span>
+                  </div>
+                  <div class="lg-read-thumb lg-grad-5">🌊</div>
+                </article>
+              </div>
+            </div>
+          </div>
         </section>
 
-        <!-- TOP WIDGETS (Top in UI 1, Bottom below Favorites in UI 2) -->
-        <section class="widgets-area" aria-label="Home widgets">
-          <div class="calm-widgets-head" id="calmWidgetsHead">
-            <span>Today</span>
-            <span class="calm-widgets-tag">Live Widgets</span>
-          </div>
-          <!-- 1. Live Time & Date Glass Widget -->
-          <div class="clock-widget" id="clockWidget" title="Tap to switch 12h / 24h">
-            <div class="clock-left">
-              <div class="clock-time-row">
-                <span class="clock-digits" id="widgetTime">09:04</span>
-                <span class="clock-secs" id="widgetSecs">:00</span>
-                <span class="clock-ampm" id="widgetAmPm">AM</span>
-              </div>
-              <div class="clock-date" id="widgetDate">Saturday, 28 Nov</div>
+        <!-- UI 3: SHIELD & PULSE -->
+        <section class="lg-ui-shell lg-ui-shield" id="uiShellShield" aria-label="Shield and Pulse">
+          <header class="lg-glass-strong lg-h3-capsule">
+            <div class="lg-h3-status">
+              <span class="lg-live-dot" id="h3NetDot"></span>
+              <span class="lg-h3-greet" id="h3GreetDate">Good Afternoon · Wed, 2 Dec</span>
             </div>
-            <div class="clock-right">
-              <span class="greet-pill" id="widgetGreeting">Good Morning</span>
-              <span class="status-chip"><span class="live-dot" id="netDot"></span><span id="netText">Online · Protected</span></span>
+            <div class="lg-h3-acts">
+              <button type="button" class="lg-mini-circle" id="h3WpCycle" title="Next Wallpaper">✦</button>
+              <button type="button" class="lg-mini-circle" id="h3ThemeBtn" title="Toggle Dark/Light">◐</button>
             </div>
-          </div>
+          </header>
 
-          <!-- 2. Bento 2-Card Widgets Row -->
-          <div class="bento-row">
-            <!-- Left Bento: Live Free Weather Widget (Open-Meteo) -->
-            <div class="bento-card" id="bentoWeatherBtn" style="cursor:pointer" title="Tap for live weather details">
-              <div class="bento-top">
-                <span class="bento-label" id="wxCityLabel">Dhanbad</span>
-                <span class="wx-ico" id="wxIcon">⛅</span>
-              </div>
+          <div class="lg-glass-strong lg-pad lg-h3-shield-card">
+            <div class="lg-h3-sh-top" id="h3ShieldOpen">
               <div>
-                <div class="wx-row">
-                  <div class="bento-val" id="wxTemp">--°</div>
-                  <span class="wx-meta" id="wxHiLo">H:--° L:--°</span>
+                <span class="lg-sec-kicker">PRIVACY SHIELD</span>
+                <div class="lg-h3-sh-val">
+                  <strong class="lg-num" id="h3DataSaved">0.0 MB</strong>
+                  <span id="h3BlockedCount">0 blocked</span>
                 </div>
-                <div class="bento-sub" id="wxCond">Loading weather…</div>
               </div>
-              <div class="wx-meta" id="wxExtra">Live · Open-Meteo</div>
+              <button type="button" class="switch" id="h3AdSwitch" data-on="true" aria-label="Toggle ad blocking"></button>
             </div>
-
-            <!-- Right Bento: Quick Controls + Day Progress -->
-            <div class="bento-card">
-              <div class="bento-top">
-                <span class="bento-label">Quick Mode</span>
-                <span class="bento-label" id="dayPct" style="color:var(--blue)">38% day</span>
-              </div>
-              <div class="day-bar" aria-hidden="true"><div class="day-bar-fill" id="dayBarFill" style="width:38%"></div></div>
-              <div class="quick-toggles">
-                <button class="qt-btn" id="qtDns" aria-label="Secure DNS" title="Secure DNS">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-                </button>
-                <button class="qt-btn" id="qtPrivate" aria-label="Toggle private mode (history off)" title="Private Mode (No History)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
-                </button>
-                <button class="qt-btn" id="qtIncognito" aria-label="Open Incognito tab" title="Incognito Mode">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18"/><path d="M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.5"/><circle cx="16" cy="16.5" r="2.5"/><path d="M10.5 16.5h3"/></svg>
-                </button>
-                <button class="qt-btn" id="qtBookmarks" aria-label="Open bookmarks" title="Bookmarks">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>
-                </button>
-              </div>
-              <div class="bento-sub" id="bentoModeSub">Light · 4 saved</div>
+            <div class="lg-h3-modes">
+              <button type="button" class="lg-mode-tile" id="h3PrivBtn" title="Private Mode (No History)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
+                <span>Private</span>
+              </button>
+              <button type="button" class="lg-mode-tile" id="h3IncBtn" title="Incognito Tab">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 11h18M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.3"/><circle cx="16" cy="16.5" r="2.3"/></svg>
+                <span>Incognito</span>
+              </button>
+              <button type="button" class="lg-mode-tile" id="h3DnsBtn" title="Secure DNS">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                <span>DNS</span>
+              </button>
+              <button type="button" class="lg-mode-tile" id="h3BmBtn" title="Bookmarks">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>
+                <span>Saved</span>
+              </button>
             </div>
           </div>
 
-          <!-- Mode status pills (no forced dark screen!) -->
-          <div class="mode-banners" id="modeBanners">
-            <div class="mode-pill private-pill" id="privateBanner">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg>
-              <span>Private Mode · History Off</span>
+          <div class="lg-glass-card lg-pad">
+            <div class="lg-sec-head">
+              <span class="lg-sec-kicker">QUICK LAUNCH</span>
+              <span class="lg-hint-sm">Hold to edit</span>
             </div>
-            <div class="mode-pill incognito-pill" id="incognitoBanner">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18M5 11l2-5h10l2 5"/><circle cx="8" cy="16.5" r="2.2"/><circle cx="16" cy="16.5" r="2.2"/></svg>
-              <span>Incognito · Nothing Saved (Clears on Close)</span>
+            <div class="quicklinks lg-ql-4" id="qlGridShield"></div>
+          </div>
+
+          <div class="lg-glass-strong lg-pad lg-news-hub">
+            <div class="lg-sec-head">
+              <h2 class="lg-sec-title">Pulse Briefing</h2>
+              <div class="lg-mini-tabs">
+                <button type="button" class="lg-cat-pill active" data-h3-mode="brief">Brief</button>
+                <button type="button" class="lg-cat-pill" data-h3-mode="watch">Watch</button>
+              </div>
+            </div>
+            <div class="lg-feed-body" id="h3PulseBody">
+              <div class="lg-read-list">
+                <article class="lg-read-row" data-nav-el="h3Row1">
+                  <div class="lg-read-txt">
+                    <span class="lg-kicker-accent" id="h3Tag1">Markets · Live</span>
+                    <h4 id="h3Row1">Global tech equities climb as semiconductor demand accelerates</h4>
+                  </div>
+                  <div class="lg-read-thumb lg-grad-1">⚡</div>
+                </article>
+                <article class="lg-read-row" data-nav-el="h3Row2">
+                  <div class="lg-read-txt">
+                    <span class="lg-kicker-accent" id="h3Tag2">Aerospace · 2h ago</span>
+                    <h4 id="h3Row2">New orbital relay cuts maritime satellite latency in half</h4>
+                  </div>
+                  <div class="lg-read-thumb lg-grad-2">🛰️</div>
+                </article>
+              </div>
+              <article class="lg-watch-banner lg-grad-4" data-nav="https://m.youtube.com/results?search_query=daily+tech+briefing">
+                <span class="lg-watch-dur">14:20</span>
+                <div class="lg-watch-foot">
+                  <span class="lg-play-circle">▶</span>
+                  <h4>Daily Briefing: Ambient Glass UI</h4>
+                </div>
+              </article>
             </div>
           </div>
         </section>
 
-        <!-- NATIVE AD SLOT (Capsule on Neo/Glass, Video Card on Calmly) -->
-        <div class="home-ad-slot" id="homeAdSlot" aria-hidden="true"></div>
-
-        <!-- QUICK LINKS & AD-BLOCKER SECTION -->
-        <section class="thumb-zone" aria-label="Quick links and ad blocker">
-          <!-- Calmly Favorites Header (Visible only in UI 2) -->
-          <div class="calm-fav-head" id="calmFavHead">
-            <span>Favorites</span>
-            <button class="calm-saved-link" id="calmSavedLink">Saved · 4</button>
-          </div>
-          <!-- Neo Aura Launcher Header (Visible only in UI 3: Neo Aura) -->
-          <div class="neo-launch-head" id="neoLaunchHead">
-            <span>Quick Launch</span>
-            <span class="neo-launch-hint">Hold icon to edit</span>
+        <!-- UI 4: MEDIA STREAM -->
+        <section class="lg-ui-shell lg-ui-media" id="uiShellMedia" aria-label="Media Stream">
+          <div class="lg-glass-strong lg-h4-search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="h4Omni" type="text" placeholder="Search news, web, or URL" autocomplete="off" spellcheck="false">
+            <button type="button" class="lg-h4-shield" id="h4ShieldBtn" title="Privacy Shield">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span class="lg-num" id="h4ShieldCount">0</span>
+            </button>
           </div>
 
-          <div class="quicklinks" id="quickLinksGrid"></div>
+          <div class="lg-sec-block">
+            <div class="lg-sec-head">
+              <span class="lg-sec-kicker">LIVE SNAPSHOT</span>
+              <button type="button" class="lg-link-btn" data-open-sheet="wallpaperSheet">Theme</button>
+            </div>
+            <div class="lg-snap-row no-scrollbar">
+              <article class="lg-h4-feat-card lg-glass-strong" id="h4WxCard">
+                <div class="lg-h4-feat-top lg-grad-3">
+                  <span class="lg-trend-src" id="h4WxCity">Weather</span>
+                  <span class="lg-h4-big-ico" id="h4WxIcon">⛅</span>
+                </div>
+                <div class="lg-h4-feat-bot">
+                  <div>
+                    <div class="lg-h4-feat-title lg-num" id="h4WxTemp">--°</div>
+                    <div class="lg-h4-feat-sub" id="h4WxCond">Tap for live weather</div>
+                  </div>
+                  <span class="lg-mini-cta">View</span>
+                </div>
+              </article>
 
-          <div class="adcard" id="adCard">
-            <div class="adcard-main" id="openShieldBtn">
-              <div class="adico" id="adCardIco">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9.2 12.2l2 2 3.6-4"/></svg>
-              </div>
-              <div class="adtxt">
-                <b id="adCardTitle">Ad-blocking on</b>
-                <span id="adStat">0 ads & trackers blocked</span>
+              <article class="lg-h4-feat-card lg-glass-strong" id="h4ClockCard">
+                <div class="lg-h4-feat-top lg-grad-1">
+                  <span class="lg-trend-src">Clock</span>
+                  <span class="lg-h4-big-ico lg-num" id="h4Time">3:30</span>
+                </div>
+                <div class="lg-h4-feat-bot">
+                  <div>
+                    <div class="lg-h4-feat-title" id="h4Date">Wed, 2 Dec</div>
+                    <div class="lg-h4-feat-sub lg-num" id="h4DayPct">50% of day</div>
+                  </div>
+                  <span class="lg-mini-cta">12/24</span>
+                </div>
+              </article>
+
+              <article class="lg-h4-feat-card lg-glass-strong" id="h4ShieldCard">
+                <div class="lg-h4-feat-top lg-grad-4">
+                  <span class="lg-trend-src">Shield</span>
+                  <span class="lg-h4-big-ico lg-num" id="h4BlockedStat">0</span>
+                </div>
+                <div class="lg-h4-feat-bot">
+                  <div>
+                    <div class="lg-h4-feat-title">Ad-Blocker</div>
+                    <div class="lg-h4-feat-sub lg-num" id="h4SavedStat">0.0 MB saved</div>
+                  </div>
+                  <span class="lg-mini-cta">Open</span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="lg-pill-strip no-scrollbar" id="qlStripMedia"></div>
+
+          <div class="lg-sec-block">
+            <div class="lg-sec-head">
+              <h2 class="lg-sec-title">Today's Stream</h2>
+              <div class="lg-mini-tabs">
+                <button type="button" class="lg-cat-pill active" data-h4-tab="all">All</button>
+                <button type="button" class="lg-cat-pill" data-h4-tab="video">Watch</button>
               </div>
             </div>
-            <button class="switch" id="adSwitch" data-on="true" aria-label="Toggle ad blocking"></button>
+            <div class="lg-feed-body" id="h4StreamBody">
+              <article class="lg-lead-card lg-grad-2" data-nav-el="h4Lead">
+                <span class="lg-trend-src" id="h4LeadSrc">Top Story · Bloomberg</span>
+                <div>
+                  <h3 class="lg-lead-title" id="h4Lead">All-Electric Coastal Express Launches High-Speed Fleet</h3>
+                  <span class="lg-trend-time">1h ago · 4 min read</span>
+                </div>
+              </article>
+
+              <div class="lg-glass-strong lg-pad lg-read-list">
+                <article class="lg-read-row" data-nav-el="h4Row1">
+                  <div class="lg-read-txt">
+                    <h4 id="h4Row1">Nordic Ocean Sensors Predict Winter Storm Tracks Early</h4>
+                    <span>Reuters · 3h ago</span>
+                  </div>
+                  <div class="lg-read-thumb lg-grad-3">🌊</div>
+                </article>
+                <article class="lg-read-row" data-nav-el="h4Row2">
+                  <div class="lg-read-txt">
+                    <h4 id="h4Row2">Orbital Research Satellites Test Direct Laser Links</h4>
+                    <span>Nature · 5h ago</span>
+                  </div>
+                  <div class="lg-read-thumb lg-grad-5">🛰️</div>
+                </article>
+              </div>
+
+              <div class="lg-2col-cards">
+                <article class="lg-mini-story lg-grad-4" data-nav="https://m.youtube.com/results?search_query=ambient+glass+ui">
+                  <span class="lg-watch-dur-sm">14:20</span>
+                  <h4>Ambient Glass UI</h4>
+                </article>
+                <article class="lg-mini-story lg-grad-1" data-nav="https://m.youtube.com/results?search_query=optical+silicon+chips">
+                  <span class="lg-watch-dur-sm">08:45</span>
+                  <h4>Inside Optical Chips</h4>
+                </article>
+              </div>
+            </div>
           </div>
-          <div class="wp-credit" id="wpCredit"></div>
         </section>
 
+        <div class="wp-credit" id="wpCredit"></div>
       </div>
     </main>
 
@@ -642,22 +992,27 @@
       <div class="sheet-body">
         <div class="sec-label">HOME &amp; LOOK</div>
         <div class="ai-set-card">
-          <div class="ai-card-kicker">HOME PAGE STYLE (3 CLASSIC LAYOUTS)</div>
+          <div class="ai-card-kicker">HOME PAGE STYLE (4 LIQUID LAYOUTS)</div>
           <div class="ai-home-grid" id="uiSwitchRow">
-            <button class="theme-opt ai-home-opt active" data-uistyle="neo">
-              <div class="ai-home-thumb th-neo"><span></span><div><i></i><i></i><i></i></div></div>
-              <b>Neo Aura</b>
-              <small>Clock, weather &amp; launch</small>
+            <button class="theme-opt ai-home-opt active" data-uistyle="home">
+              <div class="ai-home-thumb th-home"><span></span><div><i></i><i></i><i></i></div></div>
+              <b>Liquid Home</b>
+              <small>Header, carousel &amp; news</small>
             </button>
-            <button class="theme-opt ai-home-opt" data-uistyle="lumen">
-              <div class="ai-home-thumb th-lumen"><span></span><div><i></i><i></i><i></i></div></div>
-              <b>Lumen Glass</b>
-              <small>Unified hero &amp; grid</small>
+            <button class="theme-opt ai-home-opt" data-uistyle="bento">
+              <div class="ai-home-thumb th-bento"><span></span><div><i></i><i></i><i></i></div></div>
+              <b>Editorial Bento</b>
+              <small>Hero search &amp; widgets</small>
             </button>
-            <button class="theme-opt ai-home-opt" data-uistyle="calm">
-              <div class="ai-home-thumb th-calm"><span></span><div><i></i><i></i><i></i></div></div>
-              <b>Calmly</b>
-              <small>Editorial search style</small>
+            <button class="theme-opt ai-home-opt" data-uistyle="shield">
+              <div class="ai-home-thumb th-shield"><span></span><div><i></i><i></i><i></i></div></div>
+              <b>Shield &amp; Pulse</b>
+              <small>Privacy hub &amp; briefing</small>
+            </button>
+            <button class="theme-opt ai-home-opt" data-uistyle="media">
+              <div class="ai-home-thumb th-media"><span></span><div><i></i><i></i><i></i></div></div>
+              <b>Media Stream</b>
+              <small>Top search &amp; stream</small>
             </button>
           </div>
         </div>

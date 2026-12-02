@@ -1,4 +1,4 @@
-package com.lumen.browser;
+package com.smartbrowser.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -22,11 +22,11 @@ import android.os.PowerManager;
  */
 public class BgMediaService extends Service {
 
-    public static final String ACTION_START      = "com.lumen.browser.BG_MEDIA_START";
-    public static final String ACTION_STOP       = "com.lumen.browser.BG_MEDIA_STOP";
-    public static final String ACTION_PLAY_PAUSE = "com.lumen.browser.BG_MEDIA_PLAY_PAUSE";
-    public static final String ACTION_PREV       = "com.lumen.browser.BG_MEDIA_PREV";
-    public static final String ACTION_NEXT       = "com.lumen.browser.BG_MEDIA_NEXT";
+    public static final String ACTION_START      = "com.smartbrowser.app.BG_MEDIA_START";
+    public static final String ACTION_STOP       = "com.smartbrowser.app.BG_MEDIA_STOP";
+    public static final String ACTION_PLAY_PAUSE = "com.smartbrowser.app.BG_MEDIA_PLAY_PAUSE";
+    public static final String ACTION_PREV       = "com.smartbrowser.app.BG_MEDIA_PREV";
+    public static final String ACTION_NEXT       = "com.smartbrowser.app.BG_MEDIA_NEXT";
     public static final String EXTRA_TITLE       = "title";
 
     private static final String CHANNEL_ID = "lumen_bg_media_v2";

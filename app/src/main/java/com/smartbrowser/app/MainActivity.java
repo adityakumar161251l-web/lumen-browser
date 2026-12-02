@@ -1,4 +1,28 @@
-package com.lumen.browser;
+package com.smartbrowser.app;
+
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdLoader;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.VideoOptions;
+import com.google.android.gms.ads.nativead.AdChoicesView;
+import com.google.android.gms.ads.nativead.MediaView;
+import com.google.android.gms.ads.nativead.NativeAd;
+import com.google.android.gms.ads.nativead.NativeAdOptions;
+import com.google.android.gms.ads.nativead.NativeAdView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Button;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.ViewOutlineProvider;
+import android.text.TextUtils;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -58,21 +82,6 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import org.json.JSONObject;
-import android.graphics.drawable.GradientDrawable;
-import android.view.LayoutInflater;
-import android.widget.Button;
-import android.widget.ImageView;
-import android.widget.TextView;
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdLoader;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.VideoOptions;
-import com.google.android.gms.ads.nativead.MediaView;
-import com.google.android.gms.ads.nativead.NativeAd;
-import com.google.android.gms.ads.nativead.NativeAdOptions;
-import com.google.android.gms.ads.nativead.NativeAdView;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -114,6 +123,19 @@ public class MainActivity extends Activity {
     private volatile boolean isNetworkOnline = true;
 
     private FrameLayout rootLayout;
+    // Smart Browser Full-Bleed Edge-to-Edge AdMob Native Advanced Ad (Google Test Unit ID)
+    private static final String ADMOB_NATIVE_TEST_UNIT_ID = "ca-app-pub-3940256099942544/2247696110";
+    private NativeAd smartNativeAd = null;
+    private NativeAdView smartNativeAdView = null;
+    private MediaView smartMediaView = null;
+    private LinearLayout smartAdFooter = null;
+    private TextView smartAdHeadline = null;
+    private TextView smartAdBody = null;
+    private Button smartAdCta = null;
+    private float smartMediaAspectRatio = 1.77f;
+    private boolean smartAdLoaded = false;
+    private boolean smartAdLastDark = false;
+
     private FrameLayout contentHost;
     private FrameLayout fullscreenHost;
     private WebView uiWebView;
@@ -264,18 +286,6 @@ public class MainActivity extends Activity {
     private FrameLayout nativeFloatBall = null;
     private android.widget.ImageView nativeFloatIcon = null;
     private View nativeFloatDot = null;
-    private FrameLayout adCapsuleHost = null;
-    private FrameLayout adCalmlyHost = null;
-    private NativeAd capsuleNativeAd = null;
-    private NativeAd calmlyNativeAd = null;
-    private String adSlotUiStyle = "neo";
-    private boolean adSlotDark = false;
-    private boolean adSlotVisible = false;
-    private float adSlotLeftDp = 0f;
-    private float adSlotTopDp = 0f;
-    private float adSlotWidthDp = 0f;
-    private float adSlotHeightDp = 0f;
-    private volatile boolean anySheetOrModalOpen = false;
     private final Runnable floatFadeRunnable = () -> {
         if (nativeFloatBall != null && nativeFloatBall.getVisibility() == View.VISIBLE) {
             nativeFloatBall.animate().alpha(0.36f).setDuration(300).start();
@@ -366,6 +376,17 @@ public class MainActivity extends Activity {
         updateUiWebViewBounds();
     }
 
+    /** v53: bringToFront() removes + re-adds the child (full relayout/invalidate). Only do it when it is not already on top. */
+    private static void bringToFrontIfNeeded(View v) {
+        if (v == null) return;
+        android.view.ViewParent p = v.getParent();
+        if (p instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) p;
+            if (g.indexOfChild(v) == g.getChildCount() - 1) return;
+        }
+        v.bringToFront();
+    }
+
     private void updateUiWebViewBounds() {
         if (uiWebView == null || contentHost == null) return;
         FrameLayout.LayoutParams ulp = (FrameLayout.LayoutParams) uiWebView.getLayoutParams();
@@ -378,30 +399,33 @@ public class MainActivity extends Activity {
             uiWebView.setLayoutParams(ulp);
         }
         if (!lastOverlayFullscreen && !onHomeScreen && floatModeActive) {
-            contentHost.bringToFront();
+            bringToFrontIfNeeded(contentHost);
             if (nativeFloatBall != null) {
                 boolean wasHidden = nativeFloatBall.getVisibility() != View.VISIBLE;
                 if (rootLayout.getWidth() > 0 && rootLayout.getHeight() > 0) {
                     FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) nativeFloatBall.getLayoutParams();
                     int maxW = Math.max(dp(60), rootLayout.getWidth() - dp(58));
                     int maxH = Math.max(dp(120), rootLayout.getHeight() - navInsetPx - dp(62));
-                    flp.leftMargin = Math.max(dp(8), Math.min(maxW, flp.leftMargin));
-                    flp.topMargin = Math.max(statusInsetPx + dp(8), Math.min(maxH, flp.topMargin));
-                    nativeFloatBall.setLayoutParams(flp);
+                    int nl = Math.max(dp(8), Math.min(maxW, flp.leftMargin));
+                    int nt = Math.max(statusInsetPx + dp(8), Math.min(maxH, flp.topMargin));
+                    if (nl != flp.leftMargin || nt != flp.topMargin) {
+                        flp.leftMargin = nl;
+                        flp.topMargin = nt;
+                        nativeFloatBall.setLayoutParams(flp);
+                    }
                 }
-                nativeFloatBall.setVisibility(View.VISIBLE);
-                nativeFloatBall.bringToFront();
+                if (wasHidden) nativeFloatBall.setVisibility(View.VISIBLE);
+                bringToFrontIfNeeded(nativeFloatBall);
                 if (wasHidden) resetNativeFloatFade();
             }
         } else {
-            if (nativeFloatBall != null) {
+            if (nativeFloatBall != null && nativeFloatBall.getVisibility() != View.GONE) {
                 nativeFloatBall.setVisibility(View.GONE);
             }
-            uiWebView.bringToFront();
+            bringToFrontIfNeeded(uiWebView);
         }
-        updateNativeAdSlotPosition();
         if (customFullscreenView != null && fullscreenHost != null) {
-            fullscreenHost.bringToFront();
+            bringToFrontIfNeeded(fullscreenHost);
         }
     }
 
@@ -435,6 +459,7 @@ public class MainActivity extends Activity {
         rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(bootBgColor);
         setContentView(rootLayout);
+        initSmartNativeAd();
         enableEdgeToEdge();
         try { setSystemBarIconsDark(!bootDark); } catch (Throwable ignored) {}
 
@@ -483,11 +508,18 @@ public class MainActivity extends Activity {
         uiWebView = new WebView(this) {
             @Override
             public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-                if (!lastOverlayFullscreen && !onHomeScreen && imeInsetPx <= 0
+                if (!lastOverlayFullscreen && !onHomeScreen
                     && !floatModeActive
                     && ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
                     float y = ev.getY();
-                    boolean inBottomDock = y >= (getHeight() - dp(dockHeightDp) - navInsetPx - dp(6));
+                    boolean inBottomDock;
+                    if (imeInsetPx > 0) {
+                        int dockBottom = getHeight() - imeInsetPx;
+                        int dockTop = dockBottom - dp(dockHeightDp) - dp(4);
+                        inBottomDock = (y >= dockTop && y <= dockBottom);
+                    } else {
+                        inBottomDock = y >= (getHeight() - dp(dockHeightDp) - navInsetPx - dp(6));
+                    }
                     boolean inTopOmni = (topBarHeightDp > 0) && !topBarHidden && (y <= statusInsetPx + dp(72));
                     if (!inBottomDock && !inTopOmni) {
                         return false;
@@ -514,7 +546,6 @@ public class MainActivity extends Activity {
         fullscreenHost.setVisibility(View.GONE);
         rootLayout.addView(fullscreenHost);
         setupNativeFloatBall();
-        setupAdMobBanner();
 
         // Capture default mobile UA cheaply without creating a second WebView on cold start
         try { mobileUa = WebSettings.getDefaultUserAgent(this).replace("; wv", ""); } catch (Exception ignored) {}
@@ -832,322 +863,37 @@ public class MainActivity extends Activity {
         rootLayout.addView(nativeFloatBall);
     }
 
-    private void setupAdMobBanner() {
-        try {
-            MobileAds.initialize(this, initializationStatus -> {});
-            adCapsuleHost = new FrameLayout(this);
-            adCapsuleHost.setVisibility(View.GONE);
-            rootLayout.addView(adCapsuleHost);
-
-            adCalmlyHost = new FrameLayout(this);
-            adCalmlyHost.setVisibility(View.GONE);
-            rootLayout.addView(adCalmlyHost);
-
-            loadCapsuleNativeAd();
-            loadCalmlyNativeAd();
-        } catch (Throwable ignored) {}
-    }
-
-    private void loadCapsuleNativeAd() {
-        try {
-            AdLoader loader = new AdLoader.Builder(this, BuildConfig.ADMOB_NATIVE_ID)
-                .forNativeAd(nativeAd -> {
-                    if (isDestroyed() || isFinishing()) {
-                        nativeAd.destroy();
-                        return;
-                    }
-                    if (capsuleNativeAd != null) {
-                        try { capsuleNativeAd.destroy(); } catch (Throwable ignored) {}
-                    }
-                    capsuleNativeAd = nativeAd;
-                    runOnUiThread(() -> {
-                        populateCapsuleNativeAd(nativeAd);
-                        evalUiJs("window.onNativeAdReady && window.onNativeAdReady('capsule', true)");
-                        updateNativeAdSlotPosition();
-                    });
-                })
-                .withAdListener(new AdListener() {
-                    @Override
-                    public void onAdFailedToLoad(LoadAdError error) {
-                        evalUiJs("window.onNativeAdReady && window.onNativeAdReady('capsule', false)");
-                    }
-                })
-                .withNativeAdOptions(new NativeAdOptions.Builder()
-                    .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_LEFT)
-                    .build())
-                .build();
-            loader.loadAd(new AdRequest.Builder().build());
-        } catch (Throwable ignored) {}
-    }
-
-    private void loadCalmlyNativeAd() {
-        try {
-            VideoOptions videoOptions = new VideoOptions.Builder()
-                .setStartMuted(true)
-                .build();
-            AdLoader loader = new AdLoader.Builder(this, BuildConfig.ADMOB_NATIVE_VIDEO_ID)
-                .forNativeAd(nativeAd -> {
-                    if (isDestroyed() || isFinishing()) {
-                        nativeAd.destroy();
-                        return;
-                    }
-                    if (calmlyNativeAd != null) {
-                        try { calmlyNativeAd.destroy(); } catch (Throwable ignored) {}
-                    }
-                    calmlyNativeAd = nativeAd;
-                    runOnUiThread(() -> {
-                        populateCalmlyNativeAd(nativeAd);
-                        evalUiJs("window.onNativeAdReady && window.onNativeAdReady('calm', true)");
-                        updateNativeAdSlotPosition();
-                    });
-                })
-                .withAdListener(new AdListener() {
-                    @Override
-                    public void onAdFailedToLoad(LoadAdError error) {
-                        evalUiJs("window.onNativeAdReady && window.onNativeAdReady('calm', false)");
-                    }
-                })
-                .withNativeAdOptions(new NativeAdOptions.Builder()
-                    .setVideoOptions(videoOptions)
-                    .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_LEFT)
-                    .build())
-                .build();
-            loader.loadAd(new AdRequest.Builder().build());
-        } catch (Throwable ignored) {}
-    }
-
-    private void populateCapsuleNativeAd(NativeAd ad) {
-        if (adCapsuleHost == null) return;
-        adCapsuleHost.removeAllViews();
-        NativeAdView adView = (NativeAdView) LayoutInflater.from(this).inflate(R.layout.ad_native_capsule, adCapsuleHost, false);
-        ImageView iconView = adView.findViewById(R.id.ad_app_icon);
-        TextView headlineView = adView.findViewById(R.id.ad_headline);
-        TextView bodyView = adView.findViewById(R.id.ad_body);
-        Button ctaView = adView.findViewById(R.id.ad_call_to_action);
-
-        adView.setIconView(iconView);
-        adView.setHeadlineView(headlineView);
-        adView.setBodyView(bodyView);
-        adView.setCallToActionView(ctaView);
-
-        headlineView.setText(ad.getHeadline() != null ? ad.getHeadline() : "Sponsored");
-        if (ad.getBody() != null && !ad.getBody().isEmpty()) {
-            bodyView.setText(ad.getBody());
-            bodyView.setVisibility(View.VISIBLE);
-        } else if (ad.getAdvertiser() != null && !ad.getAdvertiser().isEmpty()) {
-            bodyView.setText(ad.getAdvertiser());
-            bodyView.setVisibility(View.VISIBLE);
-        } else {
-            bodyView.setVisibility(View.GONE);
-        }
-        ctaView.setText(ad.getCallToAction() != null && !ad.getCallToAction().isEmpty() ? ad.getCallToAction() : "View");
-
-        if (ad.getIcon() != null && ad.getIcon().getDrawable() != null) {
-            iconView.setImageDrawable(ad.getIcon().getDrawable());
-            iconView.setVisibility(View.VISIBLE);
-        } else if (ad.getImages() != null && !ad.getImages().isEmpty() && ad.getImages().get(0).getDrawable() != null) {
-            iconView.setImageDrawable(ad.getImages().get(0).getDrawable());
-            iconView.setVisibility(View.VISIBLE);
-        } else {
-            iconView.setVisibility(View.GONE);
-        }
-        iconView.setClipToOutline(true);
-        iconView.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(13));
-            }
-        });
-
-        adView.setNativeAd(ad);
-        adCapsuleHost.addView(adView);
-        styleNativeAdCards();
-    }
-
-    private void populateCalmlyNativeAd(NativeAd ad) {
-        if (adCalmlyHost == null) return;
-        adCalmlyHost.removeAllViews();
-        NativeAdView adView = (NativeAdView) LayoutInflater.from(this).inflate(R.layout.ad_native_calmly, adCalmlyHost, false);
-        MediaView mediaView = adView.findViewById(R.id.ad_calm_media);
-        ImageView iconView = adView.findViewById(R.id.ad_calm_icon);
-        TextView headlineView = adView.findViewById(R.id.ad_calm_headline);
-        TextView bodyView = adView.findViewById(R.id.ad_calm_body);
-        Button ctaView = adView.findViewById(R.id.ad_calm_cta);
-
-        adView.setMediaView(mediaView);
-        adView.setIconView(iconView);
-        adView.setHeadlineView(headlineView);
-        adView.setBodyView(bodyView);
-        adView.setCallToActionView(ctaView);
-
-        mediaView.setImageScaleType(ImageView.ScaleType.CENTER_CROP);
-        if (ad.getMediaContent() != null) {
-            mediaView.setMediaContent(ad.getMediaContent());
-        }
-        mediaView.setClipToOutline(true);
-        mediaView.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
-            }
-        });
-
-        headlineView.setText(ad.getHeadline() != null ? ad.getHeadline() : "Sponsored");
-        if (ad.getBody() != null && !ad.getBody().isEmpty()) {
-            bodyView.setText(ad.getBody());
-        } else if (ad.getAdvertiser() != null) {
-            bodyView.setText(ad.getAdvertiser());
-        } else {
-            bodyView.setText("Sponsored");
-        }
-        ctaView.setText(ad.getCallToAction() != null && !ad.getCallToAction().isEmpty() ? ad.getCallToAction() : "View");
-
-        if (ad.getIcon() != null && ad.getIcon().getDrawable() != null) {
-            iconView.setImageDrawable(ad.getIcon().getDrawable());
-            iconView.setVisibility(View.VISIBLE);
-        } else {
-            iconView.setVisibility(View.GONE);
-        }
-        iconView.setClipToOutline(true);
-        iconView.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(9));
-            }
-        });
-
-        adView.setNativeAd(ad);
-        adCalmlyHost.addView(adView);
-        styleNativeAdCards();
-    }
-
-    private void styleNativeAdCards() {
-        boolean dark = adSlotDark || currentDarkUi;
-        int cardBg = dark ? Color.argb(215, 22, 27, 42) : Color.argb(228, 255, 255, 255);
-        int strokeCol = dark ? Color.argb(46, 255, 255, 255) : Color.argb(190, 255, 255, 255);
-        int titleCol = dark ? Color.parseColor("#F5F7FF") : Color.parseColor("#0F172A");
-        int subCol = dark ? Color.parseColor("#A5B0C8") : Color.parseColor("#5B6478");
-        int badgeBg = dark ? Color.argb(45, 255, 255, 255) : Color.argb(28, 15, 23, 42);
-        int badgeText = dark ? Color.parseColor("#C7D2FE") : Color.parseColor("#475569");
-        int ctaCol = Color.parseColor("#0A84FF");
-
-        if (adCapsuleHost != null && adCapsuleHost.getChildCount() > 0) {
-            View card = adCapsuleHost.findViewById(R.id.ad_card_bg);
-            if (card != null) {
-                GradientDrawable gd = new GradientDrawable();
-                gd.setCornerRadius(dp(22));
-                gd.setColor(cardBg);
-                gd.setStroke(dp(1), strokeCol);
-                card.setBackground(gd);
-            }
-            TextView h = adCapsuleHost.findViewById(R.id.ad_headline);
-            TextView b = adCapsuleHost.findViewById(R.id.ad_body);
-            TextView badge = adCapsuleHost.findViewById(R.id.ad_badge);
-            Button cta = adCapsuleHost.findViewById(R.id.ad_call_to_action);
-            if (h != null) h.setTextColor(titleCol);
-            if (b != null) b.setTextColor(subCol);
-            if (badge != null) {
-                GradientDrawable bgd = new GradientDrawable();
-                bgd.setCornerRadius(dp(6));
-                bgd.setColor(badgeBg);
-                badge.setBackground(bgd);
-                badge.setTextColor(badgeText);
-            }
-            if (cta != null) {
-                GradientDrawable cgd = new GradientDrawable();
-                cgd.setCornerRadius(dp(999));
-                cgd.setColor(ctaCol);
-                cta.setBackground(cgd);
-            }
-        }
-        if (adCalmlyHost != null && adCalmlyHost.getChildCount() > 0) {
-            View card = adCalmlyHost.findViewById(R.id.ad_calm_card_bg);
-            if (card != null) {
-                GradientDrawable gd = new GradientDrawable();
-                gd.setCornerRadius(dp(24));
-                gd.setColor(cardBg);
-                gd.setStroke(dp(1), strokeCol);
-                card.setBackground(gd);
-            }
-            TextView h = adCalmlyHost.findViewById(R.id.ad_calm_headline);
-            TextView b = adCalmlyHost.findViewById(R.id.ad_calm_body);
-            TextView badge = adCalmlyHost.findViewById(R.id.ad_calm_badge);
-            Button cta = adCalmlyHost.findViewById(R.id.ad_calm_cta);
-            if (h != null) h.setTextColor(titleCol);
-            if (b != null) b.setTextColor(subCol);
-            if (badge != null) {
-                GradientDrawable bgd = new GradientDrawable();
-                bgd.setCornerRadius(dp(6));
-                bgd.setColor(badgeBg);
-                badge.setBackground(bgd);
-                badge.setTextColor(badgeText);
-            }
-            if (cta != null) {
-                GradientDrawable cgd = new GradientDrawable();
-                cgd.setCornerRadius(dp(999));
-                cgd.setColor(ctaCol);
-                cta.setBackground(cgd);
-            }
-        }
-    }
-
-    private void updateNativeAdSlotPosition() {
-        boolean baseShow = adSlotVisible && onHomeScreen && !anySheetOrModalOpen && imeInsetPx <= 0 && adSlotWidthDp > 40 && adSlotHeightDp > 40;
-        boolean showCalm = baseShow && "calm".equals(adSlotUiStyle) && calmlyNativeAd != null;
-        boolean showCapsule = baseShow && !"calm".equals(adSlotUiStyle) && capsuleNativeAd != null;
-
-        if (adCapsuleHost != null) {
-            if (showCapsule) {
-                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    dp(Math.round(adSlotWidthDp)),
-                    dp(Math.round(adSlotHeightDp)),
-                    android.view.Gravity.TOP | android.view.Gravity.START
-                );
-                lp.leftMargin = dp(Math.round(adSlotLeftDp));
-                lp.topMargin = dp(Math.round(adSlotTopDp));
-                adCapsuleHost.setLayoutParams(lp);
-                adCapsuleHost.setVisibility(View.VISIBLE);
-                adCapsuleHost.bringToFront();
-            } else {
-                adCapsuleHost.setVisibility(View.GONE);
-            }
-        }
-        if (adCalmlyHost != null) {
-            if (showCalm) {
-                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    dp(Math.round(adSlotWidthDp)),
-                    dp(Math.round(adSlotHeightDp)),
-                    android.view.Gravity.TOP | android.view.Gravity.START
-                );
-                lp.leftMargin = dp(Math.round(adSlotLeftDp));
-                lp.topMargin = dp(Math.round(adSlotTopDp));
-                adCalmlyHost.setLayoutParams(lp);
-                adCalmlyHost.setVisibility(View.VISIBLE);
-                adCalmlyHost.bringToFront();
-            } else {
-                adCalmlyHost.setVisibility(View.GONE);
-            }
-        }
-    }
-
     @Override
     protected void onPause() {
         super.onPause();
         backgroundedAtMs = System.currentTimeMillis();
-        if (bgPlayEnabled && !onHomeScreen && activeContentWebView != null && hasActiveAudibleMedia) {
-            // Keep WebView timers + media playing & launch real Android Media Notification
+        String curUrl = "";
+        try {
+            if (activeContentWebView != null && activeContentWebView.getUrl() != null) {
+                curUrl = activeContentWebView.getUrl().toLowerCase();
+            }
+        } catch (Throwable ignored) {}
+        boolean isMediaSite = curUrl.contains("youtube.com") || curUrl.contains("youtu.be")
+            || curUrl.contains("music.youtube") || curUrl.contains("soundcloud.com")
+            || curUrl.contains("jiosaavn.com") || curUrl.contains("gaana.com")
+            || curUrl.contains("wynk.in") || curUrl.contains("spotify.com");
+
+        if (bgPlayEnabled && !onHomeScreen && activeContentWebView != null && (hasActiveAudibleMedia || isMediaSite)) {
+            // Keep WebView timers + YouTube/Music media playing in background with Android Media Notification
             activeContentWebView.resumeTimers();
             activeContentWebView.onResume();
             startBgService(activePageTitle);
             final WebView bgWv = activeContentWebView;
-            bgWv.postDelayed(() -> {
+            Runnable kickPlay = () -> {
                 if (bgPlayEnabled && bgWv != null) {
                     bgWv.evaluateJavascript(
-                        "(function(){var m=document.querySelector('video,audio');if(m&&m.paused&&m.currentTime>0&&!m.ended){try{m.play();}catch(e){}}})();",
+                        "(function(){var els=document.querySelectorAll('video,audio');for(var i=0;i<els.length;i++){var m=els[i];if(m&&m.paused&&m.currentTime>0&&!m.ended){try{m.play();}catch(e){}}}})();",
                         null
                     );
                 }
-            }, 350);
+            };
+            bgWv.postDelayed(kickPlay, 220);
+            bgWv.postDelayed(kickPlay, 750);
         } else {
             stopBgService();
             for (WebView wv : tabWebViews.values()) {
@@ -1225,8 +971,6 @@ public class MainActivity extends Activity {
             destroyWebViewSafely(uiWebView);
             uiWebView = null;
         }
-        if (capsuleNativeAd != null) { try { capsuleNativeAd.destroy(); } catch (Throwable ignored) {} capsuleNativeAd = null; }
-        if (calmlyNativeAd != null) { try { calmlyNativeAd.destroy(); } catch (Throwable ignored) {} calmlyNativeAd = null; }
         super.onDestroy();
     }
 
@@ -2289,6 +2033,235 @@ public class MainActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    private void initSmartNativeAd() {
+        try {
+            MobileAds.initialize(this, status -> loadSmartNativeAd());
+        } catch (Throwable ignored) {}
+    }
+
+    private void loadSmartNativeAd() {
+        try {
+            AdLoader adLoader = new AdLoader.Builder(this, ADMOB_NATIVE_TEST_UNIT_ID)
+                .forNativeAd(ad -> {
+                    if (isDestroyed() || isFinishing()) {
+                        ad.destroy();
+                        return;
+                    }
+                    if (smartNativeAd != null) {
+                        smartNativeAd.destroy();
+                    }
+                    smartNativeAd = ad;
+                    runOnUiThread(() -> bindSmartNativeAdView(ad));
+                })
+                .withAdListener(new AdListener() {
+                    @Override
+                    public void onAdFailedToLoad(LoadAdError error) {
+                        smartAdLoaded = false;
+                    }
+                })
+                .withNativeAdOptions(new NativeAdOptions.Builder()
+                    .setMediaAspectRatio(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE)
+                    .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
+                    .setVideoOptions(new VideoOptions.Builder().setStartMuted(true).build())
+                    .build())
+                .build();
+            adLoader.loadAd(new AdRequest.Builder().build());
+        } catch (Throwable ignored) {}
+    }
+
+    private void bindSmartNativeAdView(NativeAd ad) {
+        try {
+            if (smartNativeAdView != null && smartNativeAdView.getParent() != null) {
+                ((android.view.ViewGroup) smartNativeAdView.getParent()).removeView(smartNativeAdView);
+            }
+
+            NativeAdView adView = new NativeAdView(this);
+            adView.setVisibility(View.GONE);
+            adView.setClipToPadding(false);
+            adView.setClipChildren(true);
+            final int radiusPx = dpToPx(16);
+            adView.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+                }
+            });
+            adView.setClipToOutline(true);
+
+            // Outer vertical container (0dp side padding -> full-bleed edge-to-edge)
+            LinearLayout cardCol = new LinearLayout(this);
+            cardCol.setOrientation(LinearLayout.VERTICAL);
+            cardCol.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+            // Top Full-Bleed Media Container (MediaView + floating Sponsored badge + AdChoices)
+            FrameLayout mediaWrap = new FrameLayout(this);
+            LinearLayout.LayoutParams mediaWrapLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f);
+            mediaWrap.setLayoutParams(mediaWrapLp);
+            mediaWrap.setBackgroundColor(Color.parseColor("#0F172A"));
+
+            MediaView mediaView = new MediaView(this);
+            mediaView.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            mediaView.setImageScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (ad.getMediaContent() != null) {
+                mediaView.setMediaContent(ad.getMediaContent());
+                float ar = ad.getMediaContent().getAspectRatio();
+                if (ar > 0.6f && ar < 3.0f) smartMediaAspectRatio = ar;
+            }
+            mediaWrap.addView(mediaView);
+            adView.setMediaView(mediaView);
+            smartMediaView = mediaView;
+
+            // Top-left floating Sponsored badge (matches screenshot 1)
+            TextView sponsoredBadge = new TextView(this);
+            sponsoredBadge.setText("Sponsored");
+            sponsoredBadge.setTextSize(11f);
+            sponsoredBadge.setTextColor(Color.WHITE);
+            sponsoredBadge.setTypeface(Typeface.DEFAULT_BOLD);
+            sponsoredBadge.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setColor(Color.argb(184, 15, 23, 42));
+            badgeBg.setCornerRadius(dpToPx(99));
+            badgeBg.setStroke(dpToPx(1), Color.argb(64, 255, 255, 255));
+            sponsoredBadge.setBackground(badgeBg);
+            FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            badgeLp.gravity = Gravity.TOP | Gravity.START;
+            badgeLp.setMargins(dpToPx(10), dpToPx(10), 0, 0);
+            mediaWrap.addView(sponsoredBadge, badgeLp);
+
+            // Top-right AdChoices view (required by AdMob policy)
+            AdChoicesView adChoices = new AdChoicesView(this);
+            FrameLayout.LayoutParams acLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            acLp.gravity = Gravity.TOP | Gravity.END;
+            acLp.setMargins(0, dpToPx(8), dpToPx(8), 0);
+            mediaWrap.addView(adChoices, acLp);
+            adView.setAdChoicesView(adChoices);
+
+            cardCol.addView(mediaWrap);
+
+            // Bottom Frosted Bar (Headline + Body + Explore CTA pill)
+            LinearLayout footer = new LinearLayout(this);
+            footer.setOrientation(LinearLayout.HORIZONTAL);
+            footer.setGravity(Gravity.CENTER_VERTICAL);
+            footer.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+            footer.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(66)));
+
+            LinearLayout textCol = new LinearLayout(this);
+            textCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
+            textLp.setMarginEnd(dpToPx(10));
+            textCol.setLayoutParams(textLp);
+
+            TextView headline = new TextView(this);
+            headline.setText(ad.getHeadline() != null ? ad.getHeadline() : "Sponsored");
+            headline.setTextSize(14.5f);
+            headline.setTypeface(Typeface.DEFAULT_BOLD);
+            headline.setSingleLine(true);
+            headline.setEllipsize(TextUtils.TruncateAt.END);
+            textCol.addView(headline);
+            adView.setHeadlineView(headline);
+            smartAdHeadline = headline;
+
+            TextView body = new TextView(this);
+            String sub = ad.getBody() != null ? ad.getBody() : (ad.getAdvertiser() != null ? ad.getAdvertiser() : "Learn more");
+            body.setText(sub);
+            body.setTextSize(12f);
+            body.setSingleLine(true);
+            body.setEllipsize(TextUtils.TruncateAt.END);
+            textCol.addView(body);
+            adView.setBodyView(body);
+            smartAdBody = body;
+
+            footer.addView(textCol);
+
+            Button cta = new Button(this);
+            cta.setAllCaps(false);
+            cta.setText(ad.getCallToAction() != null ? ad.getCallToAction() : "Explore");
+            cta.setTextSize(12f);
+            cta.setTypeface(Typeface.DEFAULT_BOLD);
+            cta.setTextColor(Color.WHITE);
+            cta.setMinHeight(0);
+            cta.setMinimumHeight(0);
+            cta.setMinWidth(0);
+            cta.setMinimumWidth(0);
+            cta.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
+            GradientDrawable ctaBg = new GradientDrawable();
+            ctaBg.setColor(Color.parseColor("#0A84FF"));
+            ctaBg.setCornerRadius(dpToPx(99));
+            cta.setBackground(ctaBg);
+            footer.addView(cta);
+            adView.setCallToActionView(cta);
+            smartAdCta = cta;
+
+            cardCol.addView(footer);
+            smartAdFooter = footer;
+
+            adView.addView(cardCol);
+            adView.setNativeAd(ad);
+            smartNativeAdView = adView;
+            smartAdLoaded = true;
+            applySmartAdTheme(smartAdLastDark);
+
+            rootLayout.addView(adView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dpToPx(256)));
+
+            // Notify JS so #homeAdSlot opens smoothly to exact card height
+            int mediaDp = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
+            int totalDp = mediaDp + 66;
+            if (uiWebView != null) {
+                uiWebView.evaluateJavascript(
+                    "if(window.onNativeAdReady) window.onNativeAdReady(true," + totalDp + ");", null);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void applySmartAdTheme(boolean isDark) {
+        smartAdLastDark = isDark;
+        if (smartAdFooter == null || smartAdHeadline == null || smartAdBody == null) return;
+        if (isDark) {
+            smartAdFooter.setBackgroundColor(Color.argb(232, 22, 29, 46));
+            smartAdHeadline.setTextColor(Color.parseColor("#F3F5FA"));
+            smartAdBody.setTextColor(Color.parseColor("#A8B2C7"));
+        } else {
+            smartAdFooter.setBackgroundColor(Color.argb(242, 255, 255, 255));
+            smartAdHeadline.setTextColor(Color.parseColor("#0F1420"));
+            smartAdBody.setTextColor(Color.parseColor("#525B70"));
+        }
+    }
+
+    private String httpGetText(String urlStr, int timeoutMs) throws Exception {
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
+        conn.setConnectTimeout(timeoutMs);
+        conn.setReadTimeout(timeoutMs);
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+        try (java.io.BufferedReader br = new java.io.BufferedReader(
+                new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line).append('
+');
+            return sb.toString();
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private String jsonEsc(String s) {
+        if (s == null) return "";
+        return s.replace("\", "\\").replace(""", "\"").replace("
+", " ").replace("
+", " ");
+    }
+
     public class LumenBridge {
         @JavascriptInterface
         public void loadUrl(String url, String tabKey) {
@@ -2447,32 +2420,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void syncNativeAdSlot(final String uiStyle, final boolean dark, final boolean visible, final float leftDp, final float topDp, final float widthDp, final float heightDp) {
-            runOnUiThread(() -> {
-                adSlotUiStyle = uiStyle != null ? uiStyle : "neo";
-                boolean darkChanged = (adSlotDark != dark);
-                adSlotDark = dark;
-                adSlotVisible = visible;
-                adSlotLeftDp = leftDp;
-                adSlotTopDp = topDp;
-                adSlotWidthDp = widthDp;
-                adSlotHeightDp = heightDp;
-                if (darkChanged) styleNativeAdCards();
-                updateNativeAdSlotPosition();
-            });
-        }
-
-        @JavascriptInterface
-        public void setAnySheetOpen(boolean open) {
-            runOnUiThread(() -> {
-                anySheetOrModalOpen = open;
-                updateUiWebViewBounds();
-            });
-        }
-
-        @JavascriptInterface
         public void setOverlayFullscreen(boolean fullscreen) {
-            runOnUiThread(() -> updateUiOverlayBounds(fullscreen));
+            runOnUiThread(() -> {
+                // v53: JS often repeats the same mode while sheets open/close; skip the redundant relayout
+                if (lastOverlayFullscreen == fullscreen) return;
+                updateUiOverlayBounds(fullscreen);
+            });
         }
 
         @JavascriptInterface
@@ -3059,6 +3012,134 @@ public class MainActivity extends Activity {
                         startActivity(new Intent(Settings.ACTION_SETTINGS));
                     } catch (Exception ignored) {}
                 }
+            });
+        }
+
+        @JavascriptInterface
+        public void syncNativeAdSlot(String style, boolean isDark, boolean visible, int left, int top, int width, int height) {
+            runOnUiThread(() -> {
+                if (smartNativeAdView == null || !smartAdLoaded) return;
+                applySmartAdTheme(isDark);
+                if (!visible || width < 60 || height < 60) {
+                    smartNativeAdView.setVisibility(View.GONE);
+                    return;
+                }
+                float d = getResources().getDisplayMetrics().density;
+                int pxW = Math.round(width * d);
+                int pxH = Math.round(height * d);
+                int pxL = Math.round(left * d);
+                int pxT = Math.round(top * d);
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) smartNativeAdView.getLayoutParams();
+                if (lp.width != pxW || lp.height != pxH || lp.leftMargin != pxL || lp.topMargin != pxT) {
+                    lp.width = pxW;
+                    lp.height = pxH;
+                    lp.leftMargin = pxL;
+                    lp.topMargin = pxT;
+                    lp.gravity = Gravity.TOP | Gravity.START;
+                    smartNativeAdView.setLayoutParams(lp);
+                }
+                if (smartNativeAdView.getVisibility() != View.VISIBLE) {
+                    smartNativeAdView.setVisibility(View.VISIBLE);
+                    smartNativeAdView.bringToFront();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void fetchMarketQuotes() {
+            if (suggestionExecutor == null) return;
+            suggestionExecutor.execute(() -> {
+                String[][] syms = {
+                    {"in_main", "^NSEI", "NIFTY 50"},
+                    {"in_sub",  "^BSESN", "SENSEX"},
+                    {"us_main", "^GSPC", "S&P 500"},
+                    {"us_sub",  "^IXIC", "NASDAQ"}
+                };
+                StringBuilder json = new StringBuilder("{");
+                boolean first = true;
+                for (String[] item : syms) {
+                    try {
+                        String u = "https://query1.finance.yahoo.com/v8/finance/chart/" + java.net.URLEncoder.encode(item[1], "UTF-8") + "?interval=1d&range=2d";
+                        String body = httpGetText(u, 6000);
+                        Matcher mp = Pattern.compile(""regularMarketPrice":([0-9.]+)").matcher(body);
+                        Matcher mc = Pattern.compile(""chartPreviousClose":([0-9.]+)").matcher(body);
+                        if (mp.find()) {
+                            double price = Double.parseDouble(mp.group(1));
+                            double prev = mc.find() ? Double.parseDouble(mc.group(1)) : price;
+                            double pct = prev > 0 ? ((price - prev) / prev) * 100.0 : 0.0;
+                            if (!first) json.append(",");
+                            first = false;
+                            json.append(""").append(item[0]).append("":{")
+                                .append(""name":"").append(item[2]).append("",")
+                                .append(""price":").append(String.format(java.util.Locale.US, "%.2f", price)).append(",")
+                                .append(""pct":").append(String.format(java.util.Locale.US, "%.2f", pct))
+                                .append("}");
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                json.append("}");
+                final String payload = json.toString();
+                runOnUiThread(() -> {
+                    if (uiWebView != null && payload.length() > 4) {
+                        uiWebView.evaluateJavascript("if(window.onNativeMarketData) window.onNativeMarketData(" + payload + ");", null);
+                    }
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void fetchNewsRss(String catKey, String queryCsv) {
+            if (suggestionExecutor == null) return;
+            suggestionExecutor.execute(() -> {
+                try {
+                    String rssUrl;
+                    if ("tech".equals(catKey)) {
+                        rssUrl = "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en";
+                    } else if ("finance".equals(catKey)) {
+                        rssUrl = "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-IN&gl=IN&ceid=IN:en";
+                    } else if ("world".equals(catKey)) {
+                        rssUrl = "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en";
+                    } else if ("science".equals(catKey)) {
+                        rssUrl = "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en";
+                    } else if (queryCsv != null && !queryCsv.trim().isEmpty()) {
+                        String q = queryCsv.replace(",", " OR ");
+                        rssUrl = "https://news.google.com/rss/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=en-IN&gl=IN&ceid=IN:en";
+                    } else {
+                        rssUrl = "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en";
+                    }
+                    String xml = httpGetText(rssUrl, 7000);
+                    Matcher itemM = Pattern.compile("<item>(.*?)</item>", Pattern.DOTALL).matcher(xml);
+                    StringBuilder arr = new StringBuilder("[");
+                    int count = 0;
+                    while (itemM.find() && count < 6) {
+                        String block = itemM.group(1);
+                        Matcher tm = Pattern.compile("<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", Pattern.DOTALL).matcher(block);
+                        Matcher lm = Pattern.compile("<link>(.*?)</link>", Pattern.DOTALL).matcher(block);
+                        Matcher sm = Pattern.compile("<source[^>]*>(.*?)</source>", Pattern.DOTALL).matcher(block);
+                        String title = tm.find() ? tm.group(1).trim() : "";
+                        String link = lm.find() ? lm.group(1).trim() : "";
+                        String src = sm.find() ? sm.group(1).trim() : "News";
+                        int dashIdx = title.lastIndexOf(" - ");
+                        if (dashIdx > 18) {
+                            if ("News".equals(src)) src = title.substring(dashIdx + 3).trim();
+                            title = title.substring(0, dashIdx).trim();
+                        }
+                        if (title.isEmpty()) continue;
+                        if (count > 0) arr.append(",");
+                        arr.append("{"title":"").append(jsonEsc(title))
+                           .append("","url":"").append(jsonEsc(link))
+                           .append("","src":"").append(jsonEsc(src)).append(""}");
+                        count++;
+                    }
+                    arr.append("]");
+                    final String outArr = arr.toString();
+                    final String safeCat = jsonEsc(catKey);
+                    runOnUiThread(() -> {
+                        if (uiWebView != null && outArr.length() > 4) {
+                            uiWebView.evaluateJavascript("if(window.onNativeNewsData) window.onNativeNewsData("" + safeCat + ""," + outArr + ");", null);
+                        }
+                    });
+                } catch (Throwable ignored) {}
             });
         }
     }

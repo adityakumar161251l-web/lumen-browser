@@ -1,1 +1,1 @@
-# Lumen Browser ProGuard rules
+# Smart Browser ProGuard rules

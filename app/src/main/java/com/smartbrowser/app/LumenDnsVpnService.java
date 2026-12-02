@@ -1,4 +1,4 @@
-package com.lumen.browser;
+package com.smartbrowser.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -34,8 +34,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class LumenDnsVpnService extends VpnService {
 
-    public static final String ACTION_START  = "com.lumen.browser.DNS_VPN_START";
-    public static final String ACTION_STOP   = "com.lumen.browser.DNS_VPN_STOP";
+    public static final String ACTION_START  = "com.smartbrowser.app.DNS_VPN_START";
+    public static final String ACTION_STOP   = "com.smartbrowser.app.DNS_VPN_STOP";
     public static final String EXTRA_DOH_URL = "doh_url";
     public static final String EXTRA_NAME    = "dns_name";
 
