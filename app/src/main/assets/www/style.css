@@ -6325,3 +6325,55 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 }
 .lg-int-chip.active{background:var(--blue);color:#fff;border-color:transparent}
 .lg-int-chip:active{transform:scale(.95)}
+
+
+/* =====================================================================
+   SMART BROWSER v3: EXACT 1:1 LAYOUTS FOR UI 2 (BENTO), UI 3 (SHIELD), UI 4 (MEDIA)
+   ===================================================================== */
+.lg-ui-bento{gap:20px !important}
+.lg-ui-shield{gap:16px !important}
+.lg-ui-media{gap:20px !important}
+
+/* UI 2: Editorial Bento exact proportions */
+.lg-h2-title{font-size:36px !important;line-height:1.08 !important;margin-top:4px !important}
+.lg-h2-ql .qi{width:56px !important;height:56px !important;border-radius:14px !important}
+.lg-h2-feat-hero{height:160px !important}
+.lg-h2-news-sheet{padding:16px !important;border-radius:16px !important;gap:14px !important}
+.lg-h2-card{
+  height:144px !important;min-height:144px !important;
+  padding:0 !important;border-radius:14px !important;overflow:hidden;position:relative;
+}
+.lg-thumb-56{width:56px !important;height:56px !important;border-radius:10px !important;font-size:22px !important}
+
+/* UI 3: Shield & Pulse exact proportions */
+.lg-h3-card{padding:16px !important;border-radius:16px !important}
+.lg-h3-ql .qi{width:48px !important;height:48px !important;border-radius:12px !important}
+.lg-h3-ad-banner{
+  height:144px;border-radius:16px;padding:14px 16px;color:#fff;
+  display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;
+  border:1px solid rgba(255,255,255,.18);
+}
+.lg-h3-ad-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.lg-h3-ad-foot h3{margin:0;font-size:15.5px;font-weight:700;color:#fff}
+.lg-h3-ad-foot span{font-size:12px;color:rgba(255,255,255,.88)}
+.lg-h3-ad-cta{
+  flex-shrink:0;border:0;border-radius:9999px;padding:6px 14px;
+  background:#fff;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;
+}
+.lg-h3-watch{
+  height:144px !important;min-height:144px !important;border-radius:14px !important;
+  padding:12px !important;justify-content:flex-end !important;
+}
+.lg-h3-watch-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.lg-play-32{width:32px !important;height:32px !important;font-size:12px !important}
+
+/* UI 4: Media Stream exact proportions */
+.lg-h4-feat-card{width:288px !important;border-radius:16px !important}
+.lg-h4-top-144{height:144px !important}
+.lg-h4-stream-gap{gap:16px !important}
+.lg-h4-lead{min-height:208px !important;border-radius:16px !important;padding:16px !important}
+.lg-h4-read-card{padding:14px 16px !important;border-radius:16px !important}
+.lg-h4-watch-tile{height:144px !important;min-height:144px !important;border-radius:14px !important;padding:10px 12px !important}
+
+/* Ad host active toggle for all 4 UIs */
+.lg-ad-host.ad-active > :not(.home-ad-slot){display:none !important}

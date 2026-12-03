@@ -4932,14 +4932,22 @@ function getOmniboxDisplayText(entry){
   // 1. Full-Bleed AdMob Native Ad Slot Sync
   let _adReady = false;
   let _adHeightDp = 256;
-  const host = document.getElementById('homeAdHost');
-  const slot = document.getElementById('homeAdSlot');
+  const AD_HOSTS = {
+    home:   { host: 'homeAdHost',   slot: 'homeAdSlot' },
+    bento:  { host: 'bentoAdHost',  slot: 'bentoAdSlot' },
+    shield: { host: 'shieldAdHost', slot: 'shieldAdSlot' },
+    media:  { host: 'mediaAdHost',  slot: 'mediaAdSlot' }
+  };
 
   window.onNativeAdReady = function(ready, heightDp){
     _adReady = !!ready;
     if(heightDp && heightDp > 140 && heightDp < 360) _adHeightDp = Math.round(heightDp);
-    if(slot) slot.style.height = _adHeightDp + 'px';
-    if(host) host.classList.toggle('ad-active', _adReady);
+    Object.values(AD_HOSTS).forEach(pair => {
+      const s = document.getElementById(pair.slot);
+      const h = document.getElementById(pair.host);
+      if(s) s.style.height = _adHeightDp + 'px';
+      if(h) h.classList.toggle('ad-active', _adReady);
+    });
     if(typeof window.syncSmartAdPosition === 'function') requestAnimationFrame(window.syncSmartAdPosition);
   };
 
@@ -4952,14 +4960,16 @@ function getOmniboxDisplayText(entry){
       if(!N || typeof N.syncNativeAdSlot !== 'function') return;
       const onHome = typeof currentEntry === 'function' ? currentEntry().type === 'home' : true;
       const ui = typeof normalizeUiStyle === 'function' ? normalizeUiStyle(state.uiStyle) : 'home';
+      const pair = AD_HOSTS[ui] || AD_HOSTS.home;
+      const activeSlot = document.getElementById(pair.slot);
       const isDark = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo') && !screenEl.classList.contains('wp-light'));
       const modalOpen = !!(document.querySelector('.sheet.show, .tabs-view.show, #pinOverlay.show, #suggestions.show, #findBar.show'));
-      if(!_adReady || !slot || !onHome || ui !== 'home' || modalOpen){
+      if(!_adReady || !activeSlot || !onHome || modalOpen){
         const sig = 'hide|' + (isDark ? 1 : 0);
         if(_lastSig !== sig){ _lastSig = sig; N.syncNativeAdSlot(ui, isDark, false, 0, 0, 0, 0); }
         return;
       }
-      const r = slot.getBoundingClientRect();
+      const r = activeSlot.getBoundingClientRect();
       const dockEl = document.querySelector('.dock');
       const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight;
       const visible = r.width > 80 && r.height > 80 && r.top >= 4 && r.bottom <= (dockTop - 4);
@@ -5060,6 +5070,13 @@ function getOmniboxDisplayText(entry){
     if(items[1]){ _setTxt($('#h1TrendSrc2'), items[1].src || 'Live'); _setTxt($('#h1Trend2'), items[1].title); liveUrlMap.h1Trend2 = items[1].url; }
     if(items[2]){ _setTxt($('#h1Read1'), items[2].title); _setTxt($('#h1ReadMeta1'), `${items[2].src || 'News'} · Live`); liveUrlMap.h1Read1 = items[2].url; }
     if(items[3]){ _setTxt($('#h1Read2'), items[3].title); _setTxt($('#h1ReadMeta2'), `${items[3].src || 'News'} · Live`); liveUrlMap.h1Read2 = items[3].url; }
+    // Also populate UI 2 (Bento), UI 3 (Shield), UI 4 (Media) with live headlines
+    if(catKey === 'foryou'){
+      if(items[0]){ _setTxt($('#h2CardSrc1'), items[0].src || 'Live'); _setTxt($('#h2Card1'), items[0].title); _setTxt($('#h4LeadSrc'), `Top Story · ${items[0].src || 'Live'}`); _setTxt($('#h4Lead'), items[0].title); _setTxt($('#h3Row1'), items[0].title); }
+      if(items[1]){ _setTxt($('#h2CardSrc2'), items[1].src || 'Live'); _setTxt($('#h2Card2'), items[1].title); _setTxt($('#h3Row2'), items[1].title); }
+      if(items[2]){ _setTxt($('#h2Row1'), items[2].title); _setTxt($('#h2RowMeta1'), `${items[2].src || 'News'} · Live`); _setTxt($('#h4Row1'), items[2].title); _setTxt($('#h4RowMeta1'), `${items[2].src || 'News'} · Live`); }
+      if(items[3]){ _setTxt($('#h2Row2'), items[3].title); _setTxt($('#h2RowMeta2'), `${items[3].src || 'News'} · Live`); _setTxt($('#h4Row2'), items[3].title); _setTxt($('#h4RowMeta2'), `${items[3].src || 'News'} · Live`); }
+    }
   }
 
   window.onNativeNewsData = function(catKey, items){
