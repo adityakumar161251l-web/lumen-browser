@@ -4971,13 +4971,13 @@ function getOmniboxDisplayText(entry){
       }
       const r = activeSlot.getBoundingClientRect();
       const dockEl = document.querySelector('.dock');
-      const dockTop = Math.round((dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight) - 6);
-      const visible = r.width > 80 && r.height > 80 && r.bottom > 4 && r.top < dockTop;
-      const lx = Math.round(r.left), ty = Math.round(r.top), rw = Math.round(r.width), rh = Math.round(r.height);
-      const sig = `${isDark?1:0}|${visible?1:0}|${lx}|${ty}|${rw}|${rh}|${dockTop}`;
+      const dockTop = (dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight) - 6;
+      const visible = r.width > 80 && r.height > 80 && r.bottom > 2 && r.top < dockTop;
+      const lx = +r.left.toFixed(2), ty = +r.top.toFixed(2), rw = +r.width.toFixed(2), rh = +r.height.toFixed(2), dt = +dockTop.toFixed(2);
+      const sig = `${isDark?1:0}|${visible?1:0}|${lx}|${ty}|${rw}|${rh}|${dt}`;
       if(_lastSig !== sig){
         _lastSig = sig;
-        N.syncNativeAdSlot(ui, isDark, visible, lx, ty, rw, rh, dockTop);
+        N.syncNativeAdSlot(ui, isDark, visible, lx, ty, rw, rh, dt);
       }
     }catch(_){}
   }
@@ -4987,7 +4987,11 @@ function getOmniboxDisplayText(entry){
   };
   window.syncNativeAdSlot = window.syncSmartAdPosition;
   const hv = document.getElementById('homeView');
-  if(hv) hv.addEventListener('scroll', window.syncSmartAdPosition, { passive: true });
+  if(hv){
+    // Immediate same-frame sync on scroll & touchmove removes 1-frame lag jitter!
+    hv.addEventListener('scroll', _doSyncSmartAd, { passive: true });
+    hv.addEventListener('touchmove', _doSyncSmartAd, { passive: true });
+  }
   window.addEventListener('resize', window.syncSmartAdPosition, { passive: true });
 
   // 2. Live Markets Pulse Card (Switchable IN: NIFTY 50 / SENSEX <-> US: S&P 500 / NASDAQ)

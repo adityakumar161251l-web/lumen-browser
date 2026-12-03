@@ -133,6 +133,8 @@ public class MainActivity extends Activity {
     private TextView smartAdHeadline = null;
     private TextView smartAdBody = null;
     private Button smartAdCta = null;
+    private View smartAdBorderOverlay = null;
+    private final Rect smartAdClipRect = new Rect();
     private float smartMediaAspectRatio = 1.77f;
     private boolean smartAdLoaded = false;
     private boolean smartAdLastDark = false;
@@ -2202,6 +2204,17 @@ public class MainActivity extends Activity {
             smartAdFooter = footer;
 
             adView.addView(cardCol);
+
+            // Crisp thin white Liquid Glass border rim (top, left, right, bottom) matching HTML card
+            View borderRim = new View(this);
+            borderRim.setClickable(false);
+            borderRim.setFocusable(false);
+            borderRim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            adView.addView(borderRim, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            smartAdBorderOverlay = borderRim;
+            adView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+
             adView.setNativeAd(ad);
             smartNativeAdView = adView;
             smartAdLoaded = true;
@@ -2230,6 +2243,14 @@ public class MainActivity extends Activity {
             smartAdFooter.setBackgroundColor(Color.argb(242, 255, 255, 255));
             smartAdHeadline.setTextColor(Color.parseColor("#0F1420"));
             smartAdBody.setTextColor(Color.parseColor("#525B70"));
+        }
+        if (smartAdBorderOverlay != null) {
+            GradientDrawable rim = new GradientDrawable();
+            rim.setColor(Color.TRANSPARENT);
+            rim.setCornerRadius(dpToPx(16));
+            int strokePx = Math.max(2, Math.round(1.6f * getResources().getDisplayMetrics().density));
+            rim.setStroke(strokePx, isDark ? Color.argb(66, 255, 255, 255) : Color.argb(232, 255, 255, 255));
+            smartAdBorderOverlay.setBackground(rim);
         }
     }
 
@@ -3008,23 +3029,25 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void syncNativeAdSlot(String style, boolean isDark, boolean visible, int left, int top, int width, int height, int clipBottomDp) {
+        public void syncNativeAdSlot(String style, boolean isDark, boolean visible, float left, float top, float width, float height, float clipBottomDp) {
             runOnUiThread(() -> {
                 if (smartNativeAdView == null || !smartAdLoaded) return;
-                applySmartAdTheme(isDark);
-                if (!visible || width < 60 || height < 60) {
-                    smartNativeAdView.setVisibility(View.GONE);
+                if (smartAdLastDark != isDark) applySmartAdTheme(isDark);
+                if (!visible || width < 60f || height < 60f) {
+                    if (smartNativeAdView.getVisibility() != View.GONE) {
+                        smartNativeAdView.setVisibility(View.GONE);
+                    }
                     return;
                 }
                 float d = getResources().getDisplayMetrics().density;
                 int pxW = Math.round(width * d);
                 int pxH = Math.round(height * d);
-                int pxL = Math.round(left * d);
-                int pxT = Math.round(top * d);
-                int pxDockTop = clipBottomDp > 0 ? Math.round(clipBottomDp * d) : (rootLayout != null ? rootLayout.getHeight() : 9999);
+                float pxL = left * d;
+                float pxT = top * d;
+                float pxDockTop = clipBottomDp > 0f ? (clipBottomDp * d) : (rootLayout != null ? rootLayout.getHeight() : 9999f);
 
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) smartNativeAdView.getLayoutParams();
-                if (lp.width != pxW || lp.height != pxH || lp.leftMargin != 0 || lp.topMargin != 0) {
+                if (lp.width != pxW || lp.height != pxH) {
                     lp.width = pxW;
                     lp.height = pxH;
                     lp.leftMargin = 0;
@@ -3032,20 +3055,22 @@ public class MainActivity extends Activity {
                     lp.gravity = Gravity.TOP | Gravity.START;
                     smartNativeAdView.setLayoutParams(lp);
                 }
-                // Pure GPU translation for 120Hz smooth scroll tracking
+                // Sub-pixel GPU translation (eliminates 3px integer staircase jitter!)
                 smartNativeAdView.setTranslationX(pxL);
                 smartNativeAdView.setTranslationY(pxT);
 
-                // Clip cleanly at top edge (0) and above the floating bottom dock
-                int cTop = Math.max(0, -pxT);
-                int cBot = Math.min(pxH, pxDockTop - pxT);
+                int cTop = Math.max(0, (int) Math.floor(-pxT));
+                int cBot = Math.min(pxH, (int) Math.ceil(pxDockTop - pxT));
                 if (cBot <= cTop + 4) {
-                    smartNativeAdView.setVisibility(View.GONE);
+                    if (smartNativeAdView.getVisibility() != View.GONE) {
+                        smartNativeAdView.setVisibility(View.GONE);
+                    }
                     return;
                 }
                 if (cTop > 0 || cBot < pxH) {
-                    smartNativeAdView.setClipBounds(new Rect(0, cTop, pxW, cBot));
-                } else {
+                    smartAdClipRect.set(0, cTop, pxW, cBot);
+                    smartNativeAdView.setClipBounds(smartAdClipRect);
+                } else if (smartNativeAdView.getClipBounds() != null) {
                     smartNativeAdView.setClipBounds(null);
                 }
                 if (smartNativeAdView.getVisibility() != View.VISIBLE) {
