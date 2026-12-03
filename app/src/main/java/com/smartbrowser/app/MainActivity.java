@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Button;
 import android.graphics.Outline;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -3007,7 +3008,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void syncNativeAdSlot(String style, boolean isDark, boolean visible, int left, int top, int width, int height) {
+        public void syncNativeAdSlot(String style, boolean isDark, boolean visible, int left, int top, int width, int height, int clipBottomDp) {
             runOnUiThread(() -> {
                 if (smartNativeAdView == null || !smartAdLoaded) return;
                 applySmartAdTheme(isDark);
@@ -3020,14 +3021,32 @@ public class MainActivity extends Activity {
                 int pxH = Math.round(height * d);
                 int pxL = Math.round(left * d);
                 int pxT = Math.round(top * d);
+                int pxDockTop = clipBottomDp > 0 ? Math.round(clipBottomDp * d) : (rootLayout != null ? rootLayout.getHeight() : 9999);
+
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) smartNativeAdView.getLayoutParams();
-                if (lp.width != pxW || lp.height != pxH || lp.leftMargin != pxL || lp.topMargin != pxT) {
+                if (lp.width != pxW || lp.height != pxH || lp.leftMargin != 0 || lp.topMargin != 0) {
                     lp.width = pxW;
                     lp.height = pxH;
-                    lp.leftMargin = pxL;
-                    lp.topMargin = pxT;
+                    lp.leftMargin = 0;
+                    lp.topMargin = 0;
                     lp.gravity = Gravity.TOP | Gravity.START;
                     smartNativeAdView.setLayoutParams(lp);
+                }
+                // Pure GPU translation for 120Hz smooth scroll tracking
+                smartNativeAdView.setTranslationX(pxL);
+                smartNativeAdView.setTranslationY(pxT);
+
+                // Clip cleanly at top edge (0) and above the floating bottom dock
+                int cTop = Math.max(0, -pxT);
+                int cBot = Math.min(pxH, pxDockTop - pxT);
+                if (cBot <= cTop + 4) {
+                    smartNativeAdView.setVisibility(View.GONE);
+                    return;
+                }
+                if (cTop > 0 || cBot < pxH) {
+                    smartNativeAdView.setClipBounds(new Rect(0, cTop, pxW, cBot));
+                } else {
+                    smartNativeAdView.setClipBounds(null);
                 }
                 if (smartNativeAdView.getVisibility() != View.VISIBLE) {
                     smartNativeAdView.setVisibility(View.VISIBLE);

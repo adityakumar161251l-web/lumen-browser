@@ -4966,18 +4966,18 @@ function getOmniboxDisplayText(entry){
       const modalOpen = !!(document.querySelector('.sheet.show, .tabs-view.show, #pinOverlay.show, #suggestions.show, #findBar.show'));
       if(!_adReady || !activeSlot || !onHome || modalOpen){
         const sig = 'hide|' + (isDark ? 1 : 0);
-        if(_lastSig !== sig){ _lastSig = sig; N.syncNativeAdSlot(ui, isDark, false, 0, 0, 0, 0); }
+        if(_lastSig !== sig){ _lastSig = sig; N.syncNativeAdSlot(ui, isDark, false, 0, 0, 0, 0, 0); }
         return;
       }
       const r = activeSlot.getBoundingClientRect();
       const dockEl = document.querySelector('.dock');
-      const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight;
-      const visible = r.width > 80 && r.height > 80 && r.top >= 4 && r.bottom <= (dockTop - 4);
+      const dockTop = Math.round((dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight) - 6);
+      const visible = r.width > 80 && r.height > 80 && r.bottom > 4 && r.top < dockTop;
       const lx = Math.round(r.left), ty = Math.round(r.top), rw = Math.round(r.width), rh = Math.round(r.height);
-      const sig = `${isDark?1:0}|${visible?1:0}|${lx}|${ty}|${rw}|${rh}`;
+      const sig = `${isDark?1:0}|${visible?1:0}|${lx}|${ty}|${rw}|${rh}|${dockTop}`;
       if(_lastSig !== sig){
         _lastSig = sig;
-        N.syncNativeAdSlot(ui, isDark, visible, lx, ty, rw, rh);
+        N.syncNativeAdSlot(ui, isDark, visible, lx, ty, rw, rh, dockTop);
       }
     }catch(_){}
   }
