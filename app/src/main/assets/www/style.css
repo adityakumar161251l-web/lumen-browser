@@ -6377,3 +6377,207 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 
 /* Ad host active toggle for all 4 UIs */
 .lg-ad-host.ad-active > :not(.home-ad-slot){display:none !important}
+
+
+/* =====================================================================
+   SMART BROWSER v6: EXACT HTML DESIGN SYSTEM FOR ALL 4 UIs
+   Colors (#007aff, #4c4aca, #0070eb, #0f172a, #475569, #f8fafc, #10b981, #ef4444),
+   Inter Typography, Exact rounded-xl (12px) / rounded-lg (8px) Icon & Card Shapes
+   ===================================================================== */
+:root{
+  --html-primary:#007aff;
+  --html-secondary:#4c4aca;
+  --html-accent:#0070eb;
+  --html-success:#10b981;
+  --html-error:#ef4444;
+  --html-ink:#0f172a;
+  --html-ink2:#475569;
+  --html-muted:#94a3b8;
+  --html-surface-dim:#f8fafc;
+  --html-surface-container:#f1f5f9;
+  --html-border:#e2e8f0;
+}
+
+.lg-ui-shell{
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,sans-serif !important;
+  color:var(--html-ink);
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Exact HTML Liquid Glass Surfaces & 12px (rounded-xl) Card Shapes */
+.lg-glass-card{
+  background:rgba(255,255,255,.62) !important;
+  border:1px solid rgba(255,255,255,.78) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.90), 0 10px 30px rgba(15,23,42,.06) !important;
+  border-radius:12px !important;
+}
+.lg-glass-strong{
+  background:rgba(255,255,255,.80) !important;
+  border:1px solid rgba(255,255,255,.90) !important;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.96), 0 16px 40px rgba(15,23,42,.10) !important;
+  border-radius:12px !important;
+}
+.lg-glass-pill,
+.lg-h2-search,
+.lg-h3-capsule,
+.lg-h4-search{
+  background:rgba(255,255,255,.80) !important;
+  border:1px solid rgba(255,255,255,.90) !important;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.96), 0 16px 40px rgba(15,23,42,.10) !important;
+  border-radius:9999px !important;
+}
+.lg-app-pill{
+  background:rgba(255,255,255,.62) !important;
+  border:1px solid rgba(255,255,255,.78) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.90), 0 8px 22px rgba(15,23,42,.05) !important;
+  color:var(--html-ink) !important;
+  font-size:12px !important;
+  font-weight:500 !important;
+}
+
+/* Exact HTML Text Colors & Font Hierarchy */
+.lg-sec-title{font-size:20px !important;font-weight:600 !important;color:var(--html-ink) !important;letter-spacing:-.015em !important}
+.lg-sec-kicker{font-size:12px !important;font-weight:500 !important;color:var(--html-ink2) !important;letter-spacing:.06em !important}
+.lg-kicker-sm,.lg-hint-sm,.lg-h2-date,.lg-bento-sub,.lg-pop-sub,.lg-read-txt span,.lg-h1-feat-txt p,.lg-h4-feat-sub{
+  font-size:12px !important;font-weight:500 !important;color:var(--html-ink2) !important;
+}
+.lg-brand-name,.lg-pop-title,.lg-read-txt h4,.lg-h3-greet{
+  font-size:14px !important;font-weight:600 !important;color:var(--html-ink) !important;
+}
+.lg-h1-feat-txt h3,.lg-h4-feat-title{
+  font-size:16px !important;font-weight:600 !important;color:var(--html-ink) !important;
+}
+.lg-h2-title{font-size:36px !important;font-weight:700 !important;color:var(--html-ink) !important;letter-spacing:-.03em !important}
+.lg-h2-title span{color:var(--html-ink2) !important}
+.lg-bento-val{font-size:28px !important;font-weight:600 !important;color:var(--html-ink) !important}
+.lg-h3-sh-val strong{font-size:24px !important;font-weight:600 !important;color:var(--html-ink) !important}
+
+/* Exact HTML Secondary Indigo (#4c4aca) & Primary (#007aff) & Success (#10b981) Accents */
+.lg-h1-avatar{background:var(--html-secondary) !important;color:#fff !important;font-weight:700 !important;font-size:14px !important}
+.lg-link-btn,.lg-live-tag,.lg-kicker-accent,.lg-day-card.lg-glass-strong .lg-day-foot{color:var(--html-secondary) !important;font-size:12px !important;font-weight:500 !important}
+.lg-accent-dot{background:var(--html-secondary) !important}
+.lg-h1-explore-btn,.lg-mini-cta{background:var(--html-secondary) !important;color:#fff !important;font-size:12px !important;font-weight:500 !important}
+.lg-day-accent{background:var(--html-secondary) !important;color:#fff !important;border:1px solid rgba(255,255,255,.22) !important}
+.lg-day-dark{background:var(--html-ink) !important;color:#fff !important;border:1px solid rgba(255,255,255,.16) !important}
+.lg-status-badge,.lg-pill-green{background:rgba(16,185,129,.15) !important;color:var(--html-ink) !important;font-weight:500 !important}
+.lg-live-dot{background:var(--html-success) !important}
+
+/* Exact HTML Category Pills & Go Button (#0f172a active, #f1f5f9 inactive) */
+.lg-cat-pill{
+  background:var(--html-surface-container) !important;
+  color:var(--html-ink2) !important;
+  border:0 !important;
+  font-size:12px !important;font-weight:500 !important;
+  padding:6px 14px !important;
+}
+.lg-cat-pill.active,.lg-go-btn{
+  background:var(--html-ink) !important;
+  color:#ffffff !important;
+}
+
+/* Exact HTML Icon Shapes (rounded-xl = 12px frosted tiles, rounded-lg = 8px thumbnails & mode tiles) */
+.lg-ui-shell .quicklinks .qi{
+  border-radius:12px !important;
+  background:rgba(255,255,255,.80) !important;
+  border:1px solid rgba(255,255,255,.90) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 8px 20px rgba(15,23,42,.08) !important;
+}
+.lg-ui-shell .quicklinks .ql{
+  font-size:12px !important;font-weight:500 !important;color:var(--html-ink) !important;
+}
+.lg-ui-shell .quicklinks .ql-add{color:var(--html-ink2) !important}
+.lg-ui-shell .quicklinks .ql-add .qi svg{stroke:var(--html-secondary) !important}
+.lg-read-thumb{border-radius:8px !important}
+.lg-mode-tile{
+  border-radius:8px !important;
+  background:rgba(255,255,255,.62) !important;
+  border:1px solid rgba(255,255,255,.78) !important;
+  color:var(--html-ink) !important;
+  font-size:12px !important;font-weight:500 !important;
+}
+.lg-h1-qp-card,.lg-h1-featured,.lg-h1-news-sheet,.lg-h2-news-sheet,.lg-h3-card,.lg-h4-read-card,.lg-h4-feat-card,.lg-h4-lead,.lg-h1-trend,.lg-h2-card,.lg-h1-watch,.lg-h3-watch,.lg-h4-watch-tile,.lg-day-card,.lg-ad-host .home-ad-slot{
+  border-radius:12px !important;
+}
+
+/* Preserve Full Adaptive Dark Mode & Dark Photo Wallpaper Legibility */
+.screen.dark .lg-ui-shell{color:#f3f5fa}
+.screen.dark .lg-glass-card,
+.screen.dark .lg-glass-strong,
+.screen.dark .lg-glass-pill,
+.screen.dark .lg-app-pill,
+.screen.dark .lg-h2-search,
+.screen.dark .lg-h3-capsule,
+.screen.dark .lg-h4-search,
+.screen.dark .lg-mode-tile,
+.screen.dark .lg-ui-shell .quicklinks .qi{
+  background:rgba(22,29,46,.78) !important;
+  border-color:rgba(255,255,255,.14) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 10px 26px rgba(0,0,0,.45) !important;
+}
+.screen.dark .lg-sec-title,
+.screen.dark .lg-brand-name,
+.screen.dark .lg-pop-title,
+.screen.dark .lg-read-txt h4,
+.screen.dark .lg-h3-greet,
+.screen.dark .lg-h1-feat-txt h3,
+.screen.dark .lg-h4-feat-title,
+.screen.dark .lg-h2-title,
+.screen.dark .lg-bento-val,
+.screen.dark .lg-h3-sh-val strong,
+.screen.dark .lg-app-pill,
+.screen.dark .lg-mode-tile,
+.screen.dark .lg-ui-shell .quicklinks .ql{color:#f3f5fa !important}
+.screen.dark .lg-sec-kicker,
+.screen.dark .lg-kicker-sm,
+.screen.dark .lg-hint-sm,
+.screen.dark .lg-h2-date,
+.screen.dark .lg-h2-title span,
+.screen.dark .lg-bento-sub,
+.screen.dark .lg-pop-sub,
+.screen.dark .lg-read-txt span,
+.screen.dark .lg-h1-feat-txt p,
+.screen.dark .lg-h4-feat-sub{color:#a8b2c7 !important}
+.screen.dark .lg-cat-pill{background:rgba(255,255,255,.10) !important;color:#cbd5e1 !important}
+.screen.dark .lg-cat-pill.active,
+.screen.dark .lg-go-btn{background:var(--html-secondary) !important;color:#fff !important}
+.screen.dark .lg-link-btn,
+.screen.dark .lg-live-tag,
+.screen.dark .lg-kicker-accent{color:#818cf8 !important}
+
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-glass-card,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-glass-strong,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-glass-pill,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-app-pill,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h2-search,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h3-capsule,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h4-search,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-mode-tile,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-ui-shell .quicklinks .qi{
+  background:rgba(15,20,34,.58) !important;
+  border-color:rgba(255,255,255,.22) !important;
+  color:#fff !important;
+}
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-sec-title,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-brand-name,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-pop-title,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-read-txt h4,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h3-greet,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h1-feat-txt h3,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h4-feat-title,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h2-title,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-bento-val,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h3-sh-val strong,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-ui-shell .quicklinks .ql{color:#fff !important}
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-sec-kicker,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-kicker-sm,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-hint-sm,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h2-date,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h2-title span,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-bento-sub,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-pop-sub,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-read-txt span,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h1-feat-txt p,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-h4-feat-sub{color:rgba(255,255,255,.78) !important}
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-cat-pill{background:rgba(255,255,255,.16) !important;color:#fff !important}
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-cat-pill.active,
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-go-btn{background:#fff !important;color:#0f172a !important}

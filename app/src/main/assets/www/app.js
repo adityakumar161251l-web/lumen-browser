@@ -45,6 +45,18 @@ const DNS_PRESETS = [
 function svgUri(svg){ return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`; }
 
 const ART_WALLPAPERS = [
+  {
+    id:'art_html_glass', name:'Liquid Glass (HTML)',
+    css: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="o1" cx="15%" cy="10%" r="48%"><stop offset="0%" stop-color="#007aff" stop-opacity=".24"/><stop offset="100%" stop-color="#f8fafc" stop-opacity="0"/></radialGradient><radialGradient id="o2" cx="88%" cy="34%" r="52%"><stop offset="0%" stop-color="#4c4aca" stop-opacity=".19"/><stop offset="100%" stop-color="#f8fafc" stop-opacity="0"/></radialGradient><radialGradient id="o3" cx="14%" cy="74%" r="46%"><stop offset="0%" stop-color="#0070eb" stop-opacity=".18"/><stop offset="100%" stop-color="#f8fafc" stop-opacity="0"/></radialGradient></defs><rect width="900" height="1600" fill="#f8fafc"/><rect width="900" height="1600" fill="url(#o1)"/><rect width="900" height="1600" fill="url(#o2)"/><rect width="900" height="1600" fill="url(#o3)"/></svg>`)
+  },
+  {
+    id:'art_rose_prism', name:'Rose Prism',
+    css: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="r1" cx="20%" cy="14%" r="50%"><stop offset="0%" stop-color="#f472b6" stop-opacity=".28"/><stop offset="100%" stop-color="#faf9fe" stop-opacity="0"/></radialGradient><radialGradient id="r2" cx="85%" cy="42%" r="54%"><stop offset="0%" stop-color="#8b5cf6" stop-opacity=".22"/><stop offset="100%" stop-color="#faf9fe" stop-opacity="0"/></radialGradient><radialGradient id="r3" cx="25%" cy="80%" r="48%"><stop offset="0%" stop-color="#fb923c" stop-opacity=".20"/><stop offset="100%" stop-color="#faf9fe" stop-opacity="0"/></radialGradient></defs><rect width="900" height="1600" fill="#faf9fe"/><rect width="900" height="1600" fill="url(#r1)"/><rect width="900" height="1600" fill="url(#r2)"/><rect width="900" height="1600" fill="url(#r3)"/></svg>`)
+  },
+  {
+    id:'art_mint_aura', name:'Emerald Mist',
+    css: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="m1" cx="18%" cy="12%" r="50%"><stop offset="0%" stop-color="#10b981" stop-opacity=".22"/><stop offset="100%" stop-color="#f4fbf9" stop-opacity="0"/></radialGradient><radialGradient id="m2" cx="86%" cy="38%" r="52%"><stop offset="0%" stop-color="#06b6d4" stop-opacity=".20"/><stop offset="100%" stop-color="#f4fbf9" stop-opacity="0"/></radialGradient><radialGradient id="m3" cx="20%" cy="78%" r="48%"><stop offset="0%" stop-color="#4c4aca" stop-opacity=".16"/><stop offset="100%" stop-color="#f4fbf9" stop-opacity="0"/></radialGradient></defs><rect width="900" height="1600" fill="#f4fbf9"/><rect width="900" height="1600" fill="url(#m1)"/><rect width="900" height="1600" fill="url(#m2)"/><rect width="900" height="1600" fill="url(#m3)"/></svg>`)
+  },
   { id:'art_aurora', name:'Aurora Glass', isAurora:true, css:'linear-gradient(135deg,#a78bfa,#60a5fa,#f9a8d4)' },
   {
     id:'art_dusk', name:'Mountain Dusk', photoTone:true,
@@ -162,7 +174,7 @@ const defaultState = {
     autoplay: 'allow'
   },
   perSitePerms: {},
-  wallpaperId: 'art_aurora',
+  wallpaperId: 'art_html_glass',
   wallpaperAuto: 'off',
   wallpaperQuality: '1080p', // '1080p' | '2k'
   wallpaperBatch: 0,         // rotates 0, 1, 2 across 18 internet wallpapers (6 at a time)

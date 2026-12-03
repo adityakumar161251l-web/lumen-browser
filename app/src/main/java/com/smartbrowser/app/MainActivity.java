@@ -2086,7 +2086,7 @@ public class MainActivity extends Activity {
             adView.setVisibility(View.GONE);
             adView.setClipToPadding(false);
             adView.setClipChildren(true);
-            final int radiusPx = dpToPx(16);
+            final int radiusPx = dpToPx(12);
             adView.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
@@ -2193,7 +2193,7 @@ public class MainActivity extends Activity {
             cta.setMinimumWidth(0);
             cta.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
             GradientDrawable ctaBg = new GradientDrawable();
-            ctaBg.setColor(Color.parseColor("#0A84FF"));
+            ctaBg.setColor(Color.parseColor("#4C4ACA"));
             ctaBg.setCornerRadius(dpToPx(99));
             cta.setBackground(ctaBg);
             footer.addView(cta);
@@ -2241,13 +2241,13 @@ public class MainActivity extends Activity {
             smartAdBody.setTextColor(Color.parseColor("#A8B2C7"));
         } else {
             smartAdFooter.setBackgroundColor(Color.argb(242, 255, 255, 255));
-            smartAdHeadline.setTextColor(Color.parseColor("#0F1420"));
-            smartAdBody.setTextColor(Color.parseColor("#525B70"));
+            smartAdHeadline.setTextColor(Color.parseColor("#0F172A"));
+            smartAdBody.setTextColor(Color.parseColor("#475569"));
         }
         if (smartAdBorderOverlay != null) {
             GradientDrawable rim = new GradientDrawable();
             rim.setColor(Color.TRANSPARENT);
-            rim.setCornerRadius(dpToPx(16));
+            rim.setCornerRadius(dpToPx(12));
             int strokePx = Math.max(2, Math.round(1.6f * getResources().getDisplayMetrics().density));
             rim.setStroke(strokePx, isDark ? Color.argb(66, 255, 255, 255) : Color.argb(232, 255, 255, 255));
             smartAdBorderOverlay.setBackground(rim);
