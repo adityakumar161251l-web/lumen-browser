@@ -6581,3 +6581,45 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 .screen.has-wallpaper.wp-photo:not(.wp-light) .lg-cat-pill{background:rgba(255,255,255,.16) !important;color:#fff !important}
 .screen.has-wallpaper.wp-photo:not(.wp-light) .lg-cat-pill.active,
 .screen.has-wallpaper.wp-photo:not(.wp-light) .lg-go-btn{background:#fff !important;color:#0f172a !important}
+
+
+/* =====================================================================
+   SMART BROWSER v7: JIOSPHERE-STYLE TRENDING ROW (UI 1 ONLY)
+   ===================================================================== */
+.lg-h1-trending-row{display:flex;gap:12px;overflow-x:auto;padding:2px 0}
+.lg-trend-sq{
+  flex-shrink:0;width:110px;border:0;background:none;padding:0;
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;cursor:pointer;
+  transition:transform .16s var(--v48-ios-tactile);
+}
+.lg-trend-sq:active{transform:scale(.95) translate3d(0,0,0)}
+.lg-trend-sq-box{
+  position:relative;width:110px;height:110px;border-radius:14px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.82);
+  box-shadow:0 8px 20px rgba(15,23,42,.12);
+  display:grid;place-items:center;
+}
+.lg-trend-sq-img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;
+}
+.lg-trend-sq-badge{
+  position:absolute;top:7px;left:7px;z-index:2;
+  font-size:10px;font-weight:700;color:#fff;
+  background:rgba(15,23,42,.58);padding:2px 7px;border-radius:9999px;
+  border:1px solid rgba(255,255,255,.22);
+}
+.lg-trend-sq-emo{font-size:36px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.22))}
+.lg-trend-sq-lbl{
+  font-size:12px;font-weight:600;color:var(--html-ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;
+}
+.lg-sq-grad-1{background:linear-gradient(135deg,#ec4899 0%,#8b5cf6 100%)}
+.lg-sq-grad-2{background:linear-gradient(135deg,#f43f5e 0%,#fb923c 100%)}
+.lg-sq-grad-3{background:linear-gradient(135deg,#3b82f6 0%,#6366f1 100%)}
+.lg-sq-grad-4{background:linear-gradient(135deg,#f59e0b 0%,#ef4444 100%)}
+.lg-sq-grad-5{background:linear-gradient(135deg,#10b981 0%,#06b6d4 100%)}
+.lg-sq-grad-6{background:linear-gradient(135deg,#0f172a 0%,#1e40af 100%)}
+
+.screen.dark .lg-trend-sq-lbl{color:#f3f5fa}
+.screen.dark .lg-trend-sq-box{border-color:rgba(255,255,255,.16)}
+.screen.has-wallpaper.wp-photo:not(.wp-light) .lg-trend-sq-lbl{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45)}

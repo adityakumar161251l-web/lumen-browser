@@ -1,6 +1,12 @@
 package com.smartbrowser.app;
 
 import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.LoadAdError;
@@ -126,6 +132,8 @@ public class MainActivity extends Activity {
     private FrameLayout rootLayout;
     // Smart Browser Full-Bleed Edge-to-Edge AdMob Native Advanced Ad (Google Test Unit ID)
     private static final String ADMOB_NATIVE_TEST_UNIT_ID = "ca-app-pub-3940256099942544/2247696110";
+    private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
+    private InterstitialAd smartInterstitialAd = null;
     private NativeAd smartNativeAd = null;
     private NativeAdView smartNativeAdView = null;
     private MediaView smartMediaView = null;
@@ -2036,13 +2044,109 @@ public class MainActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
+    private class TouchPassNativeAdView extends NativeAdView {
+        private final int touchSlop;
+        private float downRawX, downRawY;
+        private boolean draggingScroll = false;
+        private MotionEvent savedDown = null;
+
+        TouchPassNativeAdView(android.content.Context ctx) {
+            super(ctx);
+            touchSlop = ViewConfiguration.get(ctx).getScaledTouchSlop();
+        }
+
+        private MotionEvent toWebViewEvent(MotionEvent src, int action) {
+            int[] wvLoc = new int[2];
+            if (uiWebView != null) uiWebView.getLocationOnScreen(wvLoc);
+            MotionEvent copy = MotionEvent.obtain(src);
+            copy.setAction(action);
+            copy.setLocation(src.getRawX() - wvLoc[0], src.getRawY() - wvLoc[1]);
+            return copy;
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                downRawX = ev.getRawX();
+                downRawY = ev.getRawY();
+                draggingScroll = false;
+                if (savedDown != null) { savedDown.recycle(); savedDown = null; }
+                savedDown = MotionEvent.obtain(ev);
+                return super.dispatchTouchEvent(ev);
+            }
+            if (action == MotionEvent.ACTION_MOVE) {
+                if (!draggingScroll) {
+                    float dy = Math.abs(ev.getRawY() - downRawY);
+                    float dx = Math.abs(ev.getRawX() - downRawX);
+                    if (dy > touchSlop && dy > dx && uiWebView != null) {
+                        draggingScroll = true;
+                        // Cancel AdMob click state cleanly
+                        MotionEvent cancelEv = MotionEvent.obtain(ev);
+                        cancelEv.setAction(MotionEvent.ACTION_CANCEL);
+                        super.dispatchTouchEvent(cancelEv);
+                        cancelEv.recycle();
+                        // Hand over initial DOWN + current MOVE to uiWebView for smooth scroll
+                        if (savedDown != null) {
+                            MotionEvent wvDown = toWebViewEvent(savedDown, MotionEvent.ACTION_DOWN);
+                            uiWebView.dispatchTouchEvent(wvDown);
+                            wvDown.recycle();
+                        }
+                        MotionEvent wvMove = toWebViewEvent(ev, MotionEvent.ACTION_MOVE);
+                        uiWebView.dispatchTouchEvent(wvMove);
+                        wvMove.recycle();
+                        return true;
+                    }
+                    return super.dispatchTouchEvent(ev);
+                } else {
+                    if (uiWebView != null) {
+                        MotionEvent wvMove = toWebViewEvent(ev, MotionEvent.ACTION_MOVE);
+                        uiWebView.dispatchTouchEvent(wvMove);
+                        wvMove.recycle();
+                    }
+                    return true;
+                }
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (draggingScroll) {
+                    if (uiWebView != null) {
+                        MotionEvent wvEnd = toWebViewEvent(ev, action);
+                        uiWebView.dispatchTouchEvent(wvEnd);
+                        wvEnd.recycle();
+                    }
+                    draggingScroll = false;
+                    if (savedDown != null) { savedDown.recycle(); savedDown = null; }
+                    return true;
+                }
+                if (savedDown != null) { savedDown.recycle(); savedDown = null; }
+            }
+            return super.dispatchTouchEvent(ev);
+        }
+    }
+
+    private void loadSmartInterstitialAd() {
+        try {
+            InterstitialAd.load(this, ADMOB_INTERSTITIAL_TEST_UNIT_ID, new AdRequest.Builder().build(),
+                new InterstitialAdLoadCallback() {
+                    @Override
+                    public void onAdLoaded(InterstitialAd ad) {
+                        smartInterstitialAd = ad;
+                    }
+                    @Override
+                    public void onAdFailedToLoad(LoadAdError err) {
+                        smartInterstitialAd = null;
+                    }
+                });
+        } catch (Throwable ignored) {}
+    }
+
     private int dpToPx(int dp) {
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
     private void initSmartNativeAd() {
         try {
-            MobileAds.initialize(this, status -> loadSmartNativeAd());
+            MobileAds.initialize(this, status -> { loadSmartNativeAd(); loadSmartInterstitialAd(); });
         } catch (Throwable ignored) {}
     }
 
@@ -2082,7 +2186,7 @@ public class MainActivity extends Activity {
                 ((android.view.ViewGroup) smartNativeAdView.getParent()).removeView(smartNativeAdView);
             }
 
-            NativeAdView adView = new NativeAdView(this);
+            TouchPassNativeAdView adView = new TouchPassNativeAdView(this);
             adView.setVisibility(View.GONE);
             adView.setClipToPadding(false);
             adView.setClipChildren(true);
@@ -3175,6 +3279,58 @@ public class MainActivity extends Activity {
                         }
                     });
                 } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void showInterstitialAndOpen(String targetUrl) {
+            runOnUiThread(() -> {
+                final String safeUrl = targetUrl != null ? targetUrl : "";
+                Runnable openTarget = () -> {
+                    if (uiWebView != null && !safeUrl.isEmpty()) {
+                        uiWebView.evaluateJavascript("if(window.openTrendingTarget) window.openTrendingTarget(" + JSONObject.quote(safeUrl) + ");", null);
+                    }
+                };
+                if (smartInterstitialAd != null) {
+                    InterstitialAd ad = smartInterstitialAd;
+                    smartInterstitialAd = null;
+                    ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                        @Override
+                        public void onAdDismissedFullScreenContent() {
+                            loadSmartInterstitialAd();
+                            openTarget.run();
+                        }
+                        @Override
+                        public void onAdFailedToShowFullScreenContent(AdError adError) {
+                            loadSmartInterstitialAd();
+                            openTarget.run();
+                        }
+                    });
+                    ad.show(MainActivity.this);
+                } else {
+                    loadSmartInterstitialAd();
+                    openTarget.run();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void fetchTrendingGallery() {
+            if (suggestionExecutor == null) return;
+            suggestionExecutor.execute(() -> {
+                String galleryImg = "";
+                String galleryUrl = "https://www.movietalkies.com/photo-gallery/jonita-gandhi-black-embellished-dress-quietly-bold-12860255";
+                try {
+                    String html = httpGetText(galleryUrl, 6000);
+                    Matcher og = Pattern.compile("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+                    if (og.find()) galleryImg = og.group(1).trim();
+                } catch (Throwable ignored) {}
+                final String outJson = "{\"galleryImg\":\"" + jsonEsc(galleryImg) + "\",\"galleryUrl\":\"" + jsonEsc(galleryUrl) + "\"}";
+                runOnUiThread(() -> {
+                    if (uiWebView != null) {
+                        uiWebView.evaluateJavascript("if(window.onNativeGalleryData) window.onNativeGalleryData(" + outJson + ");", null);
+                    }
+                });
             });
         }
     }

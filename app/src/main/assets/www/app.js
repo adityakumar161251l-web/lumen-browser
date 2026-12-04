@@ -5158,3 +5158,37 @@ function getOmniboxDisplayText(entry){
 
   setTimeout(() => requestNewsFor('foryou'), 700);
 })();
+
+
+/* =====================================================================
+   SMART BROWSER v7: TRENDING PHOTO GALLERY + FREE GAMES INTERSTITIAL AD
+   ===================================================================== */
+(function initTrendingV7(){
+  const GAMES_URL = 'https://www.crazygames.com/';
+  window.openTrendingTarget = function(url){
+    if(url) navigateTo(url);
+  };
+  const gamesBtn = document.getElementById('trFreeGamesBtn');
+  if(gamesBtn){
+    gamesBtn.addEventListener('click', () => {
+      if(window.LumenNative && typeof window.LumenNative.showInterstitialAndOpen === 'function'){
+        try{ window.LumenNative.showInterstitialAndOpen(GAMES_URL); return; }catch(_){}
+      }
+      navigateTo(GAMES_URL);
+    });
+  }
+  window.onNativeGalleryData = function(data){
+    if(!data) return;
+    const img = document.getElementById('trPhotoImg');
+    const card = document.getElementById('trPhotoGallery');
+    if(data.galleryUrl && card) card.dataset.nav = data.galleryUrl;
+    if(data.galleryImg && img){
+      img.src = data.galleryImg;
+      img.hidden = false;
+      img.onerror = () => { img.hidden = true; };
+    }
+  };
+  if(window.LumenNative && typeof window.LumenNative.fetchTrendingGallery === 'function'){
+    setTimeout(() => { try{ window.LumenNative.fetchTrendingGallery(); }catch(_){} }, 900);
+  }
+})();
