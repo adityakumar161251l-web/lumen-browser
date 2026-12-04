@@ -6982,3 +6982,220 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.07) 100%) !important;
   border:1px solid rgba(255,255,255,.18) !important;
 }
+
+
+/* =====================================================================
+   SMART BROWSER v20: DISTINCT FLAGSHIP LAYOUTS FOR UI 2, UI 3 & UI 4
+   ===================================================================== */
+
+/* Shared single-row sleek Quick Links strip for UI 2 & UI 3 */
+.v20-ql-strip{
+  display:flex !important;
+  flex-wrap:nowrap !important;
+  overflow-x:auto !important;
+  gap:10px !important;
+  padding:2px 0 4px !important;
+}
+.v20-ql-strip .ql-item{
+  flex:0 0 64px !important;
+}
+
+/* --- UI 2: Editorial Bento (Magazine Reading Focus) --- */
+.v20-ui2 .v20-h2-headline{
+  font-size:34px !important;
+  letter-spacing:-.035em !important;
+  line-height:1.05 !important;
+}
+.v20-ui2 .v20-bento-clock{
+  background:linear-gradient(155deg,rgba(255,255,255,.88),rgba(238,242,255,.78)) !important;
+}
+.v20-ui2 .v20-bento-wx{
+  background:linear-gradient(155deg,rgba(255,255,255,.88),rgba(224,242,254,.78)) !important;
+}
+.screen.dark .v20-ui2 .v20-bento-clock{
+  background:linear-gradient(155deg,rgba(30,41,68,.88),rgba(49,46,129,.42)) !important;
+}
+.screen.dark .v20-ui2 .v20-bento-wx{
+  background:linear-gradient(155deg,rgba(30,41,68,.88),rgba(14,116,144,.38)) !important;
+}
+.v20-ui2 .v20-mag-card{
+  min-height:146px !important;
+  border-radius:16px !important;
+}
+
+/* --- UI 3: Shield & Pulse (Privacy Telemetry + Markets) --- */
+.v20-ui3 .v20-shield-hero{
+  background:
+    radial-gradient(circle at 90% 10%, rgba(16,185,129,.18), transparent 48%),
+    radial-gradient(circle at 10% 90%, rgba(79,70,229,.14), transparent 50%),
+    rgba(255,255,255,.84) !important;
+  border:1px solid rgba(255,255,255,.92) !important;
+}
+.screen.dark .v20-ui3 .v20-shield-hero{
+  background:
+    radial-gradient(circle at 90% 10%, rgba(16,185,129,.22), transparent 48%),
+    radial-gradient(circle at 10% 90%, rgba(99,102,241,.20), transparent 50%),
+    rgba(20,27,45,.88) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+}
+.v20-shield-pills{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  margin:10px 0 12px;
+}
+.v20-sh-metric{
+  background:rgba(15,23,42,.045);
+  border:1px solid rgba(15,23,42,.06);
+  border-radius:12px;
+  padding:8px 6px;
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.screen.dark .v20-sh-metric{
+  background:rgba(255,255,255,.06);
+  border-color:rgba(255,255,255,.10);
+}
+.v20-sh-metric b{
+  font-size:13.5px;
+  font-weight:800;
+  color:var(--ink);
+}
+.v20-sh-metric span{
+  font-size:10px;
+  color:var(--ink2);
+  opacity:.85;
+}
+.v20-mkt-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:12px 14px;
+  border-radius:16px;
+  cursor:pointer;
+}
+.v20-mkt-left{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+}
+.v20-mkt-tag{
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.05em;
+  color:#10b981;
+}
+.v20-mkt-left strong{
+  font-size:15px;
+  font-weight:800;
+  color:var(--ink);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.v20-mkt-sub{
+  font-size:11.5px;
+  font-weight:700;
+  color:#4c4aca;
+  white-space:nowrap;
+}
+.screen.dark .v20-mkt-sub{color:#a5b4fc}
+
+/* --- UI 4: Media Stream (Entertainment Spotlight Bento + Visual Strip) --- */
+.v20-m4-hero-grid{
+  display:grid;
+  grid-template-columns:1.05fr 1fr;
+  gap:10px;
+  margin-bottom:10px;
+}
+.v20-m4-stack{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.v20-m4-tall,
+.v20-m4-wide,
+.v20-m4-sq{
+  position:relative;
+  overflow:hidden;
+  border-radius:16px;
+  border:1px solid rgba(255,255,255,.82);
+  box-shadow:0 8px 20px rgba(15,23,42,.14);
+  padding:0;
+  text-align:left;
+  cursor:pointer;
+  display:flex;
+  align-items:flex-end;
+  transition:transform .16s cubic-bezier(.22,.9,.32,1);
+}
+.v20-m4-tall:active,
+.v20-m4-wide:active,
+.v20-m4-sq:active{transform:scale(.96)}
+.v20-m4-tall{height:210px;width:100%}
+.v20-m4-wide{height:100px;width:100%}
+.v20-m4-img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 20%;
+  z-index:1;
+}
+.v20-m4-pill{
+  position:absolute;
+  top:8px;
+  left:8px;
+  z-index:3;
+  font-size:10px;
+  font-weight:750;
+  color:#ffffff;
+  background:rgba(15,23,42,.62);
+  padding:2.5px 8px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.26);
+}
+.v20-m4-cap{
+  position:relative;
+  z-index:3;
+  width:100%;
+  padding:22px 10px 9px;
+  background:linear-gradient(180deg, rgba(15,23,42,0) 0%, rgba(15,23,42,.78) 100%);
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+}
+.v20-m4-cap b{
+  font-size:12.5px;
+  font-weight:750;
+  color:#ffffff;
+  line-height:1.15;
+}
+.v20-m4-cap span{
+  font-size:10.5px;
+  color:rgba(255,255,255,.82);
+}
+.v20-m4-strip{
+  display:flex;
+  gap:10px;
+  overflow-x:auto;
+  padding:2px 0;
+}
+.v20-m4-sq{
+  flex:0 0 calc((100% - 20px) / 2.65);
+  min-width:118px;
+  height:118px;
+}
+.v20-m4-game-ico{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-56%);
+  font-size:36px;
+  z-index:2;
+  filter:drop-shadow(0 4px 10px rgba(0,0,0,.25));
+}

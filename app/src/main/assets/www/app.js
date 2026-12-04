@@ -5224,6 +5224,22 @@ function getOmniboxDisplayText(entry){
     applyOne(cacheObj.pinterest, 'trPinterestBtn', 'trPinImg',      0, false); // Live rotating Pinterest Pin photo, opens in.pinterest.com/ideas/
     applyOne(cacheObj.playlists, 'trPlaylistBtn',  'trPlaylistImg', 0, true);
     applyOne(cacheObj.movies,    'trFreeMovieBtn', 'trMovieImg',    0, true);
+    // UI 4 (Media Stream) Entertainment Spotlight & Visual Strip (reuses same live cache, zero extra fetches!)
+    applyOne(shortsList,         'm4ShortsCard',   'm4ShortsImg',   0, true);
+    applyOne(cacheObj.movies,    'm4MovieCard',    'm4MovieImg',    0, true);
+    applyOne(cacheObj.playlists, 'm4PlaylistCard', 'm4PlaylistImg', 0, true);
+    applyOne(cacheObj.galleries, 'm4PhotoCard',    'm4PhotoImg',    0, true);
+    applyOne(cacheObj.galleries, 'm4CelebCard',    'm4CelebImg',    1, false);
+    applyOne(cacheObj.pinterest, 'm4PinCard',      'm4PinImg',      0, false);
+  }
+  const m4GamesBtn = document.getElementById('m4GamesCard');
+  if(m4GamesBtn){
+    m4GamesBtn.addEventListener('click', () => {
+      if(window.LumenNative && typeof window.LumenNative.showInterstitialAndOpen === 'function'){
+        try{ window.LumenNative.showInterstitialAndOpen(GAMES_URL); return; }catch(_){}
+      }
+      navigateTo(GAMES_URL);
+    });
   }
 
   let sessionOffset = 0;

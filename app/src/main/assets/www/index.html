@@ -374,10 +374,9 @@
           </div>
         </section>
 
-        <!-- UI 2: EDITORIAL BENTO (Exact 1:1 Layout with Lumen Adaptive Colors) -->
-        <section class="lg-ui-shell lg-ui-bento" id="uiShellBento" aria-label="Editorial Bento">
-          <!-- Editorial Greeting Hero -->
-          <header class="lg-h2-hero">
+        <!-- UI 2: EDITORIAL BENTO (v20 Clean Magazine & Reading Focus) -->
+        <section class="lg-ui-shell lg-ui-bento v20-ui2" id="uiShellBento" aria-label="Editorial Bento">
+          <header class="lg-h2-hero v20-h2-masthead">
             <div class="lg-h2-toprow">
               <div class="lg-h2-date-wrap">
                 <span class="lg-accent-dot"></span>
@@ -385,22 +384,22 @@
               </div>
               <button type="button" class="lg-pill-chip" id="h2StatusPill" title="Privacy Shield">Protected</button>
             </div>
-            <h1 class="lg-h2-title">Explore<br><span>freely.</span></h1>
+            <h1 class="lg-h2-title v20-h2-headline">Daily<br><span>Digest.</span></h1>
           </header>
 
-          <!-- Search Bar + Engine Switcher Pills -->
+          <!-- Clean Search Capsule + Engine Pills -->
           <div class="lg-h2-search-wrap">
             <div class="lg-glass-strong lg-h2-search">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-              <input id="calmOmni" type="text" placeholder="Search web or enter address" autocomplete="off" spellcheck="false">
+              <input id="calmOmni" type="text" placeholder="Search articles, web, or URL" autocomplete="off" spellcheck="false">
               <button type="button" class="lg-go-btn" id="calmGoBtn">Go</button>
             </div>
             <div class="calm-engines no-scrollbar" id="calmEnginesBar"></div>
           </div>
 
-          <!-- Bento Live Widgets (Time + Weather) -->
-          <div class="lg-h2-bento-grid">
-            <article class="lg-glass-strong lg-bento-tile" id="h2ClockCard" title="Tap to switch 12h / 24h">
+          <!-- Asymmetric Editorial Bento (Time + Weather) -->
+          <div class="lg-h2-bento-grid v20-h2-bento">
+            <article class="lg-glass-strong lg-bento-tile v20-bento-clock" id="h2ClockCard" title="Tap to switch 12h / 24h">
               <div class="lg-bento-head">
                 <span class="lg-sec-kicker">LOCAL TIME</span>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
@@ -411,10 +410,10 @@
               </div>
             </article>
 
-            <article class="lg-glass-strong lg-bento-tile" id="h2WxCard" title="Tap for live weather">
+            <article class="lg-glass-strong lg-bento-tile v20-bento-wx" id="h2WxCard" title="Tap for live weather">
               <div class="lg-bento-head">
                 <span class="lg-sec-kicker" id="h2WxCity">WEATHER</span>
-                <span id="h2WxIcon" style="font-size:18px;line-height:1">⛅</span>
+                <span id="h2WxIcon" style="font-size:20px;line-height:1">⛅</span>
               </div>
               <div class="lg-bento-body">
                 <div class="lg-bento-val lg-num" id="h2WxTemp">--°</div>
@@ -423,13 +422,13 @@
             </article>
           </div>
 
-          <!-- Favorites Glass Grid (4x2 with 56px tiles) -->
-          <div class="lg-sec-block">
+          <!-- Compact Single-Row Favorites Strip -->
+          <div class="lg-sec-block v20-h2-favs">
             <div class="lg-sec-head">
-              <h2 class="lg-sec-title">Favorites</h2>
+              <h2 class="lg-sec-kicker">FAVORITES</h2>
               <button type="button" class="lg-pill-chip" id="calmSavedLink">Saved · 6</button>
             </div>
-            <div class="quicklinks lg-ql-4 lg-h2-ql" id="qlGridBento"></div>
+            <div class="quicklinks lg-ql-4 lg-h2-ql v20-ql-strip no-scrollbar" id="qlGridBento"></div>
           </div>
 
           <!-- Native Sponsored Partner Banner (Full-Bleed AdMob Slot + Fallback) -->
@@ -456,22 +455,26 @@
             </div>
           </div>
 
-          <!-- Editorial News & Watch Sheet -->
-          <div class="lg-glass-strong lg-h2-news-sheet lg-news-hub">
+          <!-- Magazine News & Reading Hub (Zero Entertainment Clutter) -->
+          <div class="lg-glass-strong lg-h2-news-sheet lg-news-hub v20-mag-hub">
+            <div class="lg-sec-head" style="margin-bottom:8px">
+              <span class="lg-sec-kicker">EDITORIAL EDITION</span>
+              <span class="lg-live-tag">● Live</span>
+            </div>
             <div class="lg-cat-row no-scrollbar" role="tablist" aria-label="Editorial Feed">
               <button type="button" role="tab" aria-selected="true" class="lg-cat-pill active" data-h2-tab="top">Top Stories</button>
               <button type="button" role="tab" aria-selected="false" class="lg-cat-pill" data-h2-tab="science">Science</button>
               <button type="button" role="tab" aria-selected="false" class="lg-cat-pill" data-h2-tab="business">Business</button>
             </div>
             <div class="lg-feed-body" id="h2FeedBody">
-              <div class="lg-2col-cards">
-                <article class="lg-mini-story lg-h2-card lg-grad-2" data-nav-el="h2Card1">
+              <div class="lg-2col-cards v20-mag-grid">
+                <article class="lg-mini-story lg-h2-card v20-mag-card lg-grad-2" data-nav-el="h2Card1">
                   <div class="lg-trend-overlay">
                     <span class="lg-trend-src" id="h2CardSrc1">Nature</span>
                     <h4 id="h2Card1">Solar Orbiter Maps Upper Winds</h4>
                   </div>
                 </article>
-                <article class="lg-mini-story lg-h2-card lg-grad-1" data-nav-el="h2Card2">
+                <article class="lg-mini-story lg-h2-card v20-mag-card lg-grad-1" data-nav-el="h2Card2">
                   <div class="lg-trend-overlay">
                     <span class="lg-trend-src" id="h2CardSrc2">Wired</span>
                     <h4 id="h2Card2">Photonic Chips Enter Production</h4>
@@ -498,8 +501,8 @@
           </div>
         </section>
 
-        <!-- UI 3: SHIELD & PULSE (Exact 1:1 Layout with Lumen Adaptive Colors) -->
-        <section class="lg-ui-shell lg-ui-shield" id="uiShellShield" aria-label="Shield and Pulse">
+        <!-- UI 3: SHIELD & PULSE (v20 Brave-Style Privacy Telemetry + Speed Dial + Markets) -->
+        <section class="lg-ui-shell lg-ui-shield v20-ui3" id="uiShellShield" aria-label="Shield and Pulse">
           <!-- Top Status Capsule -->
           <header class="lg-glass-strong lg-h3-capsule">
             <div class="lg-h3-status">
@@ -512,17 +515,31 @@
             </div>
           </header>
 
-          <!-- Privacy Shield & Quick Modes Card -->
-          <div class="lg-glass-strong lg-h3-card lg-h3-shield-card">
+          <!-- Hero Privacy Shield Telemetry Dashboard -->
+          <div class="lg-glass-strong lg-h3-card lg-h3-shield-card v20-shield-hero">
             <div class="lg-h3-sh-top" id="h3ShieldOpen">
               <div>
-                <span class="lg-sec-kicker">PRIVACY SHIELD</span>
-                <div class="lg-h3-sh-val">
+                <span class="lg-sec-kicker v20-shield-kicker">SMART PRIVACY SHIELD</span>
+                <div class="lg-h3-sh-val v20-shield-stat">
                   <strong class="lg-num" id="h3DataSaved">0.0 MB</strong>
                   <span id="h3BlockedCount">data saved</span>
                 </div>
               </div>
               <button type="button" class="switch" id="h3AdSwitch" data-on="true" aria-label="Toggle ad blocking"></button>
+            </div>
+            <div class="v20-shield-pills">
+              <div class="v20-sh-metric">
+                <b class="lg-num">100%</b>
+                <span>Trackers Blocked</span>
+              </div>
+              <div class="v20-sh-metric">
+                <b class="lg-num">DNS+</b>
+                <span>Encrypted</span>
+              </div>
+              <div class="v20-sh-metric">
+                <b class="lg-num">120Hz</b>
+                <span>Turbo Engine</span>
+              </div>
             </div>
             <div class="lg-h3-modes">
               <button type="button" class="lg-mode-tile" id="h3PrivBtn" title="Private Mode (No History)">
@@ -544,13 +561,13 @@
             </div>
           </div>
 
-          <!-- Quick Launch Card -->
-          <div class="lg-glass-card lg-h3-card">
+          <!-- Compact 1-Row Speed Dial -->
+          <div class="lg-glass-card lg-h3-card v20-speed-dial">
             <div class="lg-sec-head">
-              <span class="lg-sec-kicker">QUICK LAUNCH</span>
+              <span class="lg-sec-kicker">SPEED DIAL</span>
               <span class="lg-hint-sm">Hold to edit</span>
             </div>
-            <div class="quicklinks lg-ql-4 lg-h3-ql" id="qlGridShield"></div>
+            <div class="quicklinks lg-ql-4 lg-h3-ql v20-ql-strip no-scrollbar" id="qlGridShield"></div>
           </div>
 
           <!-- Featured Partner Ad Banner (Full-Bleed AdMob Slot + Overlay Fallback) -->
@@ -568,10 +585,19 @@
             </article>
           </div>
 
-          <!-- Pulse Briefing Stream -->
+          <!-- Live Market Pulse Strip (Mirrors Yahoo Finance Live Data) -->
+          <div class="lg-glass-strong v20-mkt-bar" data-nav="https://www.google.com/finance">
+            <div class="v20-mkt-left">
+              <span class="v20-mkt-tag">MARKETS · LIVE</span>
+              <strong class="lg-num" id="h3MktMain">NIFTY 50 · Live</strong>
+            </div>
+            <span class="v20-mkt-sub lg-num" id="h3MktSub">Tap for Finance →</span>
+          </div>
+
+          <!-- Pulse Briefing Stream (Tech & Finance Focus) -->
           <div class="lg-glass-strong lg-h3-card lg-news-hub">
             <div class="lg-sec-head">
-              <h2 class="lg-sec-title">Pulse Briefing</h2>
+              <h2 class="lg-sec-title">Tech &amp; Pulse</h2>
               <div class="lg-mini-tabs">
                 <button type="button" class="lg-cat-pill active" data-h3-mode="brief">Brief</button>
                 <button type="button" class="lg-cat-pill" data-h3-mode="watch">Watch</button>
@@ -607,24 +633,71 @@
           </div>
         </section>
 
-        <!-- UI 4: MEDIA STREAM (Exact 1:1 Layout with Lumen Adaptive Colors) -->
-        <section class="lg-ui-shell lg-ui-media" id="uiShellMedia" aria-label="Media Stream">
+        <!-- UI 4: MEDIA STREAM (v20 Entertainment, Shorts, Movies & Viral Hub) -->
+        <section class="lg-ui-shell lg-ui-media v20-ui4" id="uiShellMedia" aria-label="Media Stream">
           <!-- Top Glass Search Capsule -->
           <div class="lg-glass-strong lg-h4-search">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <input id="h4Omni" type="text" placeholder="Search news, web, or URL" autocomplete="off" spellcheck="false">
+            <input id="h4Omni" type="text" placeholder="Search Shorts, movies, music, or web" autocomplete="off" spellcheck="false">
             <button type="button" class="lg-h4-shield" id="h4ShieldBtn" title="Privacy Shield">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="var(--green)" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>
               <span class="lg-num" id="h4ShieldCount">0</span>
             </button>
           </div>
 
-          <!-- Featured Partners / Sponsored Ad Slot + Live Snapshot Carousel -->
-          <div class="lg-sec-block">
+          <!-- HERO ENTERTAINMENT BENTO: Big Shorts + Stacked Free Movie & Playlist -->
+          <div class="lg-sec-block v20-m4-hub">
             <div class="lg-sec-head">
-              <span class="lg-sec-kicker">FEATURED PARTNERS</span>
-              <span class="lg-hint-sm">Sponsored</span>
+              <span class="lg-sec-kicker">ENTERTAINMENT SPOTLIGHT</span>
+              <span class="lg-live-tag">● Live</span>
             </div>
+            <div class="v20-m4-hero-grid">
+              <button type="button" class="v20-m4-tall lg-sq-grad-2" id="m4ShortsCard" data-nav="https://m.youtube.com/shorts/5X60xmwKCRs">
+                <img class="v20-m4-img" id="m4ShortsImg" src="https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg" alt="Shorts" loading="lazy" />
+                <span class="v20-m4-pill">▶ Shorts</span>
+                <div class="v20-m4-cap"><b>Trending Shorts</b><span>Tap to watch</span></div>
+              </button>
+              <div class="v20-m4-stack">
+                <button type="button" class="v20-m4-wide lg-sq-grad-4" id="m4MovieCard" data-nav="https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D">
+                  <img class="v20-m4-img" id="m4MovieImg" alt="Free Movie" loading="lazy" hidden />
+                  <span class="v20-m4-pill">HD Movie</span>
+                  <div class="v20-m4-cap"><b>Free Movies</b></div>
+                </button>
+                <button type="button" class="v20-m4-wide lg-sq-grad-5" id="m4PlaylistCard" data-nav="https://m.youtube.com/results?search_query=trending+hindi+songs+playlist">
+                  <img class="v20-m4-img" id="m4PlaylistImg" alt="Playlist" loading="lazy" hidden />
+                  <span class="v20-m4-pill">Mix</span>
+                  <div class="v20-m4-cap"><b>Music Playlist</b></div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Visual Explore Strip: Photo Gallery, Celeb Pics, Pinterest, Free Games -->
+            <div class="v20-m4-strip no-scrollbar">
+              <button type="button" class="v20-m4-sq lg-sq-grad-1" id="m4PhotoCard" data-nav="https://www.movietalkies.com/photo-gallery/jonita-gandhi-black-embellished-dress-quietly-bold-12860255">
+                <img class="v20-m4-img" id="m4PhotoImg" alt="Photo Gallery" loading="lazy" hidden />
+                <span class="v20-m4-pill">Gallery</span>
+                <div class="v20-m4-cap"><b>Photo Gallery</b></div>
+              </button>
+              <button type="button" class="v20-m4-sq lg-sq-grad-6" id="m4CelebCard" data-nav="https://www.movietalkies.com/photo-gallery">
+                <img class="v20-m4-img" id="m4CelebImg" alt="Celeb Pics" loading="lazy" hidden />
+                <span class="v20-m4-pill">Celebs</span>
+                <div class="v20-m4-cap"><b>Celeb Pics</b></div>
+              </button>
+              <button type="button" class="v20-m4-sq lg-sq-grad-pin" id="m4PinCard" data-nav="https://in.pinterest.com/ideas/">
+                <img class="v20-m4-img" id="m4PinImg" alt="Pinterest" loading="lazy" hidden />
+                <span class="v20-m4-pill">Ideas</span>
+                <div class="v20-m4-cap"><b>Pinterest</b></div>
+              </button>
+              <button type="button" class="v20-m4-sq lg-sq-grad-3" id="m4GamesCard">
+                <span class="v20-m4-pill">Play</span>
+                <span class="v20-m4-game-ico">🎮</span>
+                <div class="v20-m4-cap"><b>Free Games</b></div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sponsored AdMob Native Ad Slot + Snapshot Fallback -->
+          <div class="lg-sec-block">
             <div class="lg-ad-host" id="mediaAdHost">
               <div class="home-ad-slot" id="mediaAdSlot" aria-label="Sponsored"></div>
               <div class="lg-snap-row no-scrollbar" id="mediaAdFallback">
@@ -641,7 +714,6 @@
                     <span class="lg-mini-cta">View</span>
                   </div>
                 </article>
-
                 <article class="lg-h4-feat-card lg-glass-strong" id="h4ClockCard">
                   <div class="lg-h4-feat-top lg-h4-top-144 lg-grad-1">
                     <span class="lg-trend-src">Local Time</span>
@@ -655,7 +727,6 @@
                     <span class="lg-mini-cta">12/24</span>
                   </div>
                 </article>
-
                 <article class="lg-h4-feat-card lg-glass-strong" id="h4ShieldCard">
                   <div class="lg-h4-feat-top lg-h4-top-144 lg-grad-4">
                     <span class="lg-trend-src">Shield</span>
@@ -676,7 +747,7 @@
           <!-- Web Apps & Quick Pages Pill Strip -->
           <div class="lg-pill-strip no-scrollbar" id="qlStripMedia"></div>
 
-          <!-- Immersive Lead Story + Stream -->
+          <!-- Today's Entertainment & Viral Stream -->
           <div class="lg-sec-block">
             <div class="lg-sec-head">
               <h2 class="lg-sec-title">Today's Stream</h2>
@@ -686,42 +757,39 @@
               </div>
             </div>
             <div class="lg-feed-body lg-h4-stream-gap" id="h4StreamBody">
-              <!-- Lead Full-Bleed Story (208px height) -->
               <article class="lg-lead-card lg-h4-lead lg-grad-2" data-nav-el="h4Lead">
-                <span class="lg-trend-src" id="h4LeadSrc">Top Story · Bloomberg</span>
+                <span class="lg-trend-src" id="h4LeadSrc">Top Story · Entertainment</span>
                 <div>
                   <h3 class="lg-lead-title" id="h4Lead">All-Electric Coastal Express Launches With 220 MPH Fleet</h3>
                   <span class="lg-trend-time lg-num">1h ago · 4 min read</span>
                 </div>
               </article>
 
-              <!-- Compact Read Cards (56px thumbnails) -->
               <div class="lg-glass-strong lg-h4-read-card lg-read-list">
                 <article class="lg-read-row" data-nav-el="h4Row1">
                   <div class="lg-read-txt">
                     <h4 id="h4Row1">Nordic Ocean Sensors Predict Winter Storm Tracks Early</h4>
                     <span id="h4RowMeta1" class="lg-num">Reuters · 3h ago</span>
                   </div>
-                  <div class="lg-read-thumb lg-thumb-56 lg-grad-3">🌊</div>
+                  <div class="lg-read-thumb lg-thumb-56 lg-grad-3">🎬</div>
                 </article>
                 <article class="lg-read-row" data-nav-el="h4Row2">
                   <div class="lg-read-txt">
                     <h4 id="h4Row2">Orbital Research Satellites Test Direct Laser Links</h4>
                     <span id="h4RowMeta2" class="lg-num">Nature · 5h ago</span>
                   </div>
-                  <div class="lg-read-thumb lg-thumb-56 lg-grad-5">🛰️</div>
+                  <div class="lg-read-thumb lg-thumb-56 lg-grad-5">🎧</div>
                 </article>
               </div>
 
-              <!-- 2-Up Watch Cards (144px height) -->
               <div class="lg-2col-cards">
-                <article class="lg-mini-story lg-h4-watch-tile lg-grad-4" data-nav="https://m.youtube.com/results?search_query=ambient+glass+ui">
-                  <span class="lg-watch-dur-sm lg-num">14:20</span>
-                  <h4>Ambient Glass UI</h4>
+                <article class="lg-mini-story lg-h4-watch-tile lg-grad-4" data-nav="https://m.youtube.com/results?search_query=trending+bollywood+trailers">
+                  <span class="lg-watch-dur-sm lg-num">HD</span>
+                  <h4>Latest Trailers</h4>
                 </article>
-                <article class="lg-mini-story lg-h4-watch-tile lg-grad-1" data-nav="https://m.youtube.com/results?search_query=optical+silicon+chips">
-                  <span class="lg-watch-dur-sm lg-num">08:45</span>
-                  <h4>Inside Optical Chips</h4>
+                <article class="lg-mini-story lg-h4-watch-tile lg-grad-1" data-nav="https://m.youtube.com/results?search_query=top+indian+music+videos">
+                  <span class="lg-watch-dur-sm lg-num">Live</span>
+                  <h4>Top Music Videos</h4>
                 </article>
               </div>
             </div>
