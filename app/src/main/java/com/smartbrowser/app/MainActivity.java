@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
     private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
     private InterstitialAd smartInterstitialAd = null;
     private NativeAd smartNativeAd = null;
-    private NativeAdView smartNativeAdView = null;
+    private TouchPassAdContainer smartNativeAdView = null;
     private MediaView smartMediaView = null;
     private LinearLayout smartAdFooter = null;
     private TextView smartAdHeadline = null;
@@ -2044,13 +2044,13 @@ public class MainActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    private class TouchPassNativeAdView extends NativeAdView {
+    private class TouchPassAdContainer extends FrameLayout {
         private final int touchSlop;
         private float downRawX, downRawY;
         private boolean draggingScroll = false;
         private MotionEvent savedDown = null;
 
-        TouchPassNativeAdView(android.content.Context ctx) {
+        TouchPassAdContainer(android.content.Context ctx) {
             super(ctx);
             touchSlop = ViewConfiguration.get(ctx).getScaledTouchSlop();
         }
@@ -2186,18 +2186,22 @@ public class MainActivity extends Activity {
                 ((android.view.ViewGroup) smartNativeAdView.getParent()).removeView(smartNativeAdView);
             }
 
-            TouchPassNativeAdView adView = new TouchPassNativeAdView(this);
-            adView.setVisibility(View.GONE);
-            adView.setClipToPadding(false);
-            adView.setClipChildren(true);
+            TouchPassAdContainer container = new TouchPassAdContainer(this);
+            container.setVisibility(View.GONE);
+            container.setClipToPadding(false);
+            container.setClipChildren(true);
             final int radiusPx = dpToPx(12);
-            adView.setOutlineProvider(new ViewOutlineProvider() {
+            container.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
                     outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
                 }
             });
-            adView.setClipToOutline(true);
+            container.setClipToOutline(true);
+
+            NativeAdView adView = new NativeAdView(this);
+            adView.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
             LinearLayout cardCol = new LinearLayout(this);
             cardCol.setOrientation(LinearLayout.VERTICAL);
@@ -2314,17 +2318,18 @@ public class MainActivity extends Activity {
             borderRim.setClickable(false);
             borderRim.setFocusable(false);
             borderRim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            adView.addView(borderRim, new FrameLayout.LayoutParams(
+            adView.setNativeAd(ad);
+            container.addView(adView);
+            container.addView(borderRim, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             smartAdBorderOverlay = borderRim;
-            adView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            container.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
-            adView.setNativeAd(ad);
-            smartNativeAdView = adView;
+            smartNativeAdView = container;
             smartAdLoaded = true;
             applySmartAdTheme(smartAdLastDark);
 
-            rootLayout.addView(adView, new FrameLayout.LayoutParams(
+            rootLayout.addView(container, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dpToPx(256)));
 
             int mediaDp = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
