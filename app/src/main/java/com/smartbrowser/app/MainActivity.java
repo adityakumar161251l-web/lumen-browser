@@ -384,7 +384,15 @@ public class MainActivity extends Activity {
         if (contentHost == null) return;
         FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) contentHost.getLayoutParams();
         clp.topMargin = statusInsetPx;
-        clp.bottomMargin = imeInsetPx > 0 ? imeInsetPx : 0;
+        int dockReservePx;
+        if (floatModeActive) {
+            dockReservePx = navInsetPx;
+        } else if (topBarHeightDp > 0) {
+            dockReservePx = dp(68) + navInsetPx;
+        } else {
+            dockReservePx = dp(dockHeightDp) + navInsetPx;
+        }
+        clp.bottomMargin = imeInsetPx > 0 ? Math.max(imeInsetPx, navInsetPx) : dockReservePx;
         contentHost.setLayoutParams(clp);
         updateUiWebViewBounds();
     }
