@@ -293,6 +293,7 @@ public class MainActivity extends Activity {
     private int dockHeightDp = 126;
     private int topBarHeightDp = 0;
     private volatile boolean topBarHidden = false;
+    private volatile long ignoreScrollUntilMs = 0L;
     private volatile boolean floatModeActive = false;
     private volatile boolean currentDarkUi = false;
     private final android.graphics.RectF floatBallRectDp = new android.graphics.RectF();
@@ -1270,10 +1271,14 @@ public class MainActivity extends Activity {
 
         wv.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
             if (wv == activeContentWebView && !onHomeScreen && !floatModeActive) {
+                long now = System.currentTimeMillis();
+                if (now < ignoreScrollUntilMs) return;
                 int dy = scrollY - oldScrollY;
-                if (dy > dp(10) && scrollY > dp(36)) {
+                if (!topBarHidden && dy > dp(16) && scrollY > dp(48)) {
+                    ignoreScrollUntilMs = now + 450L;
                     uiWebView.evaluateJavascript("window.onNativeWebScroll && window.onNativeWebScroll('down')", null);
-                } else if (dy < -dp(8) || scrollY <= dp(8)) {
+                } else if (topBarHidden && (dy < -dp(14) || scrollY <= dp(6))) {
+                    ignoreScrollUntilMs = now + 450L;
                     uiWebView.evaluateJavascript("window.onNativeWebScroll && window.onNativeWebScroll('up')", null);
                 }
             }
@@ -2610,6 +2615,7 @@ public class MainActivity extends Activity {
         public void setTopBarHidden(boolean hidden) {
             if (topBarHidden == hidden) return;
             topBarHidden = hidden;
+            ignoreScrollUntilMs = System.currentTimeMillis() + 450L;
             if (topBarHeightDp > 0) {
                 runOnUiThread(MainActivity.this::updateContentHostMargins);
             }
