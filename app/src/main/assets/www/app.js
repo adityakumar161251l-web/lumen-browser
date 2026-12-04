@@ -5161,13 +5161,13 @@ function getOmniboxDisplayText(entry){
 
 
 /* =====================================================================
-   SMART BROWSER v9: AUTO-ROTATING PHOTO GALLERY, PLAYLIST & FREE MOVIE + GAMES AD
+   SMART BROWSER v10: AUTO-ROTATING GALLERY, CELEB PICS, SHORTS, MOVIE & PLAYLIST
    ===================================================================== */
-(function initTrendingV9(){
+(function initTrendingV10(){
   const GAMES_URL = 'https://www.crazygames.com/';
-  const CACHE_KEY = 'smart_trending_cache_v9';
-  const IDX_KEY   = 'smart_trending_idx_v9';
-  const TTL_MS    = 90 * 60 * 1000; // 1.5 hours refresh interval
+  const CACHE_KEY = 'smart_trending_cache_v10';
+  const IDX_KEY   = 'smart_trending_idx_v10';
+  const TTL_MS    = 90 * 60 * 1000;
 
   window.openTrendingTarget = function(url){
     if(url) navigateTo(url);
@@ -5184,21 +5184,23 @@ function getOmniboxDisplayText(entry){
 
   function applyRotatingSet(cacheObj, sessionOffset){
     if(!cacheObj) return;
-    const applyOne = (arr, cardId, imgId) => {
+    const applyOne = (arr, cardId, imgId, offsetAdd, updateUrl) => {
       if(!Array.isArray(arr) || !arr.length) return;
-      const pick = arr[sessionOffset % arr.length];
+      const pick = arr[(sessionOffset + offsetAdd) % arr.length];
       const card = document.getElementById(cardId);
       const img  = document.getElementById(imgId);
-      if(pick.url && card) card.dataset.nav = pick.url;
+      if(updateUrl && pick.url && card) card.dataset.nav = pick.url;
       if(pick.img && img){
         img.src = pick.img;
         img.hidden = false;
         img.onerror = () => { img.hidden = true; };
       }
     };
-    applyOne(cacheObj.galleries, 'trPhotoGallery', 'trPhotoImg');
-    applyOne(cacheObj.playlists, 'trPlaylistBtn',  'trPlaylistImg');
-    applyOne(cacheObj.movies,    'trFreeMovieBtn', 'trMovieImg');
+    applyOne(cacheObj.galleries, 'trPhotoGallery', 'trPhotoImg',   0, true);
+    applyOne(cacheObj.galleries, 'trMoreGallery',  'trMoreGalImg', 1, false); // Keeps movietalkies.com/photo-gallery link + rotates a different photo!
+    applyOne(cacheObj.shorts,    'trShortsBtn',    'trShortsImg',  0, false); // Keeps direct m.youtube.com/shorts play + shows live thumbnail!
+    applyOne(cacheObj.playlists, 'trPlaylistBtn',  'trPlaylistImg',0, true);
+    applyOne(cacheObj.movies,    'trFreeMovieBtn', 'trMovieImg',   0, true);
   }
 
   let sessionOffset = 0;
@@ -5219,7 +5221,8 @@ function getOmniboxDisplayText(entry){
     const merged = {
       galleries: (Array.isArray(data.galleries) && data.galleries.length) ? data.galleries : (prev.galleries || []),
       playlists: (Array.isArray(data.playlists) && data.playlists.length) ? data.playlists : (prev.playlists || []),
-      movies:    (Array.isArray(data.movies)    && data.movies.length)    ? data.movies    : (prev.movies    || [])
+      movies:    (Array.isArray(data.movies)    && data.movies.length)    ? data.movies    : (prev.movies    || []),
+      shorts:    (Array.isArray(data.shorts)    && data.shorts.length)    ? data.shorts    : (prev.shorts    || [])
     };
     try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: merged })); }catch(_){}
     applyRotatingSet(merged, sessionOffset);
@@ -5227,6 +5230,6 @@ function getOmniboxDisplayText(entry){
 
   const stale = !cached || !cached.ts || (Date.now() - cached.ts) > TTL_MS;
   if(stale && window.LumenNative && typeof window.LumenNative.fetchTrendingGallery === 'function'){
-    setTimeout(() => { try{ window.LumenNative.fetchTrendingGallery(); }catch(_){} }, 900);
+    setTimeout(() => { try{ window.LumenNative.fetchTrendingGallery(); }catch(_){} }, 800);
   }
 })();

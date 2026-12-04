@@ -3384,13 +3384,18 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
                 galArr.append("]");
 
-                // 2. Fetch live YouTube RSS thumbnails for Playlist (T-Series) & Free Movie (Goldmines / Rajshri)
+                // 2. Fetch live YouTube RSS thumbnails (mqdefault.jpg = pure 16:9, zero black bars!)
                 StringBuilder plArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCq-Fj5jknLsUf-MWSy4_brA", 5);
-                StringBuilder mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCyoXW-Dse7fURq30EWl_C6Q", 5);
+                StringBuilder mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UC07J2Vs5OYLgLIQVPB2vwhQ", 5);
+                if (mvArr.length() <= 2) {
+                    mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCP6uH_XlsxrXwZQ4DlqbqPg", 5);
+                }
+                StringBuilder shArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCFFbwnve3yF62-tVXkTyHqg", 5);
 
                 final String outJson = "{\"galleries\":" + galArr.toString()
                     + ",\"playlists\":" + plArr.toString()
-                    + ",\"movies\":" + mvArr.toString() + "}";
+                    + ",\"movies\":" + mvArr.toString()
+                    + ",\"shorts\":" + shArr.toString() + "}";
                 runOnUiThread(() -> {
                     if (uiWebView != null) {
                         uiWebView.evaluateJavascript("if(window.onNativeGalleryData) window.onNativeGalleryData(" + outJson + ");", null);
@@ -3408,7 +3413,7 @@ public class MainActivity extends Activity {
                 while (vm.find() && cnt < maxItems) {
                     String vid = vm.group(1).trim();
                     if (vid.isEmpty()) continue;
-                    String thumb = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg";
+                    String thumb = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg";
                     String link = "https://m.youtube.com/watch?v=" + vid;
                     if (cnt > 0) arr.append(",");
                     arr.append("{\"url\":\"").append(jsonEsc(link)).append("\",\"img\":\"").append(jsonEsc(thumb)).append("\"}");

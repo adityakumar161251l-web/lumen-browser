@@ -246,7 +246,6 @@
           <div class="lg-sec-block" id="h1TrendingSection">
             <div class="lg-sec-head">
               <h2 class="lg-sec-kicker">TRENDING</h2>
-              <button type="button" class="lg-link-btn" data-nav="https://www.movietalkies.com/photo-gallery">View All</button>
             </div>
             <div class="lg-h1-trending-row no-scrollbar">
               <button type="button" class="lg-trend-sq" id="trPhotoGallery" data-nav="https://www.movietalkies.com/photo-gallery/jonita-gandhi-black-embellished-dress-quietly-bold-12860255">
@@ -258,9 +257,19 @@
                 <span class="lg-trend-sq-lbl">Photo Gallery</span>
               </button>
 
+              <button type="button" class="lg-trend-sq" id="trMoreGallery" data-nav="https://www.movietalkies.com/photo-gallery">
+                <div class="lg-trend-sq-box lg-sq-grad-6">
+                  <img class="lg-trend-sq-img" id="trMoreGalImg" alt="Celeb Gallery" loading="lazy" hidden />
+                  <span class="lg-trend-sq-badge">Trending</span>
+                  <span class="lg-trend-sq-emo">✨</span>
+                </div>
+                <span class="lg-trend-sq-lbl">Celeb Pics</span>
+              </button>
+
               <button type="button" class="lg-trend-sq" id="trShortsBtn" data-nav="https://m.youtube.com/shorts">
                 <div class="lg-trend-sq-box lg-sq-grad-2">
-                  <span class="lg-trend-sq-badge">Live</span>
+                  <img class="lg-trend-sq-img" id="trShortsImg" alt="Shorts" loading="lazy" hidden />
+                  <span class="lg-trend-sq-badge">Shorts</span>
                   <span class="lg-trend-sq-emo">🎬</span>
                 </div>
                 <span class="lg-trend-sq-lbl">Shorts</span>
@@ -269,7 +278,10 @@
               <button type="button" class="lg-trend-sq" id="trPinterestBtn" data-nav="https://in.pinterest.com/ideas/">
                 <div class="lg-trend-sq-box lg-sq-grad-pin">
                   <span class="lg-trend-sq-badge">Ideas</span>
-                  <svg width="36" height="36" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.65 19.31c-.05-.8-.09-2.03.02-2.9.1-.79.66-4.23.66-4.23s-.17-.34-.17-.84c0-.79.46-1.38 1.03-1.38.48 0 .72.36.72.8 0 .49-.31 1.22-.47 1.9-.14.57.28 1.03.84 1.03 1.01 0 1.79-1.06 1.79-2.6 0-1.36-.98-2.31-2.37-2.31-1.62 0-2.57 1.21-2.57 2.47 0 .49.19 1.01.42 1.3.05.06.05.11.04.17l-.16.64c-.02.1-.08.12-.19.07-.7-.33-1.14-1.35-1.14-2.17 0-1.77 1.29-3.39 3.71-3.39 1.95 0 3.46 1.39 3.46 3.24 0 1.94-1.22 3.5-2.91 3.5-.57 0-1.1-.3-1.29-.65l-.35 1.33c-.13.49-.47 1.1-.7 1.48A10 10 0 1 0 12 2z"/></svg>
+                  <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
+                    <circle cx="24" cy="24" r="21" fill="#ffffff"/>
+                    <path fill="#e60023" d="M24.4 11.5c-6.8 0-11.2 4.6-11.2 9.6 0 2.3 1.2 5.2 3.1 6.1.3.1.5 0 .6-.2l.5-2c.1-.2 0-.4-.1-.6-.6-.7-1.1-1.9-1.1-3.1 0-3 2.3-5.9 6.2-5.9 3.4 0 5.7 2.2 5.7 5.3 0 3.6-1.9 6.1-4.3 6.1-1.4 0-2.4-1.1-2.1-2.5.4-1.6 1.2-3.4 1.2-4.6 0-1.1-.6-1.9-1.8-1.9-1.4 0-2.5 1.4-2.5 3.3 0 1.2.4 2 .4 2l-1.6 6.7c-.4 1.8-.1 4.2 0 4.5.1.1.2.2.3.1.2-.2 2.2-2.8 2.8-5.1l.9-3.4c.5.9 1.9 1.7 3.4 1.7 4.5 0 7.7-4.1 7.7-9.2 0-4.9-4.1-8.9-8.2-8.9z"/>
+                  </svg>
                 </div>
                 <span class="lg-trend-sq-lbl">Pinterest</span>
               </button>
@@ -277,7 +289,13 @@
               <button type="button" class="lg-trend-sq" id="trFreeGamesBtn">
                 <div class="lg-trend-sq-box lg-sq-grad-3">
                   <span class="lg-trend-sq-badge">Play</span>
-                  <span class="lg-trend-sq-emo">🎮</span>
+                  <svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <rect x="8" y="20" width="48" height="26" rx="13" fill="rgba(255,255,255,0.22)" stroke="#fff" stroke-width="2.5"/>
+                    <path d="M22 28v10M17 33h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="43" cy="30" r="2.6" fill="#fde047"/>
+                    <circle cx="48" cy="35" r="2.6" fill="#4ade80"/>
+                    <circle cx="38" cy="35" r="2.6" fill="#f472b6"/>
+                  </svg>
                 </div>
                 <span class="lg-trend-sq-lbl">Free Games</span>
               </button>
