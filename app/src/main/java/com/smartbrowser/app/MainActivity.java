@@ -3356,25 +3356,27 @@ public class MainActivity extends Activity {
         public void fetchTrendingGallery() {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {
-                // 1. Fetch up to 5 latest Photo Galleries from MovieTalkies
+                // 1. Fetch up to 6 distinct latest Photo Galleries from MovieTalkies (supports relative + absolute hrefs)
                 StringBuilder galArr = new StringBuilder("[");
                 int galCount = 0;
                 try {
                     String listHtml = httpGetText("https://www.movietalkies.com/photo-gallery", 6500);
-                    Matcher lm = Pattern.compile("href=[\"'](https://www\\.movietalkies\\.com/photo-gallery/[a-z0-9-]+-\\d+)[\"']", Pattern.CASE_INSENSITIVE).matcher(listHtml);
+                    Matcher lm = Pattern.compile("href=[\"']((?:https?://(?:www\\.)?movietalkies\\.com)?/photo-gallery/[a-z0-9-]+-\\d+)[\"']", Pattern.CASE_INSENSITIVE).matcher(listHtml);
                     java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
-                    while (lm.find() && urls.size() < 5) {
-                        urls.add(lm.group(1));
+                    while (lm.find() && urls.size() < 6) {
+                        String u = lm.group(1).trim();
+                        if (u.startsWith("/")) u = "https://www.movietalkies.com" + u;
+                        urls.add(u);
                     }
                     if (urls.isEmpty()) {
                         urls.add("https://www.movietalkies.com/photo-gallery/jonita-gandhi-black-embellished-dress-quietly-bold-12860255");
                     }
+                    java.util.HashSet<String> seenImgs = new java.util.HashSet<>();
                     for (String gu : urls) {
                         try {
                             String pageHtml = httpGetText(gu, 5000);
-                            Matcher og = Pattern.compile("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(pageHtml);
-                            String img = og.find() ? og.group(1).trim() : "";
-                            if (!img.isEmpty()) {
+                            String img = extractMetaImage(pageHtml);
+                            if (!img.isEmpty() && seenImgs.add(img)) {
                                 if (galCount > 0) galArr.append(",");
                                 galArr.append("{\"url\":\"").append(jsonEsc(gu)).append("\",\"img\":\"").append(jsonEsc(img)).append("\"}");
                                 galCount++;
@@ -3385,17 +3387,23 @@ public class MainActivity extends Activity {
                 galArr.append("]");
 
                 // 2. Fetch live YouTube RSS thumbnails (mqdefault.jpg = pure 16:9, zero black bars!)
-                StringBuilder plArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCq-Fj5jknLsUf-MWSy4_brA", 5);
-                StringBuilder mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UC07J2Vs5OYLgLIQVPB2vwhQ", 5);
+                StringBuilder plArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCq-Fj5jknLsUf-MWSy4_brA", 5, false);
+                StringBuilder mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UC07J2Vs5OYLgLIQVPB2vwhQ", 5, false);
                 if (mvArr.length() <= 2) {
-                    mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCP6uH_XlsxrXwZQ4DlqbqPg", 5);
+                    mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCP6uH_XlsxrXwZQ4DlqbqPg", 5, false);
                 }
-                StringBuilder shArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCFFbwnve3yF62-tVXkTyHqg", 5);
+
+                // 3. Shorts: Curated glamorous Bollywood actress red-carpet Shorts first + live Shorts-only UUSH RSS feed (thumbnail ALWAYS matches exact Short URL!)
+                StringBuilder shArr = buildMatchedShortsArray();
+
+                // 4. Pinterest: Live Pin photos from in.pinterest.com/ideas/ & public Pinterest RSS feeds
+                StringBuilder pinArr = fetchPinterestThumbs(6);
 
                 final String outJson = "{\"galleries\":" + galArr.toString()
                     + ",\"playlists\":" + plArr.toString()
                     + ",\"movies\":" + mvArr.toString()
-                    + ",\"shorts\":" + shArr.toString() + "}";
+                    + ",\"shorts\":" + shArr.toString()
+                    + ",\"pinterest\":" + pinArr.toString() + "}";
                 runOnUiThread(() -> {
                     if (uiWebView != null) {
                         uiWebView.evaluateJavascript("if(window.onNativeGalleryData) window.onNativeGalleryData(" + outJson + ");", null);
@@ -3404,7 +3412,85 @@ public class MainActivity extends Activity {
             });
         }
 
-        private StringBuilder fetchYtFeedThumbs(String feedUrl, int maxItems) {
+        private String extractMetaImage(String html) {
+            if (html == null || html.isEmpty()) return "";
+            Matcher m1 = Pattern.compile("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+            if (m1.find()) return m1.group(1).trim();
+            Matcher m2 = Pattern.compile("<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:image[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+            if (m2.find()) return m2.group(1).trim();
+            Matcher m3 = Pattern.compile("<meta[^>]+name=[\"']twitter:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+            if (m3.find()) return m3.group(1).trim();
+            return "";
+        }
+
+        private StringBuilder buildMatchedShortsArray() {
+            java.util.LinkedHashSet<String> vids = new java.util.LinkedHashSet<>();
+            // Verified PG-13 Bollywood actress red-carpet / glamour Shorts first for high engagement & exact thumb-to-video match
+            vids.add("5X60xmwKCRs");
+            vids.add("scnX6ha3sVU");
+            vids.add("YYm1RWm7mPg");
+            vids.add("jYXZPpvEaa4");
+            vids.add("n403JXX7RXQ");
+            // Append live Shorts from YouTube Shorts-only UUSH RSS playlists (Zoom News glamour & Zee Music Shorts)
+            String[] shortFeeds = new String[]{
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg",
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg"
+            };
+            for (String feed : shortFeeds) {
+                if (vids.size() >= 10) break;
+                try {
+                    String xml = httpGetText(feed, 5000);
+                    Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
+                    while (vm.find() && vids.size() < 10) {
+                        String vid = vm.group(1).trim();
+                        if (!vid.isEmpty()) vids.add(vid);
+                    }
+                } catch (Throwable ignored) {}
+            }
+            StringBuilder arr = new StringBuilder("[");
+            int cnt = 0;
+            for (String vid : vids) {
+                String thumb = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg";
+                String link  = "https://m.youtube.com/shorts/" + vid;
+                if (cnt > 0) arr.append(",");
+                arr.append("{\"url\":\"").append(jsonEsc(link)).append("\",\"img\":\"").append(jsonEsc(thumb)).append("\"}");
+                cnt++;
+            }
+            arr.append("]");
+            return arr;
+        }
+
+        private StringBuilder fetchPinterestThumbs(int maxItems) {
+            java.util.LinkedHashSet<String> imgs = new java.util.LinkedHashSet<>();
+            String[] pinSources = new String[]{
+                "https://in.pinterest.com/ideas/",
+                "https://www.pinterest.com/pinterest/feed.rss",
+                "https://www.pinterest.com/voguerunway/feed.rss"
+            };
+            Pattern pinPat = Pattern.compile("https://i\\.pinimg\\.com/(?:474x|564x|736x|236x)/[a-zA-Z0-9/_-]+\\.(?:jpg|jpeg|webp|png)", Pattern.CASE_INSENSITIVE);
+            for (String src : pinSources) {
+                if (imgs.size() >= maxItems) break;
+                try {
+                    String body = httpGetText(src, 5500);
+                    Matcher pm = pinPat.matcher(body);
+                    while (pm.find() && imgs.size() < maxItems) {
+                        String u = pm.group(0).replace("/236x/", "/474x/");
+                        imgs.add(u);
+                    }
+                } catch (Throwable ignored) {}
+            }
+            StringBuilder arr = new StringBuilder("[");
+            int cnt = 0;
+            for (String img : imgs) {
+                if (cnt > 0) arr.append(",");
+                arr.append("{\"url\":\"https://in.pinterest.com/ideas/\",\"img\":\"").append(jsonEsc(img)).append("\"}");
+                cnt++;
+            }
+            arr.append("]");
+            return arr;
+        }
+
+        private StringBuilder fetchYtFeedThumbs(String feedUrl, int maxItems, boolean asShorts) {
             StringBuilder arr = new StringBuilder("[");
             int cnt = 0;
             try {
@@ -3414,7 +3500,7 @@ public class MainActivity extends Activity {
                     String vid = vm.group(1).trim();
                     if (vid.isEmpty()) continue;
                     String thumb = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg";
-                    String link = "https://m.youtube.com/watch?v=" + vid;
+                    String link = (asShorts ? "https://m.youtube.com/shorts/" : "https://m.youtube.com/watch?v=") + vid;
                     if (cnt > 0) arr.append(",");
                     arr.append("{\"url\":\"").append(jsonEsc(link)).append("\",\"img\":\"").append(jsonEsc(thumb)).append("\"}");
                     cnt++;

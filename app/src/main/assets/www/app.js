@@ -5161,13 +5161,21 @@ function getOmniboxDisplayText(entry){
 
 
 /* =====================================================================
-   SMART BROWSER v10: AUTO-ROTATING GALLERY, CELEB PICS, SHORTS, MOVIE & PLAYLIST
+   SMART BROWSER v11: MATCHED SHORTS, LIVE PINTEREST, DISTINCT GALLERIES
    ===================================================================== */
-(function initTrendingV10(){
+(function initTrendingV11(){
   const GAMES_URL = 'https://www.crazygames.com/';
-  const CACHE_KEY = 'smart_trending_cache_v10';
-  const IDX_KEY   = 'smart_trending_idx_v10';
+  const CACHE_KEY = 'smart_trending_cache_v11';
+  const IDX_KEY   = 'smart_trending_idx_v11';
   const TTL_MS    = 90 * 60 * 1000;
+
+  const DEFAULT_SHORTS = [
+    { url: 'https://m.youtube.com/shorts/5X60xmwKCRs', img: 'https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg' },
+    { url: 'https://m.youtube.com/shorts/scnX6ha3sVU', img: 'https://i.ytimg.com/vi/scnX6ha3sVU/mqdefault.jpg' },
+    { url: 'https://m.youtube.com/shorts/YYm1RWm7mPg', img: 'https://i.ytimg.com/vi/YYm1RWm7mPg/mqdefault.jpg' },
+    { url: 'https://m.youtube.com/shorts/jYXZPpvEaa4', img: 'https://i.ytimg.com/vi/jYXZPpvEaa4/mqdefault.jpg' },
+    { url: 'https://m.youtube.com/shorts/n403JXX7RXQ', img: 'https://i.ytimg.com/vi/n403JXX7RXQ/mqdefault.jpg' }
+  ];
 
   window.openTrendingTarget = function(url){
     if(url) navigateTo(url);
@@ -5196,16 +5204,19 @@ function getOmniboxDisplayText(entry){
         img.onerror = () => { img.hidden = true; };
       }
     };
-    applyOne(cacheObj.galleries, 'trPhotoGallery', 'trPhotoImg',   0, true);
-    applyOne(cacheObj.galleries, 'trMoreGallery',  'trMoreGalImg', 1, false); // Keeps movietalkies.com/photo-gallery link + rotates a different photo!
-    applyOne(cacheObj.shorts,    'trShortsBtn',    'trShortsImg',  0, false); // Keeps direct m.youtube.com/shorts play + shows live thumbnail!
-    applyOne(cacheObj.playlists, 'trPlaylistBtn',  'trPlaylistImg',0, true);
-    applyOne(cacheObj.movies,    'trFreeMovieBtn', 'trMovieImg',   0, true);
+    const shortsList = (Array.isArray(cacheObj.shorts) && cacheObj.shorts.length) ? cacheObj.shorts : DEFAULT_SHORTS;
+    applyOne(cacheObj.galleries, 'trPhotoGallery', 'trPhotoImg',    0, true);
+    applyOne(cacheObj.galleries, 'trMoreGallery',  'trMoreGalImg',  1, false); // Different rotating photo, opens movietalkies.com/photo-gallery
+    applyOne(shortsList,         'trShortsBtn',    'trShortsImg',   0, true);  // Exact matched Short URL + thumbnail!
+    applyOne(cacheObj.pinterest, 'trPinterestBtn', 'trPinImg',      0, false); // Live rotating Pinterest Pin photo, opens in.pinterest.com/ideas/
+    applyOne(cacheObj.playlists, 'trPlaylistBtn',  'trPlaylistImg', 0, true);
+    applyOne(cacheObj.movies,    'trFreeMovieBtn', 'trMovieImg',    0, true);
   }
 
   let sessionOffset = 0;
   try{
-    sessionOffset = (parseInt(localStorage.getItem(IDX_KEY) || '0', 10) || 0) + 1;
+    const rawIdx = localStorage.getItem(IDX_KEY);
+    sessionOffset = (rawIdx === null) ? 0 : ((parseInt(rawIdx, 10) || 0) + 1);
     localStorage.setItem(IDX_KEY, String(sessionOffset));
   }catch(_){}
 
@@ -5213,6 +5224,8 @@ function getOmniboxDisplayText(entry){
   try{ cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); }catch(_){}
   if(cached && cached.data){
     applyRotatingSet(cached.data, sessionOffset);
+  } else {
+    applyRotatingSet({ shorts: DEFAULT_SHORTS }, sessionOffset);
   }
 
   window.onNativeGalleryData = function(data){
@@ -5222,7 +5235,8 @@ function getOmniboxDisplayText(entry){
       galleries: (Array.isArray(data.galleries) && data.galleries.length) ? data.galleries : (prev.galleries || []),
       playlists: (Array.isArray(data.playlists) && data.playlists.length) ? data.playlists : (prev.playlists || []),
       movies:    (Array.isArray(data.movies)    && data.movies.length)    ? data.movies    : (prev.movies    || []),
-      shorts:    (Array.isArray(data.shorts)    && data.shorts.length)    ? data.shorts    : (prev.shorts    || [])
+      shorts:    (Array.isArray(data.shorts)    && data.shorts.length)    ? data.shorts    : (prev.shorts    || DEFAULT_SHORTS),
+      pinterest: (Array.isArray(data.pinterest) && data.pinterest.length) ? data.pinterest : (prev.pinterest || [])
     };
     try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: merged })); }catch(_){}
     applyRotatingSet(merged, sessionOffset);
