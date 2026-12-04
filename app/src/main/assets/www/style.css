@@ -6649,13 +6649,13 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 
 
 /* =====================================================================
-   SMART BROWSER v15:
-   1. Opera-style flat (non-floating) Top Search Bar & Bottom Dock (fixed CSS containing-block bug!)
-   2. Smooth Scroll-to-Hide for BOTH Floating Dock & Opera Top+Bottom Bars
+   SMART BROWSER v16:
+   1. Independent sibling Opera Top Search Bar & Flat Bottom Dock (100% synced GPU hide/show!)
+   2. Floating Bottom Dock scroll-to-hide in default mode
    3. Enhanced 3D Depth Effect on ALL Menu Sheet Icons
    ===================================================================== */
 
-/* Smooth transitions for Floating Bottom Dock scroll-to-hide (only when NOT in top-omni mode) */
+/* Floating Bottom Dock (default mode): smooth GPU slide hide/show */
 .native-apk .screen.on-web:not(.top-omni) .dock-wrap{
   transition:transform .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
   will-change:transform, opacity;
@@ -6666,19 +6666,21 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   pointer-events:none !important;
 }
 
-/* CRITICAL: In Opera top-omni mode, keep .dock-wrap & .dock free of transform/will-change so position:fixed #dockOmnibox stays anchored to real viewport top! */
+/* Opera Mode (.top-omni): Flat edge-to-edge Bottom Dock (fixed sibling, pure GPU transform) */
 .native-apk .screen.on-web.top-omni .dock-wrap{
-  transform:none !important;
-  will-change:auto !important;
+  position:fixed !important;
   left:0 !important;
   right:0 !important;
   bottom:0 !important;
   padding:0 !important;
-  transition:bottom .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
+  z-index:22 !important;
+  transform:translate3d(0, 0, 0) !important;
+  opacity:1 !important;
+  pointer-events:auto !important;
+  transition:transform .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
+  will-change:transform, opacity;
 }
 .native-apk .screen.on-web.top-omni .dock{
-  transform:none !important;
-  will-change:auto !important;
   width:100% !important;
   max-width:none !important;
   margin:0 !important;
@@ -6699,7 +6701,7 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   height:46px !important;
 }
 
-/* Opera-style flat, edge-to-edge Top Search Bar anchored cleanly below status bar */
+/* Opera Mode (.top-omni): Flat edge-to-edge Top Search Bar (independent fixed sibling, pure GPU transform) */
 .native-apk .screen.on-web.top-omni #dockOmnibox{
   position:fixed !important;
   top:var(--safe-top) !important;
@@ -6716,7 +6718,11 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   border:none !important;
   border-bottom:1px solid rgba(15,23,42,.10) !important;
   box-shadow:none !important;
-  transition:top .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
+  transform:translate3d(0, 0, 0) !important;
+  opacity:1 !important;
+  pointer-events:auto !important;
+  transition:transform .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
+  will-change:transform, opacity;
 }
 .native-apk .screen.dark.on-web.top-omni #dockOmnibox{
   background:#141824 !important;
@@ -6724,18 +6730,16 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   box-shadow:none !important;
 }
 
-/* Hide BOTH Opera Top Search Bar & Bottom Dock on scroll down (using top/bottom, never parent transform!) */
+/* Hide BOTH Opera Top Search Bar & Bottom Dock together on scroll down, restore together on scroll up */
 .native-apk .screen.on-web.top-omni.web-bars-hidden #dockOmnibox,
 .native-apk .screen.on-web.top-omni.top-omni-hidden #dockOmnibox{
-  top:calc(-64px - var(--safe-top)) !important;
-  transform:none !important;
+  transform:translate3d(0, calc(-100% - var(--safe-top) - 16px), 0) !important;
   opacity:0 !important;
   pointer-events:none !important;
 }
 .native-apk .screen.on-web.top-omni.web-bars-hidden .dock-wrap,
 .native-apk .screen.on-web.top-omni.top-omni-hidden .dock-wrap{
-  bottom:calc(-72px - var(--safe-bottom)) !important;
-  transform:none !important;
+  transform:translate3d(0, calc(100% + 16px), 0) !important;
   opacity:0 !important;
   pointer-events:none !important;
 }

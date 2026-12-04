@@ -4557,9 +4557,18 @@ function getOmniboxDisplayText(entry){
     const onWeb = currentEntry().type !== 'home';
     const isTop = onWeb && !!state.topSearchBar;
     screenEl.classList.toggle('top-omni', isTop);
+    const omni = document.getElementById('dockOmnibox');
+    const dock = document.querySelector('.dock');
+    if(omni && dock){
+      if(isTop){
+        if(omni.parentElement !== screenEl) screenEl.appendChild(omni);
+      } else {
+        if(omni.parentElement !== dock) dock.insertBefore(omni, dock.firstChild);
+      }
+    }
     if(posBtn) posBtn.classList.toggle('hidden', !onWeb);
     if(typeof window.LumenNative !== 'undefined' && typeof window.LumenNative.setTopBarHeightDp === 'function'){
-      try{ window.LumenNative.setTopBarHeightDp(isTop ? 62 : 0); }catch(_){}
+      try{ window.LumenNative.setTopBarHeightDp(isTop ? 52 : 0); }catch(_){}
     }
     if(typeof window.syncNativeDockHeight === 'function') window.syncNativeDockHeight();
   }
