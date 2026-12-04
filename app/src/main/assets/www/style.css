@@ -6649,58 +6649,36 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 
 
 /* =====================================================================
-   SMART BROWSER v14:
-   1. Opera-style flat (non-floating) Top Search Bar & Bottom Dock when Search Bar is on Top
+   SMART BROWSER v15:
+   1. Opera-style flat (non-floating) Top Search Bar & Bottom Dock (fixed CSS containing-block bug!)
    2. Smooth Scroll-to-Hide for BOTH Floating Dock & Opera Top+Bottom Bars
    3. Enhanced 3D Depth Effect on ALL Menu Sheet Icons
    ===================================================================== */
 
-/* Smooth GPU transitions for Scroll-to-Hide */
-.native-apk .screen.on-web .dock-wrap,
-.native-apk .screen.on-web .dock,
-.native-apk .screen.on-web #dockOmnibox{
+/* Smooth transitions for Floating Bottom Dock scroll-to-hide (only when NOT in top-omni mode) */
+.native-apk .screen.on-web:not(.top-omni) .dock-wrap{
   transition:transform .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
   will-change:transform, opacity;
 }
-
-/* Hide Floating Bottom Dock on scroll down */
-.native-apk .screen.on-web.web-bars-hidden .dock-wrap{
+.native-apk .screen.on-web:not(.top-omni).web-bars-hidden .dock-wrap{
   transform:translate3d(0, calc(100% + var(--safe-bottom) + 32px), 0) !important;
   opacity:0 !important;
   pointer-events:none !important;
 }
 
-/* Opera-style flat, edge-to-edge NON-FLOATING Top Search Bar & Bottom Dock */
-.native-apk .screen.on-web.top-omni #dockOmnibox{
-  position:fixed !important;
-  top:0 !important;
-  left:0 !important;
-  right:0 !important;
-  width:100% !important;
-  max-width:none !important;
-  margin:0 !important;
-  height:calc(52px + var(--safe-top)) !important;
-  padding:var(--safe-top) 12px 0 !important;
-  border-radius:0 !important;
-  z-index:22 !important;
-  background:#ffffff !important;
-  border:none !important;
-  border-bottom:1px solid rgba(15,23,42,.10) !important;
-  box-shadow:none !important;
-}
-.native-apk .screen.dark.on-web.top-omni #dockOmnibox{
-  background:#141824 !important;
-  border-bottom:1px solid rgba(255,255,255,.10) !important;
-  box-shadow:none !important;
-}
-
+/* CRITICAL: In Opera top-omni mode, keep .dock-wrap & .dock free of transform/will-change so position:fixed #dockOmnibox stays anchored to real viewport top! */
 .native-apk .screen.on-web.top-omni .dock-wrap{
+  transform:none !important;
+  will-change:auto !important;
   left:0 !important;
   right:0 !important;
   bottom:0 !important;
   padding:0 !important;
+  transition:bottom .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
 }
 .native-apk .screen.on-web.top-omni .dock{
+  transform:none !important;
+  will-change:auto !important;
   width:100% !important;
   max-width:none !important;
   margin:0 !important;
@@ -6721,16 +6699,43 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   height:46px !important;
 }
 
-/* Hide BOTH Opera Top Search Bar & Bottom Dock on scroll down */
+/* Opera-style flat, edge-to-edge Top Search Bar anchored cleanly below status bar */
+.native-apk .screen.on-web.top-omni #dockOmnibox{
+  position:fixed !important;
+  top:var(--safe-top) !important;
+  left:0 !important;
+  right:0 !important;
+  width:100% !important;
+  max-width:none !important;
+  margin:0 !important;
+  height:52px !important;
+  padding:0 12px !important;
+  border-radius:0 !important;
+  z-index:25 !important;
+  background:#ffffff !important;
+  border:none !important;
+  border-bottom:1px solid rgba(15,23,42,.10) !important;
+  box-shadow:none !important;
+  transition:top .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
+}
+.native-apk .screen.dark.on-web.top-omni #dockOmnibox{
+  background:#141824 !important;
+  border-bottom:1px solid rgba(255,255,255,.10) !important;
+  box-shadow:none !important;
+}
+
+/* Hide BOTH Opera Top Search Bar & Bottom Dock on scroll down (using top/bottom, never parent transform!) */
 .native-apk .screen.on-web.top-omni.web-bars-hidden #dockOmnibox,
 .native-apk .screen.on-web.top-omni.top-omni-hidden #dockOmnibox{
-  transform:translate3d(0, calc(-100% - 12px), 0) !important;
+  top:calc(-64px - var(--safe-top)) !important;
+  transform:none !important;
   opacity:0 !important;
   pointer-events:none !important;
 }
 .native-apk .screen.on-web.top-omni.web-bars-hidden .dock-wrap,
 .native-apk .screen.on-web.top-omni.top-omni-hidden .dock-wrap{
-  transform:translate3d(0, calc(100% + 12px), 0) !important;
+  bottom:calc(-72px - var(--safe-bottom)) !important;
+  transform:none !important;
   opacity:0 !important;
   pointer-events:none !important;
 }
