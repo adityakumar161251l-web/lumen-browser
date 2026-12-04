@@ -383,16 +383,15 @@ public class MainActivity extends Activity {
     private void updateContentHostMargins() {
         if (contentHost == null) return;
         FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) contentHost.getLayoutParams();
-        clp.topMargin = statusInsetPx;
-        int dockReservePx;
-        if (floatModeActive) {
-            dockReservePx = navInsetPx;
-        } else if (topBarHeightDp > 0) {
-            dockReservePx = dp(68) + navInsetPx;
+        boolean operaDocked = !onHomeScreen && topBarHeightDp > 0 && !floatModeActive && !topBarHidden;
+        clp.topMargin = operaDocked ? (statusInsetPx + dp(52)) : statusInsetPx;
+        if (imeInsetPx > 0) {
+            clp.bottomMargin = imeInsetPx;
+        } else if (operaDocked) {
+            clp.bottomMargin = dp(54) + navInsetPx;
         } else {
-            dockReservePx = dp(dockHeightDp) + navInsetPx;
+            clp.bottomMargin = 0;
         }
-        clp.bottomMargin = imeInsetPx > 0 ? Math.max(imeInsetPx, navInsetPx) : dockReservePx;
         contentHost.setLayoutParams(clp);
         updateUiWebViewBounds();
     }
@@ -538,10 +537,13 @@ public class MainActivity extends Activity {
                         int dockBottom = getHeight() - imeInsetPx;
                         int dockTop = dockBottom - dp(dockHeightDp) - dp(4);
                         inBottomDock = (y >= dockTop && y <= dockBottom);
+                    } else if (topBarHidden) {
+                        inBottomDock = false;
                     } else {
-                        inBottomDock = y >= (getHeight() - dp(dockHeightDp) - navInsetPx - dp(6));
+                        int effDockH = (topBarHeightDp > 0) ? 56 : dockHeightDp;
+                        inBottomDock = y >= (getHeight() - dp(effDockH) - navInsetPx - dp(6));
                     }
-                    boolean inTopOmni = (topBarHeightDp > 0) && !topBarHidden && (y <= statusInsetPx + dp(72));
+                    boolean inTopOmni = (topBarHeightDp > 0) && !topBarHidden && (y <= statusInsetPx + dp(56));
                     if (!inBottomDock && !inTopOmni) {
                         return false;
                     }
@@ -1267,7 +1269,7 @@ public class MainActivity extends Activity {
         s.setUserAgentString(desktopMode ? DESKTOP_UA : mobileUa);
 
         wv.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
-            if (wv == activeContentWebView && !onHomeScreen && topBarHeightDp > 0 && !floatModeActive) {
+            if (wv == activeContentWebView && !onHomeScreen && !floatModeActive) {
                 int dy = scrollY - oldScrollY;
                 if (dy > dp(10) && scrollY > dp(36)) {
                     uiWebView.evaluateJavascript("window.onNativeWebScroll && window.onNativeWebScroll('down')", null);
@@ -2606,7 +2608,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setTopBarHidden(boolean hidden) {
+            if (topBarHidden == hidden) return;
             topBarHidden = hidden;
+            if (topBarHeightDp > 0) {
+                runOnUiThread(MainActivity.this::updateContentHostMargins);
+            }
         }
 
         @JavascriptInterface

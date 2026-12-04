@@ -6646,3 +6646,180 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   width:60px !important;
 }
 .lg-sq-grad-pin{background:linear-gradient(135deg,#e60023 0%,#b91c1c 100%)}
+
+
+/* =====================================================================
+   SMART BROWSER v14:
+   1. Opera-style flat (non-floating) Top Search Bar & Bottom Dock when Search Bar is on Top
+   2. Smooth Scroll-to-Hide for BOTH Floating Dock & Opera Top+Bottom Bars
+   3. Enhanced 3D Depth Effect on ALL Menu Sheet Icons
+   ===================================================================== */
+
+/* Smooth GPU transitions for Scroll-to-Hide */
+.native-apk .screen.on-web .dock-wrap,
+.native-apk .screen.on-web .dock,
+.native-apk .screen.on-web #dockOmnibox{
+  transition:transform .22s cubic-bezier(.22,.9,.32,1), opacity .18s ease !important;
+  will-change:transform, opacity;
+}
+
+/* Hide Floating Bottom Dock on scroll down */
+.native-apk .screen.on-web.web-bars-hidden .dock-wrap{
+  transform:translate3d(0, calc(100% + var(--safe-bottom) + 32px), 0) !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+
+/* Opera-style flat, edge-to-edge NON-FLOATING Top Search Bar & Bottom Dock */
+.native-apk .screen.on-web.top-omni #dockOmnibox{
+  position:fixed !important;
+  top:0 !important;
+  left:0 !important;
+  right:0 !important;
+  width:100% !important;
+  max-width:none !important;
+  margin:0 !important;
+  height:calc(52px + var(--safe-top)) !important;
+  padding:var(--safe-top) 12px 0 !important;
+  border-radius:0 !important;
+  z-index:22 !important;
+  background:#ffffff !important;
+  border:none !important;
+  border-bottom:1px solid rgba(15,23,42,.10) !important;
+  box-shadow:none !important;
+}
+.native-apk .screen.dark.on-web.top-omni #dockOmnibox{
+  background:#141824 !important;
+  border-bottom:1px solid rgba(255,255,255,.10) !important;
+  box-shadow:none !important;
+}
+
+.native-apk .screen.on-web.top-omni .dock-wrap{
+  left:0 !important;
+  right:0 !important;
+  bottom:0 !important;
+  padding:0 !important;
+}
+.native-apk .screen.on-web.top-omni .dock{
+  width:100% !important;
+  max-width:none !important;
+  margin:0 !important;
+  padding:4px 8px calc(4px + var(--safe-bottom)) !important;
+  border-radius:0 !important;
+  background:#ffffff !important;
+  border:none !important;
+  border-top:1px solid rgba(15,23,42,.10) !important;
+  box-shadow:none !important;
+}
+.native-apk .screen.dark.on-web.top-omni .dock{
+  background:#141824 !important;
+  border-top:1px solid rgba(255,255,255,.10) !important;
+  box-shadow:none !important;
+}
+.native-apk .screen.on-web.top-omni .dock .navrow{
+  margin-top:0 !important;
+  height:46px !important;
+}
+
+/* Hide BOTH Opera Top Search Bar & Bottom Dock on scroll down */
+.native-apk .screen.on-web.top-omni.web-bars-hidden #dockOmnibox,
+.native-apk .screen.on-web.top-omni.top-omni-hidden #dockOmnibox{
+  transform:translate3d(0, calc(-100% - 12px), 0) !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+.native-apk .screen.on-web.top-omni.web-bars-hidden .dock-wrap,
+.native-apk .screen.on-web.top-omni.top-omni-hidden .dock-wrap{
+  transform:translate3d(0, calc(100% + 12px), 0) !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+
+.native-apk .screen.on-web.top-omni .suggestions,
+.native-apk .screen.on-web.top-omni .findbar{
+  top:calc(var(--safe-top) + 52px) !important;
+}
+
+/* Rich 3D Depth Effect on ALL Menu Sheet Icons (#menuSheet) */
+#menuSheet .ai-hero-ico{
+  box-shadow:
+    0 8px 16px -4px rgba(15,23,42,.28),
+    0 2px 5px rgba(15,23,42,.16),
+    inset 0 1.5px 1px rgba(255,255,255,.55),
+    inset 0 -2px 4px rgba(15,23,42,.18) !important;
+  border:1px solid rgba(255,255,255,.32) !important;
+}
+#menuSheet .ai-lib-ico{
+  box-shadow:
+    0 7px 14px -3px rgba(15,23,42,.18),
+    0 2px 5px rgba(15,23,42,.10),
+    inset 0 2px 1.5px rgba(255,255,255,.85),
+    inset 0 -2.5px 4px rgba(15,23,42,.12) !important;
+  border:1px solid rgba(255,255,255,.78) !important;
+  transform:translateZ(0);
+}
+#menuSheet .ai-tool-ico{
+  background:linear-gradient(180deg,#ffffff 0%,#e9eef6 100%) !important;
+  box-shadow:
+    0 6px 13px -3px rgba(15,23,42,.18),
+    0 2px 4px rgba(15,23,42,.10),
+    inset 0 2px 1.5px rgba(255,255,255,.95),
+    inset 0 -2.5px 4px rgba(15,23,42,.11) !important;
+  border:1px solid rgba(255,255,255,.92) !important;
+}
+#menuSheet .ai-shield-ico{
+  box-shadow:
+    0 8px 16px -3px rgba(16,185,129,.42),
+    0 2px 5px rgba(15,23,42,.14),
+    inset 0 2px 1.5px rgba(255,255,255,.50),
+    inset 0 -3px 5px rgba(0,0,0,.20) !important;
+  border:1px solid rgba(255,255,255,.35) !important;
+}
+#menuSheet .ai-zbtn{
+  background:linear-gradient(180deg,#ffffff 0%,#e7ecf5 100%) !important;
+  box-shadow:
+    0 4px 10px -2px rgba(15,23,42,.16),
+    inset 0 1.5px 1px rgba(255,255,255,.95),
+    inset 0 -2px 3px rgba(15,23,42,.10) !important;
+  border:1px solid rgba(255,255,255,.90) !important;
+}
+#menuSheet .ai-hero-ico svg,
+#menuSheet .ai-lib-ico svg,
+#menuSheet .ai-tool-ico svg,
+#menuSheet .ai-shield-ico svg,
+#menuSheet .ai-foot-btn svg{
+  filter:drop-shadow(0 1.5px 2px rgba(15,23,42,.22));
+}
+#menuSheet .ai-lib-card,
+#menuSheet .ai-tool-card{
+  box-shadow:
+    0 4px 12px -2px rgba(15,23,42,.08),
+    0 1px 3px rgba(15,23,42,.05),
+    inset 0 1px 0 rgba(255,255,255,.90) !important;
+}
+
+/* Dark Mode 3D Depth for Menu Sheet Icons */
+.screen.dark #menuSheet .ai-lib-ico{
+  box-shadow:
+    0 8px 16px -3px rgba(0,0,0,.55),
+    0 2px 5px rgba(0,0,0,.35),
+    inset 0 1.5px 1px rgba(255,255,255,.22),
+    inset 0 -2.5px 4px rgba(0,0,0,.40) !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+}
+.screen.dark #menuSheet .ai-tool-ico,
+.screen.dark #menuSheet .ai-zbtn{
+  background:linear-gradient(180deg,#2a3347 0%,#1b2233 100%) !important;
+  box-shadow:
+    0 7px 14px -3px rgba(0,0,0,.55),
+    0 2px 5px rgba(0,0,0,.35),
+    inset 0 1.5px 1px rgba(255,255,255,.20),
+    inset 0 -2.5px 4px rgba(0,0,0,.45) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+}
+.screen.dark #menuSheet .ai-lib-card,
+.screen.dark #menuSheet .ai-tool-card{
+  box-shadow:
+    0 6px 14px -3px rgba(0,0,0,.42),
+    inset 0 1px 0 rgba(255,255,255,.08) !important;
+}

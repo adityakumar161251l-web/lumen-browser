@@ -4639,7 +4639,8 @@ function getOmniboxDisplayText(entry){
   };
 
   window.onNativeWebScroll = function(dir){
-    const hide = !(currentEntry().type === 'home' || !state.topSearchBar || state.floatBallMode) && (dir === 'down');
+    const hide = !(currentEntry().type === 'home' || state.floatBallMode) && (dir === 'down');
+    screenEl.classList.toggle('web-bars-hidden', hide);
     screenEl.classList.toggle('top-omni-hidden', hide);
     if(window.LumenNative && window.LumenNative.setTopBarHidden){
       try{ window.LumenNative.setTopBarHidden(hide); }catch(_){}
@@ -4648,7 +4649,10 @@ function getOmniboxDisplayText(entry){
 
   const _prevRender = window.renderActiveTab;
   window.renderActiveTab = function(resetScroll){
-    screenEl.classList.remove('top-omni-hidden');
+    screenEl.classList.remove('web-bars-hidden', 'top-omni-hidden');
+    if(window.LumenNative && window.LumenNative.setTopBarHidden){
+      try{ window.LumenNative.setTopBarHidden(false); }catch(_){}
+    }
     _prevRender(resetScroll);
     applyFloatMode();
   };
