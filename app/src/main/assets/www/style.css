@@ -6588,13 +6588,15 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
    ===================================================================== */
 .lg-h1-trending-row{display:flex;gap:12px;overflow-x:auto;padding:2px 0}
 .lg-trend-sq{
-  flex-shrink:0;width:110px;border:0;background:none;padding:0;
+  flex:0 0 calc((100% - 24px) / 2.58);
+  min-width:120px;max-width:152px;
+  border:0;background:none;padding:0;
   display:flex;flex-direction:column;align-items:flex-start;gap:6px;cursor:pointer;
   transition:transform .16s var(--v48-ios-tactile);
 }
 .lg-trend-sq:active{transform:scale(.95) translate3d(0,0,0)}
 .lg-trend-sq-box{
-  position:relative;width:110px;height:110px;border-radius:14px;overflow:hidden;
+  position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;
   border:1px solid rgba(255,255,255,.82);
   box-shadow:0 8px 20px rgba(15,23,42,.12);
   display:grid;place-items:center;
@@ -6611,7 +6613,7 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 .lg-trend-sq-emo{font-size:36px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.22))}
 .lg-trend-sq-lbl{
   font-size:12px;font-weight:600;color:var(--html-ink);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
 .lg-sq-grad-1{background:linear-gradient(135deg,#ec4899 0%,#8b5cf6 100%)}
 .lg-sq-grad-2{background:linear-gradient(135deg,#f43f5e 0%,#fb923c 100%)}

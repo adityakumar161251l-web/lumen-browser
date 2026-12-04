@@ -2221,9 +2221,12 @@ public class MainActivity extends Activity {
 
             TouchPassAdContainer container = new TouchPassAdContainer(this);
             container.setVisibility(View.GONE);
-            container.setClipToPadding(false);
+            container.setClipToPadding(true);
             container.setClipChildren(true);
             final int radiusPx = dpToPx(12);
+            final int borderPadPx = Math.max(3, Math.round(1.8f * getResources().getDisplayMetrics().density));
+            final int innerRadiusPx = Math.max(0, radiusPx - borderPadPx);
+            container.setPadding(borderPadPx, borderPadPx, borderPadPx, borderPadPx);
             container.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
@@ -2235,6 +2238,13 @@ public class MainActivity extends Activity {
             NativeAdView adView = new NativeAdView(this);
             adView.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            adView.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), innerRadiusPx);
+                }
+            });
+            adView.setClipToOutline(true);
 
             LinearLayout cardCol = new LinearLayout(this);
             cardCol.setOrientation(LinearLayout.VERTICAL);
@@ -2346,16 +2356,10 @@ public class MainActivity extends Activity {
 
             adView.addView(cardCol);
 
-            // Crisp thin white Liquid Glass border rim (top, left, right, bottom) matching HTML card
-            View borderRim = new View(this);
-            borderRim.setClickable(false);
-            borderRim.setFocusable(false);
-            borderRim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            // Solid outer white frame is provided by container padding + rounded background (never clipped by MediaView)
             adView.setNativeAd(ad);
             container.addView(adView);
-            container.addView(borderRim, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            smartAdBorderOverlay = borderRim;
+            smartAdBorderOverlay = null;
             container.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
             smartNativeAdView = container;
@@ -2386,13 +2390,11 @@ public class MainActivity extends Activity {
             smartAdHeadline.setTextColor(Color.parseColor("#0F172A"));
             smartAdBody.setTextColor(Color.parseColor("#475569"));
         }
-        if (smartAdBorderOverlay != null) {
-            GradientDrawable rim = new GradientDrawable();
-            rim.setColor(Color.TRANSPARENT);
-            rim.setCornerRadius(dpToPx(12));
-            int strokePx = Math.max(2, Math.round(1.6f * getResources().getDisplayMetrics().density));
-            rim.setStroke(strokePx, isDark ? Color.argb(66, 255, 255, 255) : Color.argb(232, 255, 255, 255));
-            smartAdBorderOverlay.setBackground(rim);
+        if (smartNativeAdView != null) {
+            GradientDrawable frameBg = new GradientDrawable();
+            frameBg.setColor(isDark ? Color.argb(72, 255, 255, 255) : Color.WHITE);
+            frameBg.setCornerRadius(dpToPx(12));
+            smartNativeAdView.setBackground(frameBg);
         }
     }
 
