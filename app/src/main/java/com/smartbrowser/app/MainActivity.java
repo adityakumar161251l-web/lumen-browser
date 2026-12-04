@@ -134,6 +134,8 @@ public class MainActivity extends Activity {
     private static final String ADMOB_NATIVE_TEST_UNIT_ID = "ca-app-pub-3940256099942544/2247696110";
     private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
     private InterstitialAd smartInterstitialAd = null;
+    private String lastShortsUrl = "";
+    private int shortsSwipeCount = 0;
     private NativeAd smartNativeAd = null;
     private TouchPassAdContainer smartNativeAdView = null;
     private MediaView smartMediaView = null;
@@ -1357,6 +1359,15 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
+                if (!isReload && url != null && url.contains("youtube.com/shorts/")) {
+                    if (!url.equals(lastShortsUrl)) {
+                        lastShortsUrl = url;
+                        shortsSwipeCount++;
+                        if (shortsSwipeCount % 4 == 0) {
+                            runOnUiThread(() -> showInterstitialOnShortsSwipe());
+                        }
+                    }
+                }
                 pushNavState(view);
             }
 
@@ -2137,6 +2148,28 @@ public class MainActivity extends Activity {
                         smartInterstitialAd = null;
                     }
                 });
+        } catch (Throwable ignored) {}
+    }
+
+    private void showInterstitialOnShortsSwipe() {
+        try {
+            if (smartInterstitialAd != null) {
+                InterstitialAd ad = smartInterstitialAd;
+                smartInterstitialAd = null;
+                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override
+                    public void onAdDismissedFullScreenContent() {
+                        loadSmartInterstitialAd();
+                    }
+                    @Override
+                    public void onAdFailedToShowFullScreenContent(AdError adError) {
+                        loadSmartInterstitialAd();
+                    }
+                });
+                ad.show(MainActivity.this);
+            } else {
+                loadSmartInterstitialAd();
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -3323,20 +3356,67 @@ public class MainActivity extends Activity {
         public void fetchTrendingGallery() {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {
-                String galleryImg = "";
-                String galleryUrl = "https://www.movietalkies.com/photo-gallery/jonita-gandhi-black-embellished-dress-quietly-bold-12860255";
+                // 1. Fetch up to 5 latest Photo Galleries from MovieTalkies
+                StringBuilder galArr = new StringBuilder("[");
+                int galCount = 0;
                 try {
-                    String html = httpGetText(galleryUrl, 6000);
-                    Matcher og = Pattern.compile("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
-                    if (og.find()) galleryImg = og.group(1).trim();
+                    String listHtml = httpGetText("https://www.movietalkies.com/photo-gallery", 6500);
+                    Matcher lm = Pattern.compile("href=[\"'](https://www\\.movietalkies\\.com/photo-gallery/[a-z0-9-]+-\\d+)[\"']", Pattern.CASE_INSENSITIVE).matcher(listHtml);
+                    java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+                    while (lm.find() && urls.size() < 5) {
+                        urls.add(lm.group(1));
+                    }
+                    if (urls.isEmpty()) {
+                        urls.add("https://www.movietalkies.com/photo-gallery/jonita-gandhi-black-embellished-dress-quietly-bold-12860255");
+                    }
+                    for (String gu : urls) {
+                        try {
+                            String pageHtml = httpGetText(gu, 5000);
+                            Matcher og = Pattern.compile("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(pageHtml);
+                            String img = og.find() ? og.group(1).trim() : "";
+                            if (!img.isEmpty()) {
+                                if (galCount > 0) galArr.append(",");
+                                galArr.append("{\"url\":\"").append(jsonEsc(gu)).append("\",\"img\":\"").append(jsonEsc(img)).append("\"}");
+                                galCount++;
+                            }
+                        } catch (Throwable ignored) {}
+                    }
                 } catch (Throwable ignored) {}
-                final String outJson = "{\"galleryImg\":\"" + jsonEsc(galleryImg) + "\",\"galleryUrl\":\"" + jsonEsc(galleryUrl) + "\"}";
+                galArr.append("]");
+
+                // 2. Fetch live YouTube RSS thumbnails for Playlist (T-Series) & Free Movie (Goldmines / Rajshri)
+                StringBuilder plArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCq-Fj5jknLsUf-MWSy4_brA", 5);
+                StringBuilder mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCyoXW-Dse7fURq30EWl_C6Q", 5);
+
+                final String outJson = "{\"galleries\":" + galArr.toString()
+                    + ",\"playlists\":" + plArr.toString()
+                    + ",\"movies\":" + mvArr.toString() + "}";
                 runOnUiThread(() -> {
                     if (uiWebView != null) {
                         uiWebView.evaluateJavascript("if(window.onNativeGalleryData) window.onNativeGalleryData(" + outJson + ");", null);
                     }
                 });
             });
+        }
+
+        private StringBuilder fetchYtFeedThumbs(String feedUrl, int maxItems) {
+            StringBuilder arr = new StringBuilder("[");
+            int cnt = 0;
+            try {
+                String xml = httpGetText(feedUrl, 5500);
+                Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
+                while (vm.find() && cnt < maxItems) {
+                    String vid = vm.group(1).trim();
+                    if (vid.isEmpty()) continue;
+                    String thumb = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg";
+                    String link = "https://m.youtube.com/watch?v=" + vid;
+                    if (cnt > 0) arr.append(",");
+                    arr.append("{\"url\":\"").append(jsonEsc(link)).append("\",\"img\":\"").append(jsonEsc(thumb)).append("\"}");
+                    cnt++;
+                }
+            } catch (Throwable ignored) {}
+            arr.append("]");
+            return arr;
         }
     }
 }

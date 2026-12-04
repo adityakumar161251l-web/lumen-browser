@@ -6623,3 +6623,24 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 .screen.dark .lg-trend-sq-lbl{color:#f3f5fa}
 .screen.dark .lg-trend-sq-box{border-color:rgba(255,255,255,.16)}
 .screen.has-wallpaper.wp-photo:not(.wp-light) .lg-trend-sq-lbl{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+
+
+/* =====================================================================
+   SMART BROWSER v9: SINGLE-ROW QUICK PAGES + PINTEREST GRADIENT
+   ===================================================================== */
+.lg-ui-home .quicklinks.lg-ql-5{
+  display:flex !important;
+  flex-wrap:nowrap !important;
+  overflow-x:auto !important;
+  gap:12px !important;
+  margin-top:6px !important;
+  padding-bottom:2px;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+.lg-ui-home .quicklinks.lg-ql-5::-webkit-scrollbar{display:none}
+.lg-ui-home .quicklinks.lg-ql-5 .ql{
+  flex:0 0 60px !important;
+  width:60px !important;
+}
+.lg-sq-grad-pin{background:linear-gradient(135deg,#e60023 0%,#b91c1c 100%)}

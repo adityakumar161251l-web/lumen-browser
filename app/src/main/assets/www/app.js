@@ -5161,10 +5161,14 @@ function getOmniboxDisplayText(entry){
 
 
 /* =====================================================================
-   SMART BROWSER v7: TRENDING PHOTO GALLERY + FREE GAMES INTERSTITIAL AD
+   SMART BROWSER v9: AUTO-ROTATING PHOTO GALLERY, PLAYLIST & FREE MOVIE + GAMES AD
    ===================================================================== */
-(function initTrendingV7(){
+(function initTrendingV9(){
   const GAMES_URL = 'https://www.crazygames.com/';
+  const CACHE_KEY = 'smart_trending_cache_v9';
+  const IDX_KEY   = 'smart_trending_idx_v9';
+  const TTL_MS    = 90 * 60 * 1000; // 1.5 hours refresh interval
+
   window.openTrendingTarget = function(url){
     if(url) navigateTo(url);
   };
@@ -5177,18 +5181,52 @@ function getOmniboxDisplayText(entry){
       navigateTo(GAMES_URL);
     });
   }
+
+  function applyRotatingSet(cacheObj, sessionOffset){
+    if(!cacheObj) return;
+    const applyOne = (arr, cardId, imgId) => {
+      if(!Array.isArray(arr) || !arr.length) return;
+      const pick = arr[sessionOffset % arr.length];
+      const card = document.getElementById(cardId);
+      const img  = document.getElementById(imgId);
+      if(pick.url && card) card.dataset.nav = pick.url;
+      if(pick.img && img){
+        img.src = pick.img;
+        img.hidden = false;
+        img.onerror = () => { img.hidden = true; };
+      }
+    };
+    applyOne(cacheObj.galleries, 'trPhotoGallery', 'trPhotoImg');
+    applyOne(cacheObj.playlists, 'trPlaylistBtn',  'trPlaylistImg');
+    applyOne(cacheObj.movies,    'trFreeMovieBtn', 'trMovieImg');
+  }
+
+  let sessionOffset = 0;
+  try{
+    sessionOffset = (parseInt(localStorage.getItem(IDX_KEY) || '0', 10) || 0) + 1;
+    localStorage.setItem(IDX_KEY, String(sessionOffset));
+  }catch(_){}
+
+  let cached = null;
+  try{ cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); }catch(_){}
+  if(cached && cached.data){
+    applyRotatingSet(cached.data, sessionOffset);
+  }
+
   window.onNativeGalleryData = function(data){
-    if(!data) return;
-    const img = document.getElementById('trPhotoImg');
-    const card = document.getElementById('trPhotoGallery');
-    if(data.galleryUrl && card) card.dataset.nav = data.galleryUrl;
-    if(data.galleryImg && img){
-      img.src = data.galleryImg;
-      img.hidden = false;
-      img.onerror = () => { img.hidden = true; };
-    }
+    if(!data || typeof data !== 'object') return;
+    const prev = (cached && cached.data) || {};
+    const merged = {
+      galleries: (Array.isArray(data.galleries) && data.galleries.length) ? data.galleries : (prev.galleries || []),
+      playlists: (Array.isArray(data.playlists) && data.playlists.length) ? data.playlists : (prev.playlists || []),
+      movies:    (Array.isArray(data.movies)    && data.movies.length)    ? data.movies    : (prev.movies    || [])
+    };
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: merged })); }catch(_){}
+    applyRotatingSet(merged, sessionOffset);
   };
-  if(window.LumenNative && typeof window.LumenNative.fetchTrendingGallery === 'function'){
+
+  const stale = !cached || !cached.ts || (Date.now() - cached.ts) > TTL_MS;
+  if(stale && window.LumenNative && typeof window.LumenNative.fetchTrendingGallery === 'function'){
     setTimeout(() => { try{ window.LumenNative.fetchTrendingGallery(); }catch(_){} }, 900);
   }
 })();
