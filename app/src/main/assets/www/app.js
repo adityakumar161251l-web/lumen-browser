@@ -5789,13 +5789,13 @@ function getOmniboxDisplayText(entry){
         return;
       }
       if(action === 'nextWallpaper'){
-        if(typeof rotateWallpaper === 'function') rotateWallpaper(false); if(typeof window.pushNativeToolbarState === 'function') window.pushNativeToolbarState();
+        if(typeof rotateWallpaper === 'function') rotateWallpaper(false);
         return;
       }
       if(action === 'selectWallpaper' && arg){
         state.wallpaper = arg;
         saveState();
-        if(typeof applyWallpaper === 'function') applyWallpaper(); if(typeof window.pushNativeToolbarState === 'function') window.pushNativeToolbarState();
+        if(typeof applyWallpaper === 'function') applyWallpaper();
         else if(typeof renderAll === 'function') renderAll();
         return;
       }
@@ -5886,8 +5886,7 @@ function getOmniboxDisplayText(entry){
         topBar: !!(state && state.topSearchBar),
         url: entry && entry.url ? entry.url : '',
         tabCount,
-        blocked: (state && state.blocked) ? state.blocked : 0,
-        wallpaper: (state && state.wallpaper) ? state.wallpaper : 'art_html_glass'
+        blocked: (state && state.blocked) ? state.blocked : 0
       };
       N.syncNativeToolbar(JSON.stringify(payload));
     }catch(_){}
