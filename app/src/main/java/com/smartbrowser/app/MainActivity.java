@@ -312,8 +312,13 @@ public class MainActivity extends Activity {
     private boolean nativeToolbarOnHome = true;
     private boolean nativeToolbarHidden = false;
     private boolean nativeToolbarUpdatingInput = false;
+    private FrameLayout nativeHomeRoot = null;
+    private android.widget.ImageView nativeHomeBgImg = null;
     private android.widget.ScrollView nativeHomeHost = null;
     private android.widget.LinearLayout nativeHomeCol = null;
+    private String nativeActiveWpId = "art_html_glass";
+    private String nativeWpAutoMode = "off";
+    private int nativeNetWpBatch = 0;
     private FrameLayout nativeHomeAdSlot = null;
     private View nativeHomeAdFallback = null;
     private TextView nhGreetTv = null, nhShieldCntTv = null;
@@ -490,9 +495,9 @@ public class MainActivity extends Activity {
             }
             bringToFrontIfNeeded(uiWebView);
         }
-        if (nativeHomeHost != null) {
-            nativeHomeHost.setVisibility(onHomeScreen ? View.VISIBLE : View.GONE);
-            if (onHomeScreen) bringToFrontIfNeeded(nativeHomeHost);
+        if (nativeHomeRoot != null) {
+            nativeHomeRoot.setVisibility(onHomeScreen ? View.VISIBLE : View.GONE);
+            if (onHomeScreen) bringToFrontIfNeeded(nativeHomeRoot);
         }
         if (nativeDockWrap != null && nativeDockWrap.getVisibility() == View.VISIBLE) {
             bringToFrontIfNeeded(nativeDockWrap);
@@ -3950,28 +3955,30 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    /** 4. Native Wallpaper Sheet (Day / Night / Auto System + Auto Change + Wallpapers Grid) */
+    /** 4. Native Wallpaper Studio (Exact v25 1:1 Layout — 100% Native 120Hz!) */
     private void openNativeWallpaperDialog(String json) {
         try {
             org.json.JSONObject obj = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
-            final boolean isDark  = obj.optBoolean("dark", smartAdLastDark);
+            final boolean isDark  = obj.optBoolean("dark", nativeToolbarDark);
             final String themeM   = obj.optString("theme", "auto");
-            final String wpAuto   = obj.optString("wpAuto", "off");
-            final String activeWp = obj.optString("activeWp", "");
-            final org.json.JSONArray wps = obj.optJSONArray("wallpapers");
-            final int cardBg = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
-            final int cardStroke = isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 15, 23, 42);
-            final int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int cardStroke  = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(24, 15, 23, 42);
+            final int accentCol   = Color.parseColor("#4F46E5");
 
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog[] dlgRef = new android.app.Dialog[1];
             final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Wallpaper", "Next ↻",
-                isDark ? Color.parseColor("#A5B4FC") : Color.parseColor("#4C4ACA"),
-                v -> emitSheetAction("nextWallpaper", ""), bodyRef);
+                isDark ? Color.parseColor("#A5B4FC") : accentCol,
+                v -> {
+                    String nxt = getNextNativeWallpaperId(nativeActiveWpId);
+                    applyNativeWallpaper(nxt, true);
+                    emitSheetAction("selectWallpaper", nxt);
+                    if (dlgRef[0] != null) dlgRef[0].dismiss();
+                    openNativeWallpaperDialog(json);
+                }, bodyRef);
             dlgRef[0] = dlg;
             android.widget.LinearLayout body = bodyRef[0];
 
-            body.addView(makeSectionHdr(isDark, "APPEARANCE (DAY / NIGHT / AUTO SYSTEM)"));
+            body.addView(makeSectionHdr(isDark, "APPEARANCE (DAY / NIGHT / SYSTEM)"));
             body.addView(makeNativeSegPicker(isDark,
                 new String[]{"Day", "Night", "Auto (System)"},
                 new String[]{"light", "dark", "auto"}, themeM,
@@ -3979,70 +3986,157 @@ public class MainActivity extends Activity {
 
             body.addView(makeSectionHdr(isDark, "AUTO CHANGE WALLPAPER"));
             body.addView(makeNativeSegPicker(isDark,
-                new String[]{"Auto Off", "Hourly", "Every Open"},
-                new String[]{"off", "hourly", "every_open"}, wpAuto,
-                m -> emitSheetAction("setWpAuto", m)));
+                new String[]{"Auto Off", "Every Hour", "Every Open"},
+                new String[]{"off", "hourly", "every_open"}, nativeWpAutoMode,
+                m -> {
+                    nativeWpAutoMode = m;
+                    try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("wp_auto", m).apply(); } catch (Throwable ignored) {}
+                    emitSheetAction("setWpAuto", m);
+                }));
 
-            body.addView(makeSectionHdr(isDark, "WALLPAPERS"));
-            int[] swatches = new int[]{
-                Color.parseColor("#DCEBFF"), Color.parseColor("#FCE7F3"), Color.parseColor("#D1FAE5"),
-                Color.parseColor("#312E81"), Color.parseColor("#0F766E"), Color.parseColor("#7C2D12"),
-                Color.parseColor("#1E3A8A"), Color.parseColor("#4C1D95"), Color.parseColor("#14532D"),
-                Color.parseColor("#334155")
+            // 6 WALLPAPERS (OFFLINE) — 3-Column Visual Preview Grid
+            body.addView(makeSectionHdr(isDark, "6 WALLPAPERS (OFFLINE)"));
+            addNativeWpGrid3(body, NATIVE_ART_WPS, false, cardStroke, accentCol, dlg);
+
+            // 6 COLOUR GRADIENTS — 3-Column Visual Preview Grid
+            body.addView(makeSectionHdr(isDark, "6 COLOUR GRADIENTS"));
+            addNativeWpGrid3(body, NATIVE_GRAD_WPS, false, cardStroke, accentCol, dlg);
+
+            // 6 INTERNET WALLPAPERS (1080p) + Reset New 6 button
+            android.widget.LinearLayout netHdr = new android.widget.LinearLayout(this);
+            netHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            netHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            netHdr.setPadding(dpToPx(4), dpToPx(14), dpToPx(2), dpToPx(6));
+            TextView netLbl = new TextView(this);
+            netLbl.setText("6 INTERNET WALLPAPERS (1080p)");
+            netLbl.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+            netLbl.setTextSize(10.5f);
+            netLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            netHdr.addView(netLbl, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView resetBtn = new TextView(this);
+            resetBtn.setText("↻ Reset New 6");
+            resetBtn.setTextColor(isDark ? Color.parseColor("#A5B4FC") : accentCol);
+            resetBtn.setTextSize(11.5f);
+            resetBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            resetBtn.setBackground(makeRoundBg(Color.argb(26, 79, 70, 229), 99, 0, 0));
+            resetBtn.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+            netHdr.addView(resetBtn);
+            body.addView(netHdr);
+
+            final android.widget.LinearLayout netGridHolder = new android.widget.LinearLayout(this);
+            netGridHolder.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.addView(netGridHolder);
+
+            Runnable renderNetBatch = () -> {
+                netGridHolder.removeAllViews();
+                int start = (nativeNetWpBatch % 3) * 6;
+                String[][] slice = new String[6][];
+                for (int k = 0; k < 6; k++) slice[k] = NATIVE_NET_WPS[(start + k) % NATIVE_NET_WPS.length];
+                addNativeWpGrid3(netGridHolder, slice, true, cardStroke, accentCol, dlg);
             };
-            int n = wps != null ? wps.length() : 0;
-            for (int i = 0; i < n; i += 2) {
-                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlp.bottomMargin = dpToPx(8);
+            renderNetBatch.run();
+            resetBtn.setOnClickListener(v -> {
+                nativeNetWpBatch = (nativeNetWpBatch + 1) % 3;
+                try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putInt("wp_batch", nativeNetWpBatch).apply(); } catch (Throwable ignored) {}
+                renderNetBatch.run();
+            });
 
-                for (int c = 0; c < 2; c++) {
-                    int idx = i + c;
-                    if (idx >= n) {
-                        row.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
-                        continue;
-                    }
-                    org.json.JSONObject w = wps.optJSONObject(idx);
-                    if (w == null) continue;
-                    final String wid = w.optString("id", "");
-                    final String wname = w.optString("name", "Theme");
-                    boolean isAct = wid.equals(activeWp);
-
-                    android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
-                    tile.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    tile.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    tile.setBackground(makeRoundBg(cardBg, 14, isAct ? Color.parseColor("#4C4ACA") : cardStroke, isAct ? 2 : 1));
-                    tile.setPadding(dpToPx(9), dpToPx(9), dpToPx(9), dpToPx(9));
-
-                    View sw = new View(this);
-                    sw.setBackground(makeRoundBg(swatches[idx % swatches.length], 9, cardStroke, 1));
-                    android.widget.LinearLayout.LayoutParams slp = new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26));
-                    slp.rightMargin = dpToPx(8);
-                    tile.addView(sw, slp);
-
-                    TextView nm = new TextView(this);
-                    nm.setText(wname); nm.setTextColor(ink1); nm.setTextSize(12f);
-                    nm.setTypeface(null, android.graphics.Typeface.BOLD);
-                    nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    tile.addView(nm, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                    tile.setOnClickListener(v -> { dlg.dismiss(); emitSheetAction("selectWallpaper", wid); });
-                    android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    if (c == 1) clp.leftMargin = dpToPx(8);
-                    row.addView(tile, clp);
-                }
-                body.addView(row, rlp);
-            }
             dlg.show();
         } catch (Throwable ignored) {}
     }
 
-    /** 5. Native Settings Sheet (Single UI 1 — Clean iOS-Grouped Native Settings) */
+    private void addNativeWpGrid3(android.widget.LinearLayout parent, String[][] items, boolean isNet, int cardStroke, int accentCol, final android.app.Dialog dlg) {
+        for (int i = 0; i < items.length; i += 3) {
+            android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = dpToPx(8);
+
+            for (int c = 0; c < 3; c++) {
+                int idx = i + c;
+                if (idx >= items.length) {
+                    row.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+                    continue;
+                }
+                final String[] w = items[idx];
+                final String wid = w[0];
+                final String wname = w[1];
+                boolean isAct = wid.equals(nativeActiveWpId);
+
+                FrameLayout tile = new FrameLayout(this);
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    isNet ? new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]) }
+                          : new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) });
+                gd.setCornerRadius(dpToPx(14));
+                gd.setStroke(dpToPx(isAct ? 2 : 1), isAct ? accentCol : cardStroke);
+                tile.setBackground(gd);
+                tile.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View view, Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(14));
+                    }
+                });
+                tile.setClipToOutline(true);
+
+                if (isNet) {
+                    android.widget.ImageView iv = new android.widget.ImageView(this);
+                    iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                    iv.setVisibility(View.GONE);
+                    tile.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    String thumbUrl = w[4].replace("w=1080", "w=360");
+                    loadImageAsync(thumbUrl, iv);
+                }
+
+                // Bottom caption scrim
+                TextView cap = new TextView(this);
+                cap.setText(wname);
+                cap.setTextColor(Color.WHITE);
+                cap.setTextSize(10.5f);
+                cap.setTypeface(null, android.graphics.Typeface.BOLD);
+                cap.setSingleLine(true);
+                cap.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                cap.setBackgroundColor(Color.argb(135, 15, 23, 42));
+                cap.setPadding(dpToPx(7), dpToPx(4), dpToPx(7), dpToPx(4));
+                FrameLayout.LayoutParams capLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                capLp.gravity = android.view.Gravity.BOTTOM;
+                tile.addView(cap, capLp);
+
+                if (isAct) {
+                    TextView chk = new TextView(this);
+                    chk.setText("✓");
+                    chk.setTextColor(Color.WHITE);
+                    chk.setTextSize(10f);
+                    chk.setTypeface(null, android.graphics.Typeface.BOLD);
+                    chk.setGravity(android.view.Gravity.CENTER);
+                    chk.setBackground(makeRoundBg(accentCol, 99, Color.WHITE, 1));
+                    FrameLayout.LayoutParams ckLp = new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20));
+                    ckLp.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
+                    ckLp.topMargin = dpToPx(6);
+                    ckLp.rightMargin = dpToPx(6);
+                    tile.addView(chk, ckLp);
+                }
+
+                tile.setOnClickListener(v -> {
+                    applyNativeWallpaper(wid, true);
+                    emitSheetAction("selectWallpaper", wid);
+                    dlg.dismiss();
+                });
+
+                android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(92), 1f);
+                if (c > 0) clp.leftMargin = dpToPx(8);
+                row.addView(tile, clp);
+            }
+            parent.addView(row, rlp);
+        }
+    }
+
+    /** 5. Native Settings Sheet (Exact v25 Grouped Sections & Controls — 100% Native!) */
     private void openNativeSettingsDialog(String json) {
         try {
             org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
-            final boolean isDark    = st.optBoolean("dark", smartAdLastDark);
+            final boolean isDark    = st.optBoolean("dark", nativeToolbarDark);
             final String themeM     = st.optString("theme", "auto");
             final String engine     = st.optString("engine", "google");
             final boolean topBar    = st.optBoolean("topBar", false);
@@ -4051,6 +4145,9 @@ public class MainActivity extends Activity {
             final boolean desk      = st.optBoolean("desk", false);
             final boolean adOn      = st.optBoolean("ad", true);
             final boolean dontSave  = st.optBoolean("dontSave", true);
+            final boolean fDark     = st.optBoolean("fdark", forceDarkEnabled);
+            final boolean fZoom     = st.optBoolean("fzoom", forceZoomEnabled);
+            final int curZoom       = Math.max(50, Math.min(200, st.optInt("zoom", pageZoomPercent)));
 
             final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
             final int cardStroke = isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 15, 23, 42);
@@ -4061,60 +4158,152 @@ public class MainActivity extends Activity {
             final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Settings", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
-            // Section 1: Appearance
-            body.addView(makeSectionHdr(isDark, "APPEARANCE"));
+            // Section 1: HOME & LOOK
+            body.addView(makeSectionHdr(isDark, "HOME & LOOK"));
             body.addView(makeNativeSegPicker(isDark,
-                new String[]{"Day", "Night", "Auto (System)"},
+                new String[]{"Light", "Dark", "Auto"},
                 new String[]{"light", "dark", "auto"}, themeM,
                 m -> emitSheetAction("setThemeMode", m)));
 
-            android.widget.LinearLayout wpLink = makeSettingsNavRow(isDark, "Wallpaper Studio", "Liquid Glass & 1080p wallpapers", cardBg, cardStroke, ink1, ink2,
+            String wpSub = getNativeWallpaperName(nativeActiveWpId) + " · " + ("off".equals(nativeWpAutoMode) ? "Auto Off" : nativeWpAutoMode) + " · 1080p";
+            android.widget.LinearLayout wpLink = makeIconSettingsNavRow(isDark, "image", "#7C3AED", "Wallpaper", wpSub, cardBg, cardStroke, ink1, ink2,
                 v -> { dlg.dismiss(); emitSheetAction("openWallpaper", ""); });
             android.widget.LinearLayout.LayoutParams mTop = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             mTop.topMargin = dpToPx(8);
             body.addView(wpLink, mTop);
 
-            // Section 2: Search Engine
-            body.addView(makeSectionHdr(isDark, "SEARCH ENGINE"));
+            // Section 2: SEARCH & DNS
+            body.addView(makeSectionHdr(isDark, "SEARCH & DNS"));
             body.addView(makeNativeSegPicker(isDark,
                 new String[]{"Google", "DDG", "Bing", "Brave"},
                 new String[]{"google", "ddg", "bing", "brave"}, engine,
                 e -> emitSheetAction("setEngine", e)));
 
-            // Section 3: Browsing & Toolbar
-            body.addView(makeSectionHdr(isDark, "BROWSING & TOOLBAR"));
+            android.widget.LinearLayout dnsLink = makeIconSettingsNavRow(isDark, "globe", "#0EA5E9", "Secure DNS", "Encrypted DoH / AdGuard / Custom URL", cardBg, cardStroke, ink1, ink2,
+                v -> { dlg.dismiss(); emitSheetAction("openDns", ""); });
+            android.widget.LinearLayout.LayoutParams dTop = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dTop.topMargin = dpToPx(8);
+            body.addView(dnsLink, dTop);
+
+            // Section 3: ZOOM & MEDIA (with live Default Page Zoom card matching v25!)
+            body.addView(makeSectionHdr(isDark, "ZOOM & MEDIA"));
+            android.widget.LinearLayout zoomCard = new android.widget.LinearLayout(this);
+            zoomCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            zoomCard.setBackground(makeRoundBg(cardBg, 15, cardStroke, 1));
+            zoomCard.setPadding(dpToPx(13), dpToPx(11), dpToPx(13), dpToPx(11));
+
+            android.widget.LinearLayout zHead = new android.widget.LinearLayout(this);
+            zHead.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            zHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView zTitle = new TextView(this);
+            zTitle.setText("Default Page Zoom");
+            zTitle.setTextColor(ink1); zTitle.setTextSize(13.2f); zTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            zHead.addView(zTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            final TextView zValTv = new TextView(this);
+            zValTv.setText(curZoom + "%");
+            zValTv.setTextColor(Color.parseColor("#4F46E5")); zValTv.setTextSize(13f); zValTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            zValTv.setPadding(0, 0, dpToPx(8), 0);
+            zHead.addView(zValTv);
+
+            TextView zReset = new TextView(this);
+            zReset.setText("Reset");
+            zReset.setTextColor(ink1); zReset.setTextSize(11.5f); zReset.setTypeface(null, android.graphics.Typeface.BOLD);
+            zReset.setBackground(makeRoundBg(isDark ? Color.parseColor("#252E42") : Color.parseColor("#EEF2F7"), 99, 0, 0));
+            zReset.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+            zHead.addView(zReset);
+            zoomCard.addView(zHead);
+
+            final android.widget.SeekBar zSeek = new android.widget.SeekBar(this);
+            zSeek.setMax(30); // 50..200 step 5
+            zSeek.setProgress((curZoom - 50) / 5);
+            zSeek.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(4));
+            zSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(android.widget.SeekBar sb, int p, boolean fromUser) {
+                    int pct = 50 + p * 5;
+                    zValTv.setText(pct + "%");
+                    if (fromUser) {
+                        pageZoomPercent = pct;
+                        emitMenuAction("zoom", pct);
+                    }
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar sb) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar sb) {}
+            });
+            zReset.setOnClickListener(v -> {
+                zSeek.setProgress(10);
+                zValTv.setText("100%");
+                pageZoomPercent = 100;
+                emitMenuAction("zoom", 100);
+            });
+            zoomCard.addView(zSeek);
+            addSpacedRow(body, zoomCard);
+
             addSpacedRow(body, makeNativeSwitchRow(isDark, "Top Search Bar (Opera Style)", "Flat top bar & bottom dock on websites", topBar,
                 on -> emitSheetAction("setTopBar", on ? "1" : "0")));
             addSpacedRow(body, makeNativeSwitchRow(isDark, "Floating Ball Mode", "One-handed floating button on websites", fltOn,
                 on -> emitSheetAction("setFloatBall", on ? "1" : "0")));
-            addSpacedRow(body, makeNativeSwitchRow(isDark, "Background YouTube Play", "Keep audio playing when screen is off", bgMedia,
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Force Enable Zoom", "Override site zoom restrictions", fZoom,
+                on -> { forceZoomEnabled = on; emitSheetAction("setForceZoom", on ? "1" : "0"); }));
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Background Video / Audio Play", "Keep playing with Android Notification", bgMedia,
                 on -> emitSheetAction("setBgMedia", on ? "1" : "0")));
-            addSpacedRow(body, makeNativeSwitchRow(isDark, "Desktop Site", "Request PC layout by default", desk,
-                on -> emitSheetAction("setDesktop", on ? "1" : "0")));
 
-            // Section 4: Privacy & Security
-            body.addView(makeSectionHdr(isDark, "PRIVACY & SECURITY"));
+            // Section 4: PRIVACY & POWER
+            body.addView(makeSectionHdr(isDark, "PRIVACY & POWER"));
             addSpacedRow(body, makeNativeSwitchRow(isDark, "Ad Shield", "Block intrusive ads & trackers", adOn,
                 on -> emitSheetAction("setAdBlock", on ? "1" : "0")));
             addSpacedRow(body, makeNativeSwitchRow(isDark, "Don't Save History", "Pause saving browsing history (Default ON)", dontSave,
                 on -> emitSheetAction("setDontSaveHistory", on ? "1" : "0")));
-            addSpacedRow(body, makeSettingsNavRow(isDark, "Customize Your Day", "Toggle your 6 automatic home cards", cardBg, cardStroke, ink1, ink2,
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Force Web Dark Mode (AMOLED)", "Darken all web pages manually", fDark,
+                on -> { forceDarkEnabled = on; emitMenuAction("mForceDark", 0); }));
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Desktop Site", "Request PC layout by default", desk,
+                on -> emitSheetAction("setDesktop", on ? "1" : "0")));
+            addSpacedRow(body, makeIconSettingsNavRow(isDark, "compass", "#4F46E5", "Customize Your Day", "Toggle your 6 automatic home cards", cardBg, cardStroke, ink1, ink2,
                 v -> { dlg.dismiss(); emitSheetAction("openYourDay", ""); }));
-            addSpacedRow(body, makeSettingsNavRow(isDark, "Private DNS", "Encrypted DoH / AdGuard DNS", cardBg, cardStroke, ink1, ink2,
-                v -> { dlg.dismiss(); emitSheetAction("openDns", ""); }));
-            addSpacedRow(body, makeSettingsNavRow(isDark, "Privacy PIN Lock", "Protect browser with 4-digit PIN", cardBg, cardStroke, ink1, ink2,
+            addSpacedRow(body, makeIconSettingsNavRow(isDark, "shield", "#7C3AED", "Privacy PIN Lock", "Protect browser with 4-digit PIN", cardBg, cardStroke, ink1, ink2,
                 v -> { dlg.dismiss(); emitSheetAction("openPin", ""); }));
-            addSpacedRow(body, makeSettingsNavRow(isDark, "Clear Browsing Data", "Clear cache, cookies & history", cardBg, cardStroke, Color.parseColor("#EF4444"), ink2,
+
+            // Section 5: SHORTCUTS & DATA
+            body.addView(makeSectionHdr(isDark, "SHORTCUTS & DATA"));
+            addSpacedRow(body, makeIconSettingsNavRow(isDark, "trash", "#EF4444", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", cardBg, cardStroke, Color.parseColor("#EF4444"), ink2,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v28 · 1.24.0 (Native Engine)");
+            ver.setText("Smart Browser v34 · 3.0.0 (100% Native Liquid Glass)");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(14), 0, dpToPx(8));
             body.addView(ver);
 
             dlg.show();
         } catch (Throwable ignored) {}
+    }
+
+    private android.widget.LinearLayout makeIconSettingsNavRow(boolean isDark, String iconKind, String iconHex, String title, String sub, int cardBg, int cardStroke, int ink1, int ink2, View.OnClickListener onClick) {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setBackground(makeRoundBg(cardBg, 15, cardStroke, 1));
+        row.setPadding(dpToPx(12), dpToPx(11), dpToPx(13), dpToPx(11));
+
+        int tint = Color.parseColor(iconHex);
+        FrameLayout ico = makeIconBox(iconKind, Color.WHITE, tint, 34, 17, 10);
+        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
+        ilp.rightMargin = dpToPx(11);
+        row.addView(ico, ilp);
+
+        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(ink1); t1.setTextSize(13.2f); t1.setTypeface(null, android.graphics.Typeface.BOLD);
+        TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(ink2); t2.setTextSize(10.8f);
+        t2.setSingleLine(true); t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        col.addView(t1); col.addView(t2);
+        row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView arr = new TextView(this);
+        arr.setText("›"); arr.setTextColor(ink2); arr.setTextSize(20);
+        row.addView(arr);
+        row.setOnClickListener(onClick);
+        return row;
     }
 
     private void addSpacedRow(android.widget.LinearLayout parent, View child) {
@@ -4438,9 +4627,9 @@ public class MainActivity extends Activity {
             if (nativeToolbarOnHome) setNativeToolbarHidden(false);
             ensureNativeHomeScreen();
             styleNativeHomeScreen();
-            if (nativeHomeHost != null) {
-                nativeHomeHost.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
-                if (nativeToolbarOnHome) bringToFrontIfNeeded(nativeHomeHost);
+            if (nativeHomeRoot != null) {
+                nativeHomeRoot.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
+                if (nativeToolbarOnHome) bringToFrontIfNeeded(nativeHomeRoot);
             }
             if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(st.optInt("blocked", 0)));
             styleNativeToolbar();
@@ -4948,9 +5137,32 @@ public class MainActivity extends Activity {
 
         addHomeBlock(hub, 12);
 
+        nativeHomeHost.setBackgroundColor(Color.TRANSPARENT);
         nativeHomeHost.addView(nativeHomeCol, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        rootLayout.addView(nativeHomeHost, new FrameLayout.LayoutParams(
+
+        nativeHomeRoot = new FrameLayout(this);
+        nativeHomeBgImg = new android.widget.ImageView(this);
+        nativeHomeBgImg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        nativeHomeBgImg.setVisibility(View.GONE);
+        nativeHomeRoot.addView(nativeHomeBgImg, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        nativeHomeRoot.addView(nativeHomeHost, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Load saved Native Wallpaper preference
+        try {
+            android.content.SharedPreferences wpSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            nativeActiveWpId = wpSp.getString("wp_id", "art_html_glass");
+            nativeWpAutoMode = wpSp.getString("wp_auto", "off");
+            nativeNetWpBatch = wpSp.getInt("wp_batch", 0);
+            if ("every_open".equals(nativeWpAutoMode)) {
+                nativeActiveWpId = getNextNativeWallpaperId(nativeActiveWpId);
+                wpSp.edit().putString("wp_id", nativeActiveWpId).apply();
+            }
+        } catch (Throwable ignored) {}
+
+        rootLayout.addView(nativeHomeRoot, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Kick off live Native data fetches (Weather, Markets, Your Day Auto Cards, Trending Photos, News)
@@ -5322,7 +5534,7 @@ public class MainActivity extends Activity {
         nhTrendRow.removeAllViews();
         int screenW = getResources().getDisplayMetrics().widthPixels - dpToPx(58);
         int sqSize = Math.max(dpToPx(112), Math.min(dpToPx(144), (int)((screenW - dpToPx(22)) / 2.58f)));
-        int boxH = Math.round(sqSize * 1.12f);
+        int boxH = sqSize; // Exact 1:1 Square
 
         for (int i = 0; i < cards.length; i++) {
             final String label = cards[i][1];
@@ -5618,20 +5830,128 @@ public class MainActivity extends Activity {
     }
 
     private void styleNativeHomeScreen() {
-        if (nativeHomeHost == null || nativeHomeCol == null) return;
+        if (nativeHomeRoot == null || nativeHomeCol == null) return;
         boolean dark = nativeToolbarDark;
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            dark ? new int[]{ Color.parseColor("#0B101D"), Color.parseColor("#131B2E"), Color.parseColor("#0F172A") }
-                 : new int[]{ Color.parseColor("#DCEBFA"), Color.parseColor("#EEF2FC"), Color.parseColor("#E6EAFA") });
-        nativeHomeHost.setBackground(bg);
+        applyNativeWallpaper(nativeActiveWpId, false);
 
-        int cardBg = dark ? Color.argb(228, 22, 29, 46) : Color.argb(242, 255, 255, 255);
-        int cardStrk = dark ? Color.argb(32, 255, 255, 255) : Color.argb(230, 255, 255, 255);
-        int pillBg = dark ? Color.parseColor("#1E2638") : Color.argb(242, 255, 255, 255);
+        int cardBg = dark ? Color.argb(228, 22, 29, 46) : Color.argb(240, 255, 255, 255);
+        int cardStrk = dark ? Color.argb(36, 255, 255, 255) : Color.argb(230, 255, 255, 255);
+        int pillBg = dark ? Color.argb(230, 30, 38, 56) : Color.argb(240, 255, 255, 255);
         int ink1 = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
         int ink2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
         restyleTree(nativeHomeCol, cardBg, cardStrk, pillBg, ink1, ink2);
+    }
+
+    // v25 Complete Native Wallpaper Catalog (Offline Art + Colour Gradients + 18 HD 1080p Internet Wallpapers)
+    private static final String[][] NATIVE_ART_WPS = new String[][]{
+        {"art_html_glass", "Liquid Glass",  "#DCEBFA", "#EEF2FC", "#E6EAFA"},
+        {"art_rose_prism", "Rose Prism",    "#FBCFE8", "#FAF5FF", "#FED7AA"},
+        {"art_mint_aura",  "Emerald Mist",  "#CCFBF1", "#F0FDF4", "#E0E7FF"},
+        {"art_aurora",     "Aurora Glass",  "#A78BFA", "#60A5FA", "#F9A8D4"},
+        {"art_dusk",       "Mountain Dusk", "#1E1B4B", "#6D28D9", "#F472B6"},
+        {"art_waves",      "Silk Waves",    "#0EA5E9", "#2563EB", "#4F46E5"}
+    };
+
+    private static final String[][] NATIVE_GRAD_WPS = new String[][]{
+        {"grad_rose",     "Sunset Rose",    "#FF9A9E", "#FAD0C4", "#FBC2EB"},
+        {"grad_ocean",    "Deep Ocean",     "#0F2027", "#203A43", "#2C5364"},
+        {"grad_lavender", "Lavender Silk",  "#E0C3FC", "#B8C6FB", "#8EC5FC"},
+        {"grad_emerald",  "Emerald Glow",   "#134E5E", "#3D7E6E", "#71B280"},
+        {"grad_amber",    "Warm Amber",     "#F6D365", "#F9B975", "#FDA085"},
+        {"grad_slate",    "Midnight Slate", "#141E30", "#243B55", "#4B1248"}
+    };
+
+    private static final String[][] NATIVE_NET_WPS = new String[][]{
+        {"net_01", "Alpine Peaks",    "#1E3C72", "#2A5298", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1080&q=80&auto=format"},
+        {"net_02", "Northern Lights", "#0F2027", "#2C5364", "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1080&q=80&auto=format"},
+        {"net_03", "Ocean Coast",     "#2193B0", "#6DD5ED", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1080&q=80&auto=format"},
+        {"net_04", "Misty Pines",     "#134E5E", "#71B280", "https://images.unsplash.com/photo-1448375240586-882707db888b?w=1080&q=80&auto=format"},
+        {"net_05", "Golden Dunes",    "#C94B4B", "#4B134F", "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1080&q=80&auto=format"},
+        {"net_06", "Mirror Lake",     "#373B44", "#4286F4", "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1080&q=80&auto=format"},
+        {"net_07", "Neon Skyline",    "#141E30", "#243B55", "https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1080&q=80&auto=format"},
+        {"net_08", "Autumn Trail",    "#CB356B", "#BD3F32", "https://images.unsplash.com/photo-1507041957456-9c397ce39c97?w=1080&q=80&auto=format"},
+        {"net_09", "Snowy Ridge",     "#2C3E50", "#3498DB", "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1080&q=80&auto=format"},
+        {"net_10", "Emerald Valley",  "#11998E", "#38EF7D", "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1080&q=80&auto=format"},
+        {"net_11", "Starry Canyon",   "#090D1A", "#312E81", "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1080&q=80&auto=format"},
+        {"net_12", "Coral Sunset",    "#FF5F6D", "#FFC371", "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1080&q=80&auto=format"},
+        {"net_13", "Waterfall Mist",  "#1F4037", "#99F2C8", "https://images.unsplash.com/photo-1433086966358-54859d0ed716?w=1080&q=80&auto=format"},
+        {"net_14", "Cloud Sea",       "#3A7BD5", "#3A6073", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80&auto=format"},
+        {"net_15", "Sakura Bloom",    "#F8B500", "#FCEABB", "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1080&q=80&auto=format"},
+        {"net_16", "Blue Glacier",    "#005C97", "#363795", "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1080&q=80&auto=format"},
+        {"net_17", "Calm Fjord",      "#134E5E", "#71B280", "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1080&q=80&auto=format"},
+        {"net_18", "Tokyo Glow",      "#232526", "#414345", "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=1080&q=80&auto=format"}
+    };
+
+    private String getNativeWallpaperName(String id) {
+        for (String[] w : NATIVE_ART_WPS) if (w[0].equals(id)) return w[1];
+        for (String[] w : NATIVE_GRAD_WPS) if (w[0].equals(id)) return w[1];
+        for (String[] w : NATIVE_NET_WPS) if (w[0].equals(id)) return w[1];
+        return "Liquid Glass";
+    }
+
+    private String getNextNativeWallpaperId(String cur) {
+        java.util.ArrayList<String> all = new java.util.ArrayList<>();
+        for (String[] w : NATIVE_ART_WPS) all.add(w[0]);
+        for (String[] w : NATIVE_GRAD_WPS) all.add(w[0]);
+        for (String[] w : NATIVE_NET_WPS) all.add(w[0]);
+        int idx = all.indexOf(cur);
+        return all.get((idx + 1) % all.size());
+    }
+
+    private void applyNativeWallpaper(String wpId, boolean persist) {
+        if (wpId != null && !wpId.isEmpty()) nativeActiveWpId = wpId;
+        if (persist) {
+            try {
+                getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+                    .putString("wp_id", nativeActiveWpId).apply();
+            } catch (Throwable ignored) {}
+        }
+        if (nativeHomeRoot == null) return;
+
+        // Default dark theme fallback if user kept default Liquid Glass in Night mode
+        if (nativeToolbarDark && "art_html_glass".equals(nativeActiveWpId)) {
+            if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
+            nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ Color.parseColor("#0B101D"), Color.parseColor("#131B2E"), Color.parseColor("#0F172A") }));
+            return;
+        }
+
+        for (String[] w : NATIVE_ART_WPS) {
+            if (w[0].equals(nativeActiveWpId)) {
+                if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
+                nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) }));
+                return;
+            }
+        }
+        for (String[] w : NATIVE_GRAD_WPS) {
+            if (w[0].equals(nativeActiveWpId)) {
+                if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
+                nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) }));
+                return;
+            }
+        }
+        for (String[] w : NATIVE_NET_WPS) {
+            if (w[0].equals(nativeActiveWpId)) {
+                nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]) }));
+                if (nativeHomeBgImg != null) {
+                    nativeHomeBgImg.setImageDrawable(null);
+                    nativeHomeBgImg.setVisibility(View.GONE);
+                    loadImageAsync(w[4], nativeHomeBgImg);
+                }
+                return;
+            }
+        }
+        if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
+        nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            new int[]{ Color.parseColor("#DCEBFA"), Color.parseColor("#EEF2FC"), Color.parseColor("#E6EAFA") }));
     }
 
     private void restyleTree(View v, int cardBg, int cardStrk, int pillBg, int ink1, int ink2) {
@@ -5688,7 +6008,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    /** 2. Native Private DNS Sheet */
+    /** 2. Native Secure DNS Sheet (Exact v25 1:1 Layout — Hero Banner + Presets + Custom DoH URL) */
     private void openNativeDnsDialog(String json) {
         try {
             org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
@@ -5700,29 +6020,71 @@ public class MainActivity extends Activity {
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
 
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Private DNS", null, 0, null, bodyRef);
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Secure DNS", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
-            TextView info = new TextView(this);
-            info.setText("Encrypted DNS protects only Smart Browser traffic without affecting other apps.");
-            info.setTextColor(ink2); info.setTextSize(12f);
-            info.setPadding(dpToPx(4), 0, dpToPx(4), dpToPx(10));
-            body.addView(info);
-
             String[][] providers = new String[][]{
-                {"off",        "Off (System Default)",       "Use standard network DNS"},
-                {"adguard",    "AdGuard DNS (Ad-Blocking)",  "Blocks ads, trackers & malware"},
-                {"cloudflare", "Cloudflare (1.1.1.1)",       "Fastest encrypted privacy DNS"},
-                {"google",     "Google Public DNS (8.8.8.8)","Reliable high-speed DNS"},
-                {"quad9",      "Quad9 Security (9.9.9.9)",   "Blocks phishing & malicious sites"}
+                {"off",        "Off (System Default)",        "Standard network DNS"},
+                {"adguard",    "AdGuard DNS",                 "Blocks ads & trackers"},
+                {"cloudflare", "Cloudflare (1.1.1.1)",        "Fastest privacy DNS"},
+                {"google",     "Google Public DNS",           "Reliable 8.8.8.8 DoH"},
+                {"quad9",      "Quad9 Security",              "Blocks malware & phishing"}
             };
+            String curTitle = "Off (System Default)";
+            boolean isEncrypted = !"off".equals(curDns);
+            for (String[] pr : providers) if (pr[0].equals(curDns)) curTitle = pr[1];
+
+            // DNS Hero Banner matching v25
+            android.widget.LinearLayout hero = new android.widget.LinearLayout(this);
+            hero.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            android.graphics.drawable.GradientDrawable heroBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                isEncrypted ? new int[]{ Color.parseColor("#0284C7"), Color.parseColor("#1D4ED8") }
+                            : new int[]{ Color.parseColor("#334155"), Color.parseColor("#1E293B") });
+            heroBg.setCornerRadius(dpToPx(18));
+            hero.setBackground(heroBg);
+            hero.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+
+            FrameLayout hIco = makeIconBox("globe", Color.WHITE, Color.argb(46, 255, 255, 255), 38, 20, 12);
+            android.widget.LinearLayout.LayoutParams hIcoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
+            hIcoLp.rightMargin = dpToPx(12);
+            hero.addView(hIco, hIcoLp);
+
+            android.widget.LinearLayout hCol = new android.widget.LinearLayout(this);
+            hCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            TextView hState = new TextView(this);
+            hState.setText((isEncrypted ? "● Encrypted Active" : "○ Current Service Provider"));
+            hState.setTextColor(isEncrypted ? Color.parseColor("#86EFAC") : Color.argb(200, 255, 255, 255));
+            hState.setTextSize(11f);
+            hState.setTypeface(null, android.graphics.Typeface.BOLD);
+            TextView hTitle = new TextView(this);
+            hTitle.setText(curTitle);
+            hTitle.setTextColor(Color.WHITE);
+            hTitle.setTextSize(15f);
+            hTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            hCol.addView(hState);
+            hCol.addView(hTitle);
+            hero.addView(hCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView proto = new TextView(this);
+            proto.setText(isEncrypted ? "DoH" : "STD");
+            proto.setTextColor(Color.WHITE);
+            proto.setTextSize(11f);
+            proto.setTypeface(null, android.graphics.Typeface.BOLD);
+            proto.setBackground(makeRoundBg(Color.argb(56, 255, 255, 255), 99, 0, 0));
+            proto.setPadding(dpToPx(9), dpToPx(4), dpToPx(9), dpToPx(4));
+            hero.addView(proto);
+            addSpacedRow(body, hero);
+
+            body.addView(makeSectionHdr(isDark, "CHOOSE DNS PROVIDER (CHROME PRESETS)"));
             for (String[] pr : providers) {
                 final String key = pr[0];
                 boolean act = key.equals(curDns);
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setBackground(makeRoundBg(cardBg, 15, act ? Color.parseColor("#4C4ACA") : cardStroke, act ? 2 : 1));
+                row.setBackground(makeRoundBg(cardBg, 15, act ? Color.parseColor("#4F46E5") : cardStroke, act ? 2 : 1));
                 row.setPadding(dpToPx(13), dpToPx(12), dpToPx(13), dpToPx(12));
 
                 android.widget.LinearLayout col = new android.widget.LinearLayout(this);
@@ -5735,13 +6097,80 @@ public class MainActivity extends Activity {
                 if (act) {
                     TextView chk = new TextView(this);
                     chk.setText("Active"); chk.setTextColor(Color.WHITE); chk.setTextSize(11f); chk.setTypeface(null, android.graphics.Typeface.BOLD);
-                    chk.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 99, 0, 0));
+                    chk.setBackground(makeRoundBg(Color.parseColor("#4F46E5"), 99, 0, 0));
                     chk.setPadding(dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3));
                     row.addView(chk);
                 }
                 row.setOnClickListener(v -> { dlg.dismiss(); emitSheetAction("setDnsMode", key); });
                 addSpacedRow(body, row);
             }
+
+            // Customised DoH URL card matching v25
+            body.addView(makeSectionHdr(isDark, "CUSTOMISED DoH URL"));
+            android.widget.LinearLayout custCard = new android.widget.LinearLayout(this);
+            custCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            custCard.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
+            custCard.setPadding(dpToPx(13), dpToPx(13), dpToPx(13), dpToPx(13));
+
+            final android.widget.EditText dnsInput = new android.widget.EditText(this);
+            dnsInput.setHint("e.g. https://doh.opendns.com/dns-query");
+            dnsInput.setTextColor(ink1);
+            dnsInput.setHintTextColor(ink2);
+            dnsInput.setTextSize(13f);
+            dnsInput.setSingleLine(true);
+            dnsInput.setBackground(makeRoundBg(isDark ? Color.parseColor("#131824") : Color.parseColor("#F1F5F9"), 12, cardStroke, 1));
+            dnsInput.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+            android.widget.LinearLayout.LayoutParams diLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            diLp.bottomMargin = dpToPx(10);
+            custCard.addView(dnsInput, diLp);
+
+            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(this);
+            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+
+            TextView useBtn = new TextView(this);
+            useBtn.setText("Use Custom DNS");
+            useBtn.setTextColor(Color.WHITE);
+            useBtn.setTextSize(12.5f);
+            useBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            useBtn.setGravity(android.view.Gravity.CENTER);
+            useBtn.setBackground(makeRoundBg(Color.parseColor("#4F46E5"), 12, 0, 0));
+            useBtn.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+            useBtn.setOnClickListener(v -> {
+                String u = dnsInput.getText().toString().trim();
+                if (u.startsWith("https://")) {
+                    launchDnsVpnService(u, "Custom DoH");
+                    dlg.dismiss();
+                } else {
+                    android.widget.Toast.makeText(MainActivity.this, "Enter a valid https:// DoH URL", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+            btnRow.addView(useBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.25f));
+
+            btnRow.addView(new View(this), new android.widget.LinearLayout.LayoutParams(dpToPx(8), 1));
+
+            TextView sysBtn = new TextView(this);
+            sysBtn.setText("System DNS ↗");
+            sysBtn.setTextColor(ink1);
+            sysBtn.setTextSize(12.5f);
+            sysBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            sysBtn.setGravity(android.view.Gravity.CENTER);
+            sysBtn.setBackground(makeRoundBg(isDark ? Color.parseColor("#252E42") : Color.parseColor("#EEF2F7"), 12, 0, 0));
+            sysBtn.setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10));
+            sysBtn.setOnClickListener(v -> {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)); }
+                catch (Throwable ignored) {}
+            });
+            btnRow.addView(sysBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
+            custCard.addView(btnRow);
+
+            TextView note = new TextView(this);
+            note.setText("Applies only to Smart Browser (other phone apps stay unaffected). Android displays the key icon while encrypted DNS is active.");
+            note.setTextColor(ink2);
+            note.setTextSize(11f);
+            note.setPadding(0, dpToPx(10), 0, 0);
+            custCard.addView(note);
+            addSpacedRow(body, custCard);
+
             dlg.show();
         } catch (Throwable ignored) {}
     }
