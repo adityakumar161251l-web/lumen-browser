@@ -3003,7 +3003,7 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
             sheet.setBackground(makeRoundBg(sheetBg, 28, isDark ? Color.argb(42, 255, 255, 255) : Color.argb(220, 255, 255, 255), 1));
-            sheet.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(14));
+            sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(16));
             if (Build.VERSION.SDK_INT >= 21) sheet.setElevation(dpToPx(8));
 
             // Grabber pill
@@ -3037,6 +3037,12 @@ public class MainActivity extends Activity {
             doneBtn.setOnClickListener(v -> dlg.dismiss());
             head.addView(doneBtn);
             sheet.addView(head);
+
+            View hdrDiv = new View(this);
+            hdrDiv.setBackgroundColor(isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 15, 23, 42));
+            android.widget.LinearLayout.LayoutParams hdLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            hdLp.bottomMargin = dpToPx(12);
+            sheet.addView(hdrDiv, hdLp);
 
             android.widget.ScrollView sv = new android.widget.ScrollView(this);
             sv.setVerticalScrollBarEnabled(false);
@@ -3357,12 +3363,12 @@ public class MainActivity extends Activity {
         card.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
-        bg.setCornerRadius(dpToPx(17));
+        bg.setCornerRadius(dpToPx(20));
         card.setBackground(bg);
-        card.setPadding(dpToPx(11), dpToPx(11), dpToPx(11), dpToPx(11));
+        card.setPadding(dpToPx(12), dpToPx(13), dpToPx(12), dpToPx(13));
 
-        FrameLayout ico = makeIconBox(iconKind, Color.WHITE, Color.argb(56, 255, 255, 255), 34, 18, 11);
-        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
+        FrameLayout ico = makeIconBox(iconKind, Color.WHITE, Color.argb(56, 255, 255, 255), 38, 19, 12);
+        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(9);
         card.addView(ico, ilp);
 
@@ -3416,7 +3422,7 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
             sheet.setBackground(makeRoundBg(sheetBg, 28, isDark ? Color.argb(42, 255, 255, 255) : Color.argb(220, 255, 255, 255), 1));
-            sheet.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(14));
+            sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(16));
             if (Build.VERSION.SDK_INT >= 21) sheet.setElevation(dpToPx(8));
 
             View grabber = new View(this);
@@ -3670,6 +3676,12 @@ public class MainActivity extends Activity {
         head.addView(doneBtn);
         sheet.addView(head);
 
+        View hdrDiv = new View(this);
+        hdrDiv.setBackgroundColor(isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 15, 23, 42));
+        android.widget.LinearLayout.LayoutParams hdLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        hdLp.bottomMargin = dpToPx(12);
+        sheet.addView(hdrDiv, hdLp);
+
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         android.widget.LinearLayout body = new android.widget.LinearLayout(this);
@@ -3696,8 +3708,8 @@ public class MainActivity extends Activity {
     private FrameLayout wrapFloatingSheet(View sheet) {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setBackgroundColor(Color.TRANSPARENT);
-        int sidePx = dpToPx(10);
-        int botPx  = Math.max(dpToPx(10), navInsetPx + dpToPx(6));
+        int sidePx = dpToPx(12);
+        int botPx  = dpToPx(10);
         wrap.setPadding(sidePx, dpToPx(8), sidePx, botPx);
         wrap.addView(sheet, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -4309,7 +4321,7 @@ public class MainActivity extends Activity {
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v40 · 4.0.0 (100% Native v25 Floating Sheets)");
+            ver.setText("Smart Browser v41 · 4.1.0 (100% Native v25 Exact Match)");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(14), 0, dpToPx(8));
             body.addView(ver);
