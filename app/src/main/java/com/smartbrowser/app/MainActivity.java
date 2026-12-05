@@ -345,6 +345,7 @@ public class MainActivity extends Activity {
     private android.widget.LinearLayout nhTrendRow = null;
     private android.widget.LinearLayout nhNewsList = null;
     private String nhActiveCat = "foryou";
+    private Runnable nhSyncCats = null;
     private final java.util.LinkedHashSet<String> nhInterests = new java.util.LinkedHashSet<>(
         java.util.Arrays.asList("Tech", "Finance", "India"));
     private final android.util.LruCache<String, android.graphics.Bitmap> nativeImgCache =
@@ -2868,7 +2869,7 @@ public class MainActivity extends Activity {
                 c.drawText("W", 12*s, 16.5f*s, p);
             } else if ("amazon".equals(brand)) {
                 p.setStyle(android.graphics.Paint.Style.FILL);
-                p.setColor(Color.parseColor("#111827"));
+                p.setColor(nativeWpEffectiveDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#111827"));
                 p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD));
                 p.setTextSize(15.5f * s);
                 p.setTextAlign(android.graphics.Paint.Align.CENTER);
@@ -4285,7 +4286,7 @@ public class MainActivity extends Activity {
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v36 · 3.2.0 (100% Native Adaptive Liquid Glass)");
+            ver.setText("Smart Browser v37 · 3.3.0 (100% Native Dark & Adaptive Glass)");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(14), 0, dpToPx(8));
             body.addView(ver);
@@ -4767,8 +4768,9 @@ public class MainActivity extends Activity {
         spLp.rightMargin = dpToPx(10);
         hdr.addView(shPill, spLp);
 
-        // Crisp Wallpaper icon button
+        // Crisp Wallpaper icon button (adapts to light/dark!)
         FrameLayout wpBtn = makeIconBox("image", Color.parseColor("#334155"), Color.TRANSPARENT, 34, 19, 99);
+        if (wpBtn.getChildCount() > 0) wpBtn.getChildAt(0).setTag("nhIconInk");
         wpBtn.setOnClickListener(v -> emitSheetAction("openWallpaper", ""));
         hdr.addView(wpBtn);
 
@@ -5013,11 +5015,18 @@ public class MainActivity extends Activity {
             {"foryou", "For You"}, {"tech", "Tech"}, {"finance", "Finance"}, {"world", "World"}
         };
         final TextView[] catBtns = new TextView[cats.length];
-        Runnable syncCats = () -> {
+        nhSyncCats = () -> {
+            boolean dk = nativeWpEffectiveDark;
             for (int i = 0; i < catBtns.length; i++) {
+                if (catBtns[i] == null) continue;
                 boolean act = cats[i][0].equals(nhActiveCat);
-                catBtns[i].setBackground(makeRoundBg(act ? Color.parseColor("#0F172A") : (nativeToolbarDark ? Color.parseColor("#252E42") : Color.parseColor("#F1F5F9")), 99, 0, 0));
-                catBtns[i].setTextColor(act ? Color.WHITE : (nativeToolbarDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155")));
+                if (act) {
+                    catBtns[i].setBackground(makeRoundBg(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"), 99, 0, 0));
+                    catBtns[i].setTextColor(dk ? Color.parseColor("#0F172A") : Color.WHITE);
+                } else {
+                    catBtns[i].setBackground(makeRoundBg(dk ? Color.argb(180, 37, 46, 66) : Color.parseColor("#F1F5F9"), 99, 0, 0));
+                    catBtns[i].setTextColor(dk ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
+                }
             }
         };
         for (int i = 0; i < cats.length; i++) {
@@ -5026,13 +5035,13 @@ public class MainActivity extends Activity {
             cb.setText(cats[i][1]);
             cb.setTextSize(12.5f); cb.setTypeface(null, android.graphics.Typeface.BOLD);
             cb.setPadding(dpToPx(15), dpToPx(7), dpToPx(15), dpToPx(7));
-            cb.setOnClickListener(v -> { nhActiveCat = ck; syncCats.run(); loadNativeHomeNews(ck); });
+            cb.setOnClickListener(v -> { nhActiveCat = ck; if (nhSyncCats != null) nhSyncCats.run(); loadNativeHomeNews(ck); });
             catBtns[i] = cb;
             android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) clp.leftMargin = dpToPx(7);
             catRow.addView(cb, clp);
         }
-        syncCats.run();
+        nhSyncCats.run();
 
         // ✦ Interests pill button (matches screenshot!)
         TextView intBtn = new TextView(this);
@@ -5601,8 +5610,9 @@ public class MainActivity extends Activity {
 
             TextView lblTv = new TextView(this);
             lblTv.setText(label);
+            lblTv.setTag("nhInk1");
             lblTv.setTextSize(12.2f); lblTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            lblTv.setTextColor(nativeToolbarDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A"));
+            lblTv.setTextColor(nativeWpEffectiveDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
             lblTv.setSingleLine(true); lblTv.setPadding(dpToPx(2), dpToPx(7), 0, 0);
             col.addView(lblTv);
 
@@ -5798,9 +5808,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (nhNewsList == null) return;
                 nhNewsList.removeAllViews();
-                int ink1 = nativeToolbarDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
-                int ink2 = nativeToolbarDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-                int divC = nativeToolbarDark ? Color.argb(24, 255, 255, 255) : Color.argb(20, 15, 23, 42);
+                boolean dk = nativeWpEffectiveDark;
+                int ink1 = dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+                int ink2 = dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#64748B");
+                int divC = dk ? Color.argb(32, 255, 255, 255) : Color.argb(20, 15, 23, 42);
                 for (int i = 0; i < items.size(); i++) {
                     final String[] it = items.get(i);
                     android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
@@ -5813,6 +5824,7 @@ public class MainActivity extends Activity {
 
                     TextView tv = new TextView(MainActivity.this);
                     tv.setText(it[0]);
+                    tv.setTag("nhInk1");
                     tv.setTextColor(ink1);
                     tv.setTextSize(14f);
                     tv.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -5822,6 +5834,7 @@ public class MainActivity extends Activity {
 
                     TextView meta = new TextView(MainActivity.this);
                     meta.setText(it[1]);
+                    meta.setTag("nhInk2");
                     meta.setTextColor(ink2);
                     meta.setTextSize(12f);
                     meta.setSingleLine(true);
@@ -5832,7 +5845,7 @@ public class MainActivity extends Activity {
                     tLp.rightMargin = dpToPx(12);
                     row.addView(txtCol, tLp);
 
-                    // Right 60dp rounded-square visual thumbnail matching screenshots 2 & 3
+                    // Right 60dp rounded-square visual thumbnail (adapts cleanly to dark/light!)
                     FrameLayout thumb = new FrameLayout(MainActivity.this);
                     if (i % 2 == 0) {
                         android.graphics.drawable.GradientDrawable tg = new android.graphics.drawable.GradientDrawable(
@@ -5845,8 +5858,10 @@ public class MainActivity extends Activity {
                         wlp.gravity = android.view.Gravity.CENTER;
                         thumb.addView(wv, wlp);
                     } else {
-                        thumb.setBackground(makeRoundBg(nativeToolbarDark ? Color.parseColor("#252E42") : Color.parseColor("#E5E7EB"), 14, 0, 0));
-                        NativeLineIconView np = new NativeLineIconView(MainActivity.this, "newspaper", nativeToolbarDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"), 1.6f);
+                        thumb.setTag("nhNewsThumbSoft");
+                        thumb.setBackground(makeRoundBg(dk ? Color.parseColor("#252E42") : Color.parseColor("#E5E7EB"), 14, 0, 0));
+                        NativeLineIconView np = new NativeLineIconView(MainActivity.this, "newspaper", dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#64748B"), 1.6f);
+                        np.setTag("nhIconInk2");
                         FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(dpToPx(26), dpToPx(26));
                         nlp.gravity = android.view.Gravity.CENTER;
                         thumb.addView(np, nlp);
@@ -5857,6 +5872,7 @@ public class MainActivity extends Activity {
                     nhNewsList.addView(row);
                     if (i < items.size() - 1) {
                         View d = new View(MainActivity.this);
+                        d.setTag("nhDivider");
                         d.setBackgroundColor(divC);
                         nhNewsList.addView(d, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
                     }
@@ -6162,12 +6178,36 @@ public class MainActivity extends Activity {
         applyNativeWallpaper(nativeActiveWpId, false);
     }
 
+    private void updateSystemStatusBarForTone(boolean darkSurface) {
+        try {
+            android.view.Window w = getWindow();
+            if (w == null) return;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController ctrl = w.getInsetsController();
+                if (ctrl != null) {
+                    int flags = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                              | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ctrl.setSystemBarsAppearance(darkSurface ? 0 : flags, flags);
+                }
+            } else if (Build.VERSION.SDK_INT >= 23) {
+                View dec = w.getDecorView();
+                int vis = dec.getSystemUiVisibility();
+                if (darkSurface) vis &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                else vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                dec.setSystemUiVisibility(vis);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void applyCurrentHomeGlassPalette() {
         if (nativeHomeCol == null) return;
         boolean dark = nativeWpEffectiveDark;
         int ink1 = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
         int ink2 = dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569");
         restyleTree(nativeHomeCol, nativeWpCardBgColor, nativeWpBorderColor, nativeWpPillBgColor, ink1, ink2);
+        if (nhSyncCats != null) nhSyncCats.run();
+        applySmartAdTheme(dark);
+        if (nativeToolbarOnHome) updateSystemStatusBarForTone(dark);
     }
 
     private void restyleTree(View v, int cardBg, int cardStrk, int pillBg, int ink1, int ink2) {
@@ -6184,8 +6224,12 @@ public class MainActivity extends Activity {
             v.setBackground(makeRoundBg(hubBg, 16, cardStrk, 1));
         } else if ("nhQpTile".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? Color.argb(200, 30, 41, 59) : Color.argb(215, 255, 255, 255), 12, dark ? Color.argb(48, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1));
+        } else if ("nhNewsThumbSoft".equals(tag)) {
+            v.setBackground(makeRoundBg(dark ? Color.parseColor("#252E42") : Color.parseColor("#E5E7EB"), 14, 0, 0));
+        } else if ("nhDivider".equals(tag)) {
+            v.setBackgroundColor(dark ? Color.argb(32, 255, 255, 255) : Color.argb(20, 15, 23, 42));
         } else if ("nhCatChip".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(170, 37, 46, 66) : Color.parseColor("#F1F5F9"), 99, 0, 0));
+            v.setBackground(makeRoundBg(dark ? Color.argb(180, 37, 46, 66) : Color.parseColor("#F1F5F9"), 99, 0, 0));
             if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
         } else if ("nhPill".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
@@ -6193,13 +6237,27 @@ public class MainActivity extends Activity {
             v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
             if (v instanceof TextView) ((TextView) v).setTextColor(ink1);
         } else if ("nhAccentBg".equals(tag)) {
-            v.setBackground(makeRoundBg(nativeWpAccentColor, 99, 0, 0));
+            int avBg = dark ? Color.parseColor("#6366F1") : nativeWpAccentColor;
+            v.setBackground(makeRoundBg(avBg, 99, 0, 0));
         } else if ("nhAccentTxt".equals(tag) && v instanceof TextView) {
             ((TextView) v).setTextColor(nativeWpAccentColor);
         } else if ("nhInk1".equals(tag) && v instanceof TextView) {
             ((TextView) v).setTextColor(ink1);
         } else if ("nhInk2".equals(tag) && v instanceof TextView) {
             ((TextView) v).setTextColor(ink2);
+        } else if ("nhIconInk".equals(tag) && v instanceof NativeLineIconView) {
+            int ic = dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155");
+            ((NativeLineIconView) v).p.setColor(ic);
+            ((NativeLineIconView) v).fillP.setColor(ic);
+            v.invalidate();
+        } else if ("nhIconInk2".equals(tag) && v instanceof NativeLineIconView) {
+            int ic = dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#64748B");
+            ((NativeLineIconView) v).p.setColor(ic);
+            ((NativeLineIconView) v).fillP.setColor(ic);
+            v.invalidate();
+        }
+        if (v instanceof NativeBrandLogoView) {
+            v.invalidate();
         }
 
         if (v instanceof ViewGroup) {
