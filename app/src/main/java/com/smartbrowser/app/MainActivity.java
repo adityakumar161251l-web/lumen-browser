@@ -319,6 +319,12 @@ public class MainActivity extends Activity {
     private String nativeActiveWpId = "art_html_glass";
     private String nativeWpAutoMode = "off";
     private int nativeNetWpBatch = 0;
+    private boolean nativeWpEffectiveDark = false;
+    private int nativeWpAccentColor = Color.parseColor("#4C4ACA");
+    private int nativeWpCardBgColor = Color.argb(174, 255, 255, 255);
+    private int nativeWpPillBgColor = Color.argb(170, 255, 255, 255);
+    private int nativeWpBorderColor = Color.argb(235, 255, 255, 255);
+    private int nativeWpBackdropColor = Color.parseColor("#EEF3FC");
     private FrameLayout nativeHomeAdSlot = null;
     private View nativeHomeAdFallback = null;
     private TextView nhGreetTv = null, nhShieldCntTv = null;
@@ -2301,9 +2307,9 @@ public class MainActivity extends Activity {
             container.setVisibility(View.GONE);
             container.setClipToPadding(true);
             container.setClipChildren(true);
-            final int radiusPx = dpToPx(20);
+            final int radiusPx = dpToPx(12);
             final int borderPadPx = Math.max(3, Math.round(1.8f * getResources().getDisplayMetrics().density));
-            if (Build.VERSION.SDK_INT >= 21) container.setElevation(dpToPx(3));
+            if (Build.VERSION.SDK_INT >= 21) container.setElevation(0f);
             final int innerRadiusPx = Math.max(0, radiusPx - borderPadPx);
             container.setPadding(borderPadPx, borderPadPx, borderPadPx, borderPadPx);
             container.setOutlineProvider(new ViewOutlineProvider() {
@@ -2327,6 +2333,7 @@ public class MainActivity extends Activity {
 
             LinearLayout cardCol = new LinearLayout(this);
             cardCol.setOrientation(LinearLayout.VERTICAL);
+            cardCol.setBackgroundColor(Color.WHITE);
             cardCol.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -2473,19 +2480,20 @@ public class MainActivity extends Activity {
         smartAdLastDark = isDark;
         if (smartAdFooter == null || smartAdHeadline == null || smartAdBody == null) return;
         if (isDark) {
-            smartAdFooter.setBackgroundColor(Color.argb(232, 22, 29, 46));
+            smartAdFooter.setBackgroundColor(Color.parseColor("#161D2E"));
             smartAdHeadline.setTextColor(Color.parseColor("#F3F5FA"));
             smartAdBody.setTextColor(Color.parseColor("#A8B2C7"));
         } else {
-            smartAdFooter.setBackgroundColor(Color.argb(242, 255, 255, 255));
+            smartAdFooter.setBackgroundColor(Color.WHITE);
             smartAdHeadline.setTextColor(Color.parseColor("#0F172A"));
             smartAdBody.setTextColor(Color.parseColor("#475569"));
         }
         if (smartNativeAdView != null) {
             GradientDrawable frameBg = new GradientDrawable();
-            frameBg.setColor(isDark ? Color.argb(72, 255, 255, 255) : Color.WHITE);
-            frameBg.setCornerRadius(dpToPx(20));
+            frameBg.setColor(isDark ? Color.parseColor("#2A3347") : Color.WHITE);
+            frameBg.setCornerRadius(dpToPx(12));
             smartNativeAdView.setBackground(frameBg);
+            if (Build.VERSION.SDK_INT >= 21) smartNativeAdView.setElevation(0f);
         }
     }
 
@@ -4277,7 +4285,7 @@ public class MainActivity extends Activity {
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v35 · 3.1.0 (100% Native v25 Liquid Glass)");
+            ver.setText("Smart Browser v36 · 3.2.0 (100% Native Adaptive Liquid Glass)");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(14), 0, dpToPx(8));
             body.addView(ver);
@@ -4511,12 +4519,13 @@ public class MainActivity extends Activity {
         if (nativeDockWrap == null) return;
         boolean dark = nativeToolbarDark;
         boolean opera = !nativeToolbarOnHome && nativeToolbarTopMode;
-        int bgCol     = dark ? Color.parseColor("#141926") : Color.WHITE;
-        int floatBg   = dark ? Color.argb(232, 22, 29, 46) : Color.argb(236, 255, 255, 255);
-        int omniBg    = dark ? Color.parseColor("#222B3E") : Color.argb(198, 226, 232, 240);
-        int borderCol = dark ? Color.argb(38, 255, 255, 255) : Color.argb(238, 255, 255, 255);
-        int ink1      = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1E293B");
-        int ink2      = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+        boolean effDark = dark || (nativeToolbarOnHome && nativeWpEffectiveDark);
+        int bgCol     = effDark ? Color.parseColor("#141926") : Color.WHITE;
+        int floatBg   = effDark ? Color.argb(238, 20, 27, 42) : Color.argb(246, 255, 255, 255);
+        int omniBg    = effDark ? Color.parseColor("#222B3E") : Color.parseColor("#E5E7EB");
+        int borderCol = effDark ? Color.argb(42, 255, 255, 255) : Color.argb(245, 255, 255, 255);
+        int ink1      = effDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1E293B");
+        int ink2      = effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
 
         if (nativeTopBar != null) {
             android.graphics.drawable.GradientDrawable tbBg = new android.graphics.drawable.GradientDrawable();
@@ -4527,15 +4536,29 @@ public class MainActivity extends Activity {
         }
         if (nativeDockCard != null) {
             if (opera) {
+                nativeDockWrap.setBackground(null);
                 nativeDockWrap.setPadding(0, 0, 0, 0);
                 nativeDockCard.setBackground(makeRoundBg(bgCol, 0, borderCol, 1));
                 nativeDockCard.setPadding(dpToPx(6), dpToPx(4), dpToPx(6), Math.max(dpToPx(6), navInsetPx + dpToPx(2)));
                 if (Build.VERSION.SDK_INT >= 21) nativeDockCard.setElevation(0f);
             } else {
-                nativeDockWrap.setPadding(dpToPx(12), 0, dpToPx(12), Math.max(dpToPx(6), navInsetPx));
-                nativeDockCard.setBackground(makeRoundBg(floatBg, 28, borderCol, 1));
+                // Clean frosted bottom veil behind floating dock (exact 14408.jpg match — ZERO content peeking underneath!)
+                int veilSolid = effDark ? Color.argb(242, 11, 16, 29) : Color.argb(242, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+                int veilMid   = effDark ? Color.argb(180, 11, 16, 29) : Color.argb(180, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+                android.graphics.drawable.GradientDrawable dockVeil = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
+                nativeDockWrap.setBackground(dockVeil);
+                nativeDockWrap.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
+                nativeDockCard.setBackground(makeRoundBg(floatBg, 26, borderCol, 1));
                 nativeDockCard.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(8));
-                if (Build.VERSION.SDK_INT >= 21) nativeDockCard.setElevation(dpToPx(10));
+                if (Build.VERSION.SDK_INT >= 21) {
+                    nativeDockCard.setElevation(dpToPx(6));
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        nativeDockCard.setOutlineAmbientShadowColor(Color.argb(38, 15, 23, 42));
+                        nativeDockCard.setOutlineSpotShadowColor(Color.argb(46, 15, 23, 42));
+                    }
+                }
             }
         }
         if (nativeOmniPill != null) {
@@ -4695,7 +4718,7 @@ public class MainActivity extends Activity {
         hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
         hdr.setTag("nhHeaderPill");
         hdr.setPadding(dpToPx(10), dpToPx(9), dpToPx(12), dpToPx(9));
-        if (Build.VERSION.SDK_INT >= 21) hdr.setElevation(dpToPx(4));
+        if (Build.VERSION.SDK_INT >= 21) hdr.setElevation(0f);
 
         TextView av = new TextView(this);
         av.setText("S");
@@ -4703,7 +4726,8 @@ public class MainActivity extends Activity {
         av.setTextSize(15.5f);
         av.setTypeface(null, android.graphics.Typeface.BOLD);
         av.setGravity(android.view.Gravity.CENTER);
-        av.setBackground(makeRoundBg(Color.parseColor("#4F46E5"), 99, 0, 0));
+        av.setTag("nhAccentBg");
+        av.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 99, 0, 0));
         android.widget.LinearLayout.LayoutParams avLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
         avLp.rightMargin = dpToPx(11);
         hdr.addView(av, avLp);
@@ -4755,7 +4779,7 @@ public class MainActivity extends Activity {
         qpCard.setOrientation(android.widget.LinearLayout.VERTICAL);
         qpCard.setTag("nhGlassCard");
         qpCard.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(18));
-        if (Build.VERSION.SDK_INT >= 21) qpCard.setElevation(dpToPx(2));
+        if (Build.VERSION.SDK_INT >= 21) qpCard.setElevation(0f);
 
         android.widget.LinearLayout qpHead = new android.widget.LinearLayout(this);
         qpHead.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -4769,6 +4793,7 @@ public class MainActivity extends Activity {
         qpHead.addView(qpKicker, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView qpAll = new TextView(this);
         qpAll.setText("View All");
+        qpAll.setTag("nhAccentTxt");
         qpAll.setTextColor(Color.parseColor("#4C4ACA"));
         qpAll.setTextSize(12.2f);
         qpAll.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -4851,7 +4876,7 @@ public class MainActivity extends Activity {
             p.setGravity(android.view.Gravity.CENTER_VERTICAL);
             p.setTag("nhPill");
             p.setPadding(dpToPx(13), dpToPx(8), dpToPx(14), dpToPx(8));
-            if (Build.VERSION.SDK_INT >= 21) p.setElevation(dpToPx(2));
+            if (Build.VERSION.SDK_INT >= 21) p.setElevation(0f);
 
             NativeLineIconView iv = new NativeLineIconView(this, icoK, Color.parseColor(icoC), 1.65f);
             android.widget.LinearLayout.LayoutParams ivLp = new android.widget.LinearLayout.LayoutParams(dpToPx(15), dpToPx(15));
@@ -4921,7 +4946,8 @@ public class MainActivity extends Activity {
         ydHead.addView(ydTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ydCust = new TextView(this);
         ydCust.setText("Customize");
-        ydCust.setTextColor(Color.parseColor("#4F46E5")); ydCust.setTextSize(13f); ydCust.setTypeface(null, android.graphics.Typeface.BOLD);
+        ydCust.setTag("nhAccentTxt");
+        ydCust.setTextColor(Color.parseColor("#4C4ACA")); ydCust.setTextSize(13f); ydCust.setTypeface(null, android.graphics.Typeface.BOLD);
         ydCust.setOnClickListener(v -> emitSheetAction("openYourDay", ""));
         ydHead.addView(ydCust);
         addHomeBlock(ydHead, 10);
@@ -5037,7 +5063,8 @@ public class MainActivity extends Activity {
         trK.setTag("nhInk2");
         trHdr.addView(trK, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView trLv = new TextView(this);
-        trLv.setText("• Live"); trLv.setTextColor(Color.parseColor("#4F46E5")); trLv.setTextSize(12f); trLv.setTypeface(null, android.graphics.Typeface.BOLD);
+        trLv.setTag("nhAccentTxt");
+        trLv.setText("• Live"); trLv.setTextColor(Color.parseColor("#4C4ACA")); trLv.setTextSize(12f); trLv.setTypeface(null, android.graphics.Typeface.BOLD);
         trHdr.addView(trLv);
         android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         thLp.bottomMargin = dpToPx(10);
@@ -5064,7 +5091,8 @@ public class MainActivity extends Activity {
         rdK.setTag("nhInk2");
         rdHdr.addView(rdK, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView rdAll = new TextView(this);
-        rdAll.setText("Top Headlines"); rdAll.setTextColor(Color.parseColor("#4F46E5")); rdAll.setTextSize(12f); rdAll.setTypeface(null, android.graphics.Typeface.BOLD);
+        rdAll.setTag("nhAccentTxt");
+        rdAll.setText("Top Headlines"); rdAll.setTextColor(Color.parseColor("#4C4ACA")); rdAll.setTextSize(12f); rdAll.setTypeface(null, android.graphics.Typeface.BOLD);
         rdAll.setOnClickListener(v -> emitToolbarAction("navigate", "https://news.google.com"));
         rdHdr.addView(rdAll);
         android.widget.LinearLayout.LayoutParams rhLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -5087,7 +5115,8 @@ public class MainActivity extends Activity {
         wtK.setTag("nhInk2");
         wtHdr.addView(wtK, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView wtAll = new TextView(this);
-        wtAll.setText("View All"); wtAll.setTextColor(Color.parseColor("#4F46E5")); wtAll.setTextSize(12f); wtAll.setTypeface(null, android.graphics.Typeface.BOLD);
+        wtAll.setTag("nhAccentTxt");
+        wtAll.setText("View All"); wtAll.setTextColor(Color.parseColor("#4C4ACA")); wtAll.setTextSize(12f); wtAll.setTypeface(null, android.graphics.Typeface.BOLD);
         wtAll.setOnClickListener(v -> emitToolbarAction("navigate", "https://m.youtube.com"));
         wtHdr.addView(wtAll);
         android.widget.LinearLayout.LayoutParams whLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -5845,26 +5874,22 @@ public class MainActivity extends Activity {
                 android.graphics.Rect b = getBounds();
                 float w = b.width(), h = b.height();
                 if (w <= 0 || h <= 0) return;
-                // Base luminous canvas
                 paint.setShader(null);
                 paint.setColor(dark ? Color.parseColor("#0B101D") : Color.parseColor("#F4F7FC"));
                 c.drawRect(b, paint);
 
-                // Orb 1: Top-left airy sky blue glow
                 paint.setShader(new android.graphics.RadialGradient(
                     w * 0.14f, h * 0.08f, Math.max(w, h) * 0.48f,
                     dark ? Color.argb(64, 37, 99, 235) : Color.argb(72, 56, 152, 255),
                     Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(b, paint);
 
-                // Orb 2: Right-middle lavender-indigo glow
                 paint.setShader(new android.graphics.RadialGradient(
                     w * 0.90f, h * 0.34f, Math.max(w, h) * 0.50f,
                     dark ? Color.argb(58, 99, 102, 241) : Color.argb(58, 99, 102, 241),
                     Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(b, paint);
 
-                // Orb 3: Lower-left soft azure glow
                 paint.setShader(new android.graphics.RadialGradient(
                     w * 0.15f, h * 0.76f, Math.max(w, h) * 0.45f,
                     dark ? Color.argb(46, 14, 165, 233) : Color.argb(50, 0, 112, 235),
@@ -5878,58 +5903,47 @@ public class MainActivity extends Activity {
         };
     }
 
-    private void styleNativeHomeScreen() {
-        if (nativeHomeRoot == null || nativeHomeCol == null) return;
-        boolean dark = nativeToolbarDark;
-        applyNativeWallpaper(nativeActiveWpId, false);
-
-        // Exact v25 Frosted Liquid Glass opacities (rgba(255,255,255, 0.78) with crisp 0.94 white rim)
-        int cardBg   = dark ? Color.argb(204, 22, 29, 46) : Color.argb(200, 255, 255, 255);
-        int cardStrk = dark ? Color.argb(38, 255, 255, 255) : Color.argb(238, 255, 255, 255);
-        int pillBg   = dark ? Color.argb(200, 30, 38, 56) : Color.argb(196, 255, 255, 255);
-        int ink1     = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
-        int ink2     = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-        restyleTree(nativeHomeCol, cardBg, cardStrk, pillBg, ink1, ink2);
-    }
-
-    // v25 Complete Native Wallpaper Catalog (Offline Art + Colour Gradients + 18 HD 1080p Internet Wallpapers)
+    // 12 System Wallpapers (6 Offline Art + 6 Colour Gradients) with tailored Adaptive Palette:
+    // {id, name, grad1, grad2, grad3, isDarkTone("1"/"0"), accentHex, tintCardHex, backdropHex}
     private static final String[][] NATIVE_ART_WPS = new String[][]{
-        {"art_html_glass", "Liquid Glass",  "#DCEBFA", "#EEF2FC", "#E6EAFA"},
-        {"art_rose_prism", "Rose Prism",    "#FBCFE8", "#FAF5FF", "#FED7AA"},
-        {"art_mint_aura",  "Emerald Mist",  "#CCFBF1", "#F0FDF4", "#E0E7FF"},
-        {"art_aurora",     "Aurora Glass",  "#A78BFA", "#60A5FA", "#F9A8D4"},
-        {"art_dusk",       "Mountain Dusk", "#1E1B4B", "#6D28D9", "#F472B6"},
-        {"art_waves",      "Silk Waves",    "#0EA5E9", "#2563EB", "#4F46E5"}
+        {"art_html_glass", "Liquid Glass",  "#DCEBFA", "#EEF2FC", "#E6EAFA", "0", "#4C4ACA", "#FFFFFF", "#EEF3FC"},
+        {"art_rose_prism", "Rose Prism",    "#FBCFE8", "#FAF5FF", "#FED7AA", "0", "#DB2777", "#FFF5F8", "#FCEEF5"},
+        {"art_mint_aura",  "Emerald Mist",  "#CCFBF1", "#F0FDF4", "#E0E7FF", "0", "#059669", "#F2FDF9", "#ECFAF5"},
+        {"art_aurora",     "Aurora Glass",  "#A78BFA", "#60A5FA", "#F9A8D4", "0", "#4F46E5", "#F8F6FF", "#ECE9FE"},
+        {"art_dusk",       "Mountain Dusk", "#1E1B4B", "#6D28D9", "#F472B6", "1", "#C084FC", "#1E183C", "#1B1636"},
+        {"art_waves",      "Silk Waves",    "#0EA5E9", "#2563EB", "#4F46E5", "1", "#7DD3FC", "#0F294D", "#0E2242"}
     };
 
     private static final String[][] NATIVE_GRAD_WPS = new String[][]{
-        {"grad_rose",     "Sunset Rose",    "#FF9A9E", "#FAD0C4", "#FBC2EB"},
-        {"grad_ocean",    "Deep Ocean",     "#0F2027", "#203A43", "#2C5364"},
-        {"grad_lavender", "Lavender Silk",  "#E0C3FC", "#B8C6FB", "#8EC5FC"},
-        {"grad_emerald",  "Emerald Glow",   "#134E5E", "#3D7E6E", "#71B280"},
-        {"grad_amber",    "Warm Amber",     "#F6D365", "#F9B975", "#FDA085"},
-        {"grad_slate",    "Midnight Slate", "#141E30", "#243B55", "#4B1248"}
+        {"grad_rose",     "Sunset Rose",    "#FF9A9E", "#FAD0C4", "#FBC2EB", "0", "#E11D48", "#FFF5F6", "#FDE8EC"},
+        {"grad_ocean",    "Deep Ocean",     "#0F2027", "#203A43", "#2C5364", "1", "#38BDF8", "#102833", "#0E222B"},
+        {"grad_lavender", "Lavender Silk",  "#E0C3FC", "#B8C6FB", "#8EC5FC", "0", "#6D28D9", "#F7F3FF", "#EDE8FE"},
+        {"grad_emerald",  "Emerald Glow",   "#134E5E", "#3D7E6E", "#71B280", "1", "#6EE7B7", "#12383E", "#103136"},
+        {"grad_amber",    "Warm Amber",     "#F6D365", "#F9B975", "#FDA085", "0", "#D97706", "#FFFBEB", "#FEF3C7"},
+        {"grad_slate",    "Midnight Slate", "#141E30", "#243B55", "#4B1248", "1", "#A78BFA", "#162033", "#121B2B"}
     };
 
+    // 18 HD 1080p Internet Wallpapers with tone metadata + live Bitmap pixel luminance adaptation!
+    // {id, name, fb1, fb2, url, tone("light"/"dark")}
     private static final String[][] NATIVE_NET_WPS = new String[][]{
-        {"net_01", "Alpine Peaks",    "#1E3C72", "#2A5298", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1080&q=80&auto=format"},
-        {"net_02", "Northern Lights", "#0F2027", "#2C5364", "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1080&q=80&auto=format"},
-        {"net_03", "Ocean Coast",     "#2193B0", "#6DD5ED", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1080&q=80&auto=format"},
-        {"net_04", "Misty Pines",     "#134E5E", "#71B280", "https://images.unsplash.com/photo-1448375240586-882707db888b?w=1080&q=80&auto=format"},
-        {"net_05", "Golden Dunes",    "#C94B4B", "#4B134F", "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1080&q=80&auto=format"},
-        {"net_06", "Mirror Lake",     "#373B44", "#4286F4", "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1080&q=80&auto=format"},
-        {"net_07", "Neon Skyline",    "#141E30", "#243B55", "https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1080&q=80&auto=format"},
-        {"net_08", "Autumn Trail",    "#CB356B", "#BD3F32", "https://images.unsplash.com/photo-1507041957456-9c397ce39c97?w=1080&q=80&auto=format"},
-        {"net_09", "Snowy Ridge",     "#2C3E50", "#3498DB", "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1080&q=80&auto=format"},
-        {"net_10", "Emerald Valley",  "#11998E", "#38EF7D", "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1080&q=80&auto=format"},
-        {"net_11", "Starry Canyon",   "#090D1A", "#312E81", "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1080&q=80&auto=format"},
-        {"net_12", "Coral Sunset",    "#FF5F6D", "#FFC371", "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1080&q=80&auto=format"},
-        {"net_13", "Waterfall Mist",  "#1F4037", "#99F2C8", "https://images.unsplash.com/photo-1433086966358-54859d0ed716?w=1080&q=80&auto=format"},
-        {"net_14", "Cloud Sea",       "#3A7BD5", "#3A6073", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80&auto=format"},
-        {"net_15", "Sakura Bloom",    "#F8B500", "#FCEABB", "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1080&q=80&auto=format"},
-        {"net_16", "Blue Glacier",    "#005C97", "#363795", "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1080&q=80&auto=format"},
-        {"net_17", "Calm Fjord",      "#134E5E", "#71B280", "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1080&q=80&auto=format"},
-        {"net_18", "Tokyo Glow",      "#232526", "#414345", "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=1080&q=80&auto=format"}
+        {"net_01", "Alpine Peaks",    "#1E3C72", "#2A5298", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1080&q=80&auto=format", "light"},
+        {"net_02", "Northern Lights", "#0F2027", "#2C5364", "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1080&q=80&auto=format", "dark"},
+        {"net_03", "Ocean Coast",     "#2193B0", "#6DD5ED", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1080&q=80&auto=format", "light"},
+        {"net_04", "Misty Pines",     "#134E5E", "#71B280", "https://images.unsplash.com/photo-1448375240586-882707db888b?w=1080&q=80&auto=format", "dark"},
+        {"net_05", "Golden Dunes",    "#C94B4B", "#4B134F", "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1080&q=80&auto=format", "light"},
+        {"net_06", "Mirror Lake",     "#373B44", "#4286F4", "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1080&q=80&auto=format", "dark"},
+        {"net_07", "Neon Skyline",    "#141E30", "#243B55", "https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1080&q=80&auto=format", "dark"},
+        {"net_08", "Autumn Trail",    "#CB356B", "#BD3F32", "https://images.unsplash.com/photo-1507041957456-9c397ce39c97?w=1080&q=80&auto=format", "dark"},
+        {"net_09", "Snowy Ridge",     "#2C3E50", "#3498DB", "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1080&q=80&auto=format", "light"},
+        {"net_10", "Emerald Valley",  "#11998E", "#38EF7D", "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1080&q=80&auto=format", "light"},
+        {"net_11", "Starry Canyon",   "#090D1A", "#312E81", "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1080&q=80&auto=format", "dark"},
+        {"net_12", "Coral Sunset",    "#FF5F6D", "#FFC371", "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1080&q=80&auto=format", "light"},
+        {"net_13", "Waterfall Mist",  "#1F4037", "#99F2C8", "https://images.unsplash.com/photo-1433086966358-54859d0ed716?w=1080&q=80&auto=format", "dark"},
+        {"net_14", "Cloud Sea",       "#3A7BD5", "#3A6073", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80&auto=format", "light"},
+        {"net_15", "Sakura Bloom",    "#F8B500", "#FCEABB", "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1080&q=80&auto=format", "light"},
+        {"net_16", "Blue Glacier",    "#005C97", "#363795", "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1080&q=80&auto=format", "light"},
+        {"net_17", "Calm Fjord",      "#134E5E", "#71B280", "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1080&q=80&auto=format", "dark"},
+        {"net_18", "Tokyo Glow",      "#232526", "#414345", "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=1080&q=80&auto=format", "dark"}
     };
 
     private String getNativeWallpaperName(String id) {
@@ -5948,6 +5962,84 @@ public class MainActivity extends Activity {
         return all.get((idx + 1) % all.size());
     }
 
+    private void loadAdaptiveInternetWallpaper(final String url, final android.widget.ImageView target, final String expectedWpId) {
+        if (url == null || url.isEmpty() || target == null) return;
+        android.graphics.Bitmap cached = nativeImgCache.get(url);
+        if (cached != null && !cached.isRecycled()) {
+            target.setImageBitmap(cached);
+            target.setVisibility(View.VISIBLE);
+            applyAdaptiveBitmapPalette(cached, expectedWpId);
+            return;
+        }
+        if (suggestionExecutor == null) return;
+        suggestionExecutor.execute(() -> {
+            try {
+                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(7000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)");
+                try (java.io.InputStream is = conn.getInputStream()) {
+                    final android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(is);
+                    if (bmp != null) {
+                        nativeImgCache.put(url, bmp);
+                        runOnUiThread(() -> {
+                            if (expectedWpId.equals(nativeActiveWpId)) {
+                                target.setImageBitmap(bmp);
+                                target.setVisibility(View.VISIBLE);
+                                applyAdaptiveBitmapPalette(bmp, expectedWpId);
+                            }
+                        });
+                    }
+                } finally { conn.disconnect(); }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    /** Fast 16x16 Bitmap pixel sampler for Adaptive Internet Wallpaper Liquid Glass colors! */
+    private void applyAdaptiveBitmapPalette(android.graphics.Bitmap bmp, String expectedWpId) {
+        if (bmp == null || bmp.isRecycled() || !expectedWpId.equals(nativeActiveWpId)) return;
+        try {
+            int w = bmp.getWidth(), h = bmp.getHeight();
+            long rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+            int stepX = Math.max(1, w / 16), stepY = Math.max(1, h / 16);
+            for (int y = 0; y < h; y += stepY) {
+                for (int x = 0; x < w; x += stepX) {
+                    int px = bmp.getPixel(x, y);
+                    rSum += Color.red(px);
+                    gSum += Color.green(px);
+                    bSum += Color.blue(px);
+                    cnt++;
+                }
+            }
+            if (cnt == 0) return;
+            int avgR = (int)(rSum / cnt), avgG = (int)(gSum / cnt), avgB = (int)(bSum / cnt);
+            double lum = (0.299 * avgR + 0.587 * avgG + 0.114 * avgB);
+            boolean photoDark = nativeToolbarDark || lum < 128.0;
+            nativeWpEffectiveDark = photoDark;
+            if (photoDark) {
+                int rD = Math.max(14, Math.min(42, avgR / 3));
+                int gD = Math.max(18, Math.min(48, avgG / 3));
+                int bD = Math.max(28, Math.min(64, avgB / 3));
+                nativeWpCardBgColor = Color.argb(176, rD, gD, bD);
+                nativeWpPillBgColor = Color.argb(172, rD, gD, bD);
+                nativeWpBorderColor = Color.argb(66, 255, 255, 255);
+                nativeWpAccentColor = Color.parseColor("#93C5FD");
+                nativeWpBackdropColor = Color.rgb(rD, gD, bD);
+            } else {
+                int rL = Math.min(255, (avgR + 255 * 3) / 4);
+                int gL = Math.min(255, (avgG + 255 * 3) / 4);
+                int bL = Math.min(255, (avgB + 255 * 3) / 4);
+                nativeWpCardBgColor = Color.argb(178, rL, gL, bL);
+                nativeWpPillBgColor = Color.argb(174, rL, gL, bL);
+                nativeWpBorderColor = Color.argb(232, 255, 255, 255);
+                nativeWpAccentColor = Color.parseColor("#4C4ACA");
+                nativeWpBackdropColor = Color.rgb(rL, gL, bL);
+            }
+            applyCurrentHomeGlassPalette();
+            styleNativeToolbar();
+        } catch (Throwable ignored) {}
+    }
+
     private void applyNativeWallpaper(String wpId, boolean persist) {
         if (wpId != null && !wpId.isEmpty()) nativeActiveWpId = wpId;
         if (persist) {
@@ -5958,65 +6050,157 @@ public class MainActivity extends Activity {
         }
         if (nativeHomeRoot == null) return;
 
-        // Exact v25 Luminous 3-Orb Liquid Glass background (Day & Night)
-        if ("art_html_glass".equals(nativeActiveWpId)) {
-            if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
-            nativeHomeRoot.setBackground(makeV25LiquidGlassBg(nativeToolbarDark));
-            return;
-        }
+        // Clear any previous color filter on background image
+        if (nativeHomeBgImg != null) nativeHomeBgImg.clearColorFilter();
 
+        // 1. Check 6 Offline Art Wallpapers
         for (String[] w : NATIVE_ART_WPS) {
             if (w[0].equals(nativeActiveWpId)) {
                 if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
-                nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) }));
+                boolean dark = nativeToolbarDark || "1".equals(w[5]);
+                nativeWpEffectiveDark = dark;
+                if ("art_html_glass".equals(w[0])) {
+                    nativeHomeRoot.setBackground(makeV25LiquidGlassBg(nativeToolbarDark));
+                } else {
+                    int c1 = Color.parseColor(w[2]), c2 = Color.parseColor(w[3]), c3 = Color.parseColor(w[4]);
+                    if (nativeToolbarDark && "0".equals(w[5])) {
+                        // Optimize light wallpapers smoothly for Night Mode
+                        c1 = darkenColor(c1, 0.24f); c2 = darkenColor(c2, 0.20f); c3 = darkenColor(c3, 0.24f);
+                    }
+                    nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2, c3 }));
+                }
+                configureSystemWpPalette(dark, w[6], w[7], w[8]);
+                applyCurrentHomeGlassPalette();
+                styleNativeToolbar();
                 return;
             }
         }
+
+        // 2. Check 6 Colour Gradients
         for (String[] w : NATIVE_GRAD_WPS) {
             if (w[0].equals(nativeActiveWpId)) {
                 if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
+                boolean dark = nativeToolbarDark || "1".equals(w[5]);
+                nativeWpEffectiveDark = dark;
+                int c1 = Color.parseColor(w[2]), c2 = Color.parseColor(w[3]), c3 = Color.parseColor(w[4]);
+                if (nativeToolbarDark && "0".equals(w[5])) {
+                    c1 = darkenColor(c1, 0.24f); c2 = darkenColor(c2, 0.20f); c3 = darkenColor(c3, 0.24f);
+                }
                 nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) }));
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2, c3 }));
+                configureSystemWpPalette(dark, w[6], w[7], w[8]);
+                applyCurrentHomeGlassPalette();
+                styleNativeToolbar();
                 return;
             }
         }
+
+        // 3. Check 18 Adaptive Internet Wallpapers
         for (String[] w : NATIVE_NET_WPS) {
             if (w[0].equals(nativeActiveWpId)) {
+                boolean dark = nativeToolbarDark || "dark".equals(w[5]);
+                nativeWpEffectiveDark = dark;
                 nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                     new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]) }));
+                configureSystemWpPalette(dark, dark ? "#93C5FD" : "#4C4ACA", dark ? "#141D2E" : "#FFFFFF", dark ? "#101726" : "#EEF3FC");
+                applyCurrentHomeGlassPalette();
+                styleNativeToolbar();
                 if (nativeHomeBgImg != null) {
+                    if (nativeToolbarDark) {
+                        nativeHomeBgImg.setColorFilter(Color.argb(115, 11, 16, 29), android.graphics.PorterDuff.Mode.SRC_ATOP);
+                    }
                     nativeHomeBgImg.setImageDrawable(null);
                     nativeHomeBgImg.setVisibility(View.GONE);
-                    loadImageAsync(w[4], nativeHomeBgImg);
+                    loadAdaptiveInternetWallpaper(w[4], nativeHomeBgImg, w[0]);
                 }
                 return;
             }
         }
+
+        // Fallback to Liquid Glass
         if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
-        nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{ Color.parseColor("#DCEBFA"), Color.parseColor("#EEF2FC"), Color.parseColor("#E6EAFA") }));
+        nativeWpEffectiveDark = nativeToolbarDark;
+        nativeHomeRoot.setBackground(makeV25LiquidGlassBg(nativeToolbarDark));
+        configureSystemWpPalette(nativeToolbarDark, "#4C4ACA", "#FFFFFF", "#EEF3FC");
+        applyCurrentHomeGlassPalette();
+        styleNativeToolbar();
+    }
+
+    private int darkenColor(int color, float factor) {
+        return Color.rgb(
+            Math.max(10, Math.round(Color.red(color) * factor)),
+            Math.max(14, Math.round(Color.green(color) * factor)),
+            Math.max(24, Math.round(Color.blue(color) * factor)));
+    }
+
+    private void configureSystemWpPalette(boolean dark, String accentHex, String tintHex, String backdropHex) {
+        if (dark) {
+            int base = Color.parseColor(tintHex);
+            int r = nativeToolbarDark ? Math.min(34, Color.red(base) / 2 + 12) : Math.min(48, Color.red(base));
+            int g = nativeToolbarDark ? Math.min(42, Color.green(base) / 2 + 16) : Math.min(58, Color.green(base));
+            int b = nativeToolbarDark ? Math.min(62, Color.blue(base) / 2 + 24) : Math.min(76, Color.blue(base));
+            nativeWpCardBgColor = Color.argb(176, r, g, b);
+            nativeWpPillBgColor = Color.argb(172, r, g, b);
+            nativeWpBorderColor = Color.argb(58, 255, 255, 255);
+            nativeWpAccentColor = nativeToolbarDark ? Color.parseColor("#A5B4FC") : Color.parseColor(accentHex);
+            nativeWpBackdropColor = Color.rgb(Math.max(11, r - 6), Math.max(16, g - 6), Math.max(28, b - 6));
+        } else {
+            int tint = Color.parseColor(tintHex);
+            // True Transparent Liquid Glass (~68% translucent tinted glass + crisp white specular rim!)
+            nativeWpCardBgColor = Color.argb(174, Color.red(tint), Color.green(tint), Color.blue(tint));
+            nativeWpPillBgColor = Color.argb(168, Color.red(tint), Color.green(tint), Color.blue(tint));
+            nativeWpBorderColor = Color.argb(236, 255, 255, 255);
+            nativeWpAccentColor = Color.parseColor(accentHex);
+            nativeWpBackdropColor = Color.parseColor(backdropHex);
+        }
+    }
+
+    private void styleNativeHomeScreen() {
+        if (nativeHomeRoot == null || nativeHomeCol == null) return;
+        applyNativeWallpaper(nativeActiveWpId, false);
+    }
+
+    private void applyCurrentHomeGlassPalette() {
+        if (nativeHomeCol == null) return;
+        boolean dark = nativeWpEffectiveDark;
+        int ink1 = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+        int ink2 = dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569");
+        restyleTree(nativeHomeCol, nativeWpCardBgColor, nativeWpBorderColor, nativeWpPillBgColor, ink1, ink2);
     }
 
     private void restyleTree(View v, int cardBg, int cardStrk, int pillBg, int ink1, int ink2) {
         Object tag = v.getTag();
-        if ("nhHeaderPill".equals(tag)) v.setBackground(makeRoundBg(cardBg, 28, cardStrk, 1));
-        else if ("nhGlassCard".equals(tag)) v.setBackground(makeRoundBg(cardBg, 22, cardStrk, 1));
-        else if ("nhHubCard".equals(tag)) v.setBackground(makeRoundBg(cardBg, 24, cardStrk, 1));
-        else if ("nhQpTile".equals(tag)) v.setBackground(makeRoundBg(nativeToolbarDark ? Color.argb(210, 30, 41, 59) : Color.argb(222, 255, 255, 255), 14, nativeToolbarDark ? Color.argb(36, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1));
-        else if ("nhCatChip".equals(tag)) {
-            v.setBackground(makeRoundBg(nativeToolbarDark ? Color.parseColor("#252E42") : Color.parseColor("#F1F5F9"), 99, 0, 0));
-            if (v instanceof TextView) ((TextView) v).setTextColor(nativeToolbarDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155"));
-        } else if ("nhPill".equals(tag)) v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
-        else if ("nhPillBtn".equals(tag)) {
+        boolean dark = nativeWpEffectiveDark;
+        if ("nhHeaderPill".equals(tag)) {
+            v.setBackground(makeRoundBg(cardBg, 28, cardStrk, 1));
+        } else if ("nhGlassCard".equals(tag)) {
+            // Crisp 12dp Square-rounded Liquid Glass corners matching 14407.jpg!
+            v.setBackground(makeRoundBg(cardBg, 12, cardStrk, 1));
+        } else if ("nhHubCard".equals(tag)) {
+            int hubBg = dark ? Color.argb(214, Color.red(cardBg), Color.green(cardBg), Color.blue(cardBg))
+                             : Color.argb(226, Color.red(cardBg), Color.green(cardBg), Color.blue(cardBg));
+            v.setBackground(makeRoundBg(hubBg, 16, cardStrk, 1));
+        } else if ("nhQpTile".equals(tag)) {
+            v.setBackground(makeRoundBg(dark ? Color.argb(200, 30, 41, 59) : Color.argb(215, 255, 255, 255), 12, dark ? Color.argb(48, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1));
+        } else if ("nhCatChip".equals(tag)) {
+            v.setBackground(makeRoundBg(dark ? Color.argb(170, 37, 46, 66) : Color.parseColor("#F1F5F9"), 99, 0, 0));
+            if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
+        } else if ("nhPill".equals(tag)) {
+            v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
+        } else if ("nhPillBtn".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
             if (v instanceof TextView) ((TextView) v).setTextColor(ink1);
-        } else if ("nhInk1".equals(tag) && v instanceof TextView) ((TextView) v).setTextColor(ink1);
-        else if ("nhInk2".equals(tag) && v instanceof TextView) ((TextView) v).setTextColor(ink2);
+        } else if ("nhAccentBg".equals(tag)) {
+            v.setBackground(makeRoundBg(nativeWpAccentColor, 99, 0, 0));
+        } else if ("nhAccentTxt".equals(tag) && v instanceof TextView) {
+            ((TextView) v).setTextColor(nativeWpAccentColor);
+        } else if ("nhInk1".equals(tag) && v instanceof TextView) {
+            ((TextView) v).setTextColor(ink1);
+        } else if ("nhInk2".equals(tag) && v instanceof TextView) {
+            ((TextView) v).setTextColor(ink2);
+        }
 
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
