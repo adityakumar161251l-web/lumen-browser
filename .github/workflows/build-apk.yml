@@ -27,10 +27,10 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Prepare APK artifact
-        run: cp app/build/outputs/apk/debug/app-debug.apk SmartBrowser-v35-NativeGlass-AdMob.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk SmartBrowser-v36-Native-AdMob.apk
 
       - name: Upload SmartBrowser APK
         uses: actions/upload-artifact@v4
         with:
-          name: SmartBrowser-v35-NativeGlass-AdMob
-          path: SmartBrowser-v35-NativeGlass-AdMob.apk
+          name: SmartBrowser-v36-Native-AdMob
+          path: SmartBrowser-v36-Native-AdMob.apk
