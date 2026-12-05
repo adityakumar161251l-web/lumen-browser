@@ -328,6 +328,9 @@ public class MainActivity extends Activity {
     private android.widget.LinearLayout nhTrendRow = null;
     private android.widget.LinearLayout nhNewsList = null;
     private String nhActiveCat = "foryou";
+    private String nativeWallpaperId = "art_html_glass";
+    private boolean nhMarketUs = false;
+    private TextView nhMktStatusTv = null, nhMktToggleTv = null;
     private final android.util.LruCache<String, android.graphics.Bitmap> nativeImgCache =
         new android.util.LruCache<String, android.graphics.Bitmap>(24);
     private volatile boolean floatModeActive = false;
@@ -2691,6 +2694,41 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Authentic 4-Color Google 'G' Vector Logo drawn natively on Android Canvas */
+    private class GoogleGLogoView extends View {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        GoogleGLogoView(android.content.Context ctx) {
+            super(ctx);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeCap(android.graphics.Paint.Cap.BUTT);
+        }
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            super.onDraw(c);
+            float w = getWidth(), h = getHeight();
+            float sz = Math.min(w, h);
+            float sw = sz * 0.21f;
+            p.setStrokeWidth(sw);
+            float pad = sw * 0.65f;
+            android.graphics.RectF oval = new android.graphics.RectF(
+                (w - sz) * 0.5f + pad, (h - sz) * 0.5f + pad,
+                (w + sz) * 0.5f - pad, (h + sz) * 0.5f - pad);
+            // Red top arc
+            p.setColor(Color.parseColor("#EA4335"));
+            c.drawArc(oval, 215f, 105f, false, p);
+            // Yellow left arc
+            p.setColor(Color.parseColor("#FBBC05"));
+            c.drawArc(oval, 140f, 80f, false, p);
+            // Green bottom arc
+            p.setColor(Color.parseColor("#34A853"));
+            c.drawArc(oval, 45f, 100f, false, p);
+            // Blue right arc + horizontal bar
+            p.setColor(Color.parseColor("#4285F4"));
+            c.drawArc(oval, -5f, 56f, false, p);
+            c.drawLine(w * 0.50f, h * 0.50f, (w + sz) * 0.5f - pad * 0.55f, h * 0.50f, p);
+        }
+    }
+
     private FrameLayout makeIconBox(String kind, int iconColor, int bgColor, int boxDp, int iconDp, int radiusDp) {
         FrameLayout box = new FrameLayout(this);
         box.setBackground(makeRoundBg(bgColor, radiusDp, 0, 0));
@@ -3983,8 +4021,15 @@ public class MainActivity extends Activity {
         nativeOmniPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
         nativeOmniPill.setPadding(dpToPx(10), dpToPx(2), dpToPx(6), dpToPx(2));
 
-        FrameLayout gBadge = makeIconBox("search", Color.parseColor("#4285F4"), Color.TRANSPARENT, 28, 17, 99);
-        nativeOmniPill.addView(gBadge);
+        FrameLayout gBadge = new FrameLayout(this);
+        gBadge.setBackground(makeRoundBg(Color.WHITE, 99, Color.argb(24, 15, 23, 42), 1));
+        GoogleGLogoView gLogo = new GoogleGLogoView(this);
+        FrameLayout.LayoutParams glp0 = new FrameLayout.LayoutParams(dpToPx(19), dpToPx(19));
+        glp0.gravity = android.view.Gravity.CENTER;
+        gBadge.addView(gLogo, glp0);
+        android.widget.LinearLayout.LayoutParams gBadgeLp = new android.widget.LinearLayout.LayoutParams(dpToPx(30), dpToPx(30));
+        gBadgeLp.rightMargin = dpToPx(4);
+        nativeOmniPill.addView(gBadge, gBadgeLp);
 
         nativeDockInput = new android.widget.EditText(this);
         nativeDockInput.setHint("Search Google or enter website");
@@ -4154,7 +4199,6 @@ public class MainActivity extends Activity {
     }
 
     private void setNativeToolbarHidden(boolean hide) {
-        if (nativeDockWrap == null) return;
         if (nativeToolbarOnHome) hide = false;
         if (nativeToolbarHidden == hide) return;
         nativeToolbarHidden = hide;
@@ -4179,6 +4223,7 @@ public class MainActivity extends Activity {
             nativeToolbarOnHome  = st.optBoolean("onHome", true);
             nativeToolbarDark    = st.optBoolean("dark", false);
             nativeToolbarTopMode = st.optBoolean("topBar", false);
+            nativeWallpaperId    = st.optString("wallpaper", nativeWallpaperId);
             String url           = st.optString("url", "");
             int tabCount         = st.optInt("tabCount", 1);
 
@@ -4192,7 +4237,12 @@ public class MainActivity extends Activity {
                 nativeToolbarUpdatingInput = false;
             }
             if (nativeToolbarOnHome) setNativeToolbarHidden(false);
-            // v33: Use original Liquid Glass Home UI 1 (all Sheets, Menu, Tabs, Settings & Toolbars remain 100% Native Android!)
+            ensureNativeHomeScreen();
+            styleNativeHomeScreen();
+            if (nativeHomeHost != null) {
+                nativeHomeHost.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
+                if (nativeToolbarOnHome) bringToFrontIfNeeded(nativeHomeHost);
+            }
             if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(st.optInt("blocked", 0)));
             styleNativeToolbar();
             updateNativeToolbarLayout();
@@ -4323,37 +4373,63 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout qpRow = new android.widget.LinearLayout(this);
         qpRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         String[][] qPages = new String[][]{
-            {"YT", "YouTube",   "#EF4444", "https://m.youtube.com/"},
-            {"G",  "Google",    "#2563EB", "https://www.google.com/"},
-            {"W",  "Wikipedia", "#334155", "https://en.m.wikipedia.org/"},
-            {"a",  "Amazon",    "#F59E0B", "https://www.amazon.in/"},
-            {"IG", "Instagram", "#EC4899", "https://www.instagram.com/"},
-            {"X",  "X",         "#0F172A", "https://x.com/"},
-            {"GH", "GitHub",    "#1E293B", "https://github.com/"}
+            {"▶",  "YouTube",   "#FF0000", "https://m.youtube.com/",      "yt"},
+            {"G",  "Google",    "#4285F4", "https://www.google.com/",     "google"},
+            {"W",  "Wikipedia", "#1E293B", "https://en.m.wikipedia.org/", "wiki"},
+            {"a",  "Amazon",    "#F59E0B", "https://www.amazon.in/",      "amz"},
+            {"IG", "Instagram", "#E1306C", "https://www.instagram.com/",  "ig"},
+            {"𝕏",  "X",         "#0F172A", "https://x.com/",              "x"},
+            {"GH", "GitHub",    "#1E293B", "https://github.com/",         "gh"}
         };
         for (int i = 0; i < qPages.length; i++) {
-            final String url = qPages[i][3];
+            final String url  = qPages[i][3];
+            final String kind = qPages[i][4];
             android.widget.LinearLayout item = new android.widget.LinearLayout(this);
             item.setOrientation(android.widget.LinearLayout.VERTICAL);
             item.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            TextView badge = new TextView(this);
-            badge.setText(qPages[i][0]);
-            badge.setTextColor(Color.WHITE);
-            badge.setTextSize(15f);
-            badge.setTypeface(null, android.graphics.Typeface.BOLD);
-            badge.setGravity(android.view.Gravity.CENTER);
-            badge.setBackground(makeRoundBg(Color.parseColor(qPages[i][2]), 14, 0, 0));
-            item.addView(badge, new android.widget.LinearLayout.LayoutParams(dpToPx(46), dpToPx(46)));
+
+            FrameLayout tileBox = new FrameLayout(this);
+            tileBox.setTag("nhQpTile");
+            if (Build.VERSION.SDK_INT >= 21) tileBox.setElevation(dpToPx(2));
+
+            if ("google".equals(kind)) {
+                GoogleGLogoView gV = new GoogleGLogoView(this);
+                FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(dpToPx(26), dpToPx(26));
+                gl.gravity = android.view.Gravity.CENTER;
+                tileBox.addView(gV, gl);
+            } else if ("yt".equals(kind)) {
+                TextView yt = new TextView(this);
+                yt.setText("▶");
+                yt.setTextColor(Color.WHITE); yt.setTextSize(13f);
+                yt.setGravity(android.view.Gravity.CENTER);
+                yt.setBackground(makeRoundBg(Color.parseColor("#FF0000"), 8, 0, 0));
+                FrameLayout.LayoutParams yl = new FrameLayout.LayoutParams(dpToPx(32), dpToPx(23));
+                yl.gravity = android.view.Gravity.CENTER;
+                tileBox.addView(yt, yl);
+            } else {
+                TextView glyph = new TextView(this);
+                glyph.setText(qPages[i][0]);
+                glyph.setTextColor(Color.parseColor(qPages[i][2]));
+                glyph.setTextSize("wiki".equals(kind) ? 20f : 18f);
+                glyph.setTypeface("wiki".equals(kind) ? android.graphics.Typeface.SERIF : android.graphics.Typeface.DEFAULT_BOLD, android.graphics.Typeface.BOLD);
+                glyph.setGravity(android.view.Gravity.CENTER);
+                FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                fl.gravity = android.view.Gravity.CENTER;
+                tileBox.addView(glyph, fl);
+            }
+            item.addView(tileBox, new android.widget.LinearLayout.LayoutParams(dpToPx(50), dpToPx(50)));
+
             TextView lbl = new TextView(this);
             lbl.setText(qPages[i][1]);
-            lbl.setTextSize(11f);
+            lbl.setTextSize(11.2f);
+            lbl.setTypeface(null, android.graphics.Typeface.BOLD);
             lbl.setTag("nhInk1");
             lbl.setGravity(android.view.Gravity.CENTER);
             lbl.setSingleLine(true);
-            lbl.setPadding(0, dpToPx(5), 0, 0);
+            lbl.setPadding(0, dpToPx(6), 0, 0);
             item.addView(lbl);
             item.setOnClickListener(v -> emitToolbarAction("navigate", url));
-            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(64), ViewGroup.LayoutParams.WRAP_CONTENT);
+            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(66), ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) ilp.leftMargin = dpToPx(8);
             qpRow.addView(item, ilp);
         }
@@ -4454,11 +4530,8 @@ public class MainActivity extends Activity {
         ydRow.addView(nhFestCard, dayCardLp(false));
         nhFestTitleTv = outF[0]; nhFestSubTv = outF[1];
 
-        TextView[] outM = new TextView[2];
-        nhMktCard = makeNativeDayCard("Live Market", "NIFTY 50 · Live", "SENSEX · Loading…", "#047857", "#0D9488",
-            "https://www.google.com/finance", outM);
+        nhMktCard = makeNativeGlassMarketCard();
         ydRow.addView(nhMktCard, dayCardLp(true));
-        nhMktMainTv = outM[0]; nhMktSubTv = outM[1];
 
         TextView[] outT = new TextView[2];
         java.text.SimpleDateFormat tf = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US);
@@ -4609,6 +4682,74 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(dpToPx(248), dpToPx(134));
         if (marginLeft) lp.leftMargin = dpToPx(10);
         return lp;
+    }
+
+    private android.widget.LinearLayout makeNativeGlassMarketCard() {
+        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        card.setTag("nhGlassCard");
+        card.setPadding(dpToPx(13), dpToPx(11), dpToPx(13), dpToPx(10));
+
+        // Top row: Green India Markets pill + IN <-> US switch button
+        android.widget.LinearLayout top = new android.widget.LinearLayout(this);
+        top.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        nhMktStatusTv = new TextView(this);
+        nhMktStatusTv.setText("India Markets");
+        nhMktStatusTv.setTextColor(Color.parseColor("#047857"));
+        nhMktStatusTv.setTextSize(10.5f);
+        nhMktStatusTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhMktStatusTv.setBackground(makeRoundBg(Color.argb(38, 16, 185, 129), 99, 0, 0));
+        nhMktStatusTv.setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3));
+        top.addView(nhMktStatusTv);
+
+        top.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+
+        nhMktToggleTv = new TextView(this);
+        nhMktToggleTv.setText("IN ⇄ US");
+        nhMktToggleTv.setTextSize(10f);
+        nhMktToggleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhMktToggleTv.setTag("nhPillBtn");
+        nhMktToggleTv.setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3));
+        nhMktToggleTv.setOnClickListener(v -> {
+            nhMarketUs = !nhMarketUs;
+            nhMktStatusTv.setText(nhMarketUs ? "US Markets" : "India Markets");
+            nhMktMainTv.setText(nhMarketUs ? "S&P 500 · Loading…" : "NIFTY 50 · Loading…");
+            nhMktSubTv.setText(nhMarketUs ? "NASDAQ · Loading…" : "SENSEX · Loading…");
+            loadNativeHomeMarkets();
+        });
+        top.addView(nhMktToggleTv);
+        card.addView(top);
+
+        nhMktMainTv = new TextView(this);
+        nhMktMainTv.setText("NIFTY 50 · Live");
+        nhMktMainTv.setTextSize(16.5f);
+        nhMktMainTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhMktMainTv.setTag("nhInk1");
+        nhMktMainTv.setSingleLine(true);
+        nhMktMainTv.setPadding(0, dpToPx(10), 0, dpToPx(2));
+        card.addView(nhMktMainTv);
+
+        nhMktSubTv = new TextView(this);
+        nhMktSubTv.setText("SENSEX · Loading…");
+        nhMktSubTv.setTextSize(11.5f);
+        nhMktSubTv.setTag("nhInk2");
+        nhMktSubTv.setSingleLine(true);
+        card.addView(nhMktSubTv);
+
+        card.addView(new View(this), new android.widget.LinearLayout.LayoutParams(1, 0, 1f));
+
+        TextView foot = new TextView(this);
+        foot.setText("Check Market Updates  ›");
+        foot.setTextColor(Color.parseColor("#4C4ACA"));
+        foot.setTextSize(11.5f);
+        foot.setTypeface(null, android.graphics.Typeface.BOLD);
+        foot.setPadding(0, dpToPx(6), 0, 0);
+        card.addView(foot);
+
+        card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.google.com/finance"));
+        return card;
     }
 
     private android.widget.LinearLayout makeNativeDayCard(String badge, String title, String sub, String c1, String c2, final String url, TextView[] outRefs) {
@@ -4778,15 +4919,16 @@ public class MainActivity extends Activity {
 
     private void loadNativeHomeMarkets() {
         if (suggestionExecutor == null) return;
+        final boolean us = nhMarketUs;
         suggestionExecutor.execute(() -> {
-            double nifty = fetchYahooPrice("%5ENSEI");
-            double sensex = fetchYahooPrice("%5EBSESN");
+            double p1 = fetchYahooPrice(us ? "%5EGSPC" : "%5ENSEI");
+            double p2 = fetchYahooPrice(us ? "%5EIXIC" : "%5EBSESN");
             runOnUiThread(() -> {
-                if (nifty > 0 && nhMktMainTv != null) {
-                    nhMktMainTv.setText("NIFTY 50 · " + String.format(java.util.Locale.US, "%,.0f", nifty));
+                if (p1 > 0 && nhMktMainTv != null) {
+                    nhMktMainTv.setText((us ? "S&P 500 · " : "NIFTY 50 · ") + String.format(java.util.Locale.US, "%,.0f", p1));
                 }
-                if (sensex > 0 && nhMktSubTv != null) {
-                    nhMktSubTv.setText("SENSEX · " + String.format(java.util.Locale.US, "%,.0f", sensex));
+                if (p2 > 0 && nhMktSubTv != null) {
+                    nhMktSubTv.setText((us ? "NASDAQ · " : "SENSEX · ") + String.format(java.util.Locale.US, "%,.0f", p2));
                 }
             });
         });
@@ -4839,23 +4981,43 @@ public class MainActivity extends Activity {
     private void styleNativeHomeScreen() {
         if (nativeHomeHost == null || nativeHomeCol == null) return;
         boolean dark = nativeToolbarDark;
+        int[] gradColors;
+        if (dark) {
+            if (nativeWallpaperId.contains("rose")) {
+                gradColors = new int[]{ Color.parseColor("#1F1024"), Color.parseColor("#141528"), Color.parseColor("#0E1320") };
+            } else if (nativeWallpaperId.contains("emerald")) {
+                gradColors = new int[]{ Color.parseColor("#0B201E"), Color.parseColor("#0F1926"), Color.parseColor("#0B1120") };
+            } else {
+                gradColors = new int[]{ Color.parseColor("#0B1020"), Color.parseColor("#141B30"), Color.parseColor("#0F172A") };
+            }
+        } else {
+            if (nativeWallpaperId.contains("rose")) {
+                gradColors = new int[]{ Color.parseColor("#FDE8F3"), Color.parseColor("#F9F5FF"), Color.parseColor("#EBF2FF") };
+            } else if (nativeWallpaperId.contains("emerald")) {
+                gradColors = new int[]{ Color.parseColor("#DCFCE7"), Color.parseColor("#F0FDF9"), Color.parseColor("#E0F2FE") };
+            } else if (nativeWallpaperId.contains("sunset") || nativeWallpaperId.contains("warm")) {
+                gradColors = new int[]{ Color.parseColor("#FEF3C7"), Color.parseColor("#FFF7ED"), Color.parseColor("#FCE7F3") };
+            } else {
+                gradColors = new int[]{ Color.parseColor("#E8F1FF"), Color.parseColor("#F8FAFC"), Color.parseColor("#ECEBFF") };
+            }
+        }
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            dark ? new int[]{ Color.parseColor("#0B101D"), Color.parseColor("#131B2E"), Color.parseColor("#0F172A") }
-                 : new int[]{ Color.parseColor("#EEF4FF"), Color.parseColor("#F7F9FE"), Color.parseColor("#ECEEFF") });
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, gradColors);
         nativeHomeHost.setBackground(bg);
 
-        int cardBg = dark ? Color.argb(220, 22, 29, 46) : Color.argb(228, 255, 255, 255);
-        int cardStrk = dark ? Color.argb(32, 255, 255, 255) : Color.argb(220, 255, 255, 255);
-        int pillBg = dark ? Color.parseColor("#1E2638") : Color.argb(230, 255, 255, 255);
+        int cardBg = dark ? Color.argb(226, 22, 29, 46) : Color.argb(236, 255, 255, 255);
+        int cardStrk = dark ? Color.argb(36, 255, 255, 255) : Color.WHITE;
+        int pillBg = dark ? Color.parseColor("#1E2638") : Color.argb(236, 255, 255, 255);
+        int qpTileBg = dark ? Color.parseColor("#242D42") : Color.WHITE;
         int ink1 = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
         int ink2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-        restyleTree(nativeHomeCol, cardBg, cardStrk, pillBg, ink1, ink2);
+        restyleTree(nativeHomeCol, cardBg, cardStrk, pillBg, qpTileBg, ink1, ink2);
     }
 
-    private void restyleTree(View v, int cardBg, int cardStrk, int pillBg, int ink1, int ink2) {
+    private void restyleTree(View v, int cardBg, int cardStrk, int pillBg, int qpTileBg, int ink1, int ink2) {
         Object tag = v.getTag();
         if ("nhGlassCard".equals(tag)) v.setBackground(makeRoundBg(cardBg, 20, cardStrk, 1));
+        else if ("nhQpTile".equals(tag)) v.setBackground(makeRoundBg(qpTileBg, 15, cardStrk, 1));
         else if ("nhPill".equals(tag)) v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
         else if ("nhPillBtn".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
@@ -4865,7 +5027,7 @@ public class MainActivity extends Activity {
 
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) restyleTree(g.getChildAt(i), cardBg, cardStrk, pillBg, ink1, ink2);
+            for (int i = 0; i < g.getChildCount(); i++) restyleTree(g.getChildAt(i), cardBg, cardStrk, pillBg, qpTileBg, ink1, ink2);
         }
     }
 

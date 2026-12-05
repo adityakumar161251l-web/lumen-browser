@@ -7257,3 +7257,11 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 }
 
 
+/* =====================================================================
+   SMART BROWSER v29 (PHASE 3): HIDE HTML DOCK WHEN NATIVE TOOLBAR IS ACTIVE
+   ===================================================================== */
+body.native-dock-v29 .dock-wrap,
+body.native-dock-v29 #dockOmnibox{
+  display:none !important;
+  pointer-events:none !important;
+}
