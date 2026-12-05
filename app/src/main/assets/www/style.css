@@ -6835,156 +6835,6 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
 
 
 /* =====================================================================
-   SMART BROWSER v19: V13 MENU LAYOUT + MODERN LIQUID GLASS STYLE
-   ===================================================================== */
-#menuSheet.lg-menu-sheet{
-  background:
-    radial-gradient(circle at 14% 6%, rgba(99,102,241,.16) 0%, transparent 46%),
-    radial-gradient(circle at 88% 14%, rgba(56,189,248,.16) 0%, transparent 44%),
-    radial-gradient(circle at 50% 96%, rgba(168,85,247,.12) 0%, transparent 50%),
-    rgba(246,248,253,.88) !important;
-  backdrop-filter:blur(22px) saturate(165%) !important;
-  -webkit-backdrop-filter:blur(22px) saturate(165%) !important;
-  border:1px solid rgba(255,255,255,.88) !important;
-  border-radius:30px !important;
-  box-shadow:
-    0 22px 54px -10px rgba(15,23,42,.26),
-    inset 0 1.5px 0 rgba(255,255,255,.96),
-    inset 0 -1px 0 rgba(15,23,42,.04) !important;
-}
-.screen.dark #menuSheet.lg-menu-sheet{
-  background:
-    radial-gradient(circle at 14% 6%, rgba(99,102,241,.22) 0%, transparent 46%),
-    radial-gradient(circle at 88% 14%, rgba(14,165,233,.18) 0%, transparent 44%),
-    rgba(16,22,36,.88) !important;
-  border:1px solid rgba(255,255,255,.16) !important;
-  box-shadow:
-    0 24px 56px -10px rgba(0,0,0,.68),
-    inset 0 1.5px 0 rgba(255,255,255,.18) !important;
-}
-
-#menuSheet.lg-menu-sheet .grabber{
-  background:rgba(15,23,42,.18) !important;
-}
-.screen.dark #menuSheet.lg-menu-sheet .grabber{
-  background:rgba(255,255,255,.26) !important;
-}
-
-#menuSheet.lg-menu-sheet .sheet-head{
-  border-bottom:1px solid rgba(15,23,42,.06) !important;
-}
-.screen.dark #menuSheet.lg-menu-sheet .sheet-head{
-  border-bottom:1px solid rgba(255,255,255,.08) !important;
-}
-#menuSheet.lg-menu-sheet .sheet-head .pill-btn{
-  background:rgba(255,255,255,.72) !important;
-  border:1px solid rgba(255,255,255,.92) !important;
-  color:#4c4aca !important;
-  font-weight:700 !important;
-  box-shadow:0 4px 12px -2px rgba(15,23,42,.10),inset 0 1px 0 #ffffff !important;
-}
-.screen.dark #menuSheet.lg-menu-sheet .sheet-head .pill-btn{
-  background:rgba(255,255,255,.10) !important;
-  border:1px solid rgba(255,255,255,.18) !important;
-  color:#a5b4fc !important;
-}
-
-/* Liquid Glass Hero Cards (New Tab + Incognito) */
-#menuSheet.lg-menu-sheet .ai-hero-btn{
-  border-radius:20px !important;
-  border:1px solid rgba(255,255,255,.38) !important;
-  transition:transform .16s cubic-bezier(.22,.9,.32,1);
-}
-#menuSheet.lg-menu-sheet .ai-hero-btn:active{transform:scale(.96)}
-#menuSheet.lg-menu-sheet .ai-hero-blue{
-  background:linear-gradient(135deg, rgba(14,132,255,.92) 0%, rgba(76,74,202,.94) 100%) !important;
-  box-shadow:
-    0 12px 24px -8px rgba(37,99,235,.46),
-    inset 0 1.5px 1px rgba(255,255,255,.52),
-    inset 0 -2px 6px rgba(15,23,42,.18) !important;
-}
-#menuSheet.lg-menu-sheet .ai-hero-purple{
-  background:linear-gradient(135deg, rgba(124,58,237,.92) 0%, rgba(91,33,182,.94) 100%) !important;
-  box-shadow:
-    0 12px 24px -8px rgba(109,40,217,.46),
-    inset 0 1.5px 1px rgba(255,255,255,.45),
-    inset 0 -2px 6px rgba(15,23,42,.22) !important;
-}
-
-/* Liquid Glass Cards (4-col Library, 2x3 Tools, Zoom, Ad Shield) */
-#menuSheet.lg-menu-sheet .ai-lib-card,
-#menuSheet.lg-menu-sheet .ai-tool-card,
-#menuSheet.lg-menu-sheet .ai-zoom-inline,
-#menuSheet.lg-menu-sheet .ai-ad-row{
-  background:linear-gradient(180deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.56) 100%) !important;
-  border:1px solid rgba(255,255,255,.90) !important;
-  border-radius:18px !important;
-  box-shadow:
-    0 8px 18px -6px rgba(15,23,42,.11),
-    0 2px 5px rgba(15,23,42,.05),
-    inset 0 1.5px 0 rgba(255,255,255,.96),
-    inset 0 -1px 0 rgba(15,23,42,.04) !important;
-  transition:transform .15s cubic-bezier(.22,.9,.32,1);
-}
-#menuSheet.lg-menu-sheet .ai-lib-card:active,
-#menuSheet.lg-menu-sheet .ai-tool-card:active{transform:scale(.96)}
-
-.screen.dark #menuSheet.lg-menu-sheet .ai-lib-card,
-.screen.dark #menuSheet.lg-menu-sheet .ai-tool-card,
-.screen.dark #menuSheet.lg-menu-sheet .ai-zoom-inline,
-.screen.dark #menuSheet.lg-menu-sheet .ai-ad-row{
-  background:linear-gradient(180deg, rgba(255,255,255,.11) 0%, rgba(255,255,255,.06) 100%) !important;
-  border:1px solid rgba(255,255,255,.15) !important;
-  box-shadow:
-    0 10px 20px -6px rgba(0,0,0,.46),
-    inset 0 1.5px 0 rgba(255,255,255,.16),
-    inset 0 -1px 0 rgba(0,0,0,.22) !important;
-}
-
-/* Active state highlight for toggle tools (Reader, Desktop, Dark Web, Zapper, Float Ball) */
-#menuSheet.lg-menu-sheet .ai-tool-card.on{
-  background:linear-gradient(180deg, rgba(238,242,255,.92) 0%, rgba(224,231,255,.78) 100%) !important;
-  border-color:rgba(76,74,202,.42) !important;
-  box-shadow:0 8px 18px -6px rgba(76,74,202,.28), inset 0 1.5px 0 #ffffff !important;
-}
-.screen.dark #menuSheet.lg-menu-sheet .ai-tool-card.on{
-  background:linear-gradient(180deg, rgba(99,102,241,.28) 0%, rgba(79,70,229,.18) 100%) !important;
-  border-color:rgba(129,140,248,.48) !important;
-}
-
-/* Liquid Glass Ad Shield Icon Pod */
-#menuSheet.lg-menu-sheet #menuAdIco{
-  background:linear-gradient(155deg,#34d399 0%,#059669 100%) !important;
-  color:#ffffff !important;
-  border:1px solid rgba(255,255,255,.42) !important;
-  box-shadow:
-    0 8px 16px -4px rgba(16,185,129,.45),
-    inset 0 2px 1.5px rgba(255,255,255,.52),
-    inset 0 -2.5px 4px rgba(0,0,0,.18) !important;
-}
-
-/* Liquid Glass Footer Pills (Clear Data + All Settings) */
-#menuSheet.lg-menu-sheet .ai-foot-danger{
-  background:linear-gradient(180deg, rgba(254,226,226,.82) 0%, rgba(254,202,202,.62) 100%) !important;
-  border:1px solid rgba(255,255,255,.85) !important;
-  box-shadow:0 6px 14px -4px rgba(239,68,68,.18), inset 0 1.5px 0 rgba(255,255,255,.90) !important;
-}
-.screen.dark #menuSheet.lg-menu-sheet .ai-foot-danger{
-  background:linear-gradient(180deg, rgba(239,68,68,.24) 0%, rgba(239,68,68,.14) 100%) !important;
-  border:1px solid rgba(248,113,113,.28) !important;
-}
-#menuSheet.lg-menu-sheet .ai-foot-settings{
-  background:linear-gradient(180deg, rgba(255,255,255,.82) 0%, rgba(226,232,240,.65) 100%) !important;
-  border:1px solid rgba(255,255,255,.92) !important;
-  box-shadow:0 6px 14px -4px rgba(15,23,42,.12), inset 0 1.5px 0 rgba(255,255,255,.96) !important;
-}
-.screen.dark #menuSheet.lg-menu-sheet .ai-foot-settings{
-  background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.07) 100%) !important;
-  border:1px solid rgba(255,255,255,.18) !important;
-}
-
-
-/* =====================================================================
    SMART BROWSER v20: DISTINCT FLAGSHIP LAYOUTS FOR UI 2, UI 3 & UI 4
    ===================================================================== */
 
@@ -7335,4 +7185,47 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
+}
+
+
+/* =====================================================================
+   SMART BROWSER v23: 6 AUTO YOUR DAY CARDS, COMBINED TIME+WEATHER & SHEET TOGGLES
+   ===================================================================== */
+.lg-day-auto{
+  color:#ffffff !important;
+  cursor:pointer;
+  border:1px solid rgba(255,255,255,.30) !important;
+}
+.lg-day-auto .lg-day-pill{
+  background:rgba(15,23,42,.34) !important;
+  color:#ffffff !important;
+  border:1px solid rgba(255,255,255,.24);
+}
+.lg-day-auto .lg-day-big,
+.lg-day-auto .lg-day-sub,
+.lg-day-auto .lg-day-meta,
+.lg-day-auto .lg-day-foot{
+  color:#ffffff !important;
+}
+.lg-day-auto .lg-day-sub{opacity:.88}
+.lg-day-auto .lg-day-foot{border-top-color:rgba(255,255,255,.22) !important}
+.lg-rc-gold{background:linear-gradient(135deg,#713f12 0%,#b45309 50%,#eab308 100%) !important}
+
+.v23-wx-mini{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  background:rgba(255,255,255,.18);
+  border:1px solid rgba(255,255,255,.28);
+  border-radius:14px;
+  padding:6px 10px;
+  min-width:56px;
+}
+.v23-wx-emo{font-size:20px;line-height:1.1}
+.v23-wx-mini strong{font-size:15px;font-weight:800;color:#ffffff;margin-top:2px}
+
+.v23-sheet-toggle-bar{
+  padding:8px 16px 4px;
+  flex:none;
 }

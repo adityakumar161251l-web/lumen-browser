@@ -3375,24 +3375,88 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void fetchRemoteCards() {
+        public void fetchYourDayAutoData() {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {
+                String cricketTitle = "";
+                String cricketSub = "Tap for live scores & schedule";
+                String cricketUrl = "https://m.cricbuzz.com/";
                 try {
-                    String raw = httpGetText("https://raw.githubusercontent.com/adityakumar161251l-web/lumen-browser/main/cards.json?t=" + (System.currentTimeMillis() / 300000L), 5500);
-                    if (raw != null) {
-                        String trimmed = raw.trim();
-                        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-                            final String safeJs = trimmed.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", "");
-                            runOnUiThread(() -> {
-                                if (uiWebView != null) {
-                                    uiWebView.evaluateJavascript("if(window.onNativeRemoteCards) window.onNativeRemoteCards('" + safeJs + "');", null);
-                                }
-                            });
-                        }
+                    String rss = httpGetText("https://static.cricinfo.com/rss/livescores.xml", 5500);
+                    Matcher im = Pattern.compile("<item>.*?<title>(?:<!\\[CDATA\\[)?([^<\\]]+)(?:\\]\\]>)?\\s*</title>.*?<link>([^<]+)</link>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(rss);
+                    if (im.find()) {
+                        cricketTitle = im.group(1).replace("&amp;", "&").replace("&#39;", "'").trim();
+                        String l = im.group(2).trim();
+                        if (l.startsWith("http")) cricketUrl = l;
+                        cricketSub = "ESPNcricinfo · Live Score";
                     }
                 } catch (Throwable ignored) {}
+
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                String mm = String.format(java.util.Locale.US, "%02d", cal.get(java.util.Calendar.MONTH) + 1);
+                String dd = String.format(java.util.Locale.US, "%02d", cal.get(java.util.Calendar.DAY_OF_MONTH));
+
+                String festTitle = "";
+                try {
+                    String hJson = httpGetText("https://en.wikipedia.org/api/rest_v1/feed/onthisday/holidays/" + mm + "/" + dd, 5000);
+                    Matcher hm = Pattern.compile("\"text\"\\s*:\\s*\"([^\"]{4,90})\"").matcher(hJson);
+                    if (hm.find()) {
+                        festTitle = hm.group(1).replace("\\\"", "\"").trim();
+                    }
+                } catch (Throwable ignored) {}
+
+                String thisDayYear = "";
+                String thisDayText = "";
+                try {
+                    String tJson = httpGetText("https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/" + mm + "/" + dd, 5000);
+                    Matcher ym = Pattern.compile("\"text\"\\s*:\\s*\"([^\"]{10,160})\".*?\"year\"\\s*:\\s*(-?\\d+)", Pattern.DOTALL).matcher(tJson);
+                    if (ym.find()) {
+                        thisDayText = ym.group(1).replace("\\\"", "\"").trim();
+                        thisDayYear = ym.group(2).trim();
+                    }
+                } catch (Throwable ignored) {}
+
+                double goldUsdOz = fetchYahooPrice("GC=F");
+                double silverUsdOz = fetchYahooPrice("SI=F");
+                double usdInr = fetchYahooPrice("INR=X");
+                if (usdInr <= 0) usdInr = 84.5;
+                String gold10g = "";
+                String silver1kg = "";
+                if (goldUsdOz > 0) {
+                    // 1 troy oz = 31.1035g; ~1.09x factor for India customs + GST estimate
+                    long gInr = Math.round((goldUsdOz / 31.1035) * 10.0 * usdInr * 1.09);
+                    gold10g = String.format(java.util.Locale.US, "%,d", gInr);
+                }
+                if (silverUsdOz > 0) {
+                    long sInr = Math.round((silverUsdOz / 31.1035) * 1000.0 * usdInr * 1.09);
+                    silver1kg = String.format(java.util.Locale.US, "%,d", sInr);
+                }
+
+                final String outJson = "{"
+                    + "\"cricketTitle\":\"" + jsonEsc(cricketTitle) + "\","
+                    + "\"cricketSub\":\"" + jsonEsc(cricketSub) + "\","
+                    + "\"cricketUrl\":\"" + jsonEsc(cricketUrl) + "\","
+                    + "\"festTitle\":\"" + jsonEsc(festTitle) + "\","
+                    + "\"thisDayYear\":\"" + jsonEsc(thisDayYear) + "\","
+                    + "\"thisDayText\":\"" + jsonEsc(thisDayText) + "\","
+                    + "\"gold10g\":\"" + jsonEsc(gold10g) + "\","
+                    + "\"silver1kg\":\"" + jsonEsc(silver1kg) + "\""
+                    + "}";
+                runOnUiThread(() -> {
+                    if (uiWebView != null) {
+                        uiWebView.evaluateJavascript("if(window.onNativeYourDayAuto) window.onNativeYourDayAuto(" + outJson + ");", null);
+                    }
+                });
             });
+        }
+
+        private double fetchYahooPrice(String sym) {
+            try {
+                String txt = httpGetText("https://query1.finance.yahoo.com/v8/finance/chart/" + sym + "?interval=1d&range=1d", 4500);
+                Matcher m = Pattern.compile("\"regularMarketPrice\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(txt);
+                if (m.find()) return Double.parseDouble(m.group(1));
+            } catch (Throwable ignored) {}
+            return 0;
         }
 
         @JavascriptInterface

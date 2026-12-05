@@ -77,8 +77,8 @@
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="var(--green)" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>
                   <span class="lg-num" id="h1ShieldCount">0</span>
                 </button>
-                <button type="button" class="lg-h1-priv-btn" id="h1PrivBtn" aria-pressed="false" title="Private Browsing">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <button type="button" class="lg-h1-priv-btn" id="h1PrivBtn" title="Change Wallpaper">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
                 </button>
               </div>
             </div>
@@ -154,17 +154,36 @@
             </div>
           </div>
 
-          <!-- Section 3: Your Day (Exact 290px 3-Card Rich Glass Carousel) -->
+          <!-- Section 3: Your Day (v23: ONLY 6 100%-Automatic Live Cards) -->
           <div class="lg-sec-block">
             <div class="lg-sec-head">
               <h2 class="lg-sec-title">Your Day</h2>
               <button type="button" class="lg-link-btn" data-open-sheet="yourDaySheet">Customize</button>
             </div>
             <div class="lg-snap-row lg-h1-day-row no-scrollbar" id="h1DayRow">
-              <!-- Widget 0: Live Markets Pulse (Switchable IN NIFTY 50 / SENSEX <-> US S&P 500) -->
+              <!-- Card 1: Today Festival (Auto Indian Festivals + Wikipedia Holidays) -->
+              <article class="lg-day-card lg-day-auto lg-rc-amber" id="h1FestCard" data-nav="https://www.drikpanchang.com/calendars/indian/indiancalendar.html">
+                <div class="lg-day-top">
+                  <span class="lg-day-pill">Today Festival</span>
+                  <span class="lg-day-meta" id="h1FestDate">Today</span>
+                </div>
+                <div class="lg-day-mid">
+                  <div style="min-width:0">
+                    <div class="lg-day-big" id="h1FestTitle" style="font-size:18px;line-height:1.2">Indian Calendar</div>
+                    <div class="lg-day-sub" id="h1FestSub">Festivals, Panchang &amp; Special Days</div>
+                  </div>
+                  <span class="lg-day-emoji" id="h1FestEmo">🪔</span>
+                </div>
+                <div class="lg-day-foot">
+                  <span>View Today's Calendar</span>
+                  <span>→</span>
+                </div>
+              </article>
+
+              <!-- Card 2: Live Market (Switchable IN NIFTY 50 / SENSEX <-> US S&P 500) -->
               <article class="lg-day-card lg-glass-strong" id="h1MarketCard" title="Tap for market updates">
                 <div class="lg-day-top">
-                  <span class="lg-day-pill lg-pill-green" id="h1MktStatus">Markets Live</span>
+                  <span class="lg-day-pill lg-pill-green" id="h1MktStatus">Live Market</span>
                   <div style="display:flex;align-items:center;gap:6px">
                     <span class="lg-day-meta lg-num" id="h1MktPct">+0.00%</span>
                     <button type="button" class="lg-mkt-sw" id="h1MktToggle" title="Switch India / US Markets">IN / US</button>
@@ -183,59 +202,81 @@
                 </div>
               </article>
 
-              <!-- Widget 1: Accent Card (Live Time & Day Progress) -->
-              <article class="lg-day-card lg-day-accent" id="h1ClockCard" title="Tap to switch 12h / 24h">
+              <!-- Card 3: Local Time + Weather (Combined Smart Card) -->
+              <article class="lg-day-card lg-day-accent" id="h1ClockCard" title="Tap to switch 12h / 24h or load weather">
                 <div class="lg-day-top">
-                  <span class="lg-day-pill">Local Time · Live</span>
+                  <span class="lg-day-pill" id="h1WxCity">Time &amp; Weather</span>
                   <span class="lg-day-meta lg-num" id="h1DayPct">50% day</span>
                 </div>
                 <div class="lg-day-mid">
-                  <div>
+                  <div style="min-width:0">
                     <div class="lg-day-big lg-num"><span id="h1Time">03:30</span> <small id="h1AmPm">PM</small></div>
                     <div class="lg-day-sub" id="h1Date">Wednesday, 2 Dec</div>
                   </div>
-                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                  <div class="v23-wx-mini" id="h1WxCard">
+                    <span class="v23-wx-emo" id="h1WxIcon">⛅</span>
+                    <strong class="lg-num" id="h1WxTemp">--°</strong>
+                  </div>
                 </div>
                 <div class="lg-day-foot">
-                  <span>Switch 12h / 24h Clock</span>
+                  <span id="h1WxCond">Tap for live weather</span>
+                  <span class="lg-num" id="h1WxHiLo">H:--° L:--°</span>
+                </div>
+              </article>
+
+              <!-- Card 4: Live Cricket (Auto ESPNcricinfo Live Scores RSS) -->
+              <article class="lg-day-card lg-day-auto lg-rc-blue" id="h1CricketCard" data-nav="https://m.cricbuzz.com/">
+                <div class="lg-day-top">
+                  <span class="lg-day-pill">Live Cricket</span>
+                  <span class="lg-day-meta">● Live</span>
+                </div>
+                <div class="lg-day-mid">
+                  <div style="min-width:0">
+                    <div class="lg-day-big" id="h1CricketTitle" style="font-size:16.5px;line-height:1.25">Live Match Scores</div>
+                    <div class="lg-day-sub" id="h1CricketSub">Tap for live scores &amp; schedule</div>
+                  </div>
+                  <span class="lg-day-emoji">🏏</span>
+                </div>
+                <div class="lg-day-foot">
+                  <span>Open Scorecard</span>
                   <span>→</span>
                 </div>
               </article>
 
-              <!-- Widget 2: Strong Glass Card (Live Weather) -->
-              <article class="lg-day-card lg-glass-strong" id="h1WxCard" title="Tap for live weather">
+              <!-- Card 5: This Day (Auto Wikipedia On This Day History) -->
+              <article class="lg-day-card lg-day-auto lg-rc-purple" id="h1ThisDayCard" data-nav="https://en.m.wikipedia.org/wiki/Wikipedia:On_this_day/Today">
                 <div class="lg-day-top">
-                  <span class="lg-day-pill lg-pill-green" id="h1WxCity">Weather Live</span>
-                  <span class="lg-day-meta lg-num" id="h1WxHiLo">H:--° L:--°</span>
+                  <span class="lg-day-pill">This Day</span>
+                  <span class="lg-day-meta lg-num" id="h1ThisDayYear">History</span>
                 </div>
                 <div class="lg-day-mid">
                   <div style="min-width:0">
-                    <div class="lg-day-big lg-num" id="h1WxTemp">--°</div>
-                    <div class="lg-day-sub" id="h1WxCond">Tap for live forecast</div>
+                    <div class="lg-day-big" id="h1ThisDayTitle" style="font-size:15.5px;line-height:1.28">Today in History</div>
+                    <div class="lg-day-sub" id="h1ThisDaySub">Notable events on this date</div>
                   </div>
-                  <span class="lg-day-emoji" id="h1WxIcon">⛅</span>
+                  <span class="lg-day-emoji">🌍</span>
                 </div>
-                <div class="lg-day-foot lg-foot-accent">
-                  <span>Check Hourly Forecast</span>
-                  <span>›</span>
+                <div class="lg-day-foot">
+                  <span>Read Full Story</span>
+                  <span>→</span>
                 </div>
               </article>
 
-              <!-- Widget 3: Dark Glass Card (Privacy Shield & Data Saved) -->
-              <article class="lg-day-card lg-day-dark" id="h1ShieldCard" title="Open Privacy Shield">
+              <!-- Card 6: Silver And Gold (Auto Live India 24K Gold & Silver Rates) -->
+              <article class="lg-day-card lg-day-auto lg-rc-gold" id="h1MetalCard" data-nav="https://www.goodreturns.in/gold-rates/">
                 <div class="lg-day-top">
-                  <span class="lg-day-pill">Privacy Shield</span>
-                  <span class="lg-day-meta lg-num" id="h1SavedStat">0.0 MB</span>
+                  <span class="lg-day-pill">Silver &amp; Gold</span>
+                  <span class="lg-day-meta">Est. India</span>
                 </div>
                 <div class="lg-day-mid">
-                  <div>
-                    <div class="lg-day-big lg-num" id="h1BlockedStat">0 blocked</div>
-                    <div class="lg-day-sub" id="h1ShieldSub">Trackers &amp; ads filtered</div>
+                  <div style="min-width:0">
+                    <div class="lg-day-big lg-num" id="h1GoldVal" style="font-size:18px;line-height:1.2">24K Gold · --</div>
+                    <div class="lg-day-sub lg-num" id="h1SilverVal">Silver (1kg) · Loading…</div>
                   </div>
-                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+                  <span class="lg-day-emoji">🪙</span>
                 </div>
                 <div class="lg-day-foot">
-                  <span>Manage Protection</span>
+                  <span>Check City Gold Rates</span>
                   <span>→</span>
                 </div>
               </article>
@@ -977,17 +1018,16 @@
         <button class="pill-btn" data-close>Done</button>
       </div>
       <div class="sheet-body">
-        <p class="yd-sheet-sub">Use the toggles to add or remove cards from your home page. Remote cards auto-update from GitHub.</p>
+        <p class="yd-sheet-sub">Use the toggles to show or hide any of the 6 automatic cards in Your Day.</p>
         <div class="yd-toggle-list" id="ydToggleList"></div>
-        <button type="button" class="pill-btn primary-solid" id="ydRefreshRemoteBtn" style="width:100%;padding:11px;margin-top:10px">↻ Refresh Remote Cards</button>
       </div>
     </div>
 
-    <!-- 2. Menu Sheet (v19 V13 Layout + Modern Liquid Glass Style) -->
-    <div class="sheet lg-menu-sheet" id="menuSheet">
+    <!-- 2. Menu Sheet (v23 Classic Lumen Command + Float Ball in Library & Wallpaper in Tools) -->
+    <div class="sheet" id="menuSheet">
       <div class="grabber"></div>
       <div class="sheet-head">
-        <h3>Smart Command</h3>
+        <h3>Lumen Command</h3>
         <button class="pill-btn" data-close>Done</button>
       </div>
       <div class="sheet-body">
@@ -1004,24 +1044,24 @@
 
         <div class="ai-lib-grid">
           <button class="ai-lib-card" id="mSaved">
-            <span class="ai-lib-ico" style="background:rgba(245,158,11,.16);color:#f59e0b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></span>
+            <span class="ai-lib-ico" style="background:rgba(245,158,11,.15);color:#f59e0b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></span>
             <b>Bookmarks</b>
             <span class="ai-lib-cnt" id="mBmCount">4</span>
           </button>
           <button class="ai-lib-card" id="mHistory">
-            <span class="ai-lib-ico" style="background:rgba(139,92,246,.16);color:#8b5cf6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+            <span class="ai-lib-ico" style="background:rgba(139,92,246,.15);color:#8b5cf6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
             <b>History</b>
             <span class="ai-lib-cnt" id="mHistCount">0</span>
           </button>
           <button class="ai-lib-card" id="mDownloads">
-            <span class="ai-lib-ico" style="background:rgba(16,185,129,.16);color:#10b981"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11.5l4 4 4-4"/><path d="M5 19h14"/></svg></span>
+            <span class="ai-lib-ico" style="background:rgba(16,185,129,.15);color:#10b981"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11.5l4 4 4-4"/><path d="M5 19h14"/></svg></span>
             <b>Downloads</b>
             <span class="ai-lib-cnt" id="mDlCount">0</span>
           </button>
-          <button class="ai-lib-card" id="mPrivate">
-            <span class="ai-lib-ico" style="background:rgba(14,165,233,.16);color:#0ea5e9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/></svg></span>
-            <b>Private</b>
-            <span class="ai-lib-cnt" id="mPrivState">Off</span>
+          <button class="ai-lib-card" id="mFloatBall">
+            <span class="ai-lib-ico" style="background:rgba(14,165,233,.15);color:#0ea5e9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8" fill="currentColor" stroke="none"/></svg></span>
+            <b>Floating</b>
+            <span class="ai-lib-cnt" id="mFloatState">Off</span>
           </button>
         </div>
 
@@ -1046,9 +1086,9 @@
             <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 10-12h-7l1-8z"/></svg></span>
             <span class="ai-tool-txt"><b>Ad Zapper</b><span>Hide clutter</span></span>
           </button>
-          <button class="ai-tool-card" id="mFloatBall">
-            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8" fill="currentColor" stroke="none"/></svg></span>
-            <span class="ai-tool-txt"><b>Float Ball</b><span id="mFloatState">Off</span></span>
+          <button class="ai-tool-card" id="mWallpaper" data-open-sheet="wallpaperSheet">
+            <span class="ai-tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span>
+            <span class="ai-tool-txt"><b>Wallpaper</b><span>Day/Night &amp; themes</span></span>
           </button>
         </div>
 
@@ -1136,6 +1176,15 @@
         <div style="display:flex;gap:6px">
           <button class="pill-btn danger" id="clearHistoryBtn">Clear</button>
           <button class="pill-btn" data-close>Done</button>
+        </div>
+      </div>
+      <div class="v23-sheet-toggle-bar">
+        <div class="row-toggle" style="margin:0;padding:10px 14px">
+          <div style="flex:1;min-width:0">
+            <div class="row-t">Don't Save History</div>
+            <div class="row-s">Pause saving visited websites (ON by default)</div>
+          </div>
+          <button type="button" class="switch" id="histNoSaveSw" data-on="true" aria-label="Don't Save History"></button>
         </div>
       </div>
       <div class="sheet-body" id="historyList"></div>
@@ -1442,6 +1491,13 @@
         </div>
       </div>
       <div class="sheet-body">
+        <div class="row-toggle" style="margin:0 0 12px;padding:10px 14px">
+          <div style="flex:1;min-width:0">
+            <div class="row-t">Auto Day / Night Mode</div>
+            <div class="row-s">Light 6 AM – 6 PM · Dark 6 PM – 6 AM</div>
+          </div>
+          <button type="button" class="switch" id="wpAutoDayNightSw" data-on="false" aria-label="Auto Day Night Mode"></button>
+        </div>
         <div class="sec-label">AUTO CHANGE WALLPAPER</div>
         <div class="theme-row" id="wpAutoRow">
           <button class="theme-opt active" data-wpauto="off">Auto Off</button>

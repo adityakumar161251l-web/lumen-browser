@@ -828,7 +828,7 @@ function applyTheme(){
   screenEl.classList.toggle('dark', isDark);
 
   if(typeof syncHomeUIs === 'function') syncHomeUIs();
-  $('#mPrivate').classList.toggle('on', !!state.privateMode);
+  if($('#mPrivate')) $('#mPrivate').classList.toggle('on', !!state.privateMode);
   $('#mIncognito').classList.toggle('inc-on', !!activeIncognito);
 
   const _pb = $('#privateBanner'); if(_pb) _pb.classList.toggle('show', !!state.privateMode && !activeIncognito);
@@ -1709,7 +1709,7 @@ function navigateTo(rawInput, customTitle=null, qlMeta=null){
   tab.history.push(entry);
   tab.index = tab.history.length - 1;
 
-  if(!activeIncognito && !state.privateMode){
+  if(!activeIncognito && !state.privateMode && (state.dontSaveHistory === false)){
     state.history.unshift({
       title: entry.title,
       url: entry.url,
@@ -2996,7 +2996,7 @@ function syncHomeUIs(){
     _setTxt($('#h1PopTitle'), state.adblock ? 'Privacy Shield Active' : 'Privacy Shield Paused');
     _setTxt($('#h1PopSub'), state.adblock ? `${state.blocked} ads & trackers blocked · ${savedMB} saved` : 'Tap to re-enable protection');
     _setTxt($('#h1PopBadge'), state.adblock ? 'Protected' : 'Paused');
-    const hp = $('#h1PrivBtn'); if(hp){ hp.classList.toggle('on', !!state.privateMode); hp.setAttribute('aria-pressed', String(!!state.privateMode)); }
+    // #h1PrivBtn is now 1-tap Wallpaper Changer in v23
     _setTxt($('#h1Time'), timeNum);
     _setTxt($('#h1AmPm'), ampm);
     _setTxt($('#h1Date'), dateMed);
@@ -3074,7 +3074,7 @@ if(_h1ShBtn && _h1ShPop){
 }
 if($('#h1ShieldPopOpen')) $('#h1ShieldPopOpen').addEventListener('click', () => openSheet('shieldSheet'));
 if($('#h1ShieldCard')) $('#h1ShieldCard').addEventListener('click', () => openSheet('shieldSheet'));
-if($('#h1PrivBtn')) $('#h1PrivBtn').addEventListener('click', () => { togglePrivateMode(); syncHomeUIs(); });
+if($('#h1PrivBtn')) $('#h1PrivBtn').addEventListener('click', () => { rotateWallpaper(false); });
 if($('#h1ViewAllBtn')) $('#h1ViewAllBtn').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
 if($('#h1ClockCard')) $('#h1ClockCard').addEventListener('click', _toggle12h24h);
 if($('#h1WxCard')) $('#h1WxCard').addEventListener('click', () => { openSheet('weatherSheet'); _scheduleDeferredRender(renderWeatherUI); });
@@ -5279,26 +5279,91 @@ function getOmniboxDisplayText(entry){
 
 
 /* =====================================================================
-   SMART BROWSER v21: GITHUB REMOTE CARDS CMS (cards.json) + YOUR DAY CUSTOMIZE
+   SMART BROWSER v23:
+   1. 6 Automatic Free "Your Day" Cards (Festival, Market, Time+Weather, Cricket, This Day, Gold/Silver)
+   2. History "Don't Save History" Toggle (Default ON)
+   3. Wallpaper "Auto Day / Night Mode" Toggle (6 AM–6 PM Light / 6 PM–6 AM Dark)
    ===================================================================== */
-(function initRemoteCardsV21(){
-  const RC_CACHE_KEY = 'smart_remote_cards_v21';
-  const YD_PREFS_KEY = 'smart_yourday_prefs_v21';
-  const RC_TTL_MS    = 60 * 60 * 1000;
+(function initSmartV23(){
+  // 1. History "Don't Save History" (Default ON)
+  if(typeof state.dontSaveHistory === 'undefined'){
+    state.dontSaveHistory = true;
+    saveState();
+  }
+  const histSw = document.getElementById('histNoSaveSw');
+  if(histSw){
+    histSw.dataset.on = (state.dontSaveHistory !== false) ? 'true' : 'false';
+    histSw.addEventListener('click', () => {
+      state.dontSaveHistory = (state.dontSaveHistory === false);
+      histSw.dataset.on = state.dontSaveHistory ? 'true' : 'false';
+      saveState();
+      if(typeof toastMsg === 'function'){
+        toastMsg(state.dontSaveHistory ? "History saving paused (Don't Save ON)" : 'History saving enabled');
+      }
+    });
+  }
 
-  const BUILTIN_CARDS = [
-    { id: 'builtin_market',  elId: 'h1MarketCard',  title: 'Live Markets',   subtitle: 'NIFTY 50, SENSEX & US indices', emoji: '📈' },
-    { id: 'builtin_clock',   elId: 'h1ClockCard',   title: 'Local Time',     subtitle: 'Live clock & day progress',     emoji: '🕒' },
-    { id: 'builtin_weather', elId: 'h1WxCard',      title: 'Weather Live',   subtitle: 'Current temp & hourly forecast',emoji: '⛅' },
-    { id: 'builtin_shield',  elId: 'h1ShieldCard',  title: 'Privacy Shield', subtitle: 'Blocked trackers & data saved', emoji: '🛡️' }
+  // 2. Wallpaper "Auto Day / Night Mode"
+  const dnSw = document.getElementById('wpAutoDayNightSw');
+  function applyAutoDayNight(){
+    if(!state.wpAutoDayNight) return;
+    const hr = new Date().getHours();
+    const targetDark = (hr < 6 || hr >= 18);
+    if(!!state.dark !== targetDark){
+      state.dark = targetDark;
+      state.theme = targetDark ? 'dark' : 'light';
+      saveState();
+      if(typeof applyTheme === 'function') applyTheme();
+      else if(typeof renderAll === 'function') renderAll();
+    }
+  }
+  if(dnSw){
+    dnSw.dataset.on = state.wpAutoDayNight ? 'true' : 'false';
+    dnSw.addEventListener('click', () => {
+      state.wpAutoDayNight = !state.wpAutoDayNight;
+      dnSw.dataset.on = state.wpAutoDayNight ? 'true' : 'false';
+      saveState();
+      if(state.wpAutoDayNight){
+        applyAutoDayNight();
+        if(typeof toastMsg === 'function') toastMsg('Auto Day / Night Mode ON');
+      } else if(typeof toastMsg === 'function'){
+        toastMsg('Auto Day / Night Mode OFF');
+      }
+    });
+  }
+  if(state.wpAutoDayNight) setTimeout(applyAutoDayNight, 300);
+  setInterval(applyAutoDayNight, 60000);
+
+  // 3. 6 Automatic "Your Day" Cards + Customize Sheet Toggles
+  const YD_PREFS_KEY = 'smart_yourday_6_v23';
+  const YD_CACHE_KEY = 'smart_yourday_auto_cache_v23';
+  const YD_TTL_MS    = 30 * 60 * 1000;
+
+  const SIX_CARDS = [
+    { id: 'yd_fest',    elId: 'h1FestCard',    title: 'Today Festival',       sub: 'Indian festivals & special days',   emo: '🪔' },
+    { id: 'yd_market',  elId: 'h1MarketCard',  title: 'Live Market',          sub: 'NIFTY 50, SENSEX & US indices',     emo: '📈' },
+    { id: 'yd_timewx',  elId: 'h1ClockCard',   title: 'Local Time + Weather', sub: 'Live clock, date & temperature',    emo: '⛅' },
+    { id: 'yd_cricket', elId: 'h1CricketCard', title: 'Live Cricket',         sub: 'Live match scores & commentary',    emo: '🏏' },
+    { id: 'yd_thisday', elId: 'h1ThisDayCard', title: 'This Day',             sub: 'Today in world history',            emo: '🌍' },
+    { id: 'yd_metal',   elId: 'h1MetalCard',   title: 'Silver And Gold',      sub: 'Live 24K Gold & Silver India rate', emo: '🪙' }
   ];
 
-  const DEFAULT_REMOTE = [
-    { id:'horoscope', enabled:true, badge:'Daily Horoscope', title:'Your Stars, Your Day', subtitle:'Love · Career · Finance predictions for all 12 signs', cta:'Check Horoscope', emoji:'✨', gradient:'purple', img:'', url:'https://www.astrosage.com/horoscope/daily-horoscope.asp' },
-    { id:'cricket',   enabled:true, badge:'Cricket Live',    title:'Live Match Scores',    subtitle:'Ball-by-ball commentary, schedule & highlights',        cta:'View Live Score', emoji:'🏏', gradient:'blue',   img:'', url:'https://m.cricbuzz.com/' },
-    { id:'breaking',  enabled:true, badge:'Breaking News',   title:'Top Headlines India',  subtitle:'Latest updates & big stories as they happen',           cta:'Read Now',        emoji:'🔴', gradient:'crimson',img:'', url:'https://news.google.com/topstories?hl=en-IN&gl=IN&ceid=IN:en' },
-    { id:'thisday',   enabled:true, badge:'This Day',        title:'Today in History',     subtitle:'Special days, festivals & milestones around the world', cta:'Explore Today',   emoji:'🌍', gradient:'emerald',img:'', url:'https://en.m.wikipedia.org/wiki/Wikipedia:On_this_day/Today' }
-  ];
+  // Built-in Indian Festivals & Major Special Days (MM-DD)
+  const INDIAN_DAYS = {
+    '01-01': ["New Year's Day", 'Wishing you a great year ahead', '🎉'],
+    '01-14': ['Makar Sankranti', 'Pongal · Uttarayan · Harvest Festival', '🪁'],
+    '01-26': ['Republic Day', 'India Republic Day Celebration', '🇮🇳'],
+    '03-08': ["International Women's Day", 'Celebrating women worldwide', '💐'],
+    '05-01': ['Labour Day', 'International Workers Day', '🛠️'],
+    '06-21': ['International Yoga Day', 'Health, peace & mindfulness', '🧘'],
+    '08-15': ['Independence Day', 'India Independence Day', '🇮🇳'],
+    '09-05': ["Teachers' Day", 'Dr. Sarvepalli Radhakrishnan Jayanti', '📚'],
+    '10-02': ['Gandhi Jayanti', 'International Day of Non-Violence', '🕊️'],
+    '11-14': ["Children's Day", 'Bal Diwas Celebration', '🎈'],
+    '12-04': ['Indian Navy Day', 'Saluting the Indian Navy', '⚓'],
+    '12-05': ['World Soil Day', 'Soil & water — source of life', '🌱'],
+    '12-25': ['Christmas Day', 'Merry Christmas & Season Greetings', '🎄']
+  };
 
   function loadPrefs(){
     try{ return JSON.parse(localStorage.getItem(YD_PREFS_KEY) || '{}') || {}; }catch(_){ return {}; }
@@ -5307,138 +5372,100 @@ function getOmniboxDisplayText(entry){
     try{ localStorage.setItem(YD_PREFS_KEY, JSON.stringify(p)); }catch(_){}
   }
 
-  let currentRemote = DEFAULT_REMOTE;
-  try{
-    const c = JSON.parse(localStorage.getItem(RC_CACHE_KEY) || 'null');
-    if(c && Array.isArray(c.cards) && c.cards.length) currentRemote = c.cards;
-  }catch(_){}
-
-  function escHtml(s){
-    return String(s || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  }
-
-  function renderYourDayAll(){
+  function renderSixCardToggles(){
     const prefs = loadPrefs();
-    const row = document.getElementById('h1DayRow');
-    if(!row) return;
-
-    // 1. Apply visibility toggles for built-in cards
-    BUILTIN_CARDS.forEach(b => {
-      const el = document.getElementById(b.elId);
-      if(el) el.style.display = (prefs[b.id] === false) ? 'none' : '';
+    SIX_CARDS.forEach(c => {
+      const el = document.getElementById(c.elId);
+      if(el) el.style.display = (prefs[c.id] === false) ? 'none' : '';
     });
-
-    // 2. Remove old dynamically rendered remote cards
-    row.querySelectorAll('.lg-day-remote').forEach(n => n.remove());
-
-    // 3. Render enabled remote cards from cards.json
-    const validGrads = { purple:'lg-rc-purple', blue:'lg-rc-blue', crimson:'lg-rc-crimson', emerald:'lg-rc-emerald', amber:'lg-rc-amber' };
-    currentRemote.forEach(card => {
-      if(!card || card.enabled === false) return;
-      const key = 'rc_' + (card.id || card.title || 'x');
-      if(prefs[key] === false) return;
-
-      const art = document.createElement('article');
-      const gradCls = validGrads[card.gradient] || 'lg-rc-purple';
-      const hasImg = !!(card.img && /^https?:\/\//i.test(card.img));
-      art.className = 'lg-day-card lg-day-remote ' + gradCls + (hasImg ? ' has-poster' : '');
-      if(card.url) art.dataset.nav = card.url;
-
-      if(hasImg){
-        art.innerHTML =
-          '<img class="lg-day-poster-img" src="' + escHtml(card.img) + '" alt="' + escHtml(card.title) + '" loading="lazy" />' +
-          (card.badge ? '<span class="lg-day-poster-badge">' + escHtml(card.badge) + '</span>' : '') +
-          '<div class="lg-day-poster-scrim">' +
-            '<div style="min-width:0"><div style="font-size:15px;font-weight:800;color:#fff;line-height:1.2">' + escHtml(card.title) + '</div>' +
-            (card.subtitle ? '<div style="font-size:11px;color:rgba(255,255,255,.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escHtml(card.subtitle) + '</div>' : '') +
-            '</div>' +
-            (card.cta ? '<span class="lg-day-poster-cta">' + escHtml(card.cta) + ' ›</span>' : '') +
-          '</div>';
-      } else {
-        art.innerHTML =
-          '<div class="lg-day-top">' +
-            '<span class="lg-day-pill">' + escHtml(card.badge || 'Featured') + '</span>' +
-            '<span class="lg-day-meta">Live</span>' +
-          '</div>' +
-          '<div class="lg-day-mid">' +
-            '<div style="min-width:0">' +
-              '<div class="lg-day-big" style="font-size:18px;line-height:1.2">' + escHtml(card.title) + '</div>' +
-              '<div class="lg-day-sub">' + escHtml(card.subtitle || '') + '</div>' +
-            '</div>' +
-            '<span class="lg-day-emoji">' + escHtml(card.emoji || '✨') + '</span>' +
-          '</div>' +
-          '<div class="lg-day-foot">' +
-            '<span>' + escHtml(card.cta || 'Open') + '</span>' +
-            '<span>→</span>' +
-          '</div>';
-      }
-      row.appendChild(art);
-    });
-
-    // 4. Populate #ydToggleList inside Customize sheet
     const list = document.getElementById('ydToggleList');
     if(!list) return;
     list.innerHTML = '';
-    const allItems = BUILTIN_CARDS.map(b => ({ key: b.id, title: b.title, sub: b.subtitle, emo: b.emoji }))
-      .concat(currentRemote.filter(c => c && c.enabled !== false).map(c => ({
-        key: 'rc_' + (c.id || c.title || 'x'),
-        title: c.badge || c.title || 'Card',
-        sub: c.title || c.subtitle || 'Remote card',
-        emo: c.emoji || '✨'
-      })));
-
-    allItems.forEach(item => {
-      const isOn = prefs[item.key] !== false;
+    SIX_CARDS.forEach(c => {
+      const isOn = prefs[c.id] !== false;
       const div = document.createElement('div');
       div.className = 'yd-toggle-row';
       div.innerHTML =
         '<div class="yd-toggle-info">' +
-          '<span class="yd-toggle-emo">' + escHtml(item.emo) + '</span>' +
-          '<div class="yd-toggle-txt"><b>' + escHtml(item.title) + '</b><span>' + escHtml(item.sub) + '</span></div>' +
+          '<span class="yd-toggle-emo">' + c.emo + '</span>' +
+          '<div class="yd-toggle-txt"><b>' + c.title + '</b><span>' + c.sub + '</span></div>' +
         '</div>' +
-        '<button type="button" class="switch" data-on="' + (isOn ? 'true' : 'false') + '" aria-label="Toggle ' + escHtml(item.title) + '"></button>';
+        '<button type="button" class="switch" data-on="' + (isOn ? 'true' : 'false') + '" aria-label="Toggle ' + c.title + '"></button>';
       const sw = div.querySelector('.switch');
       sw.addEventListener('click', () => {
         const cur = loadPrefs();
-        const next = cur[item.key] === false;
-        cur[item.key] = next;
+        const next = cur[c.id] === false;
+        cur[c.id] = next;
         savePrefs(cur);
         sw.dataset.on = next ? 'true' : 'false';
-        renderYourDayAll();
+        renderSixCardToggles();
       });
       list.appendChild(div);
     });
   }
 
-  window.onNativeRemoteCards = function(rawJson){
-    try{
-      const parsed = JSON.parse(rawJson);
-      if(parsed && Array.isArray(parsed.cards) && parsed.cards.length){
-        currentRemote = parsed.cards;
-        localStorage.setItem(RC_CACHE_KEY, JSON.stringify({ ts: Date.now(), cards: currentRemote }));
-        renderYourDayAll();
-      }
-    }catch(_){}
-  };
+  function applyAutoData(d){
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const key = mm + '-' + dd;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const fd = document.getElementById('h1FestDate');
+    if(fd) fd.textContent = now.getDate() + ' ' + months[now.getMonth()];
 
-  const refBtn = document.getElementById('ydRefreshRemoteBtn');
-  if(refBtn){
-    refBtn.addEventListener('click', () => {
-      if(window.LumenNative && typeof window.LumenNative.fetchRemoteCards === 'function'){
-        try{ window.LumenNative.fetchRemoteCards(); }catch(_){}
-        if(typeof toastMsg === 'function') toastMsg('Refreshing remote cards…');
-      }
-    });
+    // 1. Today Festival
+    const ft = document.getElementById('h1FestTitle');
+    const fs = document.getElementById('h1FestSub');
+    const fe = document.getElementById('h1FestEmo');
+    if(INDIAN_DAYS[key]){
+      if(ft) ft.textContent = INDIAN_DAYS[key][0];
+      if(fs) fs.textContent = INDIAN_DAYS[key][1];
+      if(fe) fe.textContent = INDIAN_DAYS[key][2];
+    } else if(d && d.festTitle){
+      if(ft) ft.textContent = d.festTitle;
+      if(fs) fs.textContent = 'Observance & Special Day · ' + now.getDate() + ' ' + months[now.getMonth()];
+    }
+
+    if(!d) return;
+    // 4. Live Cricket
+    const ct = document.getElementById('h1CricketTitle');
+    const cs = document.getElementById('h1CricketSub');
+    const cc = document.getElementById('h1CricketCard');
+    if(d.cricketTitle && ct) ct.textContent = d.cricketTitle;
+    if(d.cricketSub && cs) cs.textContent = d.cricketSub;
+    if(d.cricketUrl && cc) cc.dataset.nav = d.cricketUrl;
+
+    // 5. This Day
+    const ty = document.getElementById('h1ThisDayYear');
+    const tt = document.getElementById('h1ThisDayTitle');
+    const ts = document.getElementById('h1ThisDaySub');
+    if(d.thisDayYear && ty) ty.textContent = d.thisDayYear;
+    if(d.thisDayText && tt){
+      const txt = d.thisDayText;
+      tt.textContent = txt.length > 68 ? (txt.slice(0, 65) + '…') : txt;
+      if(ts) ts.textContent = 'On this day · ' + now.getDate() + ' ' + months[now.getMonth()];
+    }
+
+    // 6. Silver & Gold
+    const gv = document.getElementById('h1GoldVal');
+    const sv = document.getElementById('h1SilverVal');
+    if(d.gold10g && gv) gv.textContent = '24K Gold · ₹' + d.gold10g + '/10g';
+    if(d.silver1kg && sv) sv.textContent = 'Silver · ₹' + d.silver1kg + '/kg';
   }
 
-  renderYourDayAll();
+  window.onNativeYourDayAuto = function(data){
+    if(!data || typeof data !== 'object') return;
+    try{ localStorage.setItem(YD_CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); }catch(_){}
+    applyAutoData(data);
+  };
 
-  let stale = true;
-  try{
-    const c = JSON.parse(localStorage.getItem(RC_CACHE_KEY) || 'null');
-    if(c && c.ts && (Date.now() - c.ts) < RC_TTL_MS) stale = false;
-  }catch(_){}
-  if(stale && window.LumenNative && typeof window.LumenNative.fetchRemoteCards === 'function'){
-    setTimeout(() => { try{ window.LumenNative.fetchRemoteCards(); }catch(_){} }, 1200);
+  renderSixCardToggles();
+  let cached = null;
+  try{ cached = JSON.parse(localStorage.getItem(YD_CACHE_KEY) || 'null'); }catch(_){}
+  applyAutoData(cached && cached.data);
+
+  const stale = !cached || !cached.ts || (Date.now() - cached.ts) > YD_TTL_MS;
+  if(stale && window.LumenNative && typeof window.LumenNative.fetchYourDayAutoData === 'function'){
+    setTimeout(() => { try{ window.LumenNative.fetchYourDayAutoData(); }catch(_){} }, 900);
   }
 })();
