@@ -7247,3 +7247,21 @@ button, a, [role="button"], .ql, .navbtn, .pill-btn, .qt-btn, .neo-orb-btn, .neo
   border:1px solid rgba(255,255,255,.14) !important;
   box-shadow:none !important;
 }
+
+
+/* =====================================================================
+   SMART BROWSER v28: SINGLE FLAGSHIP HOME UI (UI 1 ONLY — UI 2/3/4 REMOVED)
+   ===================================================================== */
+#uiShellBento, #uiShellShield, #uiShellMedia, #uiSwitchRow{
+  display:none !important;
+}
+
+
+/* =====================================================================
+   SMART BROWSER v29 (PHASE 3): HIDE HTML DOCK WHEN NATIVE TOOLBAR IS ACTIVE
+   ===================================================================== */
+body.native-dock-v29 .dock-wrap,
+body.native-dock-v29 #dockOmnibox{
+  display:none !important;
+  pointer-events:none !important;
+}

@@ -5647,3 +5647,313 @@ function getOmniboxDisplayText(entry){
     }catch(_){}
   };
 })();
+
+
+/* =====================================================================
+   SMART BROWSER v28: PHASE 2 NATIVE SHEETS BRIDGE + SINGLE UI 1 LOCK
+   ===================================================================== */
+(function initNativePhase2V28(){
+  // 1. Lock Home UI strictly to UI 1 (Liquid Home) — UI 2/3/4 removed
+  if(state && state.uiStyle !== 'home'){
+    state.uiStyle = 'home';
+    try{ saveState(); }catch(_){}
+    try{ if(typeof applyUiStyle === 'function') applyUiStyle(); }catch(_){}
+  }
+
+  function buildBookmarksPayload(){
+    const arr = (Array.isArray(state.bookmarks) ? state.bookmarks : []).map(b => ({
+      title: b.title || b.name || b.url || 'Bookmark',
+      url: b.url || ''
+    }));
+    return JSON.stringify({ dark: screenEl.classList.contains('dark'), items: arr });
+  }
+  function buildHistoryPayload(){
+    const arr = (Array.isArray(state.history) ? state.history : []).slice(0, 40).map(h => ({
+      title: h.title || h.url || 'Page',
+      url: h.url || ''
+    }));
+    return JSON.stringify({
+      dark: screenEl.classList.contains('dark'),
+      dontSave: (state.dontSaveHistory !== false),
+      items: arr
+    });
+  }
+  function buildDownloadsPayload(){
+    const arr = (Array.isArray(state.downloads) ? state.downloads : []).map((d, i) => ({
+      id: String(d.id || i),
+      name: d.name || d.filename || 'Downloaded File',
+      meta: [d.size || '', d.date || d.time || 'Saved'].filter(Boolean).join(' · ')
+    }));
+    return JSON.stringify({ dark: screenEl.classList.contains('dark'), items: arr });
+  }
+  function buildWallpaperPayload(){
+    const wps = (typeof WALLPAPERS !== 'undefined' && Array.isArray(WALLPAPERS) ? WALLPAPERS : [])
+      .map(w => ({ id: w.id, name: w.name }));
+    const curTheme = (state.theme === 'light' || state.theme === 'dark' || state.theme === 'auto')
+      ? state.theme : (state.dark ? 'dark' : 'light');
+    return JSON.stringify({
+      dark: screenEl.classList.contains('dark'),
+      theme: curTheme,
+      wpAuto: state.wpAuto || 'off',
+      activeWp: state.wallpaper || (wps[0] ? wps[0].id : ''),
+      wallpapers: wps
+    });
+  }
+  function buildSettingsPayload(){
+    const curTheme = (state.theme === 'light' || state.theme === 'dark' || state.theme === 'auto')
+      ? state.theme : (state.dark ? 'dark' : 'light');
+    return JSON.stringify({
+      dark: screenEl.classList.contains('dark'),
+      theme: curTheme,
+      engine: state.engine || 'google',
+      topBar: !!state.topSearchBar,
+      flt: !!state.floatBallMode,
+      bgMedia: state.bgMedia !== false,
+      desk: !!state.desktopMode,
+      ad: state.adblock !== false,
+      dontSave: state.dontSaveHistory !== false
+    });
+  }
+
+  // Wrap global openSheet so Bookmarks, History, Downloads, Wallpaper & Settings open natively over AdMob!
+  if(typeof window.openSheet === 'function'){
+    const _origOpenSheet = window.openSheet;
+    window.openSheet = function(id){
+      const N = window.LumenNative;
+      if(N){
+        if(id === 'menuSheet' && typeof window.openNativeMenuNow === 'function'){ window.openNativeMenuNow(); return; }
+        if(id === 'savedSheet' && typeof N.showNativeBookmarks === 'function'){ N.showNativeBookmarks(buildBookmarksPayload()); return; }
+        if(id === 'historySheet' && typeof N.showNativeHistory === 'function'){ N.showNativeHistory(buildHistoryPayload()); return; }
+        if(id === 'downloadsSheet' && typeof N.showNativeDownloads === 'function'){ N.showNativeDownloads(buildDownloadsPayload()); return; }
+        if(id === 'wallpaperSheet' && typeof N.showNativeWallpaper === 'function'){ N.showNativeWallpaper(buildWallpaperPayload()); return; }
+        if(id === 'settingsSheet' && typeof N.showNativeSettings === 'function'){ N.showNativeSettings(buildSettingsPayload()); return; }
+      }
+      return _origOpenSheet.apply(this, arguments);
+    };
+  }
+
+  // Also intercept native menu actions for these 5 sheets directly
+  const _origMenuAct = window.onNativeMenuAction;
+  window.onNativeMenuAction = function(action, val){
+    const N = window.LumenNative;
+    if(N){
+      if(action === 'mSaved' && N.showNativeBookmarks){ N.showNativeBookmarks(buildBookmarksPayload()); return; }
+      if(action === 'mHistory' && N.showNativeHistory){ N.showNativeHistory(buildHistoryPayload()); return; }
+      if(action === 'mDownloads' && N.showNativeDownloads){ N.showNativeDownloads(buildDownloadsPayload()); return; }
+      if(action === 'mWallpaper' && N.showNativeWallpaper){ N.showNativeWallpaper(buildWallpaperPayload()); return; }
+      if(action === 'mSettings' && N.showNativeSettings){ N.showNativeSettings(buildSettingsPayload()); return; }
+    }
+    if(typeof _origMenuAct === 'function') _origMenuAct(action, val);
+  };
+
+  // Handle callbacks from Phase 2 Native Sheets
+  window.onNativeSheetAction = function(action, arg){
+    try{
+      if(action === 'openUrl' && arg){ navigateTo(arg); return; }
+      if(action === 'delBookmark' && arg){
+        state.bookmarks = (state.bookmarks || []).filter(b => b.url !== arg);
+        saveState();
+        if(typeof renderBookmarks === 'function') renderBookmarks();
+        if(window.LumenNative && window.LumenNative.showNativeBookmarks) window.LumenNative.showNativeBookmarks(buildBookmarksPayload());
+        return;
+      }
+      if(action === 'clearHistory'){
+        state.history = [];
+        saveState();
+        if(typeof renderHistory === 'function') renderHistory();
+        if(typeof toastMsg === 'function') toastMsg('History cleared');
+        return;
+      }
+      if(action === 'setDontSaveHistory'){
+        state.dontSaveHistory = (arg === '1');
+        const sw = document.getElementById('histNoSaveSw');
+        if(sw) sw.dataset.on = state.dontSaveHistory ? 'true' : 'false';
+        saveState();
+        if(typeof toastMsg === 'function') toastMsg(state.dontSaveHistory ? "History saving paused" : "History saving enabled");
+        return;
+      }
+      if(action === 'clearDownloads'){
+        state.downloads = [];
+        saveState();
+        if(typeof renderDownloads === 'function') renderDownloads();
+        if(typeof toastMsg === 'function') toastMsg('Downloads list cleared');
+        return;
+      }
+      if(action === 'openDownload'){
+        const d = (state.downloads || []).find((x, i) => String(x.id || i) === String(arg));
+        if(d && d.path && window.LumenNative && window.LumenNative.openDownloadedFile){
+          window.LumenNative.openDownloadedFile(d.path, d.mime || '*/*');
+        } else if(d && d.url){
+          navigateTo(d.url);
+        }
+        return;
+      }
+      if(action === 'nextWallpaper'){
+        if(typeof rotateWallpaper === 'function') rotateWallpaper(false);
+        return;
+      }
+      if(action === 'selectWallpaper' && arg){
+        state.wallpaper = arg;
+        saveState();
+        if(typeof applyWallpaper === 'function') applyWallpaper();
+        else if(typeof renderAll === 'function') renderAll();
+        return;
+      }
+      if(action === 'setWpAuto' && arg){
+        state.wpAuto = arg;
+        saveState();
+        if(typeof toastMsg === 'function') toastMsg('Auto wallpaper: ' + arg);
+        return;
+      }
+      if(action === 'setThemeMode' && arg){
+        const btn = document.querySelector('#wpThemeModeRow [data-wpmode="' + arg + '"]');
+        if(btn){ btn.click(); return; }
+        state.theme = arg;
+        state.dark = (arg === 'dark') || (arg === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        saveState();
+        if(typeof applyTheme === 'function') applyTheme();
+        return;
+      }
+      if(action === 'setEngine' && arg){
+        state.engine = arg;
+        saveState();
+        if(typeof renderAll === 'function') renderAll();
+        if(typeof toastMsg === 'function') toastMsg('Search engine: ' + arg.toUpperCase());
+        return;
+      }
+      if(action === 'setTopBar'){
+        state.topSearchBar = (arg === '1');
+        saveState();
+        if(typeof window.applyOmniboxPosition === 'function') window.applyOmniboxPosition();
+        return;
+      }
+      if(action === 'setFloatBall'){
+        state.floatBallMode = (arg === '1');
+        saveState();
+        if(typeof window.applyFloatMode === 'function') window.applyFloatMode();
+        return;
+      }
+      if(action === 'setBgMedia'){
+        state.bgMedia = (arg === '1');
+        saveState();
+        if(window.LumenNative && window.LumenNative.setBackgroundMediaEnabled){
+          try{ window.LumenNative.setBackgroundMediaEnabled(state.bgMedia); }catch(_){}
+        }
+        return;
+      }
+      if(action === 'setDesktop'){
+        const dBtn = document.getElementById('mDesktopSite');
+        if(dBtn) dBtn.click();
+        return;
+      }
+      if(action === 'setAdBlock'){
+        const aSw = document.getElementById('adSwitch2');
+        if(aSw) aSw.click();
+        return;
+      }
+      if(action === 'openWallpaper'){
+        if(window.LumenNative && window.LumenNative.showNativeWallpaper) window.LumenNative.showNativeWallpaper(buildWallpaperPayload());
+        return;
+      }
+      if(action === 'openYourDay'){ if(typeof openSheet === 'function') openSheet('yourDaySheet'); return; }
+      if(action === 'openDns'){ if(typeof openSheet === 'function') openSheet('dnsSheet'); return; }
+      if(action === 'openPin'){ if(typeof openSheet === 'function') openSheet('pinSheet'); return; }
+      if(action === 'openClearData'){ if(typeof openClearDataSheet === 'function') openClearDataSheet(); return; }
+    }catch(_){}
+  };
+})();
+
+
+/* =====================================================================
+   SMART BROWSER v29 (PHASE 3): NATIVE BOTTOM DOCK & OPERA TOP BAR BRIDGE
+   ===================================================================== */
+(function initNativeToolbarV29(){
+  const N = window.LumenNative;
+  if(!(N && typeof N.syncNativeToolbar === 'function')) return;
+
+  document.body.classList.add('native-dock-v29');
+
+  function pushToolbarState(){
+    try{
+      const entry = typeof currentEntry === 'function' ? currentEntry() : { type:'home', url:'' };
+      const onHome = !entry || entry.type === 'home';
+      const tabCount = (typeof activeIncognito !== 'undefined' && activeIncognito)
+        ? ((typeof incognitoTabs !== 'undefined' ? incognitoTabs.length : 1) || 1)
+        : ((state && Array.isArray(state.tabs) ? state.tabs.length : 1) || 1);
+      const payload = {
+        onHome,
+        dark: screenEl.classList.contains('dark'),
+        topBar: !!(state && state.topSearchBar),
+        url: entry && entry.url ? entry.url : '',
+        tabCount,
+        blocked: (state && state.blocked) ? state.blocked : 0
+      };
+      N.syncNativeToolbar(JSON.stringify(payload));
+    }catch(_){}
+  }
+  window.pushNativeToolbarState = pushToolbarState;
+
+  // Hook renderActiveTab, applyTheme & applyOmniboxPosition so Native Toolbar stays 100% in sync
+  if(typeof window.renderActiveTab === 'function'){
+    const _r = window.renderActiveTab;
+    window.renderActiveTab = function(){ const out = _r.apply(this, arguments); pushToolbarState(); return out; };
+  }
+  if(typeof window.applyTheme === 'function'){
+    const _t = window.applyTheme;
+    window.applyTheme = function(){ const out = _t.apply(this, arguments); pushToolbarState(); return out; };
+  }
+  if(typeof window.applyOmniboxPosition === 'function'){
+    const _p = window.applyOmniboxPosition;
+    window.applyOmniboxPosition = function(){ const out = _p.apply(this, arguments); pushToolbarState(); return out; };
+  }
+
+  window.onNativeToolbarAction = function(action, arg){
+    try{
+      if(action === 'navigate' && arg){ navigateTo(arg); return; }
+      if(action === 'back'){
+        if(N.goBack) N.goBack();
+        else { const b = document.getElementById('backBtn'); if(b) b.click(); }
+        return;
+      }
+      if(action === 'forward'){
+        if(N.goForward) N.goForward();
+        else { const b = document.getElementById('fwdBtn'); if(b) b.click(); }
+        return;
+      }
+      if(action === 'reload'){
+        if(N.reload) N.reload();
+        else { const b = document.getElementById('reloadBtn'); if(b) b.click(); }
+        return;
+      }
+      if(action === 'home'){
+        if(typeof window.goHomeFromNative === 'function') window.goHomeFromNative();
+        else { const b = document.getElementById('homeBtn'); if(b) b.click(); }
+        pushToolbarState();
+        return;
+      }
+      if(action === 'share'){
+        const b = document.getElementById('shareBtn'); if(b) b.click();
+        return;
+      }
+      if(action === 'tabs'){
+        if(typeof window.openNativeTabsNow === 'function') window.openNativeTabsNow();
+        return;
+      }
+      if(action === 'menu'){
+        if(typeof window.openNativeMenuNow === 'function') window.openNativeMenuNow();
+        return;
+      }
+      if(action === 'toggleTopBar'){
+        state.topSearchBar = !state.topSearchBar;
+        saveState();
+        if(typeof window.applyOmniboxPosition === 'function') window.applyOmniboxPosition();
+        pushToolbarState();
+        if(typeof toastMsg === 'function') toastMsg(state.topSearchBar ? 'Opera Top Search Bar ON' : 'Floating Bottom Dock ON');
+        return;
+      }
+    }catch(_){}
+  };
+
+  setTimeout(pushToolbarState, 120);
+  setTimeout(pushToolbarState, 600);
+})();
