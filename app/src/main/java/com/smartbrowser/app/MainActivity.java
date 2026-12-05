@@ -4154,6 +4154,7 @@ public class MainActivity extends Activity {
     }
 
     private void setNativeToolbarHidden(boolean hide) {
+        if (nativeDockWrap == null) return;
         if (nativeToolbarOnHome) hide = false;
         if (nativeToolbarHidden == hide) return;
         nativeToolbarHidden = hide;
