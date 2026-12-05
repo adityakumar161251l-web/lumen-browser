@@ -2414,6 +2414,8 @@ public class MainActivity extends Activity {
         }
     }
 
+    private android.app.Dialog activeNativeTabsDialog = null;
+
     private android.graphics.drawable.GradientDrawable makeRoundBg(int fillColor, int radiusDp, int strokeColor, int strokeDp) {
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
         gd.setColor(fillColor);
@@ -2424,9 +2426,183 @@ public class MainActivity extends Activity {
         return gd;
     }
 
+    private android.graphics.drawable.GradientDrawable makeTopRoundBg(int fillColor, int radiusDp, int strokeColor) {
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setColor(fillColor);
+        float r = dpToPx(radiusDp);
+        gd.setCornerRadii(new float[]{ r, r, r, r, 0, 0, 0, 0 });
+        if (strokeColor != 0) {
+            gd.setStroke(Math.max(1, dpToPx(1)), strokeColor);
+        }
+        return gd;
+    }
+
+    /** Crisp anti-aliased Android Canvas Vector Line Icons (SF-Symbols / iOS style, zero emojis!) */
+    private class NativeLineIconView extends View {
+        private final String kind;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint fillP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        NativeLineIconView(android.content.Context ctx, String kind, int color, float strokeDp) {
+            super(ctx);
+            this.kind = kind;
+            p.setColor(color);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(2f, strokeDp * getResources().getDisplayMetrics().density));
+            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            fillP.setColor(color);
+            fillP.setStyle(android.graphics.Paint.Style.FILL);
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            super.onDraw(c);
+            float w = getWidth(), h = getHeight();
+            float s = Math.min(w, h) / 24f;
+            float ox = (w - 24f * s) * 0.5f;
+            float oy = (h - 24f * s) * 0.5f;
+            c.save();
+            c.translate(ox, oy);
+            android.graphics.Path path = new android.graphics.Path();
+            switch (kind) {
+                case "plus":
+                    c.drawLine(12*s, 5*s, 12*s, 19*s, p);
+                    c.drawLine(5*s, 12*s, 19*s, 12*s, p);
+                    break;
+                case "shield":
+                    path.moveTo(12*s, 3*s);
+                    path.lineTo(19*s, 6*s);
+                    path.lineTo(19*s, 12*s);
+                    path.cubicTo(19*s, 16.5f*s, 16*s, 19.6f*s, 12*s, 21*s);
+                    path.cubicTo(8*s, 19.6f*s, 5*s, 16.5f*s, 5*s, 12*s);
+                    path.lineTo(5*s, 6*s);
+                    path.close();
+                    c.drawPath(path, p);
+                    break;
+                case "bookmark":
+                    path.moveTo(7*s, 4*s);
+                    path.lineTo(17*s, 4*s);
+                    path.lineTo(17*s, 20*s);
+                    path.lineTo(12*s, 16*s);
+                    path.lineTo(7*s, 20*s);
+                    path.close();
+                    c.drawPath(path, p);
+                    break;
+                case "clock":
+                    c.drawCircle(12*s, 12*s, 8.5f*s, p);
+                    c.drawLine(12*s, 7.5f*s, 12*s, 12*s, p);
+                    c.drawLine(12*s, 12*s, 15.2f*s, 14*s, p);
+                    break;
+                case "download":
+                    c.drawLine(12*s, 4*s, 12*s, 15*s, p);
+                    c.drawLine(8*s, 11.5f*s, 12*s, 15.5f*s, p);
+                    c.drawLine(16*s, 11.5f*s, 12*s, 15.5f*s, p);
+                    c.drawLine(5*s, 19*s, 19*s, 19*s, p);
+                    break;
+                case "compass":
+                    c.drawCircle(12*s, 12*s, 8.5f*s, p);
+                    path.moveTo(15.8f*s, 8.2f*s);
+                    path.lineTo(13.8f*s, 13.8f*s);
+                    path.lineTo(8.2f*s, 15.8f*s);
+                    path.lineTo(10.2f*s, 10.2f*s);
+                    path.close();
+                    c.drawPath(path, fillP);
+                    break;
+                case "search":
+                    c.drawCircle(11*s, 11*s, 6.5f*s, p);
+                    c.drawLine(16*s, 16*s, 20*s, 20*s, p);
+                    break;
+                case "book":
+                    c.drawRect(4*s, 6*s, 11.5f*s, 18.5f*s, p);
+                    c.drawRect(12.5f*s, 6*s, 20*s, 18.5f*s, p);
+                    break;
+                case "monitor":
+                    c.drawRoundRect(new android.graphics.RectF(3.5f*s, 4.5f*s, 20.5f*s, 15.5f*s), 2f*s, 2f*s, p);
+                    c.drawLine(12*s, 15.5f*s, 12*s, 19.5f*s, p);
+                    c.drawLine(8*s, 19.5f*s, 16*s, 19.5f*s, p);
+                    break;
+                case "moon":
+                    path.moveTo(19.5f*s, 13.5f*s);
+                    path.cubicTo(18.2f*s, 17.6f*s, 14.3f*s, 20.5f*s, 10f*s, 20*s);
+                    path.cubicTo(5.6f*s, 19.5f*s, 2.8f*s, 15.6f*s, 3.5f*s, 11.2f*s);
+                    path.cubicTo(4.1f*s, 7.2f*s, 7.4f*s, 4.2f*s, 11.4f*s, 4*s);
+                    path.cubicTo(9.4f*s, 7.4f*s, 10.4f*s, 11.8f*s, 13.8f*s, 13.7f*s);
+                    path.cubicTo(15.6f*s, 14.7f*s, 17.7f*s, 14.6f*s, 19.5f*s, 13.5f*s);
+                    path.close();
+                    c.drawPath(path, p);
+                    break;
+                case "bolt":
+                    path.moveTo(13*s, 3*s);
+                    path.lineTo(5*s, 13.5f*s);
+                    path.lineTo(11.5f*s, 13.5f*s);
+                    path.lineTo(10.5f*s, 21*s);
+                    path.lineTo(19*s, 10.5f*s);
+                    path.lineTo(12.5f*s, 10.5f*s);
+                    path.close();
+                    c.drawPath(path, p);
+                    break;
+                case "image":
+                    c.drawRoundRect(new android.graphics.RectF(3.5f*s, 4*s, 20.5f*s, 20*s), 3f*s, 3f*s, p);
+                    c.drawCircle(8.5f*s, 9*s, 1.5f*s, fillP);
+                    path.moveTo(4.5f*s, 19*s);
+                    path.lineTo(14.5f*s, 10.5f*s);
+                    path.lineTo(20*s, 16*s);
+                    c.drawPath(path, p);
+                    break;
+                case "trash":
+                    c.drawLine(4*s, 6.5f*s, 20*s, 6.5f*s, p);
+                    c.drawLine(9*s, 4*s, 15*s, 4*s, p);
+                    c.drawLine(6.5f*s, 6.5f*s, 7.5f*s, 19.5f*s, p);
+                    c.drawLine(17.5f*s, 6.5f*s, 16.5f*s, 19.5f*s, p);
+                    c.drawLine(7.5f*s, 19.5f*s, 16.5f*s, 19.5f*s, p);
+                    break;
+                case "gear":
+                    c.drawCircle(12*s, 12*s, 3.4f*s, p);
+                    c.drawCircle(12*s, 12*s, 7.2f*s, p);
+                    for (int a = 0; a < 360; a += 45) {
+                        double rad = Math.toRadians(a);
+                        float x1 = (float)(12 + 7.2 * Math.cos(rad)) * s;
+                        float y1 = (float)(12 + 7.2 * Math.sin(rad)) * s;
+                        float x2 = (float)(12 + 9.4 * Math.cos(rad)) * s;
+                        float y2 = (float)(12 + 9.4 * Math.sin(rad)) * s;
+                        c.drawLine(x1, y1, x2, y2, p);
+                    }
+                    break;
+                case "close":
+                    c.drawLine(7*s, 7*s, 17*s, 17*s, p);
+                    c.drawLine(17*s, 7*s, 7*s, 17*s, p);
+                    break;
+                case "globe":
+                    c.drawCircle(12*s, 12*s, 8.5f*s, p);
+                    c.drawLine(3.5f*s, 12*s, 20.5f*s, 12*s, p);
+                    c.drawOval(new android.graphics.RectF(8.5f*s, 3.5f*s, 15.5f*s, 20.5f*s), p);
+                    break;
+            }
+            c.restore();
+        }
+    }
+
+    private FrameLayout makeIconBox(String kind, int iconColor, int bgColor, int boxDp, int iconDp, int radiusDp) {
+        FrameLayout box = new FrameLayout(this);
+        box.setBackground(makeRoundBg(bgColor, radiusDp, 0, 0));
+        NativeLineIconView iv = new NativeLineIconView(this, kind, iconColor, 1.9f);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dpToPx(iconDp), dpToPx(iconDp));
+        lp.gravity = android.view.Gravity.CENTER;
+        box.addView(iv, lp);
+        box.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dpToPx(boxDp), dpToPx(boxDp)));
+        return box;
+    }
+
     private void emitMenuAction(String action, int val) {
         if (uiWebView != null) {
             uiWebView.evaluateJavascript("if(window.onNativeMenuAction) window.onNativeMenuAction('" + action + "'," + val + ");", null);
+        }
+    }
+
+    private void emitTabsAction(String action, String arg) {
+        if (uiWebView != null) {
+            uiWebView.evaluateJavascript("if(window.onNativeTabsAction) window.onNativeTabsAction('" + action + "','" + jsonEsc(arg) + "');", null);
         }
     }
 
@@ -2449,97 +2625,92 @@ public class MainActivity extends Activity {
             final boolean[] adOn  = new boolean[]{ st.optBoolean("ad", true) };
             final int[] zoomVal   = new int[]{ Math.max(50, Math.min(200, st.optInt("zoom", 100))) };
 
-            final int sheetBg     = isDark ? Color.parseColor("#141926") : Color.parseColor("#F8FAFE");
-            final int cardBg      = isDark ? Color.parseColor("#1E2638") : Color.WHITE;
-            final int cardStroke  = isDark ? Color.argb(32, 255, 255, 255) : Color.argb(22, 15, 23, 42);
-            final int activeBg    = isDark ? Color.parseColor("#253052") : Color.parseColor("#EEF2FF");
+            final int sheetBg     = isDark ? Color.parseColor("#131824") : Color.parseColor("#F5F7FC");
+            final int cardBg      = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
+            final int cardStroke  = isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 15, 23, 42);
+            final int activeBg    = isDark ? Color.parseColor("#243054") : Color.parseColor("#EEF2FF");
             final int activeStrk  = isDark ? Color.parseColor("#818CF8") : Color.parseColor("#4C4ACA");
             final int ink1        = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2        = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-            final int pillBg      = isDark ? Color.parseColor("#252E42") : Color.parseColor("#EEF2F7");
+            final int pillBg      = isDark ? Color.parseColor("#252E42") : Color.parseColor("#EBF0F7");
+            final int toolIcoCol  = isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155");
 
             final android.app.Dialog dlg = new android.app.Dialog(this);
             dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
             dlg.setCancelable(true);
             dlg.setCanceledOnTouchOutside(true);
 
-            // Outer wrapper with side & bottom margins (floating iOS sheet look over dimmed AdMob!)
-            android.widget.LinearLayout outer = new android.widget.LinearLayout(this);
-            outer.setOrientation(android.widget.LinearLayout.VERTICAL);
-            outer.setPadding(dpToPx(8), 0, dpToPx(8), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
-
+            // Flush bottom sheet touching bottom edge cleanly (zero dock peek underneath!)
             android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
-            sheet.setBackground(makeRoundBg(sheetBg, 28, isDark ? Color.argb(40, 255, 255, 255) : Color.argb(200, 255, 255, 255), 1));
-            sheet.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(14));
+            sheet.setBackground(makeTopRoundBg(sheetBg, 26, isDark ? Color.argb(38, 255, 255, 255) : Color.argb(200, 255, 255, 255)));
+            sheet.setPadding(dpToPx(14), dpToPx(9), dpToPx(14), Math.max(dpToPx(14), navInsetPx + dpToPx(10)));
 
             // Grabber pill
             View grabber = new View(this);
-            grabber.setBackground(makeRoundBg(isDark ? Color.argb(65, 255, 255, 255) : Color.argb(45, 15, 23, 42), 99, 0, 0));
-            android.widget.LinearLayout.LayoutParams glp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(4));
+            grabber.setBackground(makeRoundBg(isDark ? Color.argb(65, 255, 255, 255) : Color.argb(42, 15, 23, 42), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams glp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(4));
             glp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-            glp.bottomMargin = dpToPx(10);
+            glp.bottomMargin = dpToPx(8);
             sheet.addView(grabber, glp);
 
             // Header: Menu + Done
             android.widget.LinearLayout head = new android.widget.LinearLayout(this);
             head.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            head.setPadding(dpToPx(4), 0, dpToPx(2), dpToPx(12));
+            head.setPadding(dpToPx(4), 0, dpToPx(2), dpToPx(10));
 
             TextView titleTv = new TextView(this);
             titleTv.setText("Menu");
             titleTv.setTextColor(ink1);
-            titleTv.setTextSize(19);
+            titleTv.setTextSize(18);
             titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
             head.addView(titleTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView doneBtn = new TextView(this);
             doneBtn.setText("Done");
             doneBtn.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#007AFF"));
-            doneBtn.setTextSize(13.5f);
+            doneBtn.setTextSize(13f);
             doneBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             doneBtn.setBackground(makeRoundBg(pillBg, 99, 0, 0));
-            doneBtn.setPadding(dpToPx(14), dpToPx(6), dpToPx(14), dpToPx(6));
+            doneBtn.setPadding(dpToPx(14), dpToPx(5), dpToPx(14), dpToPx(5));
             doneBtn.setOnClickListener(v -> dlg.dismiss());
             head.addView(doneBtn);
             sheet.addView(head);
 
-            // Scrollable body
             android.widget.ScrollView sv = new android.widget.ScrollView(this);
             sv.setVerticalScrollBarEnabled(false);
             android.widget.LinearLayout body = new android.widget.LinearLayout(this);
             body.setOrientation(android.widget.LinearLayout.VERTICAL);
 
-            // Row 1: Hero Duo (New Tab + Incognito)
+            // Row 1: Hero Duo (New Tab + Incognito) with crisp vector icons
             android.widget.LinearLayout heroRow = new android.widget.LinearLayout(this);
             heroRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             android.widget.LinearLayout.LayoutParams heroRowLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            heroRowLp.bottomMargin = dpToPx(10);
+            heroRowLp.bottomMargin = dpToPx(9);
 
-            heroRow.addView(makeNativeHeroCard("＋", "New Tab", "Fresh start page",
+            heroRow.addView(makeNativeHeroCard("plus", "New Tab", "Fresh start page",
                 Color.parseColor("#0A84FF"), Color.parseColor("#2563EB"), v -> { dlg.dismiss(); emitMenuAction("mNewTab", 0); }),
                 new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            View hGap = new View(this);
-            heroRow.addView(hGap, new android.widget.LinearLayout.LayoutParams(dpToPx(9), 1));
-            heroRow.addView(makeNativeHeroCard("🛡", incOn ? "Exit Incognito" : "Incognito", "Zero local trace",
+            heroRow.addView(new View(this), new android.widget.LinearLayout.LayoutParams(dpToPx(8), 1));
+            heroRow.addView(makeNativeHeroCard("shield", incOn ? "Exit Incognito" : "Incognito", "Zero local trace",
                 Color.parseColor("#7C3AED"), Color.parseColor("#5B21B6"), v -> { dlg.dismiss(); emitMenuAction("mIncognito", 0); }),
                 new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             body.addView(heroRow, heroRowLp);
 
-            // Row 2: 4-Col Library Row (Bookmarks, History, Downloads, Floating)
+            // Row 2: 4-Col Library Row (100% centered icon + label + count, crisp vector icons!)
             android.widget.LinearLayout libRow = new android.widget.LinearLayout(this);
             libRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             android.widget.LinearLayout.LayoutParams libRowLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            libRowLp.bottomMargin = dpToPx(10);
+            libRowLp.bottomMargin = dpToPx(9);
 
             String[][] libDefs = new String[][]{
-                {"🔖", "Bookmarks", bmCnt, "#F59E0B", "mSaved"},
-                {"🕒", "History", histCnt, "#8B5CF6", "mHistory"},
-                {"⬇", "Downloads", dlCnt, "#10B981", "mDownloads"},
-                {"🧭", "Floating", fltOn ? "On" : "Off", "#0EA5E9", "mFloatBall"}
+                {"bookmark", "Bookmarks", bmCnt, "#F59E0B", "mSaved"},
+                {"clock",    "History",   histCnt, "#8B5CF6", "mHistory"},
+                {"download", "Downloads", dlCnt, "#10B981", "mDownloads"},
+                {"compass",  "Floating",  fltOn ? "On" : "Off", "#0EA5E9", "mFloatBall"}
             };
             for (int i = 0; i < libDefs.length; i++) {
                 final String act = libDefs[i][4];
@@ -2547,31 +2718,30 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
                 tile.setOrientation(android.widget.LinearLayout.VERTICAL);
                 tile.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-                tile.setBackground(makeRoundBg(isFltActive ? activeBg : cardBg, 16, isFltActive ? activeStrk : cardStroke, 1));
-                tile.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(9));
+                tile.setBackground(makeRoundBg(isFltActive ? activeBg : cardBg, 15, isFltActive ? activeStrk : cardStroke, 1));
+                tile.setPadding(dpToPx(4), dpToPx(9), dpToPx(4), dpToPx(8));
 
-                TextView ico = new TextView(this);
-                ico.setText(libDefs[i][0]);
-                ico.setTextSize(16);
-                ico.setGravity(android.view.Gravity.CENTER);
                 int tint = Color.parseColor(libDefs[i][3]);
-                ico.setBackground(makeRoundBg(Color.argb(isDark ? 48 : 34, Color.red(tint), Color.green(tint), Color.blue(tint)), 11, 0, 0));
-                tile.addView(ico, new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)));
+                int bgTint = Color.argb(isDark ? 48 : 34, Color.red(tint), Color.green(tint), Color.blue(tint));
+                FrameLayout icoBox = makeIconBox(libDefs[i][0], tint, bgTint, 34, 18, 11);
+                tile.addView(icoBox);
 
                 TextView lb = new TextView(this);
                 lb.setText(libDefs[i][1]);
                 lb.setTextColor(ink1);
                 lb.setTextSize(11);
                 lb.setTypeface(null, android.graphics.Typeface.BOLD);
+                lb.setGravity(android.view.Gravity.CENTER);
                 lb.setSingleLine(true);
                 lb.setPadding(0, dpToPx(5), 0, 0);
-                tile.addView(lb);
+                tile.addView(lb, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
                 TextView cnt = new TextView(this);
                 cnt.setText(libDefs[i][2]);
                 cnt.setTextColor(ink2);
                 cnt.setTextSize(10.5f);
-                tile.addView(cnt);
+                cnt.setGravity(android.view.Gravity.CENTER);
+                tile.addView(cnt, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
                 tile.setOnClickListener(v -> { dlg.dismiss(); emitMenuAction(act, 0); });
                 android.widget.LinearLayout.LayoutParams tlp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -2580,21 +2750,21 @@ public class MainActivity extends Activity {
             }
             body.addView(libRow, libRowLp);
 
-            // Row 3: 2x3 Power Tools Grid (Find, Reader, Desktop, AMOLED Dark, Ad Zapper, Wallpaper)
+            // Row 3: 2x3 Power Tools Grid (crisp single-color vector line icons!)
             Object[][] tools = new Object[][]{
-                {"🔍", "Find in Page", "Highlight text", false, "mFind"},
-                {"📖", "Reader Mode", "Clean view", rdrOn, "mReader"},
-                {"🖥", "Desktop Site", "PC layout", dskOn, "mDesktopSite"},
-                {"🌙", "AMOLED Dark", "Force dark web", fdkOn, "mForceDark"},
-                {"⚡", "Ad Zapper", "Hide clutter", zapOn, "mZapper"},
-                {"🖼", "Wallpaper", "Day/Night & themes", false, "mWallpaper"}
+                {"search",  "Find in Page", "Highlight text",     false, "mFind"},
+                {"book",    "Reader Mode",  "Clean view",         rdrOn, "mReader"},
+                {"monitor", "Desktop Site", "PC layout",          dskOn, "mDesktopSite"},
+                {"moon",    "AMOLED Dark",  "Force dark web",     fdkOn, "mForceDark"},
+                {"bolt",    "Ad Zapper",    "Hide clutter",       zapOn, "mZapper"},
+                {"image",   "Wallpaper",    "Day/Night & themes", false, "mWallpaper"}
             };
             for (int r = 0; r < 3; r++) {
                 android.widget.LinearLayout tr = new android.widget.LinearLayout(this);
                 tr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 android.widget.LinearLayout.LayoutParams trLp = new android.widget.LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                trLp.bottomMargin = dpToPx(8);
+                trLp.bottomMargin = dpToPx(7);
 
                 for (int c = 0; c < 2; c++) {
                     Object[] td = tools[r * 2 + c];
@@ -2603,14 +2773,10 @@ public class MainActivity extends Activity {
                     android.widget.LinearLayout tc = new android.widget.LinearLayout(this);
                     tc.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                     tc.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    tc.setBackground(makeRoundBg(isOn ? activeBg : cardBg, 15, isOn ? activeStrk : cardStroke, 1));
-                    tc.setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(9));
+                    tc.setBackground(makeRoundBg(isOn ? activeBg : cardBg, 14, isOn ? activeStrk : cardStroke, 1));
+                    tc.setPadding(dpToPx(9), dpToPx(8), dpToPx(9), dpToPx(8));
 
-                    TextView tIco = new TextView(this);
-                    tIco.setText((String) td[0]);
-                    tIco.setTextSize(15);
-                    tIco.setGravity(android.view.Gravity.CENTER);
-                    tIco.setBackground(makeRoundBg(pillBg, 10, 0, 0));
+                    FrameLayout tIco = makeIconBox((String) td[0], isOn ? activeStrk : toolIcoCol, pillBg, 32, 17, 10);
                     android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(32), dpToPx(32));
                     ilp.rightMargin = dpToPx(9);
                     tc.addView(tIco, ilp);
@@ -2620,14 +2786,14 @@ public class MainActivity extends Activity {
                     TextView t1 = new TextView(this);
                     t1.setText((String) td[1]);
                     t1.setTextColor(ink1);
-                    t1.setTextSize(12.5f);
+                    t1.setTextSize(12.2f);
                     t1.setTypeface(null, android.graphics.Typeface.BOLD);
                     t1.setSingleLine(true);
                     txtCol.addView(t1);
                     TextView t2 = new TextView(this);
                     t2.setText((String) td[2]);
                     t2.setTextColor(ink2);
-                    t2.setTextSize(10.5f);
+                    t2.setTextSize(10.2f);
                     t2.setSingleLine(true);
                     txtCol.addView(t2);
                     tc.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -2640,57 +2806,61 @@ public class MainActivity extends Activity {
                 body.addView(tr, trLp);
             }
 
-            // Row 4: Live Zoom Bar (updates without closing Menu!)
+            // Row 4: Compact Zoom Bar
             android.widget.LinearLayout zoomRow = new android.widget.LinearLayout(this);
             zoomRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             zoomRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            zoomRow.setBackground(makeRoundBg(cardBg, 15, cardStroke, 1));
-            zoomRow.setPadding(dpToPx(12), dpToPx(8), dpToPx(10), dpToPx(8));
+            zoomRow.setBackground(makeRoundBg(cardBg, 14, cardStroke, 1));
+            zoomRow.setPadding(dpToPx(11), dpToPx(6), dpToPx(9), dpToPx(6));
             android.widget.LinearLayout.LayoutParams zLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            zLp.bottomMargin = dpToPx(9);
+            zLp.bottomMargin = dpToPx(8);
 
             TextView zLbl = new TextView(this);
             zLbl.setText("Zoom");
             zLbl.setTextColor(ink1);
-            zLbl.setTextSize(12.5f);
+            zLbl.setTextSize(12.2f);
             zLbl.setTypeface(null, android.graphics.Typeface.BOLD);
             zoomRow.addView(zLbl);
 
             TextView zDec = new TextView(this);
             zDec.setText("−");
             zDec.setTextColor(ink1);
-            zDec.setTextSize(16);
+            zDec.setTextSize(15);
             zDec.setTypeface(null, android.graphics.Typeface.BOLD);
             zDec.setGravity(android.view.Gravity.CENTER);
             zDec.setBackground(makeRoundBg(pillBg, 99, 0, 0));
-            android.widget.LinearLayout.LayoutParams btnLp1 = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28));
+            android.widget.LinearLayout.LayoutParams btnLp1 = new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26));
             btnLp1.leftMargin = dpToPx(10);
             zoomRow.addView(zDec, btnLp1);
 
             final android.widget.SeekBar zSeek = new android.widget.SeekBar(this);
-            zSeek.setMax(30); // 50..200 in steps of 5
+            zSeek.setMax(30);
             zSeek.setProgress((zoomVal[0] - 50) / 5);
+            if (Build.VERSION.SDK_INT >= 21) {
+                zSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#0A84FF")));
+                zSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#0A84FF")));
+            }
             zoomRow.addView(zSeek, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView zInc = new TextView(this);
             zInc.setText("+");
             zInc.setTextColor(ink1);
-            zInc.setTextSize(16);
+            zInc.setTextSize(15);
             zInc.setTypeface(null, android.graphics.Typeface.BOLD);
             zInc.setGravity(android.view.Gravity.CENTER);
             zInc.setBackground(makeRoundBg(pillBg, 99, 0, 0));
-            android.widget.LinearLayout.LayoutParams btnLp2 = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28));
-            btnLp2.rightMargin = dpToPx(8);
+            android.widget.LinearLayout.LayoutParams btnLp2 = new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26));
+            btnLp2.rightMargin = dpToPx(7);
             zoomRow.addView(zInc, btnLp2);
 
             final TextView zPct = new TextView(this);
             zPct.setText(zoomVal[0] + "%");
             zPct.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#007AFF"));
-            zPct.setTextSize(12);
+            zPct.setTextSize(11.5f);
             zPct.setTypeface(null, android.graphics.Typeface.BOLD);
-            zPct.setBackground(makeRoundBg(pillBg, 10, 0, 0));
-            zPct.setPadding(dpToPx(9), dpToPx(5), dpToPx(9), dpToPx(5));
+            zPct.setBackground(makeRoundBg(pillBg, 9, 0, 0));
+            zPct.setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4));
             zoomRow.addView(zPct);
 
             Runnable pushZoom = () -> {
@@ -2714,22 +2884,18 @@ public class MainActivity extends Activity {
             });
             body.addView(zoomRow, zLp);
 
-            // Row 5: Ad Shield Live Toggle Card (toggles without closing Menu!)
+            // Row 5: Ad Shield Card with crisp vector shield + real iOS pill switch
             android.widget.LinearLayout shRow = new android.widget.LinearLayout(this);
             shRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             shRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            shRow.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
-            shRow.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+            shRow.setBackground(makeRoundBg(cardBg, 15, cardStroke, 1));
+            shRow.setPadding(dpToPx(10), dpToPx(8), dpToPx(11), dpToPx(8));
             android.widget.LinearLayout.LayoutParams shLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            shLp.bottomMargin = dpToPx(10);
+            shLp.bottomMargin = dpToPx(9);
 
-            TextView shIco = new TextView(this);
-            shIco.setText("🛡");
-            shIco.setTextSize(17);
-            shIco.setGravity(android.view.Gravity.CENTER);
-            shIco.setBackground(makeRoundBg(Color.parseColor("#10B981"), 11, 0, 0));
-            android.widget.LinearLayout.LayoutParams shIcoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+            FrameLayout shIco = makeIconBox("shield", Color.WHITE, Color.parseColor("#10B981"), 34, 18, 10);
+            android.widget.LinearLayout.LayoutParams shIcoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
             shIcoLp.rightMargin = dpToPx(10);
             shRow.addView(shIco, shIcoLp);
 
@@ -2738,24 +2904,27 @@ public class MainActivity extends Activity {
             TextView shT1 = new TextView(this);
             shT1.setText("Ad Shield");
             shT1.setTextColor(ink1);
-            shT1.setTextSize(13.5f);
+            shT1.setTextSize(13f);
             shT1.setTypeface(null, android.graphics.Typeface.BOLD);
             shTxt.addView(shT1);
             TextView shT2 = new TextView(this);
             shT2.setText("Block ads & trackers everywhere");
             shT2.setTextColor(ink2);
-            shT2.setTextSize(11);
+            shT2.setTextSize(10.5f);
             shTxt.addView(shT2);
             shRow.addView(shTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            final TextView shToggle = new TextView(this);
-            shToggle.setTextSize(11.5f);
-            shToggle.setTypeface(null, android.graphics.Typeface.BOLD);
-            shToggle.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+            // iOS-style switch track + white circular thumb
+            final FrameLayout iosTrack = new FrameLayout(this);
+            final View iosThumb = new View(this);
+            iosThumb.setBackground(makeRoundBg(Color.WHITE, 99, 0, 0));
+            final FrameLayout.LayoutParams thumbLp = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
+            thumbLp.gravity = android.view.Gravity.CENTER_VERTICAL;
+            iosTrack.addView(iosThumb, thumbLp);
             Runnable syncShUi = () -> {
-                shToggle.setText(adOn[0] ? "ON" : "OFF");
-                shToggle.setTextColor(adOn[0] ? Color.WHITE : ink2);
-                shToggle.setBackground(makeRoundBg(adOn[0] ? Color.parseColor("#10B981") : pillBg, 99, 0, 0));
+                iosTrack.setBackground(makeRoundBg(adOn[0] ? Color.parseColor("#22C55E") : (isDark ? Color.parseColor("#334155") : Color.parseColor("#CBD5E1")), 99, 0, 0));
+                thumbLp.leftMargin = dpToPx(adOn[0] ? 22 : 3);
+                iosThumb.setLayoutParams(thumbLp);
             };
             syncShUi.run();
             View.OnClickListener shClick = v -> {
@@ -2763,46 +2932,29 @@ public class MainActivity extends Activity {
                 syncShUi.run();
                 emitMenuAction("adSwitch2", 0);
             };
-            shToggle.setOnClickListener(shClick);
+            iosTrack.setOnClickListener(shClick);
             shRow.setOnClickListener(shClick);
-            shRow.addView(shToggle);
+            shRow.addView(iosTrack, new android.widget.LinearLayout.LayoutParams(dpToPx(47), dpToPx(28)));
             body.addView(shRow, shLp);
 
-            // Row 6: Footer Duo (Clear Data + All Settings)
+            // Row 6: Footer Duo (Clear Data + All Settings) with crisp vector icons
             android.widget.LinearLayout footRow = new android.widget.LinearLayout(this);
             footRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
 
-            TextView clrBtn = new TextView(this);
-            clrBtn.setText("🗑  Clear Data");
-            clrBtn.setTextColor(Color.parseColor("#EF4444"));
-            clrBtn.setTextSize(13);
-            clrBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            clrBtn.setGravity(android.view.Gravity.CENTER);
-            clrBtn.setBackground(makeRoundBg(isDark ? Color.argb(42, 239, 68, 68) : Color.parseColor("#FEE2E2"), 15, 0, 0));
-            clrBtn.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
-            clrBtn.setOnClickListener(v -> { dlg.dismiss(); emitMenuAction("mClearData", 0); });
-            footRow.addView(clrBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            View fGap = new View(this);
-            footRow.addView(fGap, new android.widget.LinearLayout.LayoutParams(dpToPx(9), 1));
-
-            TextView setBtn = new TextView(this);
-            setBtn.setText("⚙  All Settings");
-            setBtn.setTextColor(ink1);
-            setBtn.setTextSize(13);
-            setBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            setBtn.setGravity(android.view.Gravity.CENTER);
-            setBtn.setBackground(makeRoundBg(pillBg, 15, cardStroke, 1));
-            setBtn.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
-            setBtn.setOnClickListener(v -> { dlg.dismiss(); emitMenuAction("mSettings", 0); });
-            footRow.addView(setBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            footRow.addView(makeFooterPill("trash", "Clear Data", Color.parseColor("#EF4444"),
+                isDark ? Color.argb(42, 239, 68, 68) : Color.parseColor("#FEE2E2"), 0,
+                v -> { dlg.dismiss(); emitMenuAction("mClearData", 0); }),
+                new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            footRow.addView(new View(this), new android.widget.LinearLayout.LayoutParams(dpToPx(8), 1));
+            footRow.addView(makeFooterPill("gear", "All Settings", ink1, pillBg, cardStroke,
+                v -> { dlg.dismiss(); emitMenuAction("mSettings", 0); }),
+                new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             body.addView(footRow);
             sv.addView(body);
             sheet.addView(sv);
-            outer.addView(sheet);
 
-            dlg.setContentView(outer);
+            dlg.setContentView(sheet);
             android.view.Window win = dlg.getWindow();
             if (win != null) {
                 win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
@@ -2816,23 +2968,40 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    private android.widget.LinearLayout makeNativeHeroCard(String icoTxt, String title, String sub, int c1, int c2, View.OnClickListener onClick) {
+    private android.widget.LinearLayout makeFooterPill(String iconKind, String label, int fgColor, int bgColor, int strokeColor, View.OnClickListener onClick) {
+        android.widget.LinearLayout pill = new android.widget.LinearLayout(this);
+        pill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        pill.setGravity(android.view.Gravity.CENTER);
+        pill.setBackground(makeRoundBg(bgColor, 14, strokeColor, strokeColor != 0 ? 1 : 0));
+        pill.setPadding(dpToPx(10), dpToPx(11), dpToPx(10), dpToPx(11));
+
+        NativeLineIconView iv = new NativeLineIconView(this, iconKind, fgColor, 1.9f);
+        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(16), dpToPx(16));
+        ilp.rightMargin = dpToPx(7);
+        pill.addView(iv, ilp);
+
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(fgColor);
+        tv.setTextSize(12.8f);
+        tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        pill.addView(tv);
+
+        pill.setOnClickListener(onClick);
+        return pill;
+    }
+
+    private android.widget.LinearLayout makeNativeHeroCard(String iconKind, String title, String sub, int c1, int c2, View.OnClickListener onClick) {
         android.widget.LinearLayout card = new android.widget.LinearLayout(this);
         card.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         card.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
-        bg.setCornerRadius(dpToPx(18));
+        bg.setCornerRadius(dpToPx(17));
         card.setBackground(bg);
-        card.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12));
+        card.setPadding(dpToPx(11), dpToPx(11), dpToPx(11), dpToPx(11));
 
-        TextView ico = new TextView(this);
-        ico.setText(icoTxt);
-        ico.setTextColor(Color.WHITE);
-        ico.setTextSize(17);
-        ico.setTypeface(null, android.graphics.Typeface.BOLD);
-        ico.setGravity(android.view.Gravity.CENTER);
-        ico.setBackground(makeRoundBg(Color.argb(56, 255, 255, 255), 11, 0, 0));
+        FrameLayout ico = makeIconBox(iconKind, Color.WHITE, Color.argb(56, 255, 255, 255), 34, 18, 11);
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
         ilp.rightMargin = dpToPx(9);
         card.addView(ico, ilp);
@@ -2842,20 +3011,231 @@ public class MainActivity extends Activity {
         TextView t1 = new TextView(this);
         t1.setText(title);
         t1.setTextColor(Color.WHITE);
-        t1.setTextSize(13.5f);
+        t1.setTextSize(13.2f);
         t1.setTypeface(null, android.graphics.Typeface.BOLD);
         t1.setSingleLine(true);
         col.addView(t1);
         TextView t2 = new TextView(this);
         t2.setText(sub);
         t2.setTextColor(Color.argb(215, 255, 255, 255));
-        t2.setTextSize(10.5f);
+        t2.setTextSize(10.3f);
         t2.setSingleLine(true);
         col.addView(t2);
         card.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         card.setOnClickListener(onClick);
         return card;
+    }
+
+    /** 100% Native Android Tabs Switcher Dialog (120Hz, opens over AdMob without hiding the Ad!) */
+    private void openNativeTabsDialog(String tabsJson) {
+        try {
+            if (activeNativeTabsDialog != null && activeNativeTabsDialog.isShowing()) {
+                activeNativeTabsDialog.dismiss();
+            }
+            org.json.JSONObject root = new org.json.JSONObject(tabsJson != null && !tabsJson.isEmpty() ? tabsJson : "{}");
+            final boolean isDark = root.optBoolean("dark", smartAdLastDark);
+            final boolean isInc  = root.optBoolean("incognito", false);
+            final org.json.JSONArray normalTabs = root.optJSONArray("normal");
+            final org.json.JSONArray incTabs    = root.optJSONArray("inc");
+            final boolean[] showInc = new boolean[]{ isInc };
+
+            final int sheetBg    = isDark ? Color.parseColor("#131824") : Color.parseColor("#F5F7FC");
+            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
+            final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(20, 15, 23, 42);
+            final int activeStrk = Color.parseColor("#4C4ACA");
+            final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int pillBg     = isDark ? Color.parseColor("#252E42") : Color.parseColor("#EBF0F7");
+
+            final android.app.Dialog dlg = new android.app.Dialog(this);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            dlg.setCancelable(true);
+            dlg.setCanceledOnTouchOutside(true);
+
+            android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
+            sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sheet.setBackground(makeTopRoundBg(sheetBg, 26, isDark ? Color.argb(38, 255, 255, 255) : Color.argb(200, 255, 255, 255)));
+            sheet.setPadding(dpToPx(14), dpToPx(9), dpToPx(14), Math.max(dpToPx(14), navInsetPx + dpToPx(10)));
+
+            View grabber = new View(this);
+            grabber.setBackground(makeRoundBg(isDark ? Color.argb(65, 255, 255, 255) : Color.argb(42, 15, 23, 42), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams glp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(4));
+            glp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            glp.bottomMargin = dpToPx(10);
+            sheet.addView(grabber, glp);
+
+            // Header: Normal / Incognito tabs switcher + Close All + Done
+            android.widget.LinearLayout head = new android.widget.LinearLayout(this);
+            head.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            head.setPadding(0, 0, 0, dpToPx(10));
+
+            android.widget.LinearLayout seg = new android.widget.LinearLayout(this);
+            seg.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            seg.setBackground(makeRoundBg(pillBg, 99, 0, 0));
+            seg.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
+
+            final TextView segNorm = new TextView(this);
+            segNorm.setText("Tabs (" + (normalTabs != null ? normalTabs.length() : 0) + ")");
+            segNorm.setTextSize(12);
+            segNorm.setTypeface(null, android.graphics.Typeface.BOLD);
+            segNorm.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+
+            final TextView segInc = new TextView(this);
+            segInc.setText("Incognito (" + (incTabs != null ? incTabs.length() : 0) + ")");
+            segInc.setTextSize(12);
+            segInc.setTypeface(null, android.graphics.Typeface.BOLD);
+            segInc.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+            seg.addView(segNorm);
+            seg.addView(segInc);
+            head.addView(seg);
+
+            head.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+
+            TextView doneBtn = new TextView(this);
+            doneBtn.setText("Done");
+            doneBtn.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#007AFF"));
+            doneBtn.setTextSize(13);
+            doneBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            doneBtn.setBackground(makeRoundBg(pillBg, 99, 0, 0));
+            doneBtn.setPadding(dpToPx(13), dpToPx(6), dpToPx(13), dpToPx(6));
+            doneBtn.setOnClickListener(v -> dlg.dismiss());
+            head.addView(doneBtn);
+            sheet.addView(head);
+
+            // Scrollable 2-col Tab Cards container
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setVerticalScrollBarEnabled(false);
+            final android.widget.LinearLayout gridHost = new android.widget.LinearLayout(this);
+            gridHost.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sv.addView(gridHost);
+            android.widget.LinearLayout.LayoutParams svLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(310));
+            svLp.bottomMargin = dpToPx(10);
+            sheet.addView(sv, svLp);
+
+            Runnable renderTabsList = () -> {
+                segNorm.setBackground(!showInc[0] ? makeRoundBg(cardBg, 99, 0, 0) : null);
+                segNorm.setTextColor(!showInc[0] ? ink1 : ink2);
+                segInc.setBackground(showInc[0] ? makeRoundBg(Color.parseColor("#7C3AED"), 99, 0, 0) : null);
+                segInc.setTextColor(showInc[0] ? Color.WHITE : ink2);
+
+                gridHost.removeAllViews();
+                org.json.JSONArray arr = showInc[0] ? incTabs : normalTabs;
+                int count = arr != null ? arr.length() : 0;
+                if (count == 0) {
+                    TextView emp = new TextView(this);
+                    emp.setText(showInc[0] ? "No Incognito tabs open.\nTap + New Tab below." : "No open tabs.");
+                    emp.setTextColor(ink2);
+                    emp.setTextSize(13.5f);
+                    emp.setGravity(android.view.Gravity.CENTER);
+                    emp.setPadding(dpToPx(20), dpToPx(70), dpToPx(20), dpToPx(70));
+                    gridHost.addView(emp);
+                    return;
+                }
+                for (int i = 0; i < count; i += 2) {
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rlp.bottomMargin = dpToPx(9);
+
+                    for (int c = 0; c < 2; c++) {
+                        int idx = i + c;
+                        if (idx >= count) {
+                            row.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+                            continue;
+                        }
+                        org.json.JSONObject t = arr.optJSONObject(idx);
+                        if (t == null) continue;
+                        final String tid   = t.optString("id", "");
+                        final String title = t.optString("title", "Start Page");
+                        final String host  = t.optString("host", "Home");
+                        final boolean act  = t.optBoolean("active", false);
+
+                        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+                        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        card.setBackground(makeRoundBg(cardBg, 16, act ? activeStrk : cardStroke, act ? 2 : 1));
+                        card.setPadding(dpToPx(11), dpToPx(10), dpToPx(10), dpToPx(11));
+
+                        // Top row: globe icon + host + close X
+                        android.widget.LinearLayout top = new android.widget.LinearLayout(this);
+                        top.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+                        FrameLayout gIco = makeIconBox("globe", act ? activeStrk : ink2, pillBg, 24, 14, 7);
+                        android.widget.LinearLayout.LayoutParams glp2 = new android.widget.LinearLayout.LayoutParams(dpToPx(24), dpToPx(24));
+                        glp2.rightMargin = dpToPx(7);
+                        top.addView(gIco, glp2);
+
+                        TextView hostTv = new TextView(this);
+                        hostTv.setText(host);
+                        hostTv.setTextColor(ink2);
+                        hostTv.setTextSize(10.8f);
+                        hostTv.setSingleLine(true);
+                        hostTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        top.addView(hostTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        FrameLayout xBtn = makeIconBox("close", ink2, pillBg, 24, 13, 99);
+                        xBtn.setOnClickListener(v -> {
+                            dlg.dismiss();
+                            emitTabsAction(showInc[0] ? "closeInc" : "closeNorm", tid);
+                        });
+                        top.addView(xBtn);
+                        card.addView(top);
+
+                        TextView titleT = new TextView(this);
+                        titleT.setText(title);
+                        titleT.setTextColor(ink1);
+                        titleT.setTextSize(13f);
+                        titleT.setTypeface(null, android.graphics.Typeface.BOLD);
+                        titleT.setMaxLines(2);
+                        titleT.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        titleT.setPadding(0, dpToPx(10), 0, dpToPx(4));
+                        card.addView(titleT);
+
+                        card.setOnClickListener(v -> {
+                            dlg.dismiss();
+                            emitTabsAction(showInc[0] ? "selectInc" : "selectNorm", tid);
+                        });
+                        android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(98), 1f);
+                        if (c == 1) clp.leftMargin = dpToPx(9);
+                        row.addView(card, clp);
+                    }
+                    gridHost.addView(row, rlp);
+                }
+            };
+            renderTabsList.run();
+            segNorm.setOnClickListener(v -> { showInc[0] = false; renderTabsList.run(); });
+            segInc.setOnClickListener(v -> { showInc[0] = true; renderTabsList.run(); });
+
+            // Bottom Action Row: Close All + + New Tab
+            android.widget.LinearLayout bot = new android.widget.LinearLayout(this);
+            bot.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+
+            bot.addView(makeFooterPill("trash", "Close All", Color.parseColor("#EF4444"),
+                isDark ? Color.argb(42, 239, 68, 68) : Color.parseColor("#FEE2E2"), 0,
+                v -> { dlg.dismiss(); emitTabsAction(showInc[0] ? "closeAllInc" : "closeAllNorm", ""); }),
+                new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            bot.addView(new View(this), new android.widget.LinearLayout.LayoutParams(dpToPx(9), 1));
+            bot.addView(makeFooterPill("plus", "New Tab", Color.WHITE, Color.parseColor("#4C4ACA"), 0,
+                v -> { dlg.dismiss(); emitTabsAction(showInc[0] ? "newInc" : "newNorm", ""); }),
+                new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+            sheet.addView(bot);
+
+            dlg.setContentView(sheet);
+            android.view.Window win = dlg.getWindow();
+            if (win != null) {
+                win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                win.setGravity(android.view.Gravity.BOTTOM);
+                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                win.setDimAmount(0.42f);
+                win.getAttributes().windowAnimations = android.R.style.Animation_InputMethod;
+            }
+            activeNativeTabsDialog = dlg;
+            dlg.show();
+        } catch (Throwable ignored) {}
     }
 
     private String httpGetText(String urlStr, int timeoutMs) throws Exception {
@@ -3822,6 +4202,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void showNativeMenu(String stateJson) {
             runOnUiThread(() -> MainActivity.this.openNativeMenuDialog(stateJson));
+        }
+
+        @JavascriptInterface
+        public void showNativeTabs(String tabsJson) {
+            runOnUiThread(() -> MainActivity.this.openNativeTabsDialog(tabsJson));
         }
 
         @JavascriptInterface

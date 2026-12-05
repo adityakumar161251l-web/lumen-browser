@@ -5551,3 +5551,99 @@ function getOmniboxDisplayText(entry){
     }catch(_){}
   };
 })();
+
+
+/* =====================================================================
+   SMART BROWSER v27: NATIVE ANDROID TABS SWITCHER BRIDGE (120Hz OVER ADMOB)
+   ===================================================================== */
+(function initNativeTabsBridgeV27(){
+  function mapTabItem(t, isAct){
+    const e = (t && t.stack && t.stack[t.idx]) || { type:'home', title:'Start Page', url:'' };
+    let host = 'Start Page';
+    if(e.type !== 'home' && e.url){
+      try{ host = new URL(e.url).hostname.replace(/^www\./, ''); }catch(_){ host = e.url.slice(0, 28); }
+    }
+    return { id: String(t.id), title: e.title || host || 'Start Page', host, active: !!isAct };
+  }
+
+  window.openNativeTabsNow = function(){
+    if(!(window.LumenNative && typeof window.LumenNative.showNativeTabs === 'function')) return false;
+    const norm = (Array.isArray(state.tabs) ? state.tabs : []).map(t => mapTabItem(t, !activeIncognito && t.id === state.activeTabId));
+    const inc  = (typeof incognitoTabs !== 'undefined' && Array.isArray(incognitoTabs) ? incognitoTabs : [])
+      .map(t => mapTabItem(t, !!activeIncognito && t.id === activeIncognitoTabId));
+    const payload = {
+      dark: screenEl.classList.contains('dark'),
+      incognito: !!activeIncognito,
+      normal: norm,
+      inc: inc
+    };
+    try{ window.LumenNative.showNativeTabs(JSON.stringify(payload)); return true; }catch(_){ return false; }
+  };
+
+  const tBtn = document.getElementById('tabsBtn');
+  if(tBtn){
+    tBtn.addEventListener('click', (ev) => {
+      if(window.LumenNative && typeof window.LumenNative.showNativeTabs === 'function'){
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        window.openNativeTabsNow();
+      }
+    }, true);
+  }
+
+  window.onNativeTabsAction = function(action, arg){
+    try{
+      if(action === 'newNorm'){ openNewTab(false); return; }
+      if(action === 'newInc'){ openNewTab(true); return; }
+      if(action === 'selectNorm'){
+        activeIncognito = false;
+        state.activeTabId = isNaN(Number(arg)) ? arg : Number(arg);
+        const found = state.tabs.find(t => String(t.id) === String(arg));
+        if(found) state.activeTabId = found.id;
+        saveState();
+        renderActiveTab(false);
+        return;
+      }
+      if(action === 'selectInc'){
+        if(typeof incognitoTabs !== 'undefined'){
+          const found = incognitoTabs.find(t => String(t.id) === String(arg));
+          if(found){ activeIncognito = true; activeIncognitoTabId = found.id; renderActiveTab(false); }
+        }
+        return;
+      }
+      if(action === 'closeNorm'){
+        const idx = state.tabs.findIndex(t => String(t.id) === String(arg));
+        if(idx !== -1){
+          const removed = state.tabs.splice(idx, 1)[0];
+          if(window.LumenNative && window.LumenNative.destroyTabWebView){
+            try{ window.LumenNative.destroyTabWebView(String(removed.id)); }catch(_){}
+          }
+          if(!state.tabs.length){ const nt = createRegularTab(); state.tabs.push(nt); state.activeTabId = nt.id; }
+          else if(String(state.activeTabId) === String(arg)){ state.activeTabId = state.tabs[0].id; }
+          saveState();
+          renderActiveTab(false);
+        }
+        return;
+      }
+      if(action === 'closeInc'){
+        if(typeof incognitoTabs !== 'undefined'){
+          const idx = incognitoTabs.findIndex(t => String(t.id) === String(arg));
+          if(idx !== -1){
+            const removed = incognitoTabs.splice(idx, 1)[0];
+            if(window.LumenNative && window.LumenNative.destroyTabWebView){
+              try{ window.LumenNative.destroyTabWebView(String(removed.id)); }catch(_){}
+            }
+            if(!incognitoTabs.length){ activeIncognito = false; }
+            else if(String(activeIncognitoTabId) === String(arg)){ activeIncognitoTabId = incognitoTabs[0].id; }
+            renderActiveTab(false);
+          }
+        }
+        return;
+      }
+      if(action === 'closeAllNorm' || action === 'closeAllInc'){
+        const btn = document.getElementById('closeAllTabsBtn');
+        if(btn) btn.click();
+      }
+    }catch(_){}
+  };
+})();
