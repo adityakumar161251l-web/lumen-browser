@@ -7265,3 +7265,63 @@ body.native-dock-v29 #dockOmnibox{
   display:none !important;
   pointer-events:none !important;
 }
+
+/* ========== V42: MENU REFERENCE MATCH (4 LIBRARY CARDS + 2-COL TOOLS) ========== */
+#menuSheet{
+  width:min(790px,calc(100% - 20px)) !important; max-height:min(72dvh,900px) !important;
+  bottom:max(12px,env(safe-area-inset-bottom)) !important; padding:12px 20px 20px !important;
+  border-radius:32px !important;
+}
+#menuSheet .grabber{width:42px;height:5px;margin-bottom:18px}
+#menuSheet .sheet-head{padding:0 2px 14px;margin-bottom:14px}
+#menuSheet .sheet-head h3{font-size:20px;font-weight:780}
+#menuSheet .sheet-head .pill-btn{font-size:13px;padding:10px 17px}
+#menuSheet .sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:0 1px 2px}
+#menuSheet .ai-menu-hero{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+#menuSheet .ai-hero-btn{min-width:0;min-height:72px;padding:13px 14px;border-radius:23px;gap:10px}
+#menuSheet .ai-hero-ico{width:44px;height:44px;border-radius:16px;flex:none}
+#menuSheet .ai-hero-ico svg{width:23px;height:23px}
+#menuSheet .ai-hero-txt b{font-size:15px;line-height:1.2}
+#menuSheet .ai-hero-txt span{font-size:11.5px}
+#menuSheet .ai-lib-grid{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:8px !important;padding:0 !important;margin:0 0 10px !important}
+#menuSheet .ai-lib-card{min-width:0;min-height:88px;padding:10px 5px 8px !important;gap:5px !important;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,.62) !important;border:1px solid rgba(255,255,255,.9) !important;border-radius:22px !important;box-shadow:0 3px 12px rgba(15,23,42,.06),inset 0 1px 0 rgba(255,255,255,.95) !important}
+#menuSheet .ai-lib-ico{width:44px !important;height:44px !important;border-radius:15px !important;flex:none}
+#menuSheet .ai-lib-ico svg{width:20px !important;height:20px !important}
+#menuSheet .ai-lib-card b{font-size:12px !important;line-height:1.15 !important;white-space:nowrap !important;overflow:visible !important}
+#menuSheet .ai-lib-cnt{font-size:10.5px !important;line-height:1.1}
+#menuSheet .ai-tools-grid{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important;margin:0 0 10px !important}
+#menuSheet .ai-tool-card{min-width:0;min-height:64px;padding:10px 11px !important;gap:10px;border-radius:22px !important;background:rgba(255,255,255,.62) !important;border:1px solid rgba(255,255,255,.9) !important;box-shadow:0 3px 12px rgba(15,23,42,.055),inset 0 1px 0 rgba(255,255,255,.95) !important}
+#menuSheet .ai-tool-ico{width:42px;height:42px;border-radius:14px;flex:none}
+#menuSheet .ai-tool-ico svg{width:20px;height:20px}
+#menuSheet .ai-tool-txt b{font-size:13.5px;line-height:1.2}
+#menuSheet .ai-tool-txt span{font-size:11.5px;line-height:1.2}
+#menuSheet .ai-zoom-inline{min-height:58px;padding:10px 13px !important;margin:0 0 10px !important;border-radius:22px !important;gap:10px}
+#menuSheet .ai-zoom-lbl{font-size:14px}
+#menuSheet .ai-zoom-ctrls{gap:8px}
+#menuSheet .ai-zbtn{width:36px;height:36px;border-radius:12px;font-size:19px}
+#menuSheet .ai-zpct{min-width:66px;padding:8px 10px;border-radius:13px;font-size:13px}
+#menuSheet .ai-zoom-ctrls .zoom-slider{min-width:35px;flex:1;height:5px}
+#menuSheet .ai-ad-row{min-height:76px;padding:12px 14px !important;margin:0 0 10px !important;border-radius:24px !important;gap:12px}
+#menuSheet .ai-ad-row .row-ico{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;flex:none}
+#menuSheet .ai-ad-row .row-ico svg{width:22px;height:22px}
+#menuSheet .ai-ad-row .row-t{font-size:14px;font-weight:750}
+#menuSheet .ai-ad-row .row-s{font-size:11.5px}
+#menuSheet .ai-ad-row .switch{width:54px;height:32px;flex:none}
+#menuSheet .ai-menu-footer{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#menuSheet .ai-foot-btn{height:56px;border-radius:22px;font-size:14px;gap:8px}
+#menuSheet .ai-foot-btn svg{width:19px;height:19px}
+.screen.dark #menuSheet .ai-lib-card,.screen.dark #menuSheet .ai-tool-card,.screen.dark #menuSheet .ai-zoom-inline,.screen.dark #menuSheet .ai-ad-row{background:rgba(255,255,255,.075) !important;border-color:rgba(255,255,255,.14) !important;box-shadow:0 3px 12px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.08) !important}
+@media(max-width:380px){
+ #menuSheet{padding:10px 13px 15px !important;border-radius:26px !important}
+ #menuSheet .ai-hero-btn{padding:10px 9px;gap:7px;min-height:66px}
+ #menuSheet .ai-hero-ico{width:36px;height:36px}
+ #menuSheet .ai-hero-txt b{font-size:13px}
+ #menuSheet .ai-hero-txt span{font-size:10px}
+ #menuSheet .ai-lib-card{min-height:78px}
+ #menuSheet .ai-lib-ico{width:38px !important;height:38px !important}
+ #menuSheet .ai-lib-card b{font-size:10.5px !important}
+ #menuSheet .ai-tool-card{padding:9px 8px !important;gap:7px}
+ #menuSheet .ai-tool-ico{width:36px;height:36px}
+ #menuSheet .ai-tool-txt b{font-size:12px}
+ #menuSheet .ai-tool-txt span{font-size:10px}
+}
