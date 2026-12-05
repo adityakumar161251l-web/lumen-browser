@@ -298,6 +298,10 @@ public class MainActivity extends Activity {
     private android.widget.LinearLayout nativeDockWrap = null;
     private android.widget.LinearLayout nativeDockCard = null;
     private android.widget.LinearLayout nativeOmniPill = null;
+    private FrameLayout nativeOmniHost = null;
+    private View nativeOmniProgress = null;
+    private FrameLayout nativeTopBarHost = null;
+    private View nativeTopProgress = null;
     private android.widget.EditText nativeDockInput = null;
     private FrameLayout nativeDockMicBtn = null;
     private NativeBrandLogoView nativeDockGLogo = null;
@@ -864,7 +868,44 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void updateLoadingBar(int progress) { /* Bottom omnibox handles loading animation */ }
+    private void updateLoadingBar(int progress) {
+        final int p = Math.max(0, Math.min(100, progress));
+        Runnable applyBar = () -> {
+            View[] bars = new View[]{ nativeOmniProgress, nativeTopProgress };
+            for (View bar : bars) {
+                if (bar == null) continue;
+                bar.animate().cancel();
+                if (p <= 0 || onHomeScreen) {
+                    bar.setVisibility(View.GONE);
+                    bar.setScaleX(0f);
+                    bar.setAlpha(0f);
+                } else if (p >= 100) {
+                    bar.setVisibility(View.VISIBLE);
+                    bar.setPivotX(0f);
+                    bar.animate().scaleX(1f).setDuration(140).withEndAction(() ->
+                        bar.animate().alpha(0f).setDuration(260).withEndAction(() -> {
+                            bar.setVisibility(View.GONE);
+                            bar.setScaleX(0f);
+                        }).start()
+                    ).start();
+                } else {
+                    if (bar.getVisibility() != View.VISIBLE) {
+                        bar.setVisibility(View.VISIBLE);
+                        bar.setPivotX(0f);
+                        bar.setScaleX(0.08f);
+                        bar.setAlpha(1f);
+                    } else {
+                        bar.setAlpha(1f);
+                    }
+                    float target = Math.max(0.10f, Math.min(0.95f, p / 100f));
+                    bar.setPivotX(0f);
+                    bar.animate().scaleX(target).setDuration(180).start();
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) applyBar.run();
+        else mainHandler.post(applyBar);
+    }
     private void styleNativeFloatBall() {
         if (nativeFloatBall == null || nativeFloatIcon == null) return;
         int accent = currentDarkUi ? 0xFF60A5FA : 0xFF0A84FF;
@@ -4191,10 +4232,18 @@ public class MainActivity extends Activity {
 
         android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
         sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
-        sheet.setClipChildren(false);
-        sheet.setClipToPadding(false);
+        sheet.setClipChildren(true);
+        sheet.setClipToPadding(true);
         sheet.setBackground(makeRoundBg(sheetBg, 32, sheetBorder, 1));
         sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(16));
+        if (Build.VERSION.SDK_INT >= 21) {
+            sheet.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(32));
+                }
+            });
+            sheet.setClipToOutline(true);
+        }
         applyLiquidElevation(sheet, 10, softShadow);
 
         View grabber = new View(this);
@@ -4259,14 +4308,17 @@ public class MainActivity extends Activity {
 
         android.widget.LinearLayout body = new android.widget.LinearLayout(this);
         body.setOrientation(android.widget.LinearLayout.VERTICAL);
-        body.setClipChildren(false);
-        body.setClipToPadding(false);
+        body.setClipChildren(true);
+        body.setClipToPadding(true);
+        body.setPadding(dpToPx(1), dpToPx(2), dpToPx(1), dpToPx(4));
 
         if (maxHeightRatio > 0f) {
             android.widget.ScrollView sv = new android.widget.ScrollView(this);
             sv.setVerticalScrollBarEnabled(false);
-            sv.setClipChildren(false);
-            sv.setClipToPadding(false);
+            sv.setClipChildren(true);
+            sv.setClipToPadding(true);
+            sv.setVerticalFadingEdgeEnabled(true);
+            sv.setFadingEdgeLength(dpToPx(12));
             sv.addView(body);
             int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * maxHeightRatio);
             sheet.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH));
@@ -4464,10 +4516,12 @@ public class MainActivity extends Activity {
             final String k = keys[i];
             TextView tv = new TextView(this);
             tv.setText(labels[i]);
-            tv.setTextSize(12f);
+            tv.setTextSize(11.6f);
+            tv.setSingleLine(true);
+            tv.setMaxLines(1);
             tv.setTypeface(null, android.graphics.Typeface.BOLD);
             tv.setGravity(android.view.Gravity.CENTER);
-            tv.setPadding(dpToPx(10), dpToPx(7), dpToPx(10), dpToPx(7));
+            tv.setPadding(dpToPx(6), dpToPx(7), dpToPx(6), dpToPx(7));
             tv.setOnClickListener(v -> {
                 cur[0] = k;
                 sync.run();
@@ -4924,7 +4978,7 @@ public class MainActivity extends Activity {
                 new String[]{"Light", "Dark", "Auto"},
                 new String[]{"light", "dark", "auto"}, themeM,
                 m -> emitSheetAction("setThemeMode", m));
-            appRow.addView(themeSeg, new android.widget.LinearLayout.LayoutParams(dpToPx(156), ViewGroup.LayoutParams.WRAP_CONTENT));
+            appRow.addView(themeSeg, new android.widget.LinearLayout.LayoutParams(dpToPx(176), ViewGroup.LayoutParams.WRAP_CONTENT));
             grp1.addView(appRow);
             grp1.addView(makeGroupedDivider(isDark));
 
@@ -5046,8 +5100,8 @@ public class MainActivity extends Activity {
             // Section 4: PRIVACY & POWER
             body.addView(makeSectionHdr(isDark, "PRIVACY & POWER"));
             android.widget.LinearLayout grp4 = makeGroupedCardContainer(isDark);
-            grp4.addView(makeGroupedIconNavRow(isDark, "lock", "#1DA1FF", "#0A7BFF", "Site Settings & Permissions", "Camera, Mic, Location, JS, Cookies & Pop-ups", 0, false,
-                v -> { dlg.dismiss(); openNativeSiteInfoDialog(); }));
+            grp4.addView(makeGroupedIconNavRow(isDark, "lock", "#1DA1FF", "#0A7BFF", "Site Settings & Permissions", "App & Site Permissions · Camera, Mic, JS & Cookies", 0, false,
+                v -> { dlg.dismiss(); openNativeSitePermissionsDialog(); }));
             grp4.addView(makeGroupedDivider(isDark));
             grp4.addView(makeGroupedIconSwitchRow(isDark, "shield", "#22C55E", "#10B981", "Ad Shield", "Block intrusive ads & trackers", adOn,
                 on -> emitSheetAction("setAdBlock", on ? "1" : "0")));
@@ -5082,7 +5136,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v45 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v46 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5197,10 +5251,24 @@ public class MainActivity extends Activity {
         topSwap.setOnClickListener(v -> emitToolbarAction("toggleTopBar", ""));
         nativeTopBar.addView(topSwap);
 
+        nativeTopBarHost = new FrameLayout(this);
+        nativeTopBarHost.setVisibility(View.GONE);
+        nativeTopBarHost.addView(nativeTopBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        nativeTopBar.setVisibility(View.VISIBLE);
+        nativeTopProgress = new View(this);
+        android.graphics.drawable.GradientDrawable topProgBg = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{ Color.parseColor("#38BDF8"), Color.parseColor("#0A84FF"), Color.parseColor("#6366F1") });
+        nativeTopProgress.setBackground(topProgBg);
+        nativeTopProgress.setVisibility(View.GONE);
+        FrameLayout.LayoutParams tpLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(3));
+        tpLp.gravity = android.view.Gravity.BOTTOM;
+        nativeTopBarHost.addView(nativeTopProgress, tpLp);
+
         FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(52));
         topLp.gravity = android.view.Gravity.TOP;
         topLp.topMargin = statusInsetPx;
-        rootLayout.addView(nativeTopBar, topLp);
+        rootLayout.addView(nativeTopBarHost, topLp);
 
         // 2. Native Bottom Dock Container (Floating Liquid Glass pill by default, Flat Opera bar in Top-Bar mode)
         nativeDockWrap = new android.widget.LinearLayout(this);
@@ -5269,10 +5337,31 @@ public class MainActivity extends Activity {
         nativeDockSwapBtn.setOnClickListener(v -> emitToolbarAction("toggleTopBar", ""));
         nativeOmniPill.addView(nativeDockSwapBtn);
 
+        nativeOmniHost = new FrameLayout(this);
+        if (Build.VERSION.SDK_INT >= 21) {
+            nativeOmniHost.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(22));
+                }
+            });
+            nativeOmniHost.setClipToOutline(true);
+        }
+        nativeOmniHost.addView(nativeOmniPill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        nativeOmniProgress = new View(this);
+        android.graphics.drawable.GradientDrawable omniProgBg = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{ Color.parseColor("#38BDF8"), Color.parseColor("#0A84FF"), Color.parseColor("#6366F1") });
+        nativeOmniProgress.setBackground(omniProgBg);
+        nativeOmniProgress.setVisibility(View.GONE);
+        FrameLayout.LayoutParams opLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(3));
+        opLp.gravity = android.view.Gravity.BOTTOM;
+        nativeOmniHost.addView(nativeOmniProgress, opLp);
+
         android.widget.LinearLayout.LayoutParams omniLp = new android.widget.LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(46));
         omniLp.bottomMargin = dpToPx(5);
-        nativeDockCard.addView(nativeOmniPill, omniLp);
+        nativeDockCard.addView(nativeOmniHost, omniLp);
 
         // 2b. 6-Button Action Row (Back, Forward, Share, Home, Tabs Stack, Menu)
         android.widget.LinearLayout navRow = new android.widget.LinearLayout(this);
@@ -5378,6 +5467,7 @@ public class MainActivity extends Activity {
         if (nativeOmniPill != null) {
             nativeOmniPill.setBackground(makeRoundBg(omniBg, 22, 0, 0));
             nativeOmniPill.setVisibility(opera ? View.GONE : View.VISIBLE);
+            if (nativeOmniHost != null) nativeOmniHost.setVisibility(opera ? View.GONE : View.VISIBLE);
         }
         if (nativeDockInput != null) {
             nativeDockInput.setTextColor(ink1);
@@ -5422,11 +5512,11 @@ public class MainActivity extends Activity {
         boolean opera = !nativeToolbarOnHome && nativeToolbarTopMode;
         boolean hideForFloat = !nativeToolbarOnHome && floatModeActive;
 
-        if (nativeTopBar != null) {
-            FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) nativeTopBar.getLayoutParams();
+        if (nativeTopBarHost != null) {
+            FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) nativeTopBarHost.getLayoutParams();
             tlp.topMargin = statusInsetPx;
-            nativeTopBar.setLayoutParams(tlp);
-            nativeTopBar.setVisibility((opera && !hideForFloat) ? View.VISIBLE : View.GONE);
+            nativeTopBarHost.setLayoutParams(tlp);
+            nativeTopBarHost.setVisibility((opera && !hideForFloat) ? View.VISIBLE : View.GONE);
         }
         FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nativeDockWrap.getLayoutParams();
         dlp.bottomMargin = imeInsetPx > 0 ? imeInsetPx : 0;
@@ -5443,9 +5533,9 @@ public class MainActivity extends Activity {
             float ty = hide ? (nativeDockWrap.getHeight() + dpToPx(36)) : 0f;
             nativeDockWrap.animate().translationY(ty).alpha(hide ? 0f : 1f).setDuration(190).start();
         }
-        if (nativeTopBar != null && nativeTopBar.getVisibility() == View.VISIBLE) {
-            float ty = hide ? -(nativeTopBar.getHeight() + statusInsetPx + dpToPx(12)) : 0f;
-            nativeTopBar.animate().translationY(ty).alpha(hide ? 0f : 1f).setDuration(190).start();
+        if (nativeTopBarHost != null && nativeTopBarHost.getVisibility() == View.VISIBLE) {
+            float ty = hide ? -(nativeTopBarHost.getHeight() + statusInsetPx + dpToPx(12)) : 0f;
+            nativeTopBarHost.animate().translationY(ty).alpha(hide ? 0f : 1f).setDuration(190).start();
         }
         if (topBarHeightDp > 0) {
             updateContentHostMargins();
@@ -5483,7 +5573,7 @@ public class MainActivity extends Activity {
             styleNativeToolbar();
             updateNativeToolbarLayout();
             bringToFrontIfNeeded(nativeDockWrap);
-            if (nativeTopBar != null && nativeTopBar.getVisibility() == View.VISIBLE) bringToFrontIfNeeded(nativeTopBar);
+            if (nativeTopBarHost != null && nativeTopBarHost.getVisibility() == View.VISIBLE) bringToFrontIfNeeded(nativeTopBarHost);
         } catch (Throwable ignored) {}
     }
 
@@ -7427,39 +7517,35 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout body = new android.widget.LinearLayout(this);
             body.setOrientation(android.widget.LinearLayout.VERTICAL);
 
-            addSpacedRow(body, makeSiteInfoRow(isDark, "lock", isHttps ? "#16A34A" : "#EF4444",
-                isHttps ? "Connection is secure" : "Connection is not secure",
-                isHttps ? "HTTPS verified · Tap for certificate" : "Unencrypted HTTP connection",
-                cardBg, cardStroke, ink1, ink2,
-                v -> android.widget.Toast.makeText(MainActivity.this,
-                    isHttps ? "TLS/HTTPS certificate verified for " + fHost : "This site does not use HTTPS",
-                    android.widget.Toast.LENGTH_SHORT).show()));
+            final boolean isStartPg = nativeToolbarOnHome || "Start Page".equals(fHost);
+            final String connColor = (isStartPg || isHttps) ? "#16A34A" : "#EF4444";
+            final String connTitle = isStartPg ? "Start Page · Local & Private" : (isHttps ? "Connection is secure" : "Connection is not secure");
+            final String connSub   = isStartPg ? "Built-in offline screen · Zero external tracking" : (isHttps ? "HTTPS verified · Tap for certificate details" : "Unencrypted HTTP connection · Tap for details");
+            final String fUrl      = url;
 
+            addSpacedRow(body, makeSiteInfoRow(isDark, "lock", connColor,
+                connTitle, connSub, cardBg, cardStroke, ink1, ink2,
+                v -> { dlg.dismiss(); openNativeSslDialog(fHost, fUrl, isStartPg, isHttps); }));
+
+            boolean allow3p = "allow".equals(sitePerms.optString("cookies", "block"));
             addSpacedRow(body, makeSiteInfoRow(isDark, "cookie", "#1E293B",
                 "Cookies and site data",
-                "Third-party cookies blocked",
+                allow3p ? "Third-party cookies allowed · Tap to manage" : "Third-party cookies blocked · Tap to manage",
                 cardBg, cardStroke, ink1, ink2,
-                v -> {
-                    try {
-                        android.webkit.CookieManager.getInstance().removeAllCookies(null);
-                        android.webkit.CookieManager.getInstance().flush();
-                        android.widget.Toast.makeText(MainActivity.this, "Site cookies cleared", android.widget.Toast.LENGTH_SHORT).show();
-                    } catch (Throwable ignored) {}
-                    dlg.dismiss();
-                }));
+                v -> { dlg.dismiss(); openNativeCookiesDialog(fHost, fUrl); }));
 
             String nowStr = new java.text.SimpleDateFormat("d MMM · h:mm a", java.util.Locale.US).format(new java.util.Date()).toLowerCase(java.util.Locale.US);
             addSpacedRow(body, makeSiteInfoRow(isDark, "clock", "#1E293B",
                 "Last visited today",
-                nowStr,
+                nowStr + " · Tap to open History",
                 cardBg, cardStroke, ink1, ink2,
                 v -> { dlg.dismiss(); emitSheetAction("openHistory", ""); }));
 
             addSpacedRow(body, makeSiteInfoRow(isDark, "shield", "#1E293B",
-                "Site permissions",
-                "Location, Camera, Mic, JS & Pop-ups",
+                "Site & App permissions",
+                "Location, Camera, Mic, JS, Pop-ups & App access",
                 cardBg, cardStroke, ink1, ink2,
-                v -> { dlg.dismiss(); emitSheetAction("openSettings", ""); }));
+                v -> { dlg.dismiss(); openNativeSitePermissionsDialog(); }));
 
             sheet.addView(body);
             dlg.setContentView(wrapFloatingSheet(sheet));
@@ -7504,6 +7590,295 @@ public class MainActivity extends Activity {
         row.addView(arr);
         row.setOnClickListener(onClick);
         return row;
+    }
+
+    /** 2b-i. Native SSL / Connection Security Sheet */
+    private void openNativeSslDialog(String host, String url, boolean isStartPg, boolean isHttps) {
+        try {
+            final boolean isDark = nativeToolbarDark;
+            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
+            final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+            final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(30, 15, 23, 42);
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Connection Security", null, 0, null, "Done", false, 0f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+            card.setOrientation(android.widget.LinearLayout.VERTICAL);
+            card.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+            card.setPadding(dpToPx(16), dpToPx(15), dpToPx(16), dpToPx(15));
+            applyLiquidElevation(card, 3, softShadow);
+
+            TextView t1 = new TextView(this);
+            t1.setText(isStartPg ? "Local Start Page (Private)" : (isHttps ? "Encrypted HTTPS Connection" : "Unencrypted HTTP Connection"));
+            t1.setTextColor((isStartPg || isHttps) ? Color.parseColor("#16A34A") : Color.parseColor("#EF4444"));
+            t1.setTextSize(15f); t1.setTypeface(null, android.graphics.Typeface.BOLD);
+            card.addView(t1);
+
+            StringBuilder info = new StringBuilder();
+            if (isStartPg) {
+                info.append("Host: Start Page (On-Device)\n");
+                info.append("Status: 100% Native local page\n");
+                info.append("Tracking: Blocked by Ad Shield");
+            } else if (isHttps && cachedSslJson != null && !cachedSslJson.isEmpty()) {
+                try {
+                    org.json.JSONObject c = new org.json.JSONObject(cachedSslJson);
+                    info.append("Domain: ").append(host).append("\n");
+                    if (!c.optString("issuer").isEmpty()) info.append("Issued By: ").append(c.optString("issuer")).append("\n");
+                    if (!c.optString("validFrom").isEmpty()) info.append("Valid From: ").append(c.optString("validFrom")).append("\n");
+                    if (!c.optString("validUntil").isEmpty()) info.append("Valid Until: ").append(c.optString("validUntil")).append("\n");
+                    if (!c.optString("sha256").isEmpty()) info.append("SHA-256: ").append(c.optString("sha256").substring(0, Math.min(35, c.optString("sha256").length()))).append("…");
+                } catch (Throwable ignored) {
+                    info.append("Domain: ").append(host).append("\nTLS/HTTPS certificate active.");
+                }
+            } else {
+                info.append("Domain: ").append(host).append("\n");
+                info.append(isHttps ? "TLS/HTTPS connection is active." : "This page does not use HTTPS encryption. Avoid entering passwords or payment info.");
+            }
+            TextView t2 = new TextView(this);
+            t2.setText(info.toString());
+            t2.setTextColor(ink2); t2.setTextSize(12.2f);
+            t2.setPadding(0, dpToPx(8), 0, 0);
+            card.addView(t2);
+            addSpacedRow(body, card);
+
+            if (!isStartPg && !isHttps && url != null && url.startsWith("http://")) {
+                TextView upBtn = new TextView(this);
+                upBtn.setText("Try Loading Over HTTPS");
+                upBtn.setTextColor(Color.WHITE); upBtn.setTextSize(13.5f); upBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                upBtn.setGravity(android.view.Gravity.CENTER);
+                upBtn.setBackground(makeRoundBg(Color.parseColor("#0A84FF"), 99, 0, 0));
+                upBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                final String httpsUrl = "https://" + url.substring(7);
+                upBtn.setOnClickListener(v -> { dlg.dismiss(); emitToolbarAction("navigate", httpsUrl); });
+                addSpacedRow(body, upBtn);
+            }
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 2b-ii. Native Cookies & Site Data Manager Sheet */
+    private void openNativeCookiesDialog(String host, String url) {
+        try {
+            final boolean isDark = nativeToolbarDark;
+            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
+            final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+            final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(30, 15, 23, 42);
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Cookies & Site Data", null, 0, null, "Done", false, 0f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            boolean block3p = !"allow".equals(sitePerms.optString("cookies", "block"));
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Block Third-Party Cookies", "Stops cross-site ad & tracker cookies", block3p, on -> {
+                try { sitePerms.put("cookies", on ? "block" : "allow"); } catch (Throwable ignored) {}
+                if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
+                emitSheetAction("setSitePerm", "cookies:" + (on ? "block" : "allow"));
+            }));
+
+            int cookieCount = 0;
+            try {
+                if (url != null && url.startsWith("http")) {
+                    String ck = CookieManager.getInstance().getCookie(url);
+                    if (ck != null && !ck.trim().isEmpty()) cookieCount = ck.split(";").length;
+                }
+            } catch (Throwable ignored) {}
+
+            android.widget.LinearLayout infoCard = new android.widget.LinearLayout(this);
+            infoCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            infoCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+            infoCard.setPadding(dpToPx(15), dpToPx(13), dpToPx(15), dpToPx(13));
+            applyLiquidElevation(infoCard, 3, softShadow);
+            TextView c1 = new TextView(this);
+            c1.setText(host); c1.setTextColor(ink1); c1.setTextSize(14f); c1.setTypeface(null, android.graphics.Typeface.BOLD);
+            TextView c2 = new TextView(this);
+            c2.setText(cookieCount > 0 ? (cookieCount + " cookies stored for this site") : "No active cookies stored for this page");
+            c2.setTextColor(ink2); c2.setTextSize(12f); c2.setPadding(0, dpToPx(3), 0, 0);
+            infoCard.addView(c1); infoCard.addView(c2);
+            addSpacedRow(body, infoCard);
+
+            TextView clrBtn = new TextView(this);
+            clrBtn.setText("Clear Cookies & Site Storage");
+            clrBtn.setTextColor(Color.WHITE); clrBtn.setTextSize(13.8f); clrBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            clrBtn.setGravity(android.view.Gravity.CENTER);
+            clrBtn.setBackground(makeRoundBg(Color.parseColor("#EF4444"), 99, 0, 0));
+            clrBtn.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+            clrBtn.setOnClickListener(v -> {
+                try {
+                    CookieManager.getInstance().removeAllCookies(null);
+                    CookieManager.getInstance().flush();
+                    WebStorage.getInstance().deleteAllData();
+                } catch (Throwable ignored) {}
+                android.widget.Toast.makeText(MainActivity.this, "Cookies & site data cleared", android.widget.Toast.LENGTH_SHORT).show();
+                dlg.dismiss();
+            });
+            addSpacedRow(body, clrBtn);
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 2b-iii. 100% Native Site Settings & Android App Permissions Sheet */
+    private void openNativeSitePermissionsDialog() {
+        try {
+            final boolean isDark = nativeToolbarDark;
+            final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Site & App Permissions", null, 0, null, "Done", false, 0.78f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            // SECTION 1: SITE PERMISSIONS (Live WebView Controls)
+            body.addView(makeSectionHdr(isDark, "SITE SETTINGS (WEBVIEW)"));
+            android.widget.LinearLayout siteGrp = makeGroupedCardContainer(isDark);
+
+            boolean jsOn      = !"block".equals(sitePerms.optString("javascript", "allow"));
+            boolean popBlock  = !"allow".equals(sitePerms.optString("popups", "block"));
+            boolean ckBlock   = !"allow".equals(sitePerms.optString("cookies", "block"));
+            boolean autoAllow = !"block".equals(sitePerms.optString("autoplay", "allow"));
+
+            siteGrp.addView(makeGroupedIconSwitchRow(isDark, "bolt", "#0A84FF", "#006EE6", "JavaScript", "Allow websites to run scripts", jsOn, on -> {
+                try { sitePerms.put("javascript", on ? "allow" : "block"); } catch (Throwable ignored) {}
+                if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
+                emitSheetAction("setSitePerm", "javascript:" + (on ? "allow" : "block"));
+            }));
+            siteGrp.addView(makeGroupedDivider(isDark));
+            siteGrp.addView(makeGroupedIconSwitchRow(isDark, "shield", "#22C55E", "#10B981", "Block Pop-ups & Redirects", "Stop unwanted new tabs & ads", popBlock, on -> {
+                try { sitePerms.put("popups", on ? "block" : "allow"); } catch (Throwable ignored) {}
+                if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
+                emitSheetAction("setSitePerm", "popups:" + (on ? "block" : "allow"));
+            }));
+            siteGrp.addView(makeGroupedDivider(isDark));
+            siteGrp.addView(makeGroupedIconSwitchRow(isDark, "cookie", "#F59E0B", "#D97706", "Block Third-Party Cookies", "Prevent cross-site tracking", ckBlock, on -> {
+                try { sitePerms.put("cookies", on ? "block" : "allow"); } catch (Throwable ignored) {}
+                if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
+                emitSheetAction("setSitePerm", "cookies:" + (on ? "block" : "allow"));
+            }));
+            siteGrp.addView(makeGroupedDivider(isDark));
+            siteGrp.addView(makeGroupedIconSwitchRow(isDark, "music", "#EC4899", "#DB2777", "Media Autoplay", "Allow videos & audio to play automatically", autoAllow, on -> {
+                try { sitePerms.put("autoplay", on ? "allow" : "block"); } catch (Throwable ignored) {}
+                if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
+                emitSheetAction("setSitePerm", "autoplay:" + (on ? "allow" : "block"));
+            }));
+            addSpacedRow(body, siteGrp);
+
+            // SECTION 2: ASK / ALLOW / BLOCK SITE ACCESS
+            body.addView(makeSectionHdr(isDark, "SITE HARDWARE ACCESS"));
+            android.widget.LinearLayout hwGrp = makeGroupedCardContainer(isDark);
+            String[][] hwItems = new String[][]{
+                {"location",      "Location",      "Allow sites to check GPS location"},
+                {"camera",        "Camera",        "Allow sites to use phone camera"},
+                {"microphone",    "Microphone",    "Allow voice search & site mic"},
+                {"notifications", "Notifications", "Allow websites to send alerts"}
+            };
+            for (int i = 0; i < hwItems.length; i++) {
+                final String pKey = hwItems[i][0];
+                String curVal = sitePerms.optString(pKey, "ask");
+                android.widget.LinearLayout r = new android.widget.LinearLayout(this);
+                r.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                r.setPadding(dpToPx(14), dpToPx(11), dpToPx(10), dpToPx(11));
+
+                android.widget.LinearLayout tc = new android.widget.LinearLayout(this);
+                tc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                TextView t1 = new TextView(this); t1.setText(hwItems[i][1]); t1.setTextColor(ink1); t1.setTextSize(13.5f); t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                TextView t2 = new TextView(this); t2.setText(hwItems[i][2]); t2.setTextColor(ink2); t2.setTextSize(10.8f); t2.setSingleLine(true); t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tc.addView(t1); tc.addView(t2);
+                r.addView(tc, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                android.widget.LinearLayout seg = makeNativeSegPicker(isDark,
+                    new String[]{"Ask", "Allow", "Block"},
+                    new String[]{"ask", "allow", "block"}, curVal, val -> {
+                        try { sitePerms.put(pKey, val); } catch (Throwable ignored) {}
+                        if (activeContentWebView != null) {
+                            applySettingsToWebView(activeContentWebView);
+                            if ("notifications".equals(pKey)) injectNotificationPermission(activeContentWebView);
+                        }
+                        emitSheetAction("setSitePerm", pKey + ":" + val);
+                    });
+                r.addView(seg, new android.widget.LinearLayout.LayoutParams(dpToPx(168), ViewGroup.LayoutParams.WRAP_CONTENT));
+                hwGrp.addView(r);
+                if (i < hwItems.length - 1) hwGrp.addView(makeGroupedDivider(isDark));
+            }
+            addSpacedRow(body, hwGrp);
+
+            // SECTION 3: ANDROID APP PERMISSIONS (Live System Check + Request!)
+            body.addView(makeSectionHdr(isDark, "ANDROID APP PERMISSIONS"));
+            android.widget.LinearLayout appGrp = makeGroupedCardContainer(isDark);
+
+            boolean locGr = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                         || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean camGr = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            boolean micGr = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean ntfGr = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+
+            Object[][] appPerms = new Object[][]{
+                {"Location",      locGr, new String[]{ Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 2101},
+                {"Camera",        camGr, new String[]{ Manifest.permission.CAMERA }, 2102},
+                {"Microphone",    micGr, new String[]{ Manifest.permission.RECORD_AUDIO }, 2103},
+                {"Notifications", ntfGr, Build.VERSION.SDK_INT >= 33 ? new String[]{ Manifest.permission.POST_NOTIFICATIONS } : new String[0], 2104}
+            };
+            for (int i = 0; i < appPerms.length; i++) {
+                final String pName = (String) appPerms[i][0];
+                final boolean granted = (Boolean) appPerms[i][1];
+                final String[] pArr = (String[]) appPerms[i][2];
+                final int reqCode = (Integer) appPerms[i][3];
+
+                android.widget.LinearLayout r = new android.widget.LinearLayout(this);
+                r.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                r.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+
+                TextView t1 = new TextView(this);
+                t1.setText(pName); t1.setTextColor(ink1); t1.setTextSize(13.8f); t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                r.addView(t1, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                TextView stPill = new TextView(this);
+                stPill.setText(granted ? "Granted" : "Allow");
+                stPill.setTextColor(granted ? Color.parseColor("#16A34A") : Color.parseColor("#0A84FF"));
+                stPill.setTextSize(12f); stPill.setTypeface(null, android.graphics.Typeface.BOLD);
+                stPill.setBackground(makeRoundBg(granted
+                    ? (isDark ? Color.argb(46, 22, 163, 74) : Color.parseColor("#DCFCE7"))
+                    : (isDark ? Color.argb(46, 10, 132, 255) : Color.parseColor("#E0F0FF")), 99, 0, 0));
+                stPill.setPadding(dpToPx(13), dpToPx(5), dpToPx(13), dpToPx(5));
+                r.addView(stPill);
+
+                r.setOnClickListener(v -> {
+                    if (!granted && pArr.length > 0) {
+                        dlg.dismiss();
+                        requestPermissions(pArr, reqCode);
+                    } else {
+                        try {
+                            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
+                        } catch (Throwable ignored) {}
+                    }
+                });
+                appGrp.addView(r);
+                if (i < appPerms.length - 1) appGrp.addView(makeGroupedDivider(isDark));
+            }
+            addSpacedRow(body, appGrp);
+
+            TextView sysAppBtn = new TextView(this);
+            sysAppBtn.setText("Open Android App Permissions ↗");
+            sysAppBtn.setTextColor(Color.parseColor("#0A84FF")); sysAppBtn.setTextSize(13f); sysAppBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            sysAppBtn.setGravity(android.view.Gravity.CENTER);
+            sysAppBtn.setBackground(makeRoundBg(isDark ? Color.parseColor("#252E42") : Color.parseColor("#E8ECF2"), 99, 0, 0));
+            sysAppBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            sysAppBtn.setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                } catch (Throwable ignored) {}
+            });
+            addSpacedRow(body, sysAppBtn);
+
+            dlg.show();
+        } catch (Throwable ignored) {}
     }
 
     /** 2c. Native Search Engine Picker Sheet (Exact Screenshot Match w/ Brand Logos + Add Custom Search Engine!) */

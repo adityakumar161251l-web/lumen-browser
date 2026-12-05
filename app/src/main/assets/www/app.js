@@ -6125,6 +6125,15 @@ function getOmniboxDisplayText(entry){
         saveState();
         return;
       }
+      if(action === 'setSitePerm' && arg){
+        const parts = String(arg).split(':');
+        if(parts.length === 2){
+          if(!state.sitePerms || typeof state.sitePerms !== 'object') state.sitePerms = {};
+          state.sitePerms[parts[0]] = parts[1];
+          saveState();
+        }
+        return;
+      }
     }catch(_){}
     if(typeof _prevSheetAct === 'function') _prevSheetAct(action, arg);
   };
