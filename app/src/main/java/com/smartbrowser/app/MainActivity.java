@@ -4578,8 +4578,8 @@ public class MainActivity extends Activity {
         if (suggestionExecutor != null) {
             suggestionExecutor.execute(() -> {
                 try {
-                    new Bridge().fetchYourDayAutoData();
-                    new Bridge().fetchTrendingGallery();
+                    new LumenBridge().fetchYourDayAutoData();
+                    new LumenBridge().fetchTrendingGallery();
                 } catch (Throwable ignored) {}
             });
         }
@@ -4704,7 +4704,7 @@ public class MainActivity extends Activity {
 
             col.setOnClickListener(v -> {
                 if ("GAMES_INTERSTITIAL".equals(navU)) {
-                    new Bridge().showInterstitialAndOpen("https://www.crazygames.com/");
+                    new LumenBridge().showInterstitialAndOpen("https://www.crazygames.com/");
                 } else {
                     emitToolbarAction("navigate", navU);
                 }
@@ -4861,6 +4861,15 @@ public class MainActivity extends Activity {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) restyleTree(g.getChildAt(i), cardBg, cardStrk, pillBg, ink1, ink2);
         }
+    }
+
+    private double fetchYahooPrice(String sym) {
+        try {
+            String txt = httpGetText("https://query1.finance.yahoo.com/v8/finance/chart/" + sym + "?interval=1d&range=1d", 4500);
+            Matcher m = Pattern.compile("\"regularMarketPrice\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(txt);
+            if (m.find()) return Double.parseDouble(m.group(1));
+        } catch (Throwable ignored) {}
+        return 0;
     }
 
     private String httpGetText(String urlStr, int timeoutMs) throws Exception {
@@ -5942,14 +5951,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        private double fetchYahooPrice(String sym) {
-            try {
-                String txt = httpGetText("https://query1.finance.yahoo.com/v8/finance/chart/" + sym + "?interval=1d&range=1d", 4500);
-                Matcher m = Pattern.compile("\"regularMarketPrice\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(txt);
-                if (m.find()) return Double.parseDouble(m.group(1));
-            } catch (Throwable ignored) {}
-            return 0;
-        }
+
 
         @JavascriptInterface
         public void fetchTrendingGallery() {
