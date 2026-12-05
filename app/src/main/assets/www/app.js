@@ -6016,8 +6016,12 @@ function getOmniboxDisplayText(entry){
         const parts = String(arg).split(':');
         let prefs = {};
         try{ prefs = JSON.parse(localStorage.getItem('smart_yourday_6_v23') || '{}') || {}; }catch(_){}
-        prefs[parts[0]] = (parts[1] === '1');
+        const on = (parts[1] === '1');
+        prefs[parts[0]] = on;
         try{ localStorage.setItem('smart_yourday_6_v23', JSON.stringify(prefs)); }catch(_){}
+        const map = { yd_fest:'h1FestCard', yd_market:'h1MarketCard', yd_timewx:'h1ClockCard', yd_cricket:'h1CricketCard', yd_thisday:'h1ThisDayCard', yd_metal:'h1MetalCard' };
+        const cardEl = document.getElementById(map[parts[0]] || '');
+        if(cardEl) cardEl.style.display = on ? '' : 'none';
         return;
       }
       if(action === 'setDnsMode' && arg){

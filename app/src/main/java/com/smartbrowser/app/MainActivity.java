@@ -4191,12 +4191,7 @@ public class MainActivity extends Activity {
                 nativeToolbarUpdatingInput = false;
             }
             if (nativeToolbarOnHome) setNativeToolbarHidden(false);
-            ensureNativeHomeScreen();
-            styleNativeHomeScreen();
-            if (nativeHomeHost != null) {
-                nativeHomeHost.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
-                if (nativeToolbarOnHome) bringToFrontIfNeeded(nativeHomeHost);
-            }
+            // v33: Use original Liquid Glass Home UI 1 (all Sheets, Menu, Tabs, Settings & Toolbars remain 100% Native Android!)
             if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(st.optInt("blocked", 0)));
             styleNativeToolbar();
             updateNativeToolbarLayout();
