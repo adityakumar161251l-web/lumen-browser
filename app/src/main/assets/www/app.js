@@ -953,7 +953,7 @@ function updateMediaSession(){
       navigator.mediaSession.metadata = new MediaMetadata({
         title: tr.title,
         artist: tr.sub,
-        album: 'Lumen Browser'
+        album: 'Smart Browser'
       });
       navigator.mediaSession.playbackState = bgPlaying ? 'playing' : 'paused';
       navigator.mediaSession.setActionHandler('play', () => playBgTrack(bgTrackIdx));
@@ -2749,9 +2749,9 @@ if(shNativeBtn){
     const raw = cur.url || 'https://www.google.com';
     const cleaned = state.cleanUrlShare ? cleanTrackingUrl(raw) : raw;
     if(typeof window.LumenNative !== 'undefined'){
-      try{ window.LumenNative.shareText(cur.title || 'Lumen Browser', cleaned); }catch(_){}
+      try{ window.LumenNative.shareText(cur.title || 'Smart Browser', cleaned); }catch(_){}
     } else if(navigator.share){
-      navigator.share({ title: cur.title || 'Lumen Browser', url: cleaned }).catch(() => copyText(cleaned));
+      navigator.share({ title: cur.title || 'Smart Browser', url: cleaned }).catch(() => copyText(cleaned));
     } else {
       copyText(cleaned);
     }
@@ -4989,6 +4989,8 @@ function getOmniboxDisplayText(entry){
       const activeSlot = document.getElementById(pair.slot);
       const isDark = screenEl.classList.contains('dark') || (screenEl.classList.contains('has-wallpaper') && screenEl.classList.contains('wp-photo') && !screenEl.classList.contains('wp-light'));
       const modalOpen = !!(document.querySelector('.sheet.show, .tabs-view.show, #pinOverlay.show, #suggestions.show, #findBar.show'));
+      const activeHost = document.getElementById(pair.host);
+      if(activeHost) activeHost.classList.toggle('ad-paused', _adReady && modalOpen);
       if(!_adReady || !activeSlot || !onHome || modalOpen){
         const sig = 'hide|' + (isDark ? 1 : 0);
         if(_lastSig !== sig){ _lastSig = sig; N.syncNativeAdSlot(ui, isDark, false, 0, 0, 0, 0, 0); }
@@ -5303,36 +5305,46 @@ function getOmniboxDisplayText(entry){
     });
   }
 
-  // 2. Wallpaper "Auto Day / Night Mode"
-  const dnSw = document.getElementById('wpAutoDayNightSw');
-  function applyAutoDayNight(){
-    if(!state.wpAutoDayNight) return;
-    const hr = new Date().getHours();
-    const targetDark = (hr < 6 || hr >= 18);
-    if(!!state.dark !== targetDark){
-      state.dark = targetDark;
-      state.theme = targetDark ? 'dark' : 'light';
-      saveState();
-      if(typeof applyTheme === 'function') applyTheme();
-      else if(typeof renderAll === 'function') renderAll();
+  // 2. Wallpaper 3-Option Appearance Picker: Day (light) | Night (dark) | Auto (System Default)
+  const wpModeRow = document.getElementById('wpThemeModeRow');
+  const sysDarkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function getWpMode(){
+    if(state.theme === 'light' || state.theme === 'dark' || state.theme === 'auto') return state.theme;
+    return state.dark ? 'dark' : 'light';
+  }
+  function applyWpThemeMode(mode, showToast){
+    state.theme = mode;
+    if(mode === 'auto'){
+      state.dark = !!(sysDarkMq && sysDarkMq.matches);
+    } else {
+      state.dark = (mode === 'dark');
+    }
+    saveState();
+    if(wpModeRow){
+      wpModeRow.querySelectorAll('[data-wpmode]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.wpmode === mode);
+      });
+    }
+    if(typeof applyTheme === 'function') applyTheme();
+    else if(typeof renderAll === 'function') renderAll();
+    if(showToast && typeof toastMsg === 'function'){
+      const lbl = mode === 'auto' ? 'Auto (System Default)' : (mode === 'dark' ? 'Night Mode' : 'Day Mode');
+      toastMsg('Theme: ' + lbl);
     }
   }
-  if(dnSw){
-    dnSw.dataset.on = state.wpAutoDayNight ? 'true' : 'false';
-    dnSw.addEventListener('click', () => {
-      state.wpAutoDayNight = !state.wpAutoDayNight;
-      dnSw.dataset.on = state.wpAutoDayNight ? 'true' : 'false';
-      saveState();
-      if(state.wpAutoDayNight){
-        applyAutoDayNight();
-        if(typeof toastMsg === 'function') toastMsg('Auto Day / Night Mode ON');
-      } else if(typeof toastMsg === 'function'){
-        toastMsg('Auto Day / Night Mode OFF');
-      }
+  if(wpModeRow){
+    const curMode = getWpMode();
+    wpModeRow.querySelectorAll('[data-wpmode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.wpmode === curMode);
+      btn.addEventListener('click', () => applyWpThemeMode(btn.dataset.wpmode, true));
     });
   }
-  if(state.wpAutoDayNight) setTimeout(applyAutoDayNight, 300);
-  setInterval(applyAutoDayNight, 60000);
+  if(sysDarkMq){
+    const onSysChange = () => { if(state.theme === 'auto') applyWpThemeMode('auto', false); };
+    if(sysDarkMq.addEventListener) sysDarkMq.addEventListener('change', onSysChange);
+    else if(sysDarkMq.addListener) sysDarkMq.addListener(onSysChange);
+  }
+  if(state.theme === 'auto') setTimeout(() => applyWpThemeMode('auto', false), 200);
 
   // 3. 6 Automatic "Your Day" Cards + Customize Sheet Toggles
   const YD_PREFS_KEY = 'smart_yourday_6_v23';
