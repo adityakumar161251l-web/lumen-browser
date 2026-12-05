@@ -5481,3 +5481,73 @@ function getOmniboxDisplayText(entry){
     setTimeout(() => { try{ window.LumenNative.fetchYourDayAutoData(); }catch(_){} }, 900);
   }
 })();
+
+
+/* =====================================================================
+   SMART BROWSER v26: OPERA-STYLE NATIVE ANDROID BOTTOMSHEET MENU BRIDGE
+   (Menu opens directly over AdMob Native Ad without hiding the Ad!)
+   ===================================================================== */
+(function initNativeMenuBridgeV26(){
+  window.openNativeMenuNow = function(){
+    if(!(window.LumenNative && typeof window.LumenNative.showNativeMenu === 'function')){
+      if(typeof openSheet === 'function') openSheet('menuSheet');
+      return;
+    }
+    try{ if(typeof syncMenuBadges === 'function') syncMenuBadges(); }catch(_){}
+    const elTxt = (id, def) => { const e = document.getElementById(id); return e ? (e.textContent || def).trim() : def; };
+    const elOn  = (id) => { const e = document.getElementById(id); return !!(e && e.classList.contains('on')); };
+    const adSw  = document.getElementById('adSwitch2');
+    const zSl   = document.getElementById('menuZoomSlider');
+    const payload = {
+      dark:   screenEl.classList.contains('dark'),
+      bm:     elTxt('mBmCount', '0'),
+      hist:   elTxt('mHistCount', '0'),
+      dl:     elTxt('mDlCount', '0'),
+      flt:    !!state.floatBallMode,
+      inc:    !!(typeof activeIncognito !== 'undefined' && activeIncognito),
+      reader: elOn('mReader'),
+      desk:   elOn('mDesktopSite'),
+      fdark:  elOn('mForceDark'),
+      zap:    elOn('mZapper'),
+      ad:     adSw ? (adSw.dataset.on === 'true') : !!state.adblock,
+      zoom:   zSl ? (parseInt(zSl.value, 10) || 100) : 100
+    };
+    try{ window.LumenNative.showNativeMenu(JSON.stringify(payload)); }catch(_){
+      if(typeof openSheet === 'function') openSheet('menuSheet');
+    }
+  };
+
+  window.openMenuSheet = window.openNativeMenuNow;
+
+  // Intercept bottom dock #menuBtn click in capture phase so HTML #menuSheet never opens (keeps AdMob Ad visible behind Native Dialog!)
+  const mBtn = document.getElementById('menuBtn');
+  if(mBtn){
+    mBtn.addEventListener('click', (ev) => {
+      if(window.LumenNative && typeof window.LumenNative.showNativeMenu === 'function'){
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        window.openNativeMenuNow();
+      }
+    }, true);
+  }
+
+  window.onNativeMenuAction = function(action, val){
+    try{
+      if(action === 'setZoom'){
+        const zSl = document.getElementById('menuZoomSlider');
+        if(zSl){
+          zSl.value = String(val);
+          zSl.dispatchEvent(new Event('input', { bubbles: true }));
+          zSl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return;
+      }
+      if(action === 'mWallpaper'){
+        if(typeof openSheet === 'function') openSheet('wallpaperSheet');
+        return;
+      }
+      const target = document.getElementById(action);
+      if(target) target.click();
+    }catch(_){}
+  };
+})();
