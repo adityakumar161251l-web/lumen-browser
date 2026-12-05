@@ -3375,7 +3375,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        @JavascriptInterface
         public void fetchRemoteCards() {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {
@@ -3396,6 +3395,7 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface
         public void fetchTrendingGallery() {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {
