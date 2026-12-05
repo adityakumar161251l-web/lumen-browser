@@ -5615,8 +5615,8 @@ function getOmniboxDisplayText(entry){
         const idx = state.tabs.findIndex(t => String(t.id) === String(arg));
         if(idx !== -1){
           const removed = state.tabs.splice(idx, 1)[0];
-          if(window.LumenNative && window.LumenNative.destroyTabWebView){
-            try{ window.LumenNative.destroyTabWebView(String(removed.id)); }catch(_){}
+          if(window.LumenNative && window.LumenNative.destroyTab){
+            try{ window.LumenNative.destroyTab('reg_' + String(removed.id)); }catch(_){}
           }
           if(!state.tabs.length){ const nt = createRegularTab(); state.tabs.push(nt); state.activeTabId = nt.id; }
           else if(String(state.activeTabId) === String(arg)){ state.activeTabId = state.tabs[0].id; }
@@ -5630,8 +5630,8 @@ function getOmniboxDisplayText(entry){
           const idx = incognitoTabs.findIndex(t => String(t.id) === String(arg));
           if(idx !== -1){
             const removed = incognitoTabs.splice(idx, 1)[0];
-            if(window.LumenNative && window.LumenNative.destroyTabWebView){
-              try{ window.LumenNative.destroyTabWebView(String(removed.id)); }catch(_){}
+            if(window.LumenNative && window.LumenNative.destroyTab){
+              try{ window.LumenNative.destroyTab('inc_' + String(removed.id)); }catch(_){}
             }
             if(!incognitoTabs.length){ activeIncognito = false; }
             else if(String(activeIncognitoTabId) === String(arg)){ activeIncognitoTabId = incognitoTabs[0].id; }
@@ -5705,13 +5705,18 @@ function getOmniboxDisplayText(entry){
     return JSON.stringify({
       dark: screenEl.classList.contains('dark'),
       theme: curTheme,
-      engine: state.engine || 'google',
+      engine: state.engineId || state.engine || 'google',
       topBar: !!state.topSearchBar,
       flt: !!state.floatBallMode,
-      bgMedia: state.bgMedia !== false,
-      desk: !!state.desktopMode,
+      bgMedia: state.bgPlay !== false,
+      desk: !!(state.desktopSite || state.desktopMode),
       ad: state.adblock !== false,
-      dontSave: state.dontSaveHistory !== false
+      dontSave: state.dontSaveHistory !== false,
+      fdark: !!state.forceWebDark,
+      fzoom: !!state.forceZoom,
+      showMenuZoom: state.showZoomInMenu !== false,
+      zoom: state.pageZoom || 100,
+      dns: state.dnsMode || 'off'
     });
   }
 
@@ -5781,8 +5786,8 @@ function getOmniboxDisplayText(entry){
       }
       if(action === 'openDownload'){
         const d = (state.downloads || []).find((x, i) => String(x.id || i) === String(arg));
-        if(d && d.path && window.LumenNative && window.LumenNative.openDownloadedFile){
-          window.LumenNative.openDownloadedFile(d.path, d.mime || '*/*');
+        if(d && d.path && window.LumenNative && window.LumenNative.openDownload){
+          window.LumenNative.openDownload(d.ref || d.path || '', d.mime || '*/*');
         } else if(d && d.url){
           navigateTo(d.url);
         }
@@ -5815,6 +5820,7 @@ function getOmniboxDisplayText(entry){
         return;
       }
       if(action === 'setEngine' && arg){
+        state.engineId = arg;
         state.engine = arg;
         saveState();
         if(typeof renderAll === 'function') renderAll();
@@ -5834,10 +5840,11 @@ function getOmniboxDisplayText(entry){
         return;
       }
       if(action === 'setBgMedia'){
-        state.bgMedia = (arg === '1');
+        state.bgPlay = (arg === '1');
+        state.bgMedia = state.bgPlay;
         saveState();
-        if(window.LumenNative && window.LumenNative.setBackgroundMediaEnabled){
-          try{ window.LumenNative.setBackgroundMediaEnabled(state.bgMedia); }catch(_){}
+        if(window.LumenNative && window.LumenNative.setBgPlay){
+          try{ window.LumenNative.setBgPlay(state.bgPlay); }catch(_){}
         }
         return;
       }
@@ -5987,7 +5994,7 @@ function getOmniboxDisplayText(entry){
       if(id === 'yourDaySheet' && N.showNativeYourDay){ N.showNativeYourDay(buildYourDayPayload()); return; }
       if(id === 'dnsSheet'     && N.showNativeDns){ N.showNativeDns(JSON.stringify({ dark: screenEl.classList.contains('dark'), dns: state.dnsMode || 'off' })); return; }
       if(id === 'pinSheet'     && N.showNativePin){ N.showNativePin(JSON.stringify({ dark: screenEl.classList.contains('dark'), hasPin: !!(state.pinCode && String(state.pinCode).length === 4) })); return; }
-      if(id === 'clearDataSheet' && N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark') })); return; }
+      if(id === 'clearDataSheet' && N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark'), hist: String((state.history||[]).length), dl: String((state.downloads||[]).length), tabs: String((state.tabs||[]).length), bm: String((state.bookmarks||[]).length) })); return; }
       return _prevOpen.apply(this, arguments);
     };
   }
@@ -5995,7 +6002,7 @@ function getOmniboxDisplayText(entry){
   if(typeof window.openClearDataSheet === 'function'){
     const _prevClr = window.openClearDataSheet;
     window.openClearDataSheet = function(){
-      if(N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark') })); return; }
+      if(N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark'), hist: String((state.history||[]).length), dl: String((state.downloads||[]).length), tabs: String((state.tabs||[]).length), bm: String((state.bookmarks||[]).length) })); return; }
       return _prevClr.apply(this, arguments);
     };
   }
@@ -6004,7 +6011,7 @@ function getOmniboxDisplayText(entry){
   const _prevMenu = window.onNativeMenuAction;
   window.onNativeMenuAction = function(action, val){
     if(action === 'mFind' && N.showNativeFindBar){ N.showNativeFindBar(); return; }
-    if(action === 'mClearData' && N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark') })); return; }
+    if(action === 'mClearData' && N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark'), hist: String((state.history||[]).length), dl: String((state.downloads||[]).length), tabs: String((state.tabs||[]).length), bm: String((state.bookmarks||[]).length) })); return; }
     if(typeof _prevMenu === 'function') _prevMenu(action, val);
   };
 
@@ -6044,10 +6051,78 @@ function getOmniboxDisplayText(entry){
       if(action === 'execClearData' && arg){
         const fl = String(arg).split(',');
         if(fl[0] === '1') state.history = [];
-        if(fl[3] === '1') state.downloads = [];
+        if(fl[1] === '1' && N && N.clearBrowsingData){ try{ N.clearBrowsingData(true, true); }catch(_){} }
+        if(fl[2] === '1') state.downloads = [];
+        if(fl[3] === '1'){
+          if(Array.isArray(state.tabs) && N && N.destroyTab){
+            state.tabs.forEach(t => { try{ N.destroyTab('reg_' + String(t.id)); }catch(_){} });
+          }
+          if(typeof createRegularTab === 'function'){
+            const nt = createRegularTab();
+            state.tabs = [nt];
+            state.activeTabId = nt.id;
+          }
+        }
+        if(fl[4] === '1') state.bookmarks = [];
         saveState();
         if(typeof renderHistory === 'function') renderHistory();
         if(typeof renderDownloads === 'function') renderDownloads();
+        if(typeof renderBookmarks === 'function') renderBookmarks();
+        if(fl[3] === '1' && typeof renderActiveTab === 'function') renderActiveTab(false);
+        return;
+      }
+      if(action === 'openBookmarks'){ if(typeof openSheet === 'function') openSheet('savedSheet'); return; }
+      if(action === 'openHistory'){ if(typeof openSheet === 'function') openSheet('historySheet'); return; }
+      if(action === 'openSettings'){ if(typeof openSheet === 'function') openSheet('settingsSheet'); return; }
+      if(action === 'bookmarkCurrent' && arg){
+        const cur = typeof currentEntry === 'function' ? currentEntry() : null;
+        const u = String(arg);
+        const t = (cur && cur.title) ? cur.title : u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40);
+        if(!Array.isArray(state.bookmarks)) state.bookmarks = [];
+        if(!state.bookmarks.some(b => b.url === u)){
+          state.bookmarks.unshift({ title: t || 'Bookmark', url: u });
+          saveState();
+          if(typeof renderBookmarks === 'function') renderBookmarks();
+        }
+        if(typeof toastMsg === 'function') toastMsg('Saved to Bookmarks');
+        return;
+      }
+      if(action === 'pinCurrent' && arg){
+        const cur = typeof currentEntry === 'function' ? currentEntry() : null;
+        const u = String(arg);
+        const t = (cur && cur.title) ? cur.title : u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 32);
+        if(!Array.isArray(state.bookmarks)) state.bookmarks = [];
+        if(!state.bookmarks.some(b => b.url === u)){
+          state.bookmarks.unshift({ title: t || 'Pinned Page', url: u, pinned: true });
+          saveState();
+          if(typeof renderBookmarks === 'function') renderBookmarks();
+        }
+        if(typeof toastMsg === 'function') toastMsg('Pinned to Quick Pages & Bookmarks');
+        return;
+      }
+      if(action === 'addCustomEngine' && arg){
+        const u = String(arg).trim();
+        let host = 'Custom';
+        try{ host = new URL(u.replace('%s', 'test')).hostname.replace(/^www\./, ''); }catch(_){}
+        if(!Array.isArray(state.customEngines)) state.customEngines = [];
+        const id = 'custom_' + Date.now();
+        state.customEngines.push({ id, name: host, url: u });
+        state.engineId = id;
+        state.engine = id;
+        saveState();
+        if(typeof renderAll === 'function') renderAll();
+        if(typeof toastMsg === 'function') toastMsg('Custom Search Engine saved: ' + host);
+        return;
+      }
+      if(action === 'setForceZoom'){
+        state.forceZoom = (arg === '1');
+        saveState();
+        if(N && N.setZoom){ try{ N.setZoom(state.pageZoom || 100, state.forceZoom); }catch(_){} }
+        return;
+      }
+      if(action === 'setShowMenuZoom'){
+        state.showZoomInMenu = (arg === '1');
+        saveState();
         return;
       }
     }catch(_){}
