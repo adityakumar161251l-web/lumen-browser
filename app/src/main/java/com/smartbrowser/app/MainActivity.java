@@ -6548,8 +6548,9 @@ public class MainActivity extends Activity {
                 }
             } catch (Throwable ignored) {}
 
+            final String fHost = host;
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createBaseNativeSheet(isDark, host, null, 0, null, bodyRef);
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, fHost, null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
             // 1. Connection security
@@ -6558,7 +6559,7 @@ public class MainActivity extends Activity {
                 isHttps ? "HTTPS verified · Encrypted TLS connection" : "Unencrypted HTTP connection",
                 cardBg, cardStroke, ink1, ink2,
                 v -> android.widget.Toast.makeText(MainActivity.this,
-                    isHttps ? "TLS/HTTPS certificate verified for " + host : "This site does not use HTTPS",
+                    isHttps ? "TLS/HTTPS certificate verified for " + fHost : "This site does not use HTTPS",
                     android.widget.Toast.LENGTH_SHORT).show()));
 
             // 2. Cookies & site data
