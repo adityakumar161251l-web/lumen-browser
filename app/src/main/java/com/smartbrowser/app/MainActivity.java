@@ -3375,6 +3375,27 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        @JavascriptInterface
+        public void fetchRemoteCards() {
+            if (suggestionExecutor == null) return;
+            suggestionExecutor.execute(() -> {
+                try {
+                    String raw = httpGetText("https://raw.githubusercontent.com/adityakumar161251l-web/lumen-browser/main/cards.json?t=" + (System.currentTimeMillis() / 300000L), 5500);
+                    if (raw != null) {
+                        String trimmed = raw.trim();
+                        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+                            final String safeJs = trimmed.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", "");
+                            runOnUiThread(() -> {
+                                if (uiWebView != null) {
+                                    uiWebView.evaluateJavascript("if(window.onNativeRemoteCards) window.onNativeRemoteCards('" + safeJs + "');", null);
+                                }
+                            });
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+
         public void fetchTrendingGallery() {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {

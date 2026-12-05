@@ -158,9 +158,9 @@
           <div class="lg-sec-block">
             <div class="lg-sec-head">
               <h2 class="lg-sec-title">Your Day</h2>
-              <button type="button" class="lg-link-btn" data-open-sheet="settingsSheet">Customize</button>
+              <button type="button" class="lg-link-btn" data-open-sheet="yourDaySheet">Customize</button>
             </div>
-            <div class="lg-snap-row lg-h1-day-row no-scrollbar">
+            <div class="lg-snap-row lg-h1-day-row no-scrollbar" id="h1DayRow">
               <!-- Widget 0: Live Markets Pulse (Switchable IN NIFTY 50 / SENSEX <-> US S&P 500) -->
               <article class="lg-day-card lg-glass-strong" id="h1MarketCard" title="Tap for market updates">
                 <div class="lg-day-top">
@@ -966,6 +966,20 @@
         <div class="sec-label">SEARCH URL (%s FOR QUERY)</div>
         <input class="sheet-input" id="customEngUrl" type="text" placeholder="e.g. https://www.perplexity.ai/search?q=%s">
         <button class="pill-btn primary-solid" id="addCustomEngBtn" style="width:100%;padding:12px;margin-top:6px">Save Search Engine</button>
+      </div>
+    </div>
+
+    <!-- 1.9. Your Day Customize Sheet (JioSphere-Style Toggle Cards + Remote CMS) -->
+    <div class="sheet" id="yourDaySheet">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <h3>Your Day Cards</h3>
+        <button class="pill-btn" data-close>Done</button>
+      </div>
+      <div class="sheet-body">
+        <p class="yd-sheet-sub">Use the toggles to add or remove cards from your home page. Remote cards auto-update from GitHub.</p>
+        <div class="yd-toggle-list" id="ydToggleList"></div>
+        <button type="button" class="pill-btn primary-solid" id="ydRefreshRemoteBtn" style="width:100%;padding:11px;margin-top:10px">↻ Refresh Remote Cards</button>
       </div>
     </div>
 

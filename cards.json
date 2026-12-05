@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "note": "Edit this file on GitHub to update Your Day cards in Smart Browser without a new APK! Add any direct image URL in 'img' for full-bleed poster banners.",
+  "cards": [
+    {
+      "id": "horoscope",
+      "enabled": true,
+      "badge": "Daily Horoscope",
+      "title": "Your Stars, Your Day",
+      "subtitle": "Love · Career · Finance predictions for all 12 signs",
+      "cta": "Check Horoscope",
+      "emoji": "✨",
+      "gradient": "purple",
+      "img": "",
+      "url": "https://www.astrosage.com/horoscope/daily-horoscope.asp"
+    },
+    {
+      "id": "cricket",
+      "enabled": true,
+      "badge": "Cricket Live",
+      "title": "Live Match Scores",
+      "subtitle": "Ball-by-ball commentary, schedule & highlights",
+      "cta": "View Live Score",
+      "emoji": "🏏",
+      "gradient": "blue",
+      "img": "",
+      "url": "https://m.cricbuzz.com/"
+    },
+    {
+      "id": "breaking",
+      "enabled": true,
+      "badge": "Breaking News",
+      "title": "Top Headlines India",
+      "subtitle": "Latest updates & big stories as they happen",
+      "cta": "Read Now",
+      "emoji": "🔴",
+      "gradient": "crimson",
+      "img": "",
+      "url": "https://news.google.com/topstories?hl=en-IN&gl=IN&ceid=IN:en"
+    },
+    {
+      "id": "thisday",
+      "enabled": true,
+      "badge": "This Day",
+      "title": "Today in History",
+      "subtitle": "Special days, festivals & milestones around the world",
+      "cta": "Explore Today",
+      "emoji": "🌍",
+      "gradient": "emerald",
+      "img": "",
+      "url": "https://en.m.wikipedia.org/wiki/Wikipedia:On_this_day/Today"
+    }
+  ]
+}

@@ -5276,3 +5276,169 @@ function getOmniboxDisplayText(entry){
     setTimeout(() => { try{ window.LumenNative.fetchTrendingGallery(); }catch(_){} }, 800);
   }
 })();
+
+
+/* =====================================================================
+   SMART BROWSER v21: GITHUB REMOTE CARDS CMS (cards.json) + YOUR DAY CUSTOMIZE
+   ===================================================================== */
+(function initRemoteCardsV21(){
+  const RC_CACHE_KEY = 'smart_remote_cards_v21';
+  const YD_PREFS_KEY = 'smart_yourday_prefs_v21';
+  const RC_TTL_MS    = 60 * 60 * 1000;
+
+  const BUILTIN_CARDS = [
+    { id: 'builtin_market',  elId: 'h1MarketCard',  title: 'Live Markets',   subtitle: 'NIFTY 50, SENSEX & US indices', emoji: '📈' },
+    { id: 'builtin_clock',   elId: 'h1ClockCard',   title: 'Local Time',     subtitle: 'Live clock & day progress',     emoji: '🕒' },
+    { id: 'builtin_weather', elId: 'h1WxCard',      title: 'Weather Live',   subtitle: 'Current temp & hourly forecast',emoji: '⛅' },
+    { id: 'builtin_shield',  elId: 'h1ShieldCard',  title: 'Privacy Shield', subtitle: 'Blocked trackers & data saved', emoji: '🛡️' }
+  ];
+
+  const DEFAULT_REMOTE = [
+    { id:'horoscope', enabled:true, badge:'Daily Horoscope', title:'Your Stars, Your Day', subtitle:'Love · Career · Finance predictions for all 12 signs', cta:'Check Horoscope', emoji:'✨', gradient:'purple', img:'', url:'https://www.astrosage.com/horoscope/daily-horoscope.asp' },
+    { id:'cricket',   enabled:true, badge:'Cricket Live',    title:'Live Match Scores',    subtitle:'Ball-by-ball commentary, schedule & highlights',        cta:'View Live Score', emoji:'🏏', gradient:'blue',   img:'', url:'https://m.cricbuzz.com/' },
+    { id:'breaking',  enabled:true, badge:'Breaking News',   title:'Top Headlines India',  subtitle:'Latest updates & big stories as they happen',           cta:'Read Now',        emoji:'🔴', gradient:'crimson',img:'', url:'https://news.google.com/topstories?hl=en-IN&gl=IN&ceid=IN:en' },
+    { id:'thisday',   enabled:true, badge:'This Day',        title:'Today in History',     subtitle:'Special days, festivals & milestones around the world', cta:'Explore Today',   emoji:'🌍', gradient:'emerald',img:'', url:'https://en.m.wikipedia.org/wiki/Wikipedia:On_this_day/Today' }
+  ];
+
+  function loadPrefs(){
+    try{ return JSON.parse(localStorage.getItem(YD_PREFS_KEY) || '{}') || {}; }catch(_){ return {}; }
+  }
+  function savePrefs(p){
+    try{ localStorage.setItem(YD_PREFS_KEY, JSON.stringify(p)); }catch(_){}
+  }
+
+  let currentRemote = DEFAULT_REMOTE;
+  try{
+    const c = JSON.parse(localStorage.getItem(RC_CACHE_KEY) || 'null');
+    if(c && Array.isArray(c.cards) && c.cards.length) currentRemote = c.cards;
+  }catch(_){}
+
+  function escHtml(s){
+    return String(s || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+
+  function renderYourDayAll(){
+    const prefs = loadPrefs();
+    const row = document.getElementById('h1DayRow');
+    if(!row) return;
+
+    // 1. Apply visibility toggles for built-in cards
+    BUILTIN_CARDS.forEach(b => {
+      const el = document.getElementById(b.elId);
+      if(el) el.style.display = (prefs[b.id] === false) ? 'none' : '';
+    });
+
+    // 2. Remove old dynamically rendered remote cards
+    row.querySelectorAll('.lg-day-remote').forEach(n => n.remove());
+
+    // 3. Render enabled remote cards from cards.json
+    const validGrads = { purple:'lg-rc-purple', blue:'lg-rc-blue', crimson:'lg-rc-crimson', emerald:'lg-rc-emerald', amber:'lg-rc-amber' };
+    currentRemote.forEach(card => {
+      if(!card || card.enabled === false) return;
+      const key = 'rc_' + (card.id || card.title || 'x');
+      if(prefs[key] === false) return;
+
+      const art = document.createElement('article');
+      const gradCls = validGrads[card.gradient] || 'lg-rc-purple';
+      const hasImg = !!(card.img && /^https?:\/\//i.test(card.img));
+      art.className = 'lg-day-card lg-day-remote ' + gradCls + (hasImg ? ' has-poster' : '');
+      if(card.url) art.dataset.nav = card.url;
+
+      if(hasImg){
+        art.innerHTML =
+          '<img class="lg-day-poster-img" src="' + escHtml(card.img) + '" alt="' + escHtml(card.title) + '" loading="lazy" />' +
+          (card.badge ? '<span class="lg-day-poster-badge">' + escHtml(card.badge) + '</span>' : '') +
+          '<div class="lg-day-poster-scrim">' +
+            '<div style="min-width:0"><div style="font-size:15px;font-weight:800;color:#fff;line-height:1.2">' + escHtml(card.title) + '</div>' +
+            (card.subtitle ? '<div style="font-size:11px;color:rgba(255,255,255,.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escHtml(card.subtitle) + '</div>' : '') +
+            '</div>' +
+            (card.cta ? '<span class="lg-day-poster-cta">' + escHtml(card.cta) + ' ›</span>' : '') +
+          '</div>';
+      } else {
+        art.innerHTML =
+          '<div class="lg-day-top">' +
+            '<span class="lg-day-pill">' + escHtml(card.badge || 'Featured') + '</span>' +
+            '<span class="lg-day-meta">Live</span>' +
+          '</div>' +
+          '<div class="lg-day-mid">' +
+            '<div style="min-width:0">' +
+              '<div class="lg-day-big" style="font-size:18px;line-height:1.2">' + escHtml(card.title) + '</div>' +
+              '<div class="lg-day-sub">' + escHtml(card.subtitle || '') + '</div>' +
+            '</div>' +
+            '<span class="lg-day-emoji">' + escHtml(card.emoji || '✨') + '</span>' +
+          '</div>' +
+          '<div class="lg-day-foot">' +
+            '<span>' + escHtml(card.cta || 'Open') + '</span>' +
+            '<span>→</span>' +
+          '</div>';
+      }
+      row.appendChild(art);
+    });
+
+    // 4. Populate #ydToggleList inside Customize sheet
+    const list = document.getElementById('ydToggleList');
+    if(!list) return;
+    list.innerHTML = '';
+    const allItems = BUILTIN_CARDS.map(b => ({ key: b.id, title: b.title, sub: b.subtitle, emo: b.emoji }))
+      .concat(currentRemote.filter(c => c && c.enabled !== false).map(c => ({
+        key: 'rc_' + (c.id || c.title || 'x'),
+        title: c.badge || c.title || 'Card',
+        sub: c.title || c.subtitle || 'Remote card',
+        emo: c.emoji || '✨'
+      })));
+
+    allItems.forEach(item => {
+      const isOn = prefs[item.key] !== false;
+      const div = document.createElement('div');
+      div.className = 'yd-toggle-row';
+      div.innerHTML =
+        '<div class="yd-toggle-info">' +
+          '<span class="yd-toggle-emo">' + escHtml(item.emo) + '</span>' +
+          '<div class="yd-toggle-txt"><b>' + escHtml(item.title) + '</b><span>' + escHtml(item.sub) + '</span></div>' +
+        '</div>' +
+        '<button type="button" class="switch" data-on="' + (isOn ? 'true' : 'false') + '" aria-label="Toggle ' + escHtml(item.title) + '"></button>';
+      const sw = div.querySelector('.switch');
+      sw.addEventListener('click', () => {
+        const cur = loadPrefs();
+        const next = cur[item.key] === false;
+        cur[item.key] = next;
+        savePrefs(cur);
+        sw.dataset.on = next ? 'true' : 'false';
+        renderYourDayAll();
+      });
+      list.appendChild(div);
+    });
+  }
+
+  window.onNativeRemoteCards = function(rawJson){
+    try{
+      const parsed = JSON.parse(rawJson);
+      if(parsed && Array.isArray(parsed.cards) && parsed.cards.length){
+        currentRemote = parsed.cards;
+        localStorage.setItem(RC_CACHE_KEY, JSON.stringify({ ts: Date.now(), cards: currentRemote }));
+        renderYourDayAll();
+      }
+    }catch(_){}
+  };
+
+  const refBtn = document.getElementById('ydRefreshRemoteBtn');
+  if(refBtn){
+    refBtn.addEventListener('click', () => {
+      if(window.LumenNative && typeof window.LumenNative.fetchRemoteCards === 'function'){
+        try{ window.LumenNative.fetchRemoteCards(); }catch(_){}
+        if(typeof toastMsg === 'function') toastMsg('Refreshing remote cards…');
+      }
+    });
+  }
+
+  renderYourDayAll();
+
+  let stale = true;
+  try{
+    const c = JSON.parse(localStorage.getItem(RC_CACHE_KEY) || 'null');
+    if(c && c.ts && (Date.now() - c.ts) < RC_TTL_MS) stale = false;
+  }catch(_){}
+  if(stale && window.LumenNative && typeof window.LumenNative.fetchRemoteCards === 'function'){
+    setTimeout(() => { try{ window.LumenNative.fetchRemoteCards(); }catch(_){} }, 1200);
+  }
+})();
