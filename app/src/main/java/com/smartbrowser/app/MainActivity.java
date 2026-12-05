@@ -1014,6 +1014,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         backgroundedAtMs = System.currentTimeMillis();
+        mainHandler.removeCallbacks(gameCoverTicker);
         String curUrl = "";
         try {
             if (activeContentWebView != null && activeContentWebView.getUrl() != null) {
@@ -1043,6 +1044,8 @@ public class MainActivity extends Activity {
             bgWv.postDelayed(kickPlay, 750);
         } else {
             stopBgService();
+        mainHandler.removeCallbacks(gameCoverTicker);
+        mainHandler.postDelayed(gameCoverTicker, 12000L);
             for (WebView wv : tabWebViews.values()) {
                 wv.onPause();
             }
@@ -5183,7 +5186,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v50 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v51 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5632,18 +5635,38 @@ public class MainActivity extends Activity {
     }
 
     private String nativeGameAssetPath = null;
+    private android.widget.ImageView nhGameCoverIv = null;
+    private final Runnable gameCoverTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (onHomeScreen && nhGameCoverIv != null && nativeHomeRoot != null && nativeHomeRoot.getVisibility() == View.VISIBLE) {
+                String nextAsset = advanceOfflineGameCoverAsset();
+                nhGameCoverIv.animate().alpha(0.35f).setDuration(180).withEndAction(() -> {
+                    loadImageAsync(nextAsset, nhGameCoverIv);
+                    nhGameCoverIv.animate().alpha(1f).setDuration(220).start();
+                }).start();
+            }
+            mainHandler.postDelayed(this, 12000L);
+        }
+    };
+
+    private String advanceOfflineGameCoverAsset() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            int idx = sp.getInt("game_cover_idx", 0);
+            int next = (idx % 27) + 1;
+            sp.edit().putInt("game_cover_idx", next).apply();
+            nativeGameAssetPath = String.format(java.util.Locale.US, "asset://games/game_%02d.webp", next);
+        } catch (Throwable ignored) {
+            nativeGameAssetPath = "asset://games/game_01.webp";
+        }
+        return nativeGameAssetPath;
+    }
 
     private String getOfflineGameCoverAsset() {
         if (nativeGameAssetPath == null) {
-            try {
-                android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
-                int idx = sp.getInt("game_cover_idx", 0);
-                int next = (idx % 27) + 1;
-                sp.edit().putInt("game_cover_idx", next).apply();
-                nativeGameAssetPath = String.format(java.util.Locale.US, "asset://games/game_%02d.webp", next);
-            } catch (Throwable ignored) {
-                nativeGameAssetPath = "asset://games/game_01.webp";
-            }
+            return advanceOfflineGameCoverAsset();
         }
         return nativeGameAssetPath;
     }
@@ -6158,6 +6181,14 @@ public class MainActivity extends Activity {
         rootLayout.addView(nativeHomeRoot, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // Restore cached Trending + Watch instantly (0ms offline-safe!)
+        try {
+            String cachedTr = getSharedPreferences("smart_native_cache", MODE_PRIVATE).getString("trending_json", "");
+            if (cachedTr != null && cachedTr.length() > 20) updateNativeHomeTrending(cachedTr);
+        } catch (Throwable ignored) {}
+        mainHandler.removeCallbacks(gameCoverTicker);
+        mainHandler.postDelayed(gameCoverTicker, 12000L);
+
         // Kick off live Native data fetches (Weather, Markets, Your Day Auto Cards, Trending Photos, News)
         loadNativeHomeWeather();
         loadNativeHomeMarkets();
@@ -6526,10 +6557,10 @@ public class MainActivity extends Activity {
     private void populateDefaultNativeTrending() {
         String[][] defs = new String[][]{
             {"", "Photo Gallery", "#EC4899", "", "https://www.movietalkies.com/photo-gallery"},
-            {"", "Celeb Pics",    "#8B5CF6", "", "https://www.movietalkies.com/photo-gallery"},
-            {"", "Shorts",        "#F43F5E", "https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg", "https://m.youtube.com/shorts/5X60xmwKCRs"},
-            {"", "Pinterest",     "#E60023", "", "https://in.pinterest.com/ideas/"},
             {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
+            {"", "Shorts",        "#F43F5E", "", "https://m.youtube.com/shorts/"},
+            {"", "Pinterest",     "#E60023", "", "https://in.pinterest.com/ideas/"},
+            {"", "Celeb Pics",    "#8B5CF6", "", "https://www.movietalkies.com/photo-gallery"},
             {"", "Free Movie",    "#F59E0B", "", "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D"},
             {"", "Playlist",      "#10B981", "", "https://m.youtube.com/results?search_query=trending+hindi+songs+playlist"}
         };
@@ -6565,6 +6596,7 @@ public class MainActivity extends Activity {
             iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
             iv.setVisibility(View.GONE);
             box.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if ("GAMES_INTERSTITIAL".equals(navU)) nhGameCoverIv = iv;
             if (imgU != null && !imgU.isEmpty()) loadImageAsync(imgU, iv);
 
             // Clean photo box: NO text or badge overlay on top of Trending photos!
@@ -6625,8 +6657,17 @@ public class MainActivity extends Activity {
             String g0Img = (gals != null && gals.length() > 0) ? gals.optJSONObject(0).optString("img", "") : "";
             String g0Url = (gals != null && gals.length() > 0) ? gals.optJSONObject(0).optString("url", "https://www.movietalkies.com/photo-gallery") : "https://www.movietalkies.com/photo-gallery";
             String g1Img = (gals != null && gals.length() > 1) ? gals.optJSONObject(1).optString("img", g0Img) : g0Img;
-            String s0Img = (shs  != null && shs.length() > 0)  ? shs.optJSONObject(0).optString("img", "https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg") : "https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg";
-            String s0Url = (shs  != null && shs.length() > 0)  ? shs.optJSONObject(0).optString("url", "https://m.youtube.com/shorts/5X60xmwKCRs") : "https://m.youtube.com/shorts/5X60xmwKCRs";
+            int shIdx = 0;
+            if (shs != null && shs.length() > 1) {
+                try {
+                    android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+                    int prev = sp.getInt("shorts_cover_idx", -1);
+                    shIdx = (prev + 1) % shs.length();
+                    sp.edit().putInt("shorts_cover_idx", shIdx).apply();
+                } catch (Throwable ignored) {}
+            }
+            String s0Img = (shs  != null && shs.length() > shIdx) ? shs.optJSONObject(shIdx).optString("img", "") : "";
+            String s0Url = (shs  != null && shs.length() > shIdx) ? shs.optJSONObject(shIdx).optString("url", "https://m.youtube.com/shorts/") : "https://m.youtube.com/shorts/";
             String p0Img = (pins != null && pins.length() > 0) ? pins.optJSONObject(0).optString("img", "") : "";
             String m0Img = (mvs  != null && mvs.length() > 0)  ? mvs.optJSONObject(0).optString("img", "") : "";
             String m0Url = (mvs  != null && mvs.length() > 0)  ? mvs.optJSONObject(0).optString("url", "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D") : "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D";
@@ -6635,10 +6676,10 @@ public class MainActivity extends Activity {
 
             String[][] cards = new String[][]{
                 {"", "Photo Gallery", "#EC4899", g0Img, g0Url},
-                {"", "Celeb Pics",    "#8B5CF6", g1Img, "https://www.movietalkies.com/photo-gallery"},
+                {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
                 {"", "Shorts",        "#F43F5E", s0Img, s0Url},
                 {"", "Pinterest",     "#E60023", p0Img, "https://in.pinterest.com/ideas/"},
-                {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
+                {"", "Celeb Pics",    "#8B5CF6", g1Img, "https://www.movietalkies.com/photo-gallery"},
                 {"", "Free Movie",    "#F59E0B", m0Img, m0Url},
                 {"", "Playlist",      "#10B981", l0Img, l0Url}
             };
@@ -6845,8 +6886,126 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    private void saveNewsToDiskCache(String cat, java.util.List<String[]> items) {
+        if (items == null || items.isEmpty()) return;
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray();
+            int n = Math.min(20, items.size());
+            for (int i = 0; i < n; i++) {
+                String[] it = items.get(i);
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("t", it[0]); o.put("s", it[1]); o.put("u", it[2]); o.put("i", it.length > 3 ? it[3] : "");
+                arr.put(o);
+            }
+            android.content.SharedPreferences.Editor ed = getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit();
+            ed.putString("news_" + cat, arr.toString());
+            ed.putString("news_last_any", arr.toString());
+            ed.apply();
+        } catch (Throwable ignored) {}
+    }
+
+    private java.util.ArrayList<String[]> loadNewsFromDiskCache(String cat) {
+        java.util.ArrayList<String[]> out = new java.util.ArrayList<>();
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_cache", MODE_PRIVATE);
+            String raw = sp.getString("news_" + cat, "");
+            if (raw.isEmpty()) raw = sp.getString("news_last_any", "");
+            if (!raw.isEmpty()) {
+                org.json.JSONArray arr = new org.json.JSONArray(raw);
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject o = arr.optJSONObject(i);
+                    if (o != null) out.add(new String[]{ o.optString("t", ""), o.optString("s", "News"), o.optString("u", ""), o.optString("i", "") });
+                }
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private void renderHomeNewsList(final java.util.List<String[]> list) {
+        if (nhNewsList == null || list == null || list.isEmpty()) return;
+        nhNewsList.removeAllViews();
+        boolean dk = nativeWpEffectiveDark;
+        int ink1 = dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+        int ink2 = dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#64748B");
+        int divC = dk ? Color.argb(32, 255, 255, 255) : Color.argb(20, 15, 23, 42);
+        int showCount = Math.min(4, list.size());
+        for (int i = 0; i < showCount; i++) {
+            final String[] it = list.get(i);
+            android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
+            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dpToPx(12), 0, dpToPx(12));
+
+            android.widget.LinearLayout txtCol = new android.widget.LinearLayout(MainActivity.this);
+            txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+
+            TextView tv = new TextView(MainActivity.this);
+            tv.setText(it[0]);
+            tv.setTag("nhInk1");
+            tv.setTextColor(ink1);
+            tv.setTextSize(14f);
+            tv.setTypeface(null, android.graphics.Typeface.BOLD);
+            tv.setMaxLines(2);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            txtCol.addView(tv);
+
+            TextView meta = new TextView(MainActivity.this);
+            meta.setText(it[1]);
+            meta.setTag("nhInk2");
+            meta.setTextColor(ink2);
+            meta.setTextSize(12f);
+            meta.setSingleLine(true);
+            meta.setPadding(0, dpToPx(5), 0, 0);
+            txtCol.addView(meta);
+
+            android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tLp.rightMargin = dpToPx(12);
+            row.addView(txtCol, tLp);
+
+            FrameLayout thumb = new FrameLayout(MainActivity.this);
+            thumb.setTag("nhNewsThumbSoft");
+            thumb.setBackground(makeRoundBg(dk ? Color.parseColor("#252E42") : Color.parseColor("#E5E7EB"), 14, 0, 0));
+            if (Build.VERSION.SDK_INT >= 21) {
+                thumb.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View view, Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(14));
+                    }
+                });
+                thumb.setClipToOutline(true);
+            }
+            NativeLineIconView np = new NativeLineIconView(MainActivity.this, "newspaper", dk ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"), 1.6f);
+            FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24));
+            nlp.gravity = android.view.Gravity.CENTER;
+            thumb.addView(np, nlp);
+
+            android.widget.ImageView photoIv = new android.widget.ImageView(MainActivity.this);
+            photoIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            photoIv.setVisibility(View.GONE);
+            thumb.addView(photoIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            loadNewsPhotoWithFallback(it.length > 3 ? it[3] : "", it[2], photoIv);
+
+            row.addView(thumb, new android.widget.LinearLayout.LayoutParams(dpToPx(64), dpToPx(64)));
+            row.setOnClickListener(v -> emitToolbarAction("navigate", it[2]));
+            nhNewsList.addView(row);
+            if (i < showCount - 1) {
+                View d = new View(MainActivity.this);
+                d.setTag("nhDivider");
+                d.setBackgroundColor(divC);
+                nhNewsList.addView(d, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            }
+        }
+    }
+
     private void loadNativeHomeNews(final String cat) {
-        if (suggestionExecutor == null || nhNewsList == null) return;
+        if (nhNewsList == null) return;
+        // 1. Show cached news IMMEDIATELY (0ms, works even completely offline!)
+        java.util.ArrayList<String[]> diskCached = loadNewsFromDiskCache(cat);
+        if (!diskCached.isEmpty()) {
+            nhCachedNews.clear();
+            nhCachedNews.addAll(diskCached);
+            renderHomeNewsList(diskCached);
+        }
+        if (suggestionExecutor == null) return;
         suggestionExecutor.execute(() -> {
             final java.util.ArrayList<String[]> enList = new java.util.ArrayList<>();
             final java.util.ArrayList<String[]> hiList = new java.util.ArrayList<>();
@@ -6893,83 +7052,15 @@ public class MainActivity extends Activity {
                 merged.addAll(parseRssWithPhotos("https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en", "Top News", 8));
             }
 
-            nhCachedNews.clear();
-            nhCachedNews.addAll(merged);
-
+            if (merged.isEmpty()) {
+                // Keep previously cached news visible instead of clearing!
+                return;
+            }
+            saveNewsToDiskCache(cat, merged);
             runOnUiThread(() -> {
-                if (nhNewsList == null) return;
-                nhNewsList.removeAllViews();
-                boolean dk = nativeWpEffectiveDark;
-                int ink1 = dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-                int ink2 = dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#64748B");
-                int divC = dk ? Color.argb(32, 255, 255, 255) : Color.argb(20, 15, 23, 42);
-                int showCount = Math.min(4, merged.size());
-                for (int i = 0; i < showCount; i++) {
-                    final String[] it = merged.get(i);
-                    android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
-                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    row.setPadding(0, dpToPx(12), 0, dpToPx(12));
-
-                    android.widget.LinearLayout txtCol = new android.widget.LinearLayout(MainActivity.this);
-                    txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-
-                    TextView tv = new TextView(MainActivity.this);
-                    tv.setText(it[0]);
-                    tv.setTag("nhInk1");
-                    tv.setTextColor(ink1);
-                    tv.setTextSize(14f);
-                    tv.setTypeface(null, android.graphics.Typeface.BOLD);
-                    tv.setMaxLines(2);
-                    tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    txtCol.addView(tv);
-
-                    TextView meta = new TextView(MainActivity.this);
-                    meta.setText(it[1]); // Clean source name only (no "Live"!)
-                    meta.setTag("nhInk2");
-                    meta.setTextColor(ink2);
-                    meta.setTextSize(12f);
-                    meta.setSingleLine(true);
-                    meta.setPadding(0, dpToPx(5), 0, 0);
-                    txtCol.addView(meta);
-
-                    android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    tLp.rightMargin = dpToPx(12);
-                    row.addView(txtCol, tLp);
-
-                    // Original News Article Photo Thumbnail (64x64dp rounded square)
-                    FrameLayout thumb = new FrameLayout(MainActivity.this);
-                    thumb.setTag("nhNewsThumbSoft");
-                    thumb.setBackground(makeRoundBg(dk ? Color.parseColor("#252E42") : Color.parseColor("#E5E7EB"), 14, 0, 0));
-                    if (Build.VERSION.SDK_INT >= 21) {
-                        thumb.setOutlineProvider(new ViewOutlineProvider() {
-                            @Override public void getOutline(View view, Outline outline) {
-                                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(14));
-                            }
-                        });
-                        thumb.setClipToOutline(true);
-                    }
-                    NativeLineIconView np = new NativeLineIconView(MainActivity.this, "newspaper", dk ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"), 1.6f);
-                    FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24));
-                    nlp.gravity = android.view.Gravity.CENTER;
-                    thumb.addView(np, nlp);
-
-                    android.widget.ImageView photoIv = new android.widget.ImageView(MainActivity.this);
-                    photoIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                    photoIv.setVisibility(View.GONE);
-                    thumb.addView(photoIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                    loadNewsPhotoWithFallback(it.length > 3 ? it[3] : "", it[2], photoIv);
-
-                    row.addView(thumb, new android.widget.LinearLayout.LayoutParams(dpToPx(64), dpToPx(64)));
-                    row.setOnClickListener(v -> emitToolbarAction("navigate", it[2]));
-                    nhNewsList.addView(row);
-                    if (i < showCount - 1) {
-                        View d = new View(MainActivity.this);
-                        d.setTag("nhDivider");
-                        d.setBackgroundColor(divC);
-                        nhNewsList.addView(d, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-                    }
-                }
+                nhCachedNews.clear();
+                nhCachedNews.addAll(merged);
+                renderHomeNewsList(merged);
             });
         });
     }
@@ -8217,6 +8308,7 @@ public class MainActivity extends Activity {
             body.setPadding(dpToPx(14), dpToPx(4), dpToPx(14), dpToPx(26));
 
             java.util.ArrayList<String[]> news = new java.util.ArrayList<>(nhCachedNews);
+            if (news.isEmpty()) news.addAll(loadNewsFromDiskCache(nhActiveCat));
 
             // 1. Top News Featured Hero Carousel
             TextView h1 = new TextView(this);
@@ -9772,15 +9864,22 @@ public class MainActivity extends Activity {
 
     private String httpGetText(String urlStr, int timeoutMs) throws Exception {
         java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
+        conn.setInstanceFollowRedirects(true);
         conn.setConnectTimeout(timeoutMs);
         conn.setReadTimeout(timeoutMs);
         conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
-        try (java.io.BufferedReader br = new java.io.BufferedReader(
-                new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"))) {
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) sb.append(line).append('\n');
-            return sb.toString();
+        conn.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml, text/html, */*");
+        conn.setRequestProperty("Accept-Encoding", "gzip");
+        try {
+            java.io.InputStream raw = conn.getInputStream();
+            java.io.InputStream is = "gzip".equalsIgnoreCase(conn.getContentEncoding())
+                ? new java.util.zip.GZIPInputStream(raw) : raw;
+            try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is, "UTF-8"))) {
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line).append('\n');
+                return sb.toString();
+            }
         } finally {
             conn.disconnect();
         }
@@ -10935,6 +11034,11 @@ public class MainActivity extends Activity {
                     + ",\"pinterest\":" + pinArr.toString() + "}";
                 runOnUiThread(() -> {
                     if (uiWebView != null) {
+                        try {
+                            if (galCount > 0 || plArr.length() > 4) {
+                                getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit().putString("trending_json", outJson).apply();
+                            }
+                        } catch (Throwable ignored) {}
                         updateNativeHomeTrending(outJson);
                         uiWebView.evaluateJavascript("if(window.onNativeGalleryData) window.onNativeGalleryData(" + outJson + ");", null);
                     }
@@ -10955,28 +11059,28 @@ public class MainActivity extends Activity {
 
         private StringBuilder buildMatchedShortsArray() {
             java.util.LinkedHashSet<String> vids = new java.util.LinkedHashSet<>();
-            // Verified PG-13 Bollywood actress red-carpet / glamour Shorts first for high engagement & exact thumb-to-video match
-            vids.add("5X60xmwKCRs");
-            vids.add("scnX6ha3sVU");
-            vids.add("YYm1RWm7mPg");
-            vids.add("jYXZPpvEaa4");
-            vids.add("n403JXX7RXQ");
-            // Append live Shorts from YouTube Shorts-only UUSH RSS playlists (Zoom News glamour & Zee Music Shorts)
+            // Fetch live YouTube Shorts RSS FIRST so fresh Shorts appear every time!
             String[] shortFeeds = new String[]{
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg",
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg"
             };
             for (String feed : shortFeeds) {
-                if (vids.size() >= 10) break;
+                if (vids.size() >= 12) break;
                 try {
                     String xml = httpGetText(feed, 5000);
                     Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
-                    while (vm.find() && vids.size() < 10) {
+                    while (vm.find() && vids.size() < 12) {
                         String vid = vm.group(1).trim();
                         if (!vid.isEmpty()) vids.add(vid);
                     }
                 } catch (Throwable ignored) {}
             }
+            // Fallback Shorts if offline / RSS unavailable
+            vids.add("scnX6ha3sVU");
+            vids.add("YYm1RWm7mPg");
+            vids.add("jYXZPpvEaa4");
+            vids.add("n403JXX7RXQ");
+            vids.add("5X60xmwKCRs");
             StringBuilder arr = new StringBuilder("[");
             int cnt = 0;
             for (String vid : vids) {
