@@ -5183,7 +5183,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v49 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v50 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5631,7 +5631,47 @@ public class MainActivity extends Activity {
         return new File(dir, key);
     }
 
+    private String nativeGameAssetPath = null;
+
+    private String getOfflineGameCoverAsset() {
+        if (nativeGameAssetPath == null) {
+            try {
+                android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+                int idx = sp.getInt("game_cover_idx", 0);
+                int next = (idx % 27) + 1;
+                sp.edit().putInt("game_cover_idx", next).apply();
+                nativeGameAssetPath = String.format(java.util.Locale.US, "asset://games/game_%02d.webp", next);
+            } catch (Throwable ignored) {
+                nativeGameAssetPath = "asset://games/game_01.webp";
+            }
+        }
+        return nativeGameAssetPath;
+    }
+
+    private void loadAssetImage(final String assetPath, final android.widget.ImageView target) {
+        if (assetPath == null || assetPath.isEmpty() || target == null) return;
+        String key = "asset://" + assetPath;
+        android.graphics.Bitmap cached = nativeImgCache.get(key);
+        if (cached != null && !cached.isRecycled()) {
+            target.setImageBitmap(cached);
+            target.setVisibility(View.VISIBLE);
+            return;
+        }
+        try (java.io.InputStream is = getAssets().open(assetPath)) {
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(is);
+            if (bmp != null) {
+                nativeImgCache.put(key, bmp);
+                target.setImageBitmap(bmp);
+                target.setVisibility(View.VISIBLE);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void loadImageAsync(final String url, final android.widget.ImageView target) {
+        if (url != null && url.startsWith("asset://")) {
+            loadAssetImage(url.substring(8), target);
+            return;
+        }
         if (url == null || url.isEmpty() || target == null) return;
         android.graphics.Bitmap cached = nativeImgCache.get(url);
         if (cached != null && !cached.isRecycled()) {
@@ -6489,7 +6529,7 @@ public class MainActivity extends Activity {
             {"", "Celeb Pics",    "#8B5CF6", "", "https://www.movietalkies.com/photo-gallery"},
             {"", "Shorts",        "#F43F5E", "https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg", "https://m.youtube.com/shorts/5X60xmwKCRs"},
             {"", "Pinterest",     "#E60023", "", "https://in.pinterest.com/ideas/"},
-            {"", "Free Games",    "#3B82F6", "", "GAMES_INTERSTITIAL"},
+            {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
             {"", "Free Movie",    "#F59E0B", "", "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D"},
             {"", "Playlist",      "#10B981", "", "https://m.youtube.com/results?search_query=trending+hindi+songs+playlist"}
         };
@@ -6598,7 +6638,7 @@ public class MainActivity extends Activity {
                 {"", "Celeb Pics",    "#8B5CF6", g1Img, "https://www.movietalkies.com/photo-gallery"},
                 {"", "Shorts",        "#F43F5E", s0Img, s0Url},
                 {"", "Pinterest",     "#E60023", p0Img, "https://in.pinterest.com/ideas/"},
-                {"", "Free Games",    "#3B82F6", "",    "GAMES_INTERSTITIAL"},
+                {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
                 {"", "Free Movie",    "#F59E0B", m0Img, m0Url},
                 {"", "Playlist",      "#10B981", l0Img, l0Url}
             };
