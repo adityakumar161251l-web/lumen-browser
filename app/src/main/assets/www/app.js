@@ -2888,7 +2888,7 @@ $('#pageShieldBtn').addEventListener('click', () => openSheet('shieldSheet'));
 
 $('#mNewTab').addEventListener('click', () => openNewTab(activeIncognito));
 $('#mIncognito').addEventListener('click', () => toggleIncognitoMode());
-$('#mPrivate').addEventListener('click', () => togglePrivateMode());
+if($('#mPrivate')) $('#mPrivate').addEventListener('click', () => togglePrivateMode());
 $('#mSaved').addEventListener('click', () => { openSheet('bookmarksSheet'); _scheduleDeferredRender(renderBookmarks); });
 $('#mHistory').addEventListener('click', () => { historyFilterDomain = ''; openSheet('historySheet'); _scheduleDeferredRender(renderHistory); });
 $('#mDownloads').addEventListener('click', () => { openSheet('downloadsSheet'); _scheduleDeferredRender(renderDownloads); });
