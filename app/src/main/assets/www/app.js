@@ -5957,3 +5957,100 @@ function getOmniboxDisplayText(entry){
   setTimeout(pushToolbarState, 120);
   setTimeout(pushToolbarState, 600);
 })();
+
+
+/* =====================================================================
+   SMART BROWSER v32 (2.1.0): 100% COMPLETE NATIVE BRIDGE FOR ALL REMAINING SHEETS
+   ===================================================================== */
+(function initCompleteNativeV32(){
+  const N = window.LumenNative;
+  if(!N) return;
+
+  function buildYourDayPayload(){
+    let prefs = {};
+    try{ prefs = JSON.parse(localStorage.getItem('smart_yourday_6_v23') || '{}') || {}; }catch(_){}
+    return JSON.stringify({
+      dark: screenEl.classList.contains('dark'),
+      yd_fest:    prefs.yd_fest    !== false,
+      yd_market:  prefs.yd_market  !== false,
+      yd_timewx:  prefs.yd_timewx  !== false,
+      yd_cricket: prefs.yd_cricket !== false,
+      yd_thisday: prefs.yd_thisday !== false,
+      yd_metal:   prefs.yd_metal   !== false
+    });
+  }
+
+  // Wrap openSheet for ALL remaining secondary sheets
+  if(typeof window.openSheet === 'function'){
+    const _prevOpen = window.openSheet;
+    window.openSheet = function(id){
+      if(id === 'yourDaySheet' && N.showNativeYourDay){ N.showNativeYourDay(buildYourDayPayload()); return; }
+      if(id === 'dnsSheet'     && N.showNativeDns){ N.showNativeDns(JSON.stringify({ dark: screenEl.classList.contains('dark'), dns: state.dnsMode || 'off' })); return; }
+      if(id === 'pinSheet'     && N.showNativePin){ N.showNativePin(JSON.stringify({ dark: screenEl.classList.contains('dark'), hasPin: !!(state.pinCode && String(state.pinCode).length === 4) })); return; }
+      if(id === 'clearDataSheet' && N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark') })); return; }
+      return _prevOpen.apply(this, arguments);
+    };
+  }
+
+  if(typeof window.openClearDataSheet === 'function'){
+    const _prevClr = window.openClearDataSheet;
+    window.openClearDataSheet = function(){
+      if(N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark') })); return; }
+      return _prevClr.apply(this, arguments);
+    };
+  }
+
+  // Route Find in Page & Clear Data from Native Menu directly to Native Find Bar / Native Clear Data
+  const _prevMenu = window.onNativeMenuAction;
+  window.onNativeMenuAction = function(action, val){
+    if(action === 'mFind' && N.showNativeFindBar){ N.showNativeFindBar(); return; }
+    if(action === 'mClearData' && N.showNativeClearData){ N.showNativeClearData(JSON.stringify({ dark: screenEl.classList.contains('dark') })); return; }
+    if(typeof _prevMenu === 'function') _prevMenu(action, val);
+  };
+
+  // Extend window.onNativeSheetAction with handlers for Your Day, DNS, PIN & Clear Data
+  const _prevSheetAct = window.onNativeSheetAction;
+  window.onNativeSheetAction = function(action, arg){
+    try{
+      if(action === 'toggleYourDayCard' && arg){
+        const parts = String(arg).split(':');
+        let prefs = {};
+        try{ prefs = JSON.parse(localStorage.getItem('smart_yourday_6_v23') || '{}') || {}; }catch(_){}
+        prefs[parts[0]] = (parts[1] === '1');
+        try{ localStorage.setItem('smart_yourday_6_v23', JSON.stringify(prefs)); }catch(_){}
+        return;
+      }
+      if(action === 'setDnsMode' && arg){
+        state.dnsMode = arg;
+        saveState();
+        if(N.setDnsMode){ try{ N.setDnsMode(arg); }catch(_){} }
+        if(typeof toastMsg === 'function') toastMsg('Private DNS: ' + arg.toUpperCase());
+        return;
+      }
+      if(action === 'savePin' && arg){
+        state.pinCode = String(arg);
+        state.pinEnabled = true;
+        saveState();
+        if(typeof toastMsg === 'function') toastMsg('4-Digit Privacy PIN enabled');
+        return;
+      }
+      if(action === 'removePin'){
+        state.pinCode = '';
+        state.pinEnabled = false;
+        saveState();
+        if(typeof toastMsg === 'function') toastMsg('Privacy PIN removed');
+        return;
+      }
+      if(action === 'execClearData' && arg){
+        const fl = String(arg).split(',');
+        if(fl[0] === '1') state.history = [];
+        if(fl[3] === '1') state.downloads = [];
+        saveState();
+        if(typeof renderHistory === 'function') renderHistory();
+        if(typeof renderDownloads === 'function') renderDownloads();
+        return;
+      }
+    }catch(_){}
+    if(typeof _prevSheetAct === 'function') _prevSheetAct(action, arg);
+  };
+})();

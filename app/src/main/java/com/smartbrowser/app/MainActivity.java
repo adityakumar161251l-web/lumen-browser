@@ -319,6 +319,10 @@ public class MainActivity extends Activity {
     private TextView nhTimeTv = null, nhDateTv = null, nhWxTv = null;
     private TextView nhCricTitleTv = null, nhCricSubTv = null;
     private View nhCricCard = null;
+    private View nhFestCard = null, nhMktCard = null, nhTimeCard = null, nhThisDayCard = null, nhGoldCard = null;
+    private android.widget.LinearLayout nativeFindBar = null;
+    private android.widget.EditText nativeFindInput = null;
+    private TextView nativeFindCountTv = null;
     private TextView nhThisDayYearTv = null, nhThisDayTitleTv = null;
     private TextView nhGoldTv = null, nhSilverTv = null;
     private android.widget.LinearLayout nhTrendRow = null;
@@ -1332,6 +1336,7 @@ public class MainActivity extends Activity {
         wv.setFindListener((activeMatchOrdinal, numberOfMatches, isDoneCounting) -> {
             if (wv == activeContentWebView && isDoneCounting) {
                 int current = numberOfMatches > 0 ? (activeMatchOrdinal + 1) : 0;
+                if (nativeFindCountTv != null) nativeFindCountTv.setText(current + "/" + numberOfMatches);
                 uiWebView.evaluateJavascript(
                     "window.onNativeFindResult && window.onNativeFindResult(" + current + "," + numberOfMatches + ")", null
                 );
@@ -4446,23 +4451,26 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout ydRow = new android.widget.LinearLayout(this);
         ydRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
 
-        // 6 Auto Cards
+        // 6 Auto Cards (references stored for live Native Customize toggling!)
         TextView[] outF = new TextView[2];
-        ydRow.addView(makeNativeDayCard("Today Festival", "Indian Calendar", "Festivals & Special Days", "#B45309", "#EA580C",
-            "https://www.drikpanchang.com/calendars/indian/indiancalendar.html", outF), dayCardLp(false));
+        nhFestCard = makeNativeDayCard("Today Festival", "Indian Calendar", "Festivals & Special Days", "#B45309", "#EA580C",
+            "https://www.drikpanchang.com/calendars/indian/indiancalendar.html", outF);
+        ydRow.addView(nhFestCard, dayCardLp(false));
         nhFestTitleTv = outF[0]; nhFestSubTv = outF[1];
 
         TextView[] outM = new TextView[2];
-        ydRow.addView(makeNativeDayCard("Live Market", "NIFTY 50 · Live", "SENSEX · Loading…", "#047857", "#0D9488",
-            "https://www.google.com/finance", outM), dayCardLp(true));
+        nhMktCard = makeNativeDayCard("Live Market", "NIFTY 50 · Live", "SENSEX · Loading…", "#047857", "#0D9488",
+            "https://www.google.com/finance", outM);
+        ydRow.addView(nhMktCard, dayCardLp(true));
         nhMktMainTv = outM[0]; nhMktSubTv = outM[1];
 
         TextView[] outT = new TextView[2];
         java.text.SimpleDateFormat tf = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US);
         java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.US);
         java.util.Date nowD = new java.util.Date();
-        ydRow.addView(makeNativeDayCard("Time & Weather", tf.format(nowD), df.format(nowD) + " · Live", "#3730A3", "#4F46E5",
-            "https://www.google.com/search?q=weather", outT), dayCardLp(true));
+        nhTimeCard = makeNativeDayCard("Time & Weather", tf.format(nowD), df.format(nowD) + " · Live", "#3730A3", "#4F46E5",
+            "https://www.google.com/search?q=weather", outT);
+        ydRow.addView(nhTimeCard, dayCardLp(true));
         nhTimeTv = outT[0]; nhDateTv = outT[1];
 
         TextView[] outC = new TextView[2];
@@ -4472,13 +4480,15 @@ public class MainActivity extends Activity {
         ydRow.addView(nhCricCard, dayCardLp(true));
 
         TextView[] outH = new TextView[2];
-        ydRow.addView(makeNativeDayCard("This Day", "Today in History", "Notable events on this date", "#581C87", "#7E22CE",
-            "https://en.m.wikipedia.org/wiki/Wikipedia:On_this_day/Today", outH), dayCardLp(true));
+        nhThisDayCard = makeNativeDayCard("This Day", "Today in History", "Notable events on this date", "#581C87", "#7E22CE",
+            "https://en.m.wikipedia.org/wiki/Wikipedia:On_this_day/Today", outH);
+        ydRow.addView(nhThisDayCard, dayCardLp(true));
         nhThisDayTitleTv = outH[0]; nhThisDayYearTv = outH[1];
 
         TextView[] outG = new TextView[2];
-        ydRow.addView(makeNativeDayCard("Silver & Gold", "24K Gold · Loading…", "Silver (1kg) · Est. India", "#713F12", "#CA8A04",
-            "https://www.goodreturns.in/gold-rates/", outG), dayCardLp(true));
+        nhGoldCard = makeNativeDayCard("Silver & Gold", "24K Gold · Loading…", "Silver (1kg) · Est. India", "#713F12", "#CA8A04",
+            "https://www.goodreturns.in/gold-rates/", outG);
+        ydRow.addView(nhGoldCard, dayCardLp(true));
         nhGoldTv = outG[0]; nhSilverTv = outG[1];
 
         ydHsv.addView(ydRow);
@@ -4861,6 +4871,280 @@ public class MainActivity extends Activity {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) restyleTree(g.getChildAt(i), cardBg, cardStrk, pillBg, ink1, ink2);
         }
+    }
+
+    /** 1. Native Your Day Customize Sheet (toggles all 6 Native Home Cards live!) */
+    private void openNativeYourDayDialog(String json) {
+        try {
+            org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
+            final boolean isDark = st.optBoolean("dark", nativeToolbarDark);
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Your Day Cards", null, 0, null, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            String[][] defs = new String[][]{
+                {"yd_fest",    "Today Festival",       "Indian festivals & special days"},
+                {"yd_market",  "Live Market",          "NIFTY 50, SENSEX & US indices"},
+                {"yd_timewx",  "Local Time + Weather", "Live clock, date & temperature"},
+                {"yd_cricket", "Live Cricket",         "Live match scores & commentary"},
+                {"yd_thisday", "This Day",             "Today in world history"},
+                {"yd_metal",   "Silver & Gold",        "Live 24K Gold & Silver India rate"}
+            };
+            View[] cardViews = new View[]{ nhFestCard, nhMktCard, nhTimeCard, nhCricCard, nhThisDayCard, nhGoldCard };
+
+            for (int i = 0; i < defs.length; i++) {
+                final String k = defs[i][0];
+                final View cv = cardViews[i];
+                boolean on = st.optBoolean(k, true);
+                addSpacedRow(body, makeNativeSwitchRow(isDark, defs[i][1], defs[i][2], on, isOn -> {
+                    if (cv != null) cv.setVisibility(isOn ? View.VISIBLE : View.GONE);
+                    emitSheetAction("toggleYourDayCard", k + ":" + (isOn ? "1" : "0"));
+                }));
+            }
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 2. Native Private DNS Sheet */
+    private void openNativeDnsDialog(String json) {
+        try {
+            org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
+            final boolean isDark = st.optBoolean("dark", nativeToolbarDark);
+            final String curDns  = st.optString("dns", "off");
+            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
+            final int cardStroke = isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 15, 23, 42);
+            final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Private DNS", null, 0, null, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            TextView info = new TextView(this);
+            info.setText("Encrypted DNS protects only Smart Browser traffic without affecting other apps.");
+            info.setTextColor(ink2); info.setTextSize(12f);
+            info.setPadding(dpToPx(4), 0, dpToPx(4), dpToPx(10));
+            body.addView(info);
+
+            String[][] providers = new String[][]{
+                {"off",        "Off (System Default)",       "Use standard network DNS"},
+                {"adguard",    "AdGuard DNS (Ad-Blocking)",  "Blocks ads, trackers & malware"},
+                {"cloudflare", "Cloudflare (1.1.1.1)",       "Fastest encrypted privacy DNS"},
+                {"google",     "Google Public DNS (8.8.8.8)","Reliable high-speed DNS"},
+                {"quad9",      "Quad9 Security (9.9.9.9)",   "Blocks phishing & malicious sites"}
+            };
+            for (String[] pr : providers) {
+                final String key = pr[0];
+                boolean act = key.equals(curDns);
+                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setBackground(makeRoundBg(cardBg, 15, act ? Color.parseColor("#4C4ACA") : cardStroke, act ? 2 : 1));
+                row.setPadding(dpToPx(13), dpToPx(12), dpToPx(13), dpToPx(12));
+
+                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+                col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                TextView t1 = new TextView(this); t1.setText(pr[1]); t1.setTextColor(ink1); t1.setTextSize(13.2f); t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                TextView t2 = new TextView(this); t2.setText(pr[2]); t2.setTextColor(ink2); t2.setTextSize(11f);
+                col.addView(t1); col.addView(t2);
+                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                if (act) {
+                    TextView chk = new TextView(this);
+                    chk.setText("Active"); chk.setTextColor(Color.WHITE); chk.setTextSize(11f); chk.setTypeface(null, android.graphics.Typeface.BOLD);
+                    chk.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 99, 0, 0));
+                    chk.setPadding(dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3));
+                    row.addView(chk);
+                }
+                row.setOnClickListener(v -> { dlg.dismiss(); emitSheetAction("setDnsMode", key); });
+                addSpacedRow(body, row);
+            }
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 3. Native Privacy PIN Lock Sheet */
+    private void openNativePinDialog(String json) {
+        try {
+            org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
+            final boolean isDark = st.optBoolean("dark", nativeToolbarDark);
+            final boolean hasPin = st.optBoolean("hasPin", false);
+            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
+            final int cardStroke = isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 15, 23, 42);
+            final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Privacy PIN Lock", null, 0, null, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            TextView sub = new TextView(this);
+            sub.setText(hasPin ? "PIN Lock is currently ON. Enter a new 4-digit PIN to change it, or disable it below." : "Set a 4-digit PIN to lock Smart Browser on launch.");
+            sub.setTextColor(ink2); sub.setTextSize(12.5f);
+            sub.setPadding(dpToPx(4), 0, dpToPx(4), dpToPx(12));
+            body.addView(sub);
+
+            final android.widget.EditText pinInput = new android.widget.EditText(this);
+            pinInput.setHint("Enter 4-digit PIN");
+            pinInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            pinInput.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(4) });
+            pinInput.setTextColor(ink1); pinInput.setHintTextColor(ink2);
+            pinInput.setTextSize(16f); pinInput.setGravity(android.view.Gravity.CENTER);
+            pinInput.setBackground(makeRoundBg(cardBg, 14, cardStroke, 1));
+            pinInput.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+            addSpacedRow(body, pinInput);
+
+            TextView saveBtn = new TextView(this);
+            saveBtn.setText(hasPin ? "Update 4-Digit PIN" : "Enable 4-Digit PIN");
+            saveBtn.setTextColor(Color.WHITE); saveBtn.setTextSize(13.5f); saveBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            saveBtn.setGravity(android.view.Gravity.CENTER);
+            saveBtn.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 14, 0, 0));
+            saveBtn.setPadding(dpToPx(12), dpToPx(13), dpToPx(12), dpToPx(13));
+            saveBtn.setOnClickListener(v -> {
+                String code = pinInput.getText().toString().trim();
+                if (code.length() == 4) {
+                    hideSoftKeyboard(pinInput);
+                    dlg.dismiss();
+                    emitSheetAction("savePin", code);
+                } else {
+                    android.widget.Toast.makeText(MainActivity.this, "Please enter a 4-digit PIN", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+            addSpacedRow(body, saveBtn);
+
+            if (hasPin) {
+                TextView disBtn = new TextView(this);
+                disBtn.setText("Remove PIN Lock");
+                disBtn.setTextColor(Color.parseColor("#EF4444")); disBtn.setTextSize(13.2f); disBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                disBtn.setGravity(android.view.Gravity.CENTER);
+                disBtn.setBackground(makeRoundBg(isDark ? Color.argb(42, 239, 68, 68) : Color.parseColor("#FEE2E2"), 14, 0, 0));
+                disBtn.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12));
+                disBtn.setOnClickListener(v -> { dlg.dismiss(); emitSheetAction("removePin", ""); });
+                addSpacedRow(body, disBtn);
+            }
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 4. Native Clear Browsing Data Sheet */
+    private void openNativeClearDataDialog(String json) {
+        try {
+            org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
+            final boolean isDark = st.optBoolean("dark", nativeToolbarDark);
+            final boolean[] opts = new boolean[]{ true, true, true, false };
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Clear Browsing Data", null, 0, null, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Browsing History", "Clear all visited pages", true, v -> opts[0] = v));
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Cache & Temp Files", "Free up WebView storage", true, v -> opts[1] = v));
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Cookies & Site Data", "Sign out of websites", true, v -> opts[2] = v));
+            addSpacedRow(body, makeNativeSwitchRow(isDark, "Downloads List", "Clear download records only", false, v -> opts[3] = v));
+
+            TextView clrBtn = new TextView(this);
+            clrBtn.setText("Clear Selected Data");
+            clrBtn.setTextColor(Color.WHITE); clrBtn.setTextSize(13.5f); clrBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            clrBtn.setGravity(android.view.Gravity.CENTER);
+            clrBtn.setBackground(makeRoundBg(Color.parseColor("#EF4444"), 14, 0, 0));
+            clrBtn.setPadding(dpToPx(12), dpToPx(13), dpToPx(12), dpToPx(13));
+            clrBtn.setOnClickListener(v -> {
+                if (opts[1] && activeContentWebView != null) {
+                    try { activeContentWebView.clearCache(true); } catch (Throwable ignored) {}
+                }
+                if (opts[2]) {
+                    try { android.webkit.CookieManager.getInstance().removeAllCookies(null); } catch (Throwable ignored) {}
+                }
+                dlg.dismiss();
+                String flags = (opts[0]?"1":"0") + "," + (opts[1]?"1":"0") + "," + (opts[2]?"1":"0") + "," + (opts[3]?"1":"0");
+                emitSheetAction("execClearData", flags);
+                android.widget.Toast.makeText(MainActivity.this, "Selected data cleared", android.widget.Toast.LENGTH_SHORT).show();
+            });
+            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.topMargin = dpToPx(6);
+            body.addView(clrBtn, clp);
+
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 5. Native Floating "Find in Page" Bar (100% Native Android, directly drives WebView.findAllAsync) */
+    private void openNativeFindBar() {
+        if (rootLayout == null) return;
+        if (nativeFindBar == null) {
+            nativeFindBar = new android.widget.LinearLayout(this);
+            nativeFindBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            nativeFindBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            nativeFindBar.setPadding(dpToPx(10), dpToPx(4), dpToPx(8), dpToPx(4));
+
+            nativeFindInput = new android.widget.EditText(this);
+            nativeFindInput.setHint("Find in page…");
+            nativeFindInput.setSingleLine(true);
+            nativeFindInput.setBackground(null);
+            nativeFindInput.setTextSize(14f);
+            nativeFindInput.setPadding(dpToPx(6), dpToPx(8), dpToPx(6), dpToPx(8));
+            nativeFindInput.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                    if (activeContentWebView != null) {
+                        String q = s.toString();
+                        if (q.isEmpty()) {
+                            activeContentWebView.clearMatches();
+                            if (nativeFindCountTv != null) nativeFindCountTv.setText("0/0");
+                        } else {
+                            activeContentWebView.findAllAsync(q);
+                        }
+                    }
+                }
+                @Override public void afterTextChanged(android.text.Editable s) {}
+            });
+            nativeFindBar.addView(nativeFindInput, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            nativeFindCountTv = new TextView(this);
+            nativeFindCountTv.setText("0/0");
+            nativeFindCountTv.setTextSize(12f);
+            nativeFindCountTv.setPadding(dpToPx(6), 0, dpToPx(6), 0);
+            nativeFindBar.addView(nativeFindCountTv);
+
+            TextView prevBtn = new TextView(this);
+            prevBtn.setText("↑"); prevBtn.setTextSize(16f); prevBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            prevBtn.setGravity(android.view.Gravity.CENTER);
+            prevBtn.setOnClickListener(v -> { if (activeContentWebView != null) activeContentWebView.findNext(false); });
+            nativeFindBar.addView(prevBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(32), dpToPx(32)));
+
+            TextView nextBtn = new TextView(this);
+            nextBtn.setText("↓"); nextBtn.setTextSize(16f); nextBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            nextBtn.setGravity(android.view.Gravity.CENTER);
+            nextBtn.setOnClickListener(v -> { if (activeContentWebView != null) activeContentWebView.findNext(true); });
+            nativeFindBar.addView(nextBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(32), dpToPx(32)));
+
+            FrameLayout clsBtn = makeIconBox("close", Color.parseColor("#64748B"), Color.TRANSPARENT, 32, 15, 99);
+            clsBtn.setOnClickListener(v -> {
+                if (activeContentWebView != null) activeContentWebView.clearMatches();
+                hideSoftKeyboard(nativeFindInput);
+                nativeFindBar.setVisibility(View.GONE);
+            });
+            nativeFindBar.addView(clsBtn);
+
+            FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(48));
+            flp.gravity = android.view.Gravity.TOP;
+            flp.leftMargin = dpToPx(12); flp.rightMargin = dpToPx(12);
+            flp.topMargin = statusInsetPx + dpToPx(10);
+            rootLayout.addView(nativeFindBar, flp);
+        }
+        boolean dark = nativeToolbarDark;
+        int bgC = dark ? Color.parseColor("#1C2333") : Color.WHITE;
+        int ink1 = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+        int ink2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+        nativeFindBar.setBackground(makeRoundBg(bgC, 16, dark ? Color.argb(40, 255, 255, 255) : Color.argb(28, 15, 23, 42), 1));
+        if (Build.VERSION.SDK_INT >= 21) nativeFindBar.setElevation(dpToPx(8));
+        nativeFindInput.setTextColor(ink1); nativeFindInput.setHintTextColor(ink2);
+        nativeFindCountTv.setTextColor(ink2);
+        nativeFindInput.setText("");
+        nativeFindCountTv.setText("0/0");
+        nativeFindBar.setVisibility(View.VISIBLE);
+        bringToFrontIfNeeded(nativeFindBar);
+        nativeFindInput.requestFocus();
     }
 
     private double fetchYahooPrice(String sym) {
@@ -5872,6 +6156,31 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void syncNativeToolbar(String json) {
             runOnUiThread(() -> MainActivity.this.applyNativeToolbarState(json));
+        }
+
+        @JavascriptInterface
+        public void showNativeYourDay(String json) {
+            runOnUiThread(() -> MainActivity.this.openNativeYourDayDialog(json));
+        }
+
+        @JavascriptInterface
+        public void showNativeDns(String json) {
+            runOnUiThread(() -> MainActivity.this.openNativeDnsDialog(json));
+        }
+
+        @JavascriptInterface
+        public void showNativePin(String json) {
+            runOnUiThread(() -> MainActivity.this.openNativePinDialog(json));
+        }
+
+        @JavascriptInterface
+        public void showNativeClearData(String json) {
+            runOnUiThread(() -> MainActivity.this.openNativeClearDataDialog(json));
+        }
+
+        @JavascriptInterface
+        public void showNativeFindBar() {
+            runOnUiThread(() -> MainActivity.this.openNativeFindBar());
         }
 
         @JavascriptInterface
