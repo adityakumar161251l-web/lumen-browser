@@ -5183,7 +5183,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v48 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v49 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5662,6 +5662,7 @@ public class MainActivity extends Activity {
                 conn.setConnectTimeout(5000);
                 conn.setReadTimeout(6000);
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp,*/*");
                 try (java.io.InputStream is = conn.getInputStream()) {
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
                     byte[] buf = new byte[8192];
@@ -6791,6 +6792,7 @@ public class MainActivity extends Activity {
                     if (m4.find()) img = m4.group(1).trim();
                 }
                 img = img.replace("&amp;", "&");
+                if (img.contains("ichef.bbci.co.uk") && img.contains("/240/")) img = img.replace("/240/", "/624/");
                 String src = defaultSource;
                 int dashIdx = rawT.lastIndexOf(" - ");
                 if (dashIdx > 8 && dashIdx < rawT.length() - 3) {
@@ -6810,32 +6812,33 @@ public class MainActivity extends Activity {
             final java.util.ArrayList<String[]> hiList = new java.util.ArrayList<>();
 
             if (nhNewsEn) {
-                String enFeed = "https://feeds.feedburner.com/ndtvnews-top-stories";
-                String enSrc  = "NDTV";
+                String enFeed = "https://timesofindia.indiatimes.com/rssfeedstopstories.cms";
+                String enSrc  = "Times of India";
                 if ("tech".equals(cat)) { enFeed = "https://feeds.feedburner.com/gadgets360-latest"; enSrc = "Gadgets 360"; }
-                else if ("finance".equals(cat) || "business".equals(cat)) { enFeed = "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"; enSrc = "Economic Times"; }
-                else if ("world".equals(cat)) { enFeed = "https://feeds.feedburner.com/ndtvnews-world-news"; enSrc = "NDTV World"; }
-                else if ("india".equals(cat)) { enFeed = "https://feeds.feedburner.com/ndtvnews-india-news"; enSrc = "NDTV India"; }
-                else if ("cricket".equals(cat)) { enFeed = "https://feeds.feedburner.com/ndtvsports-cricket"; enSrc = "NDTV Sports"; }
+                else if ("finance".equals(cat) || "business".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms"; enSrc = "TOI Business"; }
+                else if ("world".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/world/rss.xml"; enSrc = "BBC World"; }
+                else if ("india".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms"; enSrc = "Times of India"; }
+                else if ("cricket".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms"; enSrc = "TOI Sports"; }
                 else if ("science".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/-2128672765.cms"; enSrc = "TOI Science"; }
-                else if ("entertainment".equals(cat)) { enFeed = "https://feeds.feedburner.com/ndtvmovies-latest"; enSrc = "NDTV Movies"; }
+                else if ("entertainment".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms"; enSrc = "TOI Entertainment"; }
                 enList.addAll(parseRssWithPhotos(enFeed, enSrc, 10));
                 if (enList.size() < 4) {
-                    enList.addAll(parseRssWithPhotos("https://timesofindia.indiatimes.com/rssfeedstopstories.cms", "Times of India", 8));
+                    enList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", "BBC India", 8));
                 }
             }
             if (nhNewsHi) {
-                String hiFeed = "https://feeds.feedburner.com/ndtvkhabar-latest";
-                String hiSrc  = "NDTV इंडिया";
-                if ("tech".equals(cat)) { hiFeed = "https://www.aajtak.in/rssfeeds/?id=technology"; hiSrc = "आज तक टेक"; }
-                else if ("finance".equals(cat) || "business".equals(cat)) { hiFeed = "https://www.aajtak.in/rssfeeds/?id=business"; hiSrc = "आज तक बिज़नेस"; }
-                else if ("world".equals(cat)) { hiFeed = "https://www.aajtak.in/rssfeeds/?id=world"; hiSrc = "आज तक दुनिया"; }
-                else if ("india".equals(cat)) { hiFeed = "https://www.aajtak.in/rssfeeds/?id=india"; hiSrc = "आज तक भारत"; }
-                else if ("cricket".equals(cat)) { hiFeed = "https://www.aajtak.in/rssfeeds/?id=sports"; hiSrc = "आज तक खेल"; }
-                else if ("entertainment".equals(cat)) { hiFeed = "https://www.aajtak.in/rssfeeds/?id=entertainment"; hiSrc = "आज तक मनोरंजन"; }
+                String hiFeed = "https://navbharattimes.indiatimes.com/rssfeedsdefault.cms";
+                String hiSrc  = "नवभारत टाइम्स";
+                if ("tech".equals(cat)) { hiFeed = "https://navbharattimes.indiatimes.com/tech/rssfeedsection/2027848.cms"; hiSrc = "NBT टेक"; }
+                else if ("finance".equals(cat) || "business".equals(cat)) { hiFeed = "https://navbharattimes.indiatimes.com/business/rssfeedsection/2279786.cms"; hiSrc = "NBT बिज़नेस"; }
+                else if ("world".equals(cat)) { hiFeed = "https://feeds.bbci.co.uk/hindi/international/rss.xml"; hiSrc = "BBC हिंदी"; }
+                else if ("india".equals(cat)) { hiFeed = "https://feeds.bbci.co.uk/hindi/india/rss.xml"; hiSrc = "BBC हिंदी"; }
+                else if ("cricket".equals(cat)) { hiFeed = "https://navbharattimes.indiatimes.com/sports/cricket/rssfeedsection/2279793.cms"; hiSrc = "NBT क्रिकेट"; }
+                else if ("science".equals(cat)) { hiFeed = "https://feeds.bbci.co.uk/hindi/science/rss.xml"; hiSrc = "BBC विज्ञान"; }
+                else if ("entertainment".equals(cat)) { hiFeed = "https://navbharattimes.indiatimes.com/movie-masti/rssfeedsection/2279796.cms"; hiSrc = "NBT मनोरंजन"; }
                 hiList.addAll(parseRssWithPhotos(hiFeed, hiSrc, 10));
                 if (hiList.size() < 4) {
-                    hiList.addAll(parseRssWithPhotos("https://www.aajtak.in/rssfeeds/?id=home", "आज तक", 8));
+                    hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/hindi/rss.xml", "BBC हिंदी", 8));
                 }
             }
 
