@@ -351,6 +351,9 @@ public class MainActivity extends Activity {
     private android.widget.ImageView nhCricT1Logo = null, nhCricT2Logo = null;
     private final java.util.ArrayList<String[]> nhCricketMatches = new java.util.ArrayList<>();
     private int nhCricketIdx = 0;
+    private boolean nhCricketFromSportskeeda = false;
+    private boolean nhSkFetchInFlight = false;
+    private WebView nhSkHiddenWebView = null;
     private final Runnable cricketTicker = new Runnable() {
         @Override
         public void run() {
@@ -1089,6 +1092,7 @@ public class MainActivity extends Activity {
             currentInstanceRef = null;
         }
         mainHandler.removeCallbacksAndMessages(null);
+        destroyHiddenSkWebView();
         if (rootLayout != null && preDrawGate != null && rootLayout.getViewTreeObserver().isAlive()) {
             rootLayout.getViewTreeObserver().removeOnPreDrawListener(preDrawGate);
             preDrawGate = null;
@@ -6553,6 +6557,189 @@ public class MainActivity extends Activity {
         if (nhCricketMatches.size() > 1) {
             mainHandler.postDelayed(cricketTicker, 8000L);
         }
+        mainHandler.postDelayed(this::fetchSportskeedaFeaturedInHiddenWebView, 900L);
+    }
+
+    /** Loads https://www.sportskeeda.com/cricket in a lightweight 1px hidden WebView so its
+     *  client-side JS renders the EXACT Featured match cards, extracts them from the DOM,
+     *  caches them, updates the native cricket card, and immediately destroys the WebView. */
+    private void fetchSportskeedaFeaturedInHiddenWebView() {
+        if (isFinishing() || isDestroyed() || nhSkFetchInFlight) return;
+        nhSkFetchInFlight = true;
+        try {
+            destroyHiddenSkWebView();
+            final WebView wv = new WebView(this);
+            nhSkHiddenWebView = wv;
+            WebSettings ws = wv.getSettings();
+            ws.setJavaScriptEnabled(true);
+            ws.setDomStorageEnabled(true);
+            ws.setLoadsImagesAutomatically(false);
+            ws.setBlockNetworkImage(true);
+            ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+            ws.setUserAgentString("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
+
+            final boolean[] finished = new boolean[]{ false };
+            final int[] attempts = new int[]{ 0 };
+
+            final String extractJs =
+                "(function(){" +
+                "try{" +
+                "var out=[];var seen={};" +
+                "var links=document.querySelectorAll('a[href*="/live-cricket-score/"]');" +
+                "for(var i=0;i<links.length && out.length<8;i++){" +
+                "var a=links[i];var href=a.getAttribute('href')||'';" +
+                "if(!href || seen[href]) continue;" +
+                "var raw=(a.innerText||'').replace(/\u00a0/g,' ').trim();" +
+                "if(raw.length<18) continue;" +
+                "var lines=[];" +
+                "raw.split(/\r?\n/).forEach(function(l){var t=l.trim();if(t && t!=='·' && t!=='•') lines.push(t);});" +
+                "if(lines.length<4) continue;" +
+                "var pillIdx=-1;var pill='';" +
+                "for(var j=0;j<lines.length;j++){" +
+                "if(/^(Upcoming|Live|Result|Stumps|Tea|Lunch|Innings Break|Delayed|Abandoned|No Result)$/i.test(lines[j])){pillIdx=j;pill=lines[j];break;}" +
+                "}" +
+                "if(pillIdx<0) continue;" +
+                "seen[href]=1;" +
+                "var imgs=[];" +
+                "a.querySelectorAll('img').forEach(function(im){" +
+                "var u=im.getAttribute('data-src')||im.getAttribute('src')||'';" +
+                "if(u && u.indexOf('http')===0 && u.indexOf('pixel')<0 && u.indexOf('spacer')<0 && imgs.length<2) imgs.push(u);" +
+                "});" +
+                "var hdr=lines.slice(0,pillIdx).join(' · ').replace(/\s*·\s*·\s*/g,' · ').trim();" +
+                "var bodyEnd=lines.length-1;" +
+                "var bot=lines[bodyEnd]||'';" +
+                "if(bodyEnd>pillIdx+2 && /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+[A-Z][a-z]+\s+\d+$/.test(bot)){" +
+                "bodyEnd--;bot=lines[bodyEnd]||'';" +
+                "}" +
+                "if(bot.indexOf('Venue:')>=0){" +
+                "var vIdx=bot.indexOf('Venue:');" +
+                "var vRest=bot.substring(vIdx);" +
+                "var v2=vRest.indexOf('Venue:',6);" +
+                "if(v2>0) vRest=vRest.substring(0,v2).trim();" +
+                "bot=vRest.trim();" +
+                "}" +
+                "var rawMid=lines.slice(pillIdx+1,bodyEnd);" +
+                "var mid=[];" +
+                "for(var k=0;k<rawMid.length;k++){" +
+                "var tk=rawMid[k];" +
+                "if(/^[0-9.]+\s*ov$/i.test(tk) && mid.length>0){mid[mid.length-1]=mid[mid.length-1]+' ('+tk+')';}" +
+                "else{mid.push(tk);}" +
+                "}" +
+                "if(mid.length<2) continue;" +
+                "var t1='',s1='',t2='',s2='';" +
+                "if(/^Upcoming$/i.test(pill)){" +
+                "var dTok='',tmTok='',tms=[];" +
+                "for(var m=0;m<mid.length;m++){" +
+                "var x=mid[m];" +
+                "if(!tmTok && /\d{1,2}:\d{2}\s*(AM|PM)/i.test(x)){tmTok=x;}" +
+                "else if(!dTok && /(Tomorrow|Today|Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(x)){dTok=x;}" +
+                "else{tms.push(x);}" +
+                "}" +
+                "t1=tms[0]||mid[0]||'';t2=tms[1]||mid[1]||'';s1=dTok;s2=tmTok;" +
+                "}else{" +
+                "var isSc1=/(\d|Yet to bat)/i.test(mid[1]||'');" +
+                "if(mid.length>=4 && isSc1){t1=mid[0];s1=mid[1];t2=mid[2];s2=mid[3];}" +
+                "else if(mid.length>=4){t1=mid[0];t2=mid[1];s1=mid[2];s2=mid[3];}" +
+                "else if(mid.length===3){t1=mid[0];t2=mid[1];s1=mid[2];s2='';}" +
+                "else{t1=mid[0];t2=mid[1];}" +
+                "}" +
+                "var fullUrl=href.indexOf('http')===0?href:('https://www.sportskeeda.com'+href);" +
+                "out.push({t1:t1,s1:s1,t2:t2,s2:s2,st:bot,url:fullUrl,hdr:hdr,pill:pill,l1:imgs[0]||'',l2:imgs[1]||''});" +
+                "}" +
+                "return JSON.stringify(out);" +
+                "}catch(e){return '[]';}" +
+                "})();";
+
+            final Runnable[] pollTask = new Runnable[1];
+            pollTask[0] = () -> {
+                if (finished[0] || isFinishing() || isDestroyed() || nhSkHiddenWebView != wv) return;
+                attempts[0]++;
+                wv.evaluateJavascript(extractJs, val -> {
+                    if (finished[0] || isFinishing() || isDestroyed()) return;
+                    try {
+                        if (val != null && !val.equals("null") && val.length() > 10) {
+                            String unquoted = new org.json.JSONTokener(val).nextValue().toString();
+                            org.json.JSONArray arr = new org.json.JSONArray(unquoted);
+                            if (arr.length() > 0) {
+                                finished[0] = true;
+                                nhCricketFromSportskeeda = true;
+                                applySportskeedaMatchesArray(arr);
+                                destroyHiddenSkWebView();
+                                return;
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                    if (attempts[0] < 5) {
+                        mainHandler.postDelayed(pollTask[0], 1200L);
+                    } else {
+                        finished[0] = true;
+                        destroyHiddenSkWebView();
+                    }
+                });
+            };
+
+            wv.setWebViewClient(new WebViewClient() {
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    if (!finished[0]) {
+                        mainHandler.postDelayed(pollTask[0], 1200L);
+                    }
+                }
+            });
+
+            // Hard safety timeout: destroy hidden WebView after 12s max
+            mainHandler.postDelayed(() -> {
+                if (!finished[0]) {
+                    finished[0] = true;
+                    destroyHiddenSkWebView();
+                }
+            }, 12000L);
+
+            wv.loadUrl("https://www.sportskeeda.com/cricket");
+        } catch (Throwable ignored) {
+            nhSkFetchInFlight = false;
+            destroyHiddenSkWebView();
+        }
+    }
+
+    private void destroyHiddenSkWebView() {
+        nhSkFetchInFlight = false;
+        if (nhSkHiddenWebView != null) {
+            try {
+                nhSkHiddenWebView.stopLoading();
+                nhSkHiddenWebView.setWebViewClient(null);
+                nhSkHiddenWebView.removeAllViews();
+                nhSkHiddenWebView.destroy();
+            } catch (Throwable ignored) {}
+            nhSkHiddenWebView = null;
+        }
+    }
+
+    private void applySportskeedaMatchesArray(org.json.JSONArray mArr) {
+        if (mArr == null || mArr.length() == 0) return;
+        nhCricketMatches.clear();
+        for (int i = 0; i < mArr.length(); i++) {
+            org.json.JSONObject mo = mArr.optJSONObject(i);
+            if (mo != null) {
+                nhCricketMatches.add(new String[]{
+                    mo.optString("t1", "AUS"), mo.optString("s1", ""),
+                    mo.optString("t2", "NZ"), mo.optString("s2", ""),
+                    mo.optString("st", "Venue: TBA"), mo.optString("url", "https://www.sportskeeda.com/cricket"),
+                    mo.optString("hdr", "Cricket · Featured"), mo.optString("pill", "Upcoming"),
+                    mo.optString("l1", ""), mo.optString("l2", "")
+                });
+            }
+        }
+        try {
+            getSharedPreferences("smart_browser_prefs", MODE_PRIVATE).edit()
+                .putString("nh_cricket_cache", mArr.toString()).apply();
+        } catch (Throwable ignored) {}
+        nhCricketIdx = 0;
+        bindCricketMatchAt(0);
+        mainHandler.removeCallbacks(cricketTicker);
+        if (nhCricketMatches.size() > 1) {
+            mainHandler.postDelayed(cricketTicker, 8000L);
+        }
     }
 
     private TextView[] addCricketTeamRow(android.widget.LinearLayout parent, String code, String badgeHex, String name, String score, boolean topMargin, android.widget.ImageView[] outLogos, int logoSlot) {
@@ -7261,7 +7448,8 @@ public class MainActivity extends Activity {
             if (!fSub.isEmpty() && nhFestSubTv != null) nhFestSubTv.setText(fSub);
 
             org.json.JSONArray mArr = d.optJSONArray("cricketMatches");
-            if (mArr != null && mArr.length() > 0) {
+            boolean isRssFallback = (mArr != null && mArr.length() > 0 && "Live Scorecard · Tap for details".equals(mArr.optJSONObject(0) != null ? mArr.optJSONObject(0).optString("st", "") : ""));
+            if (mArr != null && mArr.length() > 0 && !nhCricketFromSportskeeda && !(isRssFallback && !nhCricketMatches.isEmpty())) {
                 nhCricketMatches.clear();
                 for (int i = 0; i < mArr.length(); i++) {
                     org.json.JSONObject mo = mArr.optJSONObject(i);
