@@ -326,6 +326,8 @@ public class MainActivity extends Activity {
     private android.widget.LinearLayout nativeHomeCol = null;
     private String nativeActiveWpId = "art_html_glass";
     private String nativeWpAutoMode = "off";
+    private String nativeWpBlurMode = "off";
+    private View nativeHomeBlurOverlay = null;
     private int nativeNetWpBatch = 0;
     private boolean nativeWpEffectiveDark = false;
     private int nativeWpAccentColor = Color.parseColor("#4C4ACA");
@@ -1015,6 +1017,8 @@ public class MainActivity extends Activity {
         super.onPause();
         backgroundedAtMs = System.currentTimeMillis();
         mainHandler.removeCallbacks(gameCoverTicker);
+        mainHandler.removeCallbacks(shortsCoverTicker);
+        mainHandler.removeCallbacks(liveClockTicker);
         String curUrl = "";
         try {
             if (activeContentWebView != null && activeContentWebView.getUrl() != null) {
@@ -1046,6 +1050,14 @@ public class MainActivity extends Activity {
             stopBgService();
         mainHandler.removeCallbacks(gameCoverTicker);
         mainHandler.postDelayed(gameCoverTicker, 12000L);
+        mainHandler.removeCallbacks(shortsCoverTicker);
+        mainHandler.postDelayed(shortsCoverTicker, 20000L);
+        mainHandler.removeCallbacks(liveClockTicker);
+        mainHandler.postDelayed(liveClockTicker, 1000L);
+        mainHandler.removeCallbacks(shortsCoverTicker);
+        mainHandler.postDelayed(shortsCoverTicker, 20000L);
+        mainHandler.removeCallbacks(liveClockTicker);
+        mainHandler.postDelayed(liveClockTicker, 1000L);
             for (WebView wv : tabWebViews.values()) {
                 wv.onPause();
             }
@@ -4824,6 +4836,16 @@ public class MainActivity extends Activity {
                     emitSheetAction("setWpAuto", m);
                 }));
 
+            body.addView(makeSectionHdr(isDark, "HOMEPAGE WALLPAPER BLUR"));
+            body.addView(makeNativeSegPicker(isDark,
+                new String[]{"Off", "Medium", "Max"},
+                new String[]{"off", "medium", "max"}, nativeWpBlurMode,
+                b -> {
+                    nativeWpBlurMode = b;
+                    try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("wp_blur", b).apply(); } catch (Throwable ignored) {}
+                    applyNativeWallpaperBlur();
+                }));
+
             // 6 WALLPAPERS (OFFLINE) — 3-Column Tall Portrait Cards
             body.addView(makeSectionHdr(isDark, "6 WALLPAPERS (OFFLINE)"));
             addNativeWpGrid3(body, NATIVE_ART_WPS, false, cardStroke, accentCol, dlg);
@@ -5186,7 +5208,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v53 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v54 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5648,6 +5670,48 @@ public class MainActivity extends Activity {
                 }).start();
             }
             mainHandler.postDelayed(this, 12000L);
+        }
+    };
+
+    private final java.util.ArrayList<String[]> nhShortsPool = new java.util.ArrayList<>();
+    private android.widget.ImageView nhShortsCoverIv = null;
+    private View nhShortsCardView = null;
+    private int nhShortsPoolIdx = 0;
+    private final Runnable shortsCoverTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (onHomeScreen && nhShortsCoverIv != null && !nhShortsPool.isEmpty() && nativeHomeRoot != null && nativeHomeRoot.getVisibility() == View.VISIBLE) {
+                nhShortsPoolIdx = (nhShortsPoolIdx + 1) % nhShortsPool.size();
+                final String[] item = nhShortsPool.get(nhShortsPoolIdx);
+                nhShortsCoverIv.animate().alpha(0.35f).setDuration(180).withEndAction(() -> {
+                    loadImageAsync(item[0], nhShortsCoverIv);
+                    if (nhShortsCardView != null) {
+                        nhShortsCardView.setOnClickListener(v -> emitToolbarAction("navigate", item[1]));
+                    }
+                    nhShortsCoverIv.animate().alpha(1f).setDuration(220).start();
+                }).start();
+            }
+            mainHandler.postDelayed(this, 20000L);
+        }
+    };
+
+    private final Runnable liveClockTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (onHomeScreen && nhTimeTv != null) {
+                java.util.Date nowD = new java.util.Date();
+                nhTimeTv.setText(new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(nowD));
+                if (nhAmPmTv != null) nhAmPmTv.setText(" " + new java.text.SimpleDateFormat("a", java.util.Locale.US).format(nowD));
+                if (nhDateTv != null) nhDateTv.setText(new java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.US).format(nowD));
+                if (nhWxDayPctTv != null) {
+                    java.util.Calendar nowC = java.util.Calendar.getInstance();
+                    int pctDay = Math.max(1, Math.min(99, Math.round(((nowC.get(java.util.Calendar.HOUR_OF_DAY) * 60 + nowC.get(java.util.Calendar.MINUTE)) / 1440f) * 100f)));
+                    nhWxDayPctTv.setText(pctDay + "% day");
+                }
+            }
+            mainHandler.postDelayed(this, 1000L);
         }
     };
 
@@ -6161,6 +6225,10 @@ public class MainActivity extends Activity {
         nativeHomeBgImg.setVisibility(View.GONE);
         nativeHomeRoot.addView(nativeHomeBgImg, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        nativeHomeBlurOverlay = new View(this);
+        nativeHomeBlurOverlay.setVisibility(View.GONE);
+        nativeHomeRoot.addView(nativeHomeBlurOverlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         nativeHomeRoot.addView(nativeHomeHost, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -6170,6 +6238,7 @@ public class MainActivity extends Activity {
             nativeActiveWpId = wpSp.getString("wp_id", "art_html_glass");
             nativeWpAutoMode = wpSp.getString("wp_auto", "off");
             nativeNetWpBatch = wpSp.getInt("wp_batch", 0);
+            nativeWpBlurMode = wpSp.getString("wp_blur", "off");
             nhNewsEn = wpSp.getBoolean("news_en", true);
             nhNewsHi = wpSp.getBoolean("news_hi", true);
             if ("every_open".equals(nativeWpAutoMode)) {
@@ -6254,14 +6323,15 @@ public class MainActivity extends Activity {
         timeRow.setGravity(android.view.Gravity.BOTTOM);
 
         java.util.Date nowD = new java.util.Date();
-        String timeStr = new java.text.SimpleDateFormat("h:mm", java.util.Locale.US).format(nowD);
+        String timeStr = new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(nowD);
         String amPmStr = new java.text.SimpleDateFormat("a", java.util.Locale.US).format(nowD);
         String dateStr = new java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.US).format(nowD);
 
         nhTimeTv = new TextView(this);
         nhTimeTv.setText(timeStr);
         nhTimeTv.setTag("nhInk1");
-        nhTimeTv.setTextSize(24f);
+        nhTimeTv.setTextSize(21.5f);
+        if (Build.VERSION.SDK_INT >= 21) nhTimeTv.setFontFeatureSettings("tnum");
         nhTimeTv.setTypeface(null, android.graphics.Typeface.BOLD);
         timeRow.addView(nhTimeTv);
 
@@ -6558,7 +6628,7 @@ public class MainActivity extends Activity {
         String[][] defs = new String[][]{
             {"", "Photo Gallery", "#EC4899", "", "https://www.movietalkies.com/photo-gallery"},
             {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
-            {"", "Shorts",        "#F43F5E", "", "https://m.youtube.com/shorts/"},
+            {"", "Shorts",        "#F43F5E", "https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg", "https://m.youtube.com/shorts/5X60xmwKCRs"},
             {"", "Pinterest",     "#E60023", "", "https://in.pinterest.com/ideas/"},
             {"", "Celeb Pics",    "#8B5CF6", "", "https://www.movietalkies.com/photo-gallery"},
             {"", "Free Movie",    "#F59E0B", "", "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D"},
@@ -6597,6 +6667,12 @@ public class MainActivity extends Activity {
             iv.setVisibility(View.GONE);
             box.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             if ("GAMES_INTERSTITIAL".equals(navU)) nhGameCoverIv = iv;
+            if ("Shorts".equals(label)) {
+                nhShortsCoverIv = iv;
+                nhShortsCardView = col;
+                iv.setScaleX(1.78f);
+                iv.setScaleY(1.78f);
+            }
             if (imgU != null && !imgU.isEmpty()) loadImageAsync(imgU, iv);
 
             // Clean photo box: NO text or badge overlay on top of Trending photos!
@@ -6657,6 +6733,23 @@ public class MainActivity extends Activity {
             String g0Img = (gals != null && gals.length() > 0) ? gals.optJSONObject(0).optString("img", "") : "";
             String g0Url = (gals != null && gals.length() > 0) ? gals.optJSONObject(0).optString("url", "https://www.movietalkies.com/photo-gallery") : "https://www.movietalkies.com/photo-gallery";
             String g1Img = (gals != null && gals.length() > 1) ? gals.optJSONObject(1).optString("img", g0Img) : g0Img;
+            nhShortsPool.clear();
+            if (shs != null) {
+                for (int si = 0; si < shs.length(); si++) {
+                    org.json.JSONObject so = shs.optJSONObject(si);
+                    if (so != null) {
+                        String uImg = so.optString("img", "");
+                        String uLnk = so.optString("url", "https://m.youtube.com/shorts/");
+                        if (!uImg.isEmpty()) nhShortsPool.add(new String[]{ uImg, uLnk });
+                    }
+                }
+            }
+            if (nhShortsPool.isEmpty()) {
+                String[] fbIds = new String[]{ "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4", "n403JXX7RXQ" };
+                for (String fid : fbIds) {
+                    nhShortsPool.add(new String[]{ "https://i.ytimg.com/vi/" + fid + "/mqdefault.jpg", "https://m.youtube.com/shorts/" + fid });
+                }
+            }
             int shIdx = 0;
             if (shs != null && shs.length() > 1) {
                 try {
@@ -6666,6 +6759,7 @@ public class MainActivity extends Activity {
                     sp.edit().putInt("shorts_cover_idx", shIdx).apply();
                 } catch (Throwable ignored) {}
             }
+            nhShortsPoolIdx = shIdx % Math.max(1, nhShortsPool.size());
             String s0Img = (shs  != null && shs.length() > shIdx) ? shs.optJSONObject(shIdx).optString("img", "") : "";
             String s0Url = (shs  != null && shs.length() > shIdx) ? shs.optJSONObject(shIdx).optString("url", "https://m.youtube.com/shorts/") : "https://m.youtube.com/shorts/";
             String p0Img = (pins != null && pins.length() > 0) ? pins.optJSONObject(0).optString("img", "") : "";
@@ -7392,6 +7486,7 @@ public class MainActivity extends Activity {
         int ink2 = dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569");
         restyleTree(nativeHomeCol, nativeWpCardBgColor, nativeWpBorderColor, nativeWpPillBgColor, ink1, ink2);
         applyAdaptiveYourDayCards();
+        applyNativeWallpaperBlur();
         if (nhSyncCats != null) nhSyncCats.run();
         applySmartAdTheme(dark);
         if (nativeToolbarOnHome) updateSystemStatusBarForTone(dark);
@@ -7641,6 +7736,41 @@ public class MainActivity extends Activity {
                 win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.parseColor("#0B0E14")));
             }
             dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** Real GPU Hardware RenderEffect Blur (API 31+) + Frosted Scrim for Homepage Wallpaper */
+    private void applyNativeWallpaperBlur() {
+        try {
+            float radDp = 0f;
+            int scrimAlpha = 0;
+            if ("medium".equals(nativeWpBlurMode)) {
+                radDp = 12f;
+                scrimAlpha = 48;
+            } else if ("max".equals(nativeWpBlurMode)) {
+                radDp = 28f;
+                scrimAlpha = 96;
+            }
+            if (nativeHomeBgImg != null) {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    if (radDp > 0f) {
+                        float px = radDp * getResources().getDisplayMetrics().density;
+                        nativeHomeBgImg.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                            px, px, android.graphics.Shader.TileMode.CLAMP));
+                    } else {
+                        nativeHomeBgImg.setRenderEffect(null);
+                    }
+                }
+            }
+            if (nativeHomeBlurOverlay != null) {
+                if (scrimAlpha > 0) {
+                    int baseCol = nativeWpEffectiveDark ? Color.argb(scrimAlpha, 12, 18, 34) : Color.argb(scrimAlpha, 245, 248, 255);
+                    nativeHomeBlurOverlay.setBackgroundColor(baseCol);
+                    nativeHomeBlurOverlay.setVisibility(View.VISIBLE);
+                } else {
+                    nativeHomeBlurOverlay.setVisibility(View.GONE);
+                }
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -8048,6 +8178,20 @@ public class MainActivity extends Activity {
                     {"Travelguru", "https://www.travelguru.com/"}, {"Rough Guides", "https://www.roughguides.com/"},
                     {"TourHQ", "https://www.tourhq.com/"}, {"Skyscanner", "https://www.skyscanner.co.in/"},
                     {"EaseMyTrip", "https://www.easemytrip.com/"}, {"Agoda", "https://www.agoda.com/"}
+                }},
+                {"AI & Tools", "#8B5CF6", new String[][]{
+                    {"ChatGPT", "https://chatgpt.com/"}, {"Gemini", "https://gemini.google.com/"},
+                    {"Perplexity", "https://www.perplexity.ai/"}, {"Claude", "https://claude.ai/"},
+                    {"Canva", "https://www.canva.com/"}, {"Translate", "https://translate.google.com/"},
+                    {"Google Maps", "https://maps.google.com/"}, {"Google Drive", "https://drive.google.com/"},
+                    {"Remove.bg", "https://www.remove.bg/"}, {"ILovePDF", "https://www.ilovepdf.com/"}
+                }},
+                {"Education & Exams", "#3B82F6", new String[][]{
+                    {"NCERT", "https://ncert.nic.in/"}, {"SWAYAM", "https://swayam.gov.in/"},
+                    {"Khan Academy", "https://www.khanacademy.org/"}, {"GeeksforGeeks", "https://www.geeksforgeeks.org/"},
+                    {"W3Schools", "https://www.w3schools.com/"}, {"Stack Overflow", "https://stackoverflow.com/"},
+                    {"Physics Wallah", "https://www.pw.live/"}, {"Unacademy", "https://unacademy.com/"},
+                    {"Coursera", "https://www.coursera.org/"}, {"Wikipedia", "https://en.m.wikipedia.org/"}
                 }}
             };
 
@@ -11155,7 +11299,7 @@ public class MainActivity extends Activity {
                     if (vid.isEmpty()) continue;
                     Matcher tm = Pattern.compile("<title>([^<]+)</title>", Pattern.CASE_INSENSITIVE).matcher(entry);
                     String title = tm.find() ? tm.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"").trim() : "Watch on YouTube";
-                    String thumb = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg";
+                    String thumb = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg";
                     String link = (asShorts ? "https://m.youtube.com/shorts/" : "https://m.youtube.com/watch?v=") + vid;
                     if (cnt > 0) arr.append(",");
                     arr.append("{\"url\":\"").append(jsonEsc(link)).append("\",\"img\":\"").append(jsonEsc(thumb)).append("\",\"title\":\"").append(jsonEsc(title)).append("\"}");
