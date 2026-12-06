@@ -351,9 +351,6 @@ public class MainActivity extends Activity {
     private android.widget.ImageView nhCricT1Logo = null, nhCricT2Logo = null;
     private final java.util.ArrayList<String[]> nhCricketMatches = new java.util.ArrayList<>();
     private int nhCricketIdx = 0;
-    private boolean nhCricketFromSportskeeda = false;
-    private boolean nhSkFetchInFlight = false;
-    private WebView nhSkHiddenWebView = null;
     private final Runnable cricketTicker = new Runnable() {
         @Override
         public void run() {
@@ -1092,7 +1089,6 @@ public class MainActivity extends Activity {
             currentInstanceRef = null;
         }
         mainHandler.removeCallbacksAndMessages(null);
-        destroyHiddenSkWebView();
         if (rootLayout != null && preDrawGate != null && rootLayout.getViewTreeObserver().isAlive()) {
             rootLayout.getViewTreeObserver().removeOnPreDrawListener(preDrawGate);
             preDrawGate = null;
@@ -6518,7 +6514,7 @@ public class MainActivity extends Activity {
     private void hydrateInitialCricketMatches() {
         try {
             String cached = getSharedPreferences("smart_browser_prefs", MODE_PRIVATE).getString("nh_cricket_cache", "");
-            if (cached != null && cached.startsWith("[")) {
+            if (cached != null && cached.startsWith("[") && !cached.contains("Live Scorecard \u00b7 Tap for details") && !cached.contains("Live Scorecard · Tap for details")) {
                 org.json.JSONArray arr = new org.json.JSONArray(cached);
                 if (arr.length() > 0) {
                     nhCricketMatches.clear();
@@ -6551,189 +6547,6 @@ public class MainActivity extends Activity {
                 "https://flagcdn.com/w80/za.png", "https://flagcdn.com/w80/bd.png"
             });
         }
-        nhCricketIdx = 0;
-        bindCricketMatchAt(0);
-        mainHandler.removeCallbacks(cricketTicker);
-        if (nhCricketMatches.size() > 1) {
-            mainHandler.postDelayed(cricketTicker, 8000L);
-        }
-        mainHandler.postDelayed(this::fetchSportskeedaFeaturedInHiddenWebView, 900L);
-    }
-
-    /** Loads https://www.sportskeeda.com/cricket in a lightweight 1px hidden WebView so its
-     *  client-side JS renders the EXACT Featured match cards, extracts them from the DOM,
-     *  caches them, updates the native cricket card, and immediately destroys the WebView. */
-    private void fetchSportskeedaFeaturedInHiddenWebView() {
-        if (isFinishing() || isDestroyed() || nhSkFetchInFlight) return;
-        nhSkFetchInFlight = true;
-        try {
-            destroyHiddenSkWebView();
-            final WebView wv = new WebView(this);
-            nhSkHiddenWebView = wv;
-            WebSettings ws = wv.getSettings();
-            ws.setJavaScriptEnabled(true);
-            ws.setDomStorageEnabled(true);
-            ws.setLoadsImagesAutomatically(false);
-            ws.setBlockNetworkImage(true);
-            ws.setCacheMode(WebSettings.LOAD_DEFAULT);
-            ws.setUserAgentString("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
-
-            final boolean[] finished = new boolean[]{ false };
-            final int[] attempts = new int[]{ 0 };
-
-            final String extractJs =
-                "(function(){" +
-                "try{" +
-                "var out=[];var seen={};" +
-                "var links=document.querySelectorAll('a[href*="/live-cricket-score/"]');" +
-                "for(var i=0;i<links.length && out.length<8;i++){" +
-                "var a=links[i];var href=a.getAttribute('href')||'';" +
-                "if(!href || seen[href]) continue;" +
-                "var raw=(a.innerText||'').replace(/\u00a0/g,' ').trim();" +
-                "if(raw.length<18) continue;" +
-                "var lines=[];" +
-                "raw.split(/\r?\n/).forEach(function(l){var t=l.trim();if(t && t!=='·' && t!=='•') lines.push(t);});" +
-                "if(lines.length<4) continue;" +
-                "var pillIdx=-1;var pill='';" +
-                "for(var j=0;j<lines.length;j++){" +
-                "if(/^(Upcoming|Live|Result|Stumps|Tea|Lunch|Innings Break|Delayed|Abandoned|No Result)$/i.test(lines[j])){pillIdx=j;pill=lines[j];break;}" +
-                "}" +
-                "if(pillIdx<0) continue;" +
-                "seen[href]=1;" +
-                "var imgs=[];" +
-                "a.querySelectorAll('img').forEach(function(im){" +
-                "var u=im.getAttribute('data-src')||im.getAttribute('src')||'';" +
-                "if(u && u.indexOf('http')===0 && u.indexOf('pixel')<0 && u.indexOf('spacer')<0 && imgs.length<2) imgs.push(u);" +
-                "});" +
-                "var hdr=lines.slice(0,pillIdx).join(' · ').replace(/\s*·\s*·\s*/g,' · ').trim();" +
-                "var bodyEnd=lines.length-1;" +
-                "var bot=lines[bodyEnd]||'';" +
-                "if(bodyEnd>pillIdx+2 && /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+[A-Z][a-z]+\s+\d+$/.test(bot)){" +
-                "bodyEnd--;bot=lines[bodyEnd]||'';" +
-                "}" +
-                "if(bot.indexOf('Venue:')>=0){" +
-                "var vIdx=bot.indexOf('Venue:');" +
-                "var vRest=bot.substring(vIdx);" +
-                "var v2=vRest.indexOf('Venue:',6);" +
-                "if(v2>0) vRest=vRest.substring(0,v2).trim();" +
-                "bot=vRest.trim();" +
-                "}" +
-                "var rawMid=lines.slice(pillIdx+1,bodyEnd);" +
-                "var mid=[];" +
-                "for(var k=0;k<rawMid.length;k++){" +
-                "var tk=rawMid[k];" +
-                "if(/^[0-9.]+\s*ov$/i.test(tk) && mid.length>0){mid[mid.length-1]=mid[mid.length-1]+' ('+tk+')';}" +
-                "else{mid.push(tk);}" +
-                "}" +
-                "if(mid.length<2) continue;" +
-                "var t1='',s1='',t2='',s2='';" +
-                "if(/^Upcoming$/i.test(pill)){" +
-                "var dTok='',tmTok='',tms=[];" +
-                "for(var m=0;m<mid.length;m++){" +
-                "var x=mid[m];" +
-                "if(!tmTok && /\d{1,2}:\d{2}\s*(AM|PM)/i.test(x)){tmTok=x;}" +
-                "else if(!dTok && /(Tomorrow|Today|Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(x)){dTok=x;}" +
-                "else{tms.push(x);}" +
-                "}" +
-                "t1=tms[0]||mid[0]||'';t2=tms[1]||mid[1]||'';s1=dTok;s2=tmTok;" +
-                "}else{" +
-                "var isSc1=/(\d|Yet to bat)/i.test(mid[1]||'');" +
-                "if(mid.length>=4 && isSc1){t1=mid[0];s1=mid[1];t2=mid[2];s2=mid[3];}" +
-                "else if(mid.length>=4){t1=mid[0];t2=mid[1];s1=mid[2];s2=mid[3];}" +
-                "else if(mid.length===3){t1=mid[0];t2=mid[1];s1=mid[2];s2='';}" +
-                "else{t1=mid[0];t2=mid[1];}" +
-                "}" +
-                "var fullUrl=href.indexOf('http')===0?href:('https://www.sportskeeda.com'+href);" +
-                "out.push({t1:t1,s1:s1,t2:t2,s2:s2,st:bot,url:fullUrl,hdr:hdr,pill:pill,l1:imgs[0]||'',l2:imgs[1]||''});" +
-                "}" +
-                "return JSON.stringify(out);" +
-                "}catch(e){return '[]';}" +
-                "})();";
-
-            final Runnable[] pollTask = new Runnable[1];
-            pollTask[0] = () -> {
-                if (finished[0] || isFinishing() || isDestroyed() || nhSkHiddenWebView != wv) return;
-                attempts[0]++;
-                wv.evaluateJavascript(extractJs, val -> {
-                    if (finished[0] || isFinishing() || isDestroyed()) return;
-                    try {
-                        if (val != null && !val.equals("null") && val.length() > 10) {
-                            String unquoted = new org.json.JSONTokener(val).nextValue().toString();
-                            org.json.JSONArray arr = new org.json.JSONArray(unquoted);
-                            if (arr.length() > 0) {
-                                finished[0] = true;
-                                nhCricketFromSportskeeda = true;
-                                applySportskeedaMatchesArray(arr);
-                                destroyHiddenSkWebView();
-                                return;
-                            }
-                        }
-                    } catch (Throwable ignored) {}
-                    if (attempts[0] < 5) {
-                        mainHandler.postDelayed(pollTask[0], 1200L);
-                    } else {
-                        finished[0] = true;
-                        destroyHiddenSkWebView();
-                    }
-                });
-            };
-
-            wv.setWebViewClient(new WebViewClient() {
-                @Override
-                public void onPageFinished(WebView view, String url) {
-                    if (!finished[0]) {
-                        mainHandler.postDelayed(pollTask[0], 1200L);
-                    }
-                }
-            });
-
-            // Hard safety timeout: destroy hidden WebView after 12s max
-            mainHandler.postDelayed(() -> {
-                if (!finished[0]) {
-                    finished[0] = true;
-                    destroyHiddenSkWebView();
-                }
-            }, 12000L);
-
-            wv.loadUrl("https://www.sportskeeda.com/cricket");
-        } catch (Throwable ignored) {
-            nhSkFetchInFlight = false;
-            destroyHiddenSkWebView();
-        }
-    }
-
-    private void destroyHiddenSkWebView() {
-        nhSkFetchInFlight = false;
-        if (nhSkHiddenWebView != null) {
-            try {
-                nhSkHiddenWebView.stopLoading();
-                nhSkHiddenWebView.setWebViewClient(null);
-                nhSkHiddenWebView.removeAllViews();
-                nhSkHiddenWebView.destroy();
-            } catch (Throwable ignored) {}
-            nhSkHiddenWebView = null;
-        }
-    }
-
-    private void applySportskeedaMatchesArray(org.json.JSONArray mArr) {
-        if (mArr == null || mArr.length() == 0) return;
-        nhCricketMatches.clear();
-        for (int i = 0; i < mArr.length(); i++) {
-            org.json.JSONObject mo = mArr.optJSONObject(i);
-            if (mo != null) {
-                nhCricketMatches.add(new String[]{
-                    mo.optString("t1", "AUS"), mo.optString("s1", ""),
-                    mo.optString("t2", "NZ"), mo.optString("s2", ""),
-                    mo.optString("st", "Venue: TBA"), mo.optString("url", "https://www.sportskeeda.com/cricket"),
-                    mo.optString("hdr", "Cricket · Featured"), mo.optString("pill", "Upcoming"),
-                    mo.optString("l1", ""), mo.optString("l2", "")
-                });
-            }
-        }
-        try {
-            getSharedPreferences("smart_browser_prefs", MODE_PRIVATE).edit()
-                .putString("nh_cricket_cache", mArr.toString()).apply();
-        } catch (Throwable ignored) {}
         nhCricketIdx = 0;
         bindCricketMatchAt(0);
         mainHandler.removeCallbacks(cricketTicker);
@@ -7448,8 +7261,7 @@ public class MainActivity extends Activity {
             if (!fSub.isEmpty() && nhFestSubTv != null) nhFestSubTv.setText(fSub);
 
             org.json.JSONArray mArr = d.optJSONArray("cricketMatches");
-            boolean isRssFallback = (mArr != null && mArr.length() > 0 && "Live Scorecard · Tap for details".equals(mArr.optJSONObject(0) != null ? mArr.optJSONObject(0).optString("st", "") : ""));
-            if (mArr != null && mArr.length() > 0 && !nhCricketFromSportskeeda && !(isRssFallback && !nhCricketMatches.isEmpty())) {
+            if (mArr != null && mArr.length() > 0) {
                 nhCricketMatches.clear();
                 for (int i = 0; i < mArr.length(); i++) {
                     org.json.JSONObject mo = mArr.optJSONObject(i);
@@ -10815,6 +10627,258 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ======================================================================
+    //  SPORTSKEEDA FEATURED CRICKET CARDS  (same text as the website cards)
+    //  "1st T20 · IND vs NEP" | Upcoming | NEP  Wed, Dec 9 | IND-A  9:45 AM | Venue: ...
+    // ======================================================================
+    private static final Pattern SK_DATE = Pattern.compile("^(Today|Tomorrow|Yesterday|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\\s+[A-Za-z]{3,9}\\s+\\d{1,2})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SK_TIME = Pattern.compile("^\\d{1,2}:\\d{2}\\s*(?:AM|PM)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SK_DATETIME = Pattern.compile("^(Today|Tomorrow|Yesterday|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\\s+[A-Za-z]{3,9}\\s+\\d{1,2})[,\\s\\-]+(\\d{1,2}:\\d{2}\\s*(?:AM|PM))$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SK_OVERS_ONLY = Pattern.compile("^(?:\\(\\d{1,3}(?:\\.\\d)?\\)|\\d{1,3}(?:\\.\\d)?\\s*ov(?:ers)?)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SK_SCORE = Pattern.compile("^\\*?\\d{1,3}(?:/\\d{1,2})?d?(?:\\s*&\\s*\\*?\\d{1,3}(?:/\\d{1,2})?d?)?(?:\\s+\\(?\\d{1,3}(?:\\.\\d)?\\)?(?:\\s*ov(?:ers)?)?)?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SK_TEAM = Pattern.compile("^[A-Z][A-Z0-9&.\\- ]{1,12}$");
+
+    private boolean skIsNoise(String t) {
+        if (t == null) return true;
+        String s = t.trim();
+        if (s.isEmpty() || s.equals("•") || s.equals("·") || s.equals("|")) return true;
+        if (s.equalsIgnoreCase("Starts In") || s.equals("m") || s.equals("s") || s.equals("h") || s.equals("d")) return true;
+        if (s.equalsIgnoreCase("More") || s.equalsIgnoreCase("Feedback") || s.equalsIgnoreCase("Rate this Page!")) return true;
+        return s.matches("^\\+\\d+$");
+    }
+
+    private String skNormScore(String sc) {
+        String s = sc.replace("*", "").trim();
+        s = s.replaceAll("\\(([0-9.]+)\\)", "$1 ov").replaceAll("\\s+", " ").trim();
+        return s;
+    }
+
+    /** One Sportskeeda card (list of visible text tokens) -> {t1,s1,t2,s2,status,url,hdr,pill,logo1,logo2} */
+    private String[] skCardFromTokens(java.util.List<String> raw, String url, java.util.List<String> imgs) {
+        java.util.ArrayList<String> toks = new java.util.ArrayList<>();
+        for (String r : raw) {
+            if (r == null) continue;
+            String t = r.replace('\u00A0', ' ').replaceAll("\\s+", " ").trim();
+            if (!skIsNoise(t)) toks.add(t);
+        }
+        if (toks.size() < 4) return null;
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            int i = 0;
+            String title = toks.get(i++);
+            String series = "";
+            String pill = "";
+            if (attempt == 0 && i < toks.size()) {
+                String t = toks.get(i);
+                boolean isPill = t.equalsIgnoreCase("Live") || t.equalsIgnoreCase("Upcoming") || t.equalsIgnoreCase("Result");
+                if (!isPill && !SK_DATE.matcher(t).matches() && !SK_TIME.matcher(t).matches() && !SK_SCORE.matcher(t).matches()) {
+                    series = t; i++;
+                }
+            }
+            java.util.ArrayList<String> teams = new java.util.ArrayList<>();
+            java.util.ArrayList<String> scores = new java.util.ArrayList<>();
+            java.util.ArrayList<String> statuses = new java.util.ArrayList<>();
+            scores.add(""); scores.add("");
+            String date = "", time = "";
+            int cur = -1;
+            for (; i < toks.size(); i++) {
+                String t = toks.get(i);
+                if (t.equalsIgnoreCase("Live") || t.equalsIgnoreCase("Upcoming") || t.equalsIgnoreCase("Result")) {
+                    if (pill.isEmpty()) pill = t.substring(0, 1).toUpperCase(java.util.Locale.US) + t.substring(1).toLowerCase(java.util.Locale.US);
+                    continue;
+                }
+                Matcher dtm = SK_DATETIME.matcher(t);
+                if (dtm.matches()) { date = dtm.group(1); time = dtm.group(2).toUpperCase(java.util.Locale.US); continue; }
+                if (SK_DATE.matcher(t).matches()) { date = t; continue; }
+                if (SK_TIME.matcher(t).matches()) { time = t.toUpperCase(java.util.Locale.US); continue; }
+                if (SK_OVERS_ONLY.matcher(t).matches()) {
+                    if (cur >= 0 && cur < 2 && !scores.get(cur).isEmpty()) scores.set(cur, scores.get(cur) + " " + skNormScore(t));
+                    continue;
+                }
+                if (SK_SCORE.matcher(t).matches()) {
+                    if (cur >= 0 && cur < 2) scores.set(cur, scores.get(cur).isEmpty() ? skNormScore(t) : scores.get(cur) + " " + skNormScore(t));
+                    continue;
+                }
+                if (teams.size() < 2 && SK_TEAM.matcher(t).matches()) {
+                    teams.add(t); cur = teams.size() - 1; continue;
+                }
+                if (t.length() >= 6 && t.matches(".*[a-z].*")) statuses.add(t);
+            }
+            if (teams.size() < 2) {
+                if (attempt == 0 && toks.size() > 4) continue; // retry: maybe there was no series token
+                return null;
+            }
+
+            String status = "";
+            for (String st : statuses) if (st.toLowerCase(java.util.Locale.US).startsWith("venue")) { status = st; break; }
+            if (status.isEmpty() && !statuses.isEmpty()) status = statuses.get(statuses.size() - 1);
+
+            boolean hasScore = !scores.get(0).isEmpty() || !scores.get(1).isEmpty();
+            if (pill.isEmpty()) {
+                String sl = status.toLowerCase(java.util.Locale.US);
+                if (!hasScore && (!date.isEmpty() || !time.isEmpty())) pill = "Upcoming";
+                else if (sl.contains("won by") || sl.contains("drawn") || sl.contains("tied") || sl.contains("abandon") || sl.contains("no result")) pill = "Result";
+                else if (hasScore) pill = "Live";
+                else pill = "Upcoming";
+            }
+
+            String s1, s2;
+            if ("Upcoming".equals(pill) && !hasScore) {
+                s1 = date.isEmpty() ? "TBA" : date;
+                s2 = time.isEmpty() ? "TBA" : time;
+                if (status.isEmpty()) status = "Venue: TBA";
+            } else {
+                s1 = scores.get(0);
+                s2 = scores.get(1);
+            }
+            String hdr = series.isEmpty() ? title : (title + " · " + series);
+            String t1 = teams.get(0), t2 = teams.get(1);
+            String l1 = !getCricketTeamFlagUrl(t1).isEmpty() ? getCricketTeamFlagUrl(t1) : (imgs != null && imgs.size() > 0 ? imgs.get(0) : "");
+            String l2 = !getCricketTeamFlagUrl(t2).isEmpty() ? getCricketTeamFlagUrl(t2) : (imgs != null && imgs.size() > 1 ? imgs.get(1) : "");
+            return new String[]{ t1, s1, t2, s2, status, url, hdr, pill, l1, l2 };
+        }
+        return null;
+    }
+
+    private String skDecodeEntities(String s) {
+        if (s == null) return "";
+        s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&#39;", "'").replace("&#x27;", "'")
+             .replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">");
+        Matcher m = Pattern.compile("&#(\\d{2,5});").matcher(s);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String rep = " ";
+            try { rep = new String(Character.toChars(Integer.parseInt(m.group(1)))); } catch (Throwable ignored) {}
+            m.appendReplacement(sb, Matcher.quoteReplacement(rep));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    /** Parse https://www.sportskeeda.com/cricket server HTML (cards are <a href=".../live-cricket-score/...">) */
+    private java.util.ArrayList<String[]> skParseHtml(String html) {
+        java.util.ArrayList<String[]> out = new java.util.ArrayList<>();
+        if (html == null || html.length() < 1000) return out;
+        try {
+            Matcher cardM = Pattern.compile("<a\\b[^>]*?href=[\"']([^\"']*?/live-cricket-score/[^\"']+)[\"'][^>]*>(.*?)</a>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(html);
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            while (cardM.find() && out.size() < 8) {
+                String href = cardM.group(1).trim().replace("&amp;", "&");
+                String inner = cardM.group(2);
+                if (inner == null || inner.length() < 30 || !seen.add(href)) continue;
+                String url = href.startsWith("http") ? href : ("https://www.sportskeeda.com" + href);
+
+                java.util.ArrayList<String> imgs = new java.util.ArrayList<>();
+                Matcher imgM = Pattern.compile("<img\\b[^>]*?(?:data-src|src)=[\"'](https?://[^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(inner);
+                while (imgM.find() && imgs.size() < 2) imgs.add(imgM.group(1).trim());
+
+                String txt = inner.replaceAll("(?is)<(script|style|svg|noscript)\\b.*?</\\1>", " ")
+                                  .replaceAll("(?i)<[^>]+>", "\n");
+                txt = skDecodeEntities(txt);
+                java.util.ArrayList<String> toks = new java.util.ArrayList<>();
+                for (String ln : txt.split("\\r?\\n")) toks.add(ln);
+                String[] card = skCardFromTokens(toks, url, imgs);
+                if (card != null) out.add(card);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    /** Loads the real page in a hidden WebView and reads the rendered cards (exactly what the person sees). */
+    private java.util.ArrayList<String[]> skScrapeViaWebView() {
+        final java.util.ArrayList<String[]> out = new java.util.ArrayList<>();
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        final WebView[] holder = new WebView[1];
+        final String js = "(function(){try{var out=[],seen={};"
+            + "var as=document.querySelectorAll('a[href*=\"/live-cricket-score/\"]');"
+            + "for(var i=0;i<as.length&&out.length<14;i++){var a=as[i],h=a.href;if(!h||seen[h])continue;"
+            + "var w=document.createTreeWalker(a,NodeFilter.SHOW_TEXT,null),t=[],n;"
+            + "while(n=w.nextNode()){var p=n.parentNode&&n.parentNode.tagName;if(p==='SCRIPT'||p==='STYLE'||p==='NOSCRIPT')continue;"
+            + "var v=(n.nodeValue||'').replace(/\\u00a0/g,' ').trim();if(v)t.push(v);}"
+            + "if(t.length<4)continue;seen[h]=1;var im=[],is=a.querySelectorAll('img');"
+            + "for(var j=0;j<is.length&&im.length<2;j++){var s=is[j].currentSrc||is[j].src||is[j].getAttribute('data-src')||'';if(s&&s.indexOf('data:')!==0)im.push(s);}"
+            + "out.push({h:h,t:t,i:im});}return JSON.stringify(out);}catch(e){return '[]';}})()";
+        final int[] attempt = new int[]{ 0 };
+        final Runnable[] extract = new Runnable[1];
+        extract[0] = () -> {
+            final WebView w = holder[0];
+            if (w == null) { latch.countDown(); return; }
+            try {
+                w.evaluateJavascript(js, value -> {
+                    try {
+                        if (value != null && value.length() > 2) {
+                            Object parsed = new org.json.JSONTokener(value).nextValue();
+                            String s = parsed instanceof String ? (String) parsed : "[]";
+                            org.json.JSONArray arr = new org.json.JSONArray(s);
+                            java.util.HashSet<String> seen = new java.util.HashSet<>();
+                            for (int i = 0; i < arr.length() && out.size() < 8; i++) {
+                                org.json.JSONObject o = arr.optJSONObject(i);
+                                if (o == null) continue;
+                                String h = o.optString("h", "");
+                                if (h.isEmpty() || !seen.add(h)) continue;
+                                java.util.ArrayList<String> tk = new java.util.ArrayList<>();
+                                org.json.JSONArray ta = o.optJSONArray("t");
+                                if (ta != null) for (int k = 0; k < ta.length(); k++) tk.add(ta.optString(k, ""));
+                                java.util.ArrayList<String> im = new java.util.ArrayList<>();
+                                org.json.JSONArray ia = o.optJSONArray("i");
+                                if (ia != null) for (int k = 0; k < ia.length(); k++) im.add(ia.optString(k, ""));
+                                String[] card = skCardFromTokens(tk, h, im);
+                                if (card != null) out.add(card);
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                    if (out.isEmpty() && attempt[0] < 3) {
+                        attempt[0]++;
+                        mainHandler.postDelayed(extract[0], 2200L);
+                    } else {
+                        latch.countDown();
+                    }
+                });
+            } catch (Throwable t) { latch.countDown(); }
+        };
+        runOnUiThread(() -> {
+            try {
+                final WebView w = new WebView(MainActivity.this);
+                holder[0] = w;
+                WebSettings st = w.getSettings();
+                st.setJavaScriptEnabled(true);
+                st.setDomStorageEnabled(true);
+                st.setUserAgentString("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36");
+                w.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+                w.layout(0, 0, 1080, 1920);
+                w.setWebViewClient(new WebViewClient() {
+                    private boolean started = false;
+                    @Override public void onPageFinished(WebView view, String u) {
+                        if (started) return;
+                        started = true;
+                        mainHandler.postDelayed(extract[0], 2200L);
+                    }
+                });
+                w.loadUrl("https://www.sportskeeda.com/cricket");
+            } catch (Throwable t) { latch.countDown(); }
+        });
+        try { latch.await(14, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+        mainHandler.removeCallbacks(extract[0]);
+        runOnUiThread(() -> {
+            try { if (holder[0] != null) { holder[0].stopLoading(); holder[0].destroy(); holder[0] = null; } } catch (Throwable ignored) {}
+        });
+        return new java.util.ArrayList<>(out);
+    }
+
+    private void skAppendJson(StringBuilder cArr, int idx, String[] it) {
+        if (idx > 0) cArr.append(",");
+        cArr.append("{\"t1\":\"").append(jsonEsc(it[0]))
+            .append("\",\"s1\":\"").append(jsonEsc(it[1]))
+            .append("\",\"t2\":\"").append(jsonEsc(it[2]))
+            .append("\",\"s2\":\"").append(jsonEsc(it[3]))
+            .append("\",\"st\":\"").append(jsonEsc(it[4]))
+            .append("\",\"url\":\"").append(jsonEsc(it[5]))
+            .append("\",\"hdr\":\"").append(jsonEsc(it[6]))
+            .append("\",\"pill\":\"").append(jsonEsc(it[7]))
+            .append("\",\"l1\":\"").append(jsonEsc(it[8]))
+            .append("\",\"l2\":\"").append(jsonEsc(it[9])).append("\"}");
+    }
+
     private String jsonEsc(String s) {
         if (s == null) return "";
         return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
@@ -11841,8 +11905,22 @@ public class MainActivity extends Activity {
                                 StringBuilder cArr = new StringBuilder("[");
                 int cCnt = 0;
 
-                // 1. Primary: Live International & Featured Matches JSON API (exact format: "1st Test · NZ vs AUS", "Upcoming", "Wed, Dec 9", "7:50 AM", "Venue: Perth Stadium")
+                // 0. PRIMARY (v59): exact Sportskeeda "Featured" cards -> hidden WebView (what the site really shows), then raw HTML
                 try {
+                    java.util.ArrayList<String[]> sk = skScrapeViaWebView();
+                    if (sk.isEmpty()) {
+                        try { sk = skParseHtml(httpGetText("https://www.sportskeeda.com/cricket", 7000)); } catch (Throwable ignored) {}
+                    }
+                    for (int si = 0; si < sk.size() && cCnt < 8; si++) {
+                        String[] it = sk.get(si);
+                        if (cCnt == 0) cricketTitle = it[6];
+                        skAppendJson(cArr, cCnt, it);
+                        cCnt++;
+                    }
+                } catch (Throwable ignored) {}
+
+                // 1. Fallback: Live International & Featured Matches JSON API (exact format: "1st Test · NZ vs AUS", "Upcoming", "Wed, Dec 9", "7:50 AM", "Venue: Perth Stadium")
+                if (cCnt == 0) try {
                     java.util.ArrayList<String[]> intlLive = new java.util.ArrayList<>();
                     java.util.ArrayList<String[]> intlUp   = new java.util.ArrayList<>();
                     java.util.ArrayList<String[]> intlPost = new java.util.ArrayList<>();
