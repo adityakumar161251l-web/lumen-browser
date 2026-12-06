@@ -5186,7 +5186,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v52 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v53 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -11059,29 +11059,45 @@ public class MainActivity extends Activity {
         }
 
         private StringBuilder buildMatchedShortsArray() {
-            java.util.LinkedHashSet<String> vids = new java.util.LinkedHashSet<>();
-            // Fetch live YouTube Shorts RSS FIRST so fresh Shorts appear every time!
-            String[] shortFeeds = new String[]{
-                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg",
-                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg"
+            // Interleave 2 categories 1-by-1: Bollywood Glamour/Fashion/Music Shorts + News Shorts
+            java.util.ArrayList<String> glamVids = new java.util.ArrayList<>();
+            java.util.ArrayList<String> newsVids = new java.util.ArrayList<>();
+            String[] glamFeeds = new String[]{
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg",
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHq-Fj5jknLsUf-MWSy4_brA"
             };
-            for (String feed : shortFeeds) {
-                if (vids.size() >= 12) break;
+            for (String feed : glamFeeds) {
+                if (glamVids.size() >= 6) break;
                 try {
                     String xml = httpGetText(feed, 5000);
                     Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
-                    while (vm.find() && vids.size() < 12) {
+                    while (vm.find() && glamVids.size() < 6) {
                         String vid = vm.group(1).trim();
-                        if (!vid.isEmpty()) vids.add(vid);
+                        if (!vid.isEmpty() && !glamVids.contains(vid)) glamVids.add(vid);
                     }
                 } catch (Throwable ignored) {}
             }
-            // Fallback Shorts if offline / RSS unavailable
-            vids.add("scnX6ha3sVU");
-            vids.add("YYm1RWm7mPg");
-            vids.add("jYXZPpvEaa4");
-            vids.add("n403JXX7RXQ");
-            vids.add("5X60xmwKCRs");
+            // Add curated Bollywood actress red-carpet glamour Shorts into glamVids
+            String[] curatedGlam = new String[]{ "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4", "n403JXX7RXQ" };
+            for (String cid : curatedGlam) {
+                if (!glamVids.contains(cid)) glamVids.add(cid);
+            }
+            // Fetch live News Shorts
+            try {
+                String xml = httpGetText("https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg", 5000);
+                Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
+                while (vm.find() && newsVids.size() < 6) {
+                    String vid = vm.group(1).trim();
+                    if (!vid.isEmpty() && !newsVids.contains(vid)) newsVids.add(vid);
+                }
+            } catch (Throwable ignored) {}
+
+            java.util.LinkedHashSet<String> vids = new java.util.LinkedHashSet<>();
+            int maxLen = Math.max(glamVids.size(), newsVids.size());
+            for (int i = 0; i < maxLen && vids.size() < 14; i++) {
+                if (i < glamVids.size()) vids.add(glamVids.get(i));
+                if (i < newsVids.size()) vids.add(newsVids.get(i));
+            }
             StringBuilder arr = new StringBuilder("[");
             int cnt = 0;
             for (String vid : vids) {
