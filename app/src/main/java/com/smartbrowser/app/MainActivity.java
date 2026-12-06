@@ -2568,9 +2568,9 @@ public class MainActivity extends Activity {
         smartAdLastDark = isDark;
         if (smartAdFooter == null || smartAdHeadline == null || smartAdBody == null) return;
         if (isDark) {
-            smartAdFooter.setBackgroundColor(Color.parseColor("#161D2E"));
-            smartAdHeadline.setTextColor(Color.parseColor("#F3F5FA"));
-            smartAdBody.setTextColor(Color.parseColor("#A8B2C7"));
+            smartAdFooter.setBackgroundColor(Color.parseColor("#121829"));
+            smartAdHeadline.setTextColor(Color.parseColor("#F8FAFC"));
+            smartAdBody.setTextColor(Color.parseColor("#94A3B8"));
         } else {
             smartAdFooter.setBackgroundColor(Color.WHITE);
             smartAdHeadline.setTextColor(Color.parseColor("#0F172A"));
@@ -5809,7 +5809,10 @@ public class MainActivity extends Activity {
                     while ((r = is.read(buf)) != -1) baos.write(buf, 0, r);
                     byte[] bytes = baos.toByteArray();
                     android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                    if (bmp != null) {
+                    boolean isYtTinyPlaceholder = (bmp != null && url.contains("ytimg.com")
+                        && (url.endsWith("/maxresdefault.jpg") || url.endsWith("/hq720.jpg") || url.endsWith("/sddefault.jpg"))
+                        && bmp.getWidth() <= 130 && bmp.getHeight() <= 100);
+                    if (bmp != null && !isYtTinyPlaceholder) {
                         nativeImgCache.put(url, bmp);
                         try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
                             fos.write(bytes);
@@ -5818,17 +5821,22 @@ public class MainActivity extends Activity {
                             target.setImageBitmap(bmp);
                             target.setVisibility(View.VISIBLE);
                         });
+                    } else if (isYtTinyPlaceholder) {
+                        throw new java.io.IOException("YT 120x90 placeholder");
                     }
                 } finally {
                     conn.disconnect();
                 }
             } catch (Throwable ignored) {
-                if (url.endsWith("/oardefault.jpg")) {
-                    final String fb1 = url.replace("/oardefault.jpg", "/hq720.jpg");
-                    runOnUiThread(() -> loadImageAsync(fb1, target));
-                } else if (url.endsWith("/hq720.jpg")) {
-                    final String fb2 = url.replace("/hq720.jpg", "/mqdefault.jpg");
-                    runOnUiThread(() -> loadImageAsync(fb2, target));
+                String nextFb = null;
+                if (url.endsWith("/maxresdefault.jpg")) nextFb = url.replace("/maxresdefault.jpg", "/hq720.jpg");
+                else if (url.endsWith("/oardefault.jpg")) nextFb = url.replace("/oardefault.jpg", "/hq720.jpg");
+                else if (url.endsWith("/hq720.jpg")) nextFb = url.replace("/hq720.jpg", "/sddefault.jpg");
+                else if (url.endsWith("/sddefault.jpg")) nextFb = url.replace("/sddefault.jpg", "/hqdefault.jpg");
+                else if (url.endsWith("/hqdefault.jpg")) nextFb = url.replace("/hqdefault.jpg", "/mqdefault.jpg");
+                if (nextFb != null) {
+                    final String fbUrl = nextFb;
+                    runOnUiThread(() -> loadImageAsync(fbUrl, target));
                 }
             }
         });
@@ -7528,9 +7536,9 @@ public class MainActivity extends Activity {
             String s0Img = (shs  != null && shs.length() > shIdx) ? shs.optJSONObject(shIdx).optString("img", "") : "";
             String s0Url = (shs  != null && shs.length() > shIdx) ? shs.optJSONObject(shIdx).optString("url", "https://m.youtube.com/shorts/") : "https://m.youtube.com/shorts/";
             String p0Img = (pins != null && pins.length() > 0) ? pins.optJSONObject(0).optString("img", "") : "";
-            String m0Img = (mvs  != null && mvs.length() > 0)  ? mvs.optJSONObject(0).optString("img", "") : "";
+            String m0Img = (mvs  != null && mvs.length() > 0)  ? mvs.optJSONObject(0).optString("img", "").replace("/mqdefault.jpg", "/maxresdefault.jpg").replace("/hqdefault.jpg", "/maxresdefault.jpg") : "";
             String m0Url = (mvs  != null && mvs.length() > 0)  ? mvs.optJSONObject(0).optString("url", "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D") : "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D";
-            String l0Img = (pls  != null && pls.length() > 0)  ? pls.optJSONObject(0).optString("img", "") : "";
+            String l0Img = (pls  != null && pls.length() > 0)  ? pls.optJSONObject(0).optString("img", "").replace("/mqdefault.jpg", "/maxresdefault.jpg").replace("/hqdefault.jpg", "/maxresdefault.jpg") : "";
             String l0Url = (pls  != null && pls.length() > 0)  ? pls.optJSONObject(0).optString("url", "https://m.youtube.com/results?search_query=trending+hindi+songs+playlist") : "https://m.youtube.com/results?search_query=trending+hindi+songs+playlist";
 
             String[][] cards = new String[][]{
@@ -7543,18 +7551,24 @@ public class MainActivity extends Activity {
                 {"", "Playlist",      "#10B981", l0Img, l0Url}
             };
             renderNativeTrendingCards(cards);
-            // Populate Left-Right Slideable Home Watch Carousel + cache for Watch Hub
+            // Populate Left-Right Slideable Home Watch Carousel + cache for Watch Hub (Full HD thumbnails)
             java.util.ArrayList<String[]> vids = new java.util.ArrayList<>();
             if (pls != null) {
                 for (int k = 0; k < pls.length(); k++) {
                     org.json.JSONObject o = pls.optJSONObject(k);
-                    if (o != null) vids.add(new String[]{ o.optString("title", "YouTube Video"), o.optString("img", ""), o.optString("url", "https://m.youtube.com"), "Songs" });
+                    if (o != null) {
+                        String hdImg = o.optString("img", "").replace("/mqdefault.jpg", "/maxresdefault.jpg").replace("/hqdefault.jpg", "/maxresdefault.jpg");
+                        vids.add(new String[]{ o.optString("title", "YouTube Video"), hdImg, o.optString("url", "https://m.youtube.com"), "Songs" });
+                    }
                 }
             }
             if (mvs != null) {
                 for (int k = 0; k < mvs.length(); k++) {
                     org.json.JSONObject o = mvs.optJSONObject(k);
-                    if (o != null) vids.add(new String[]{ o.optString("title", "YouTube Video"), o.optString("img", ""), o.optString("url", "https://m.youtube.com"), "Entertainment" });
+                    if (o != null) {
+                        String hdImg = o.optString("img", "").replace("/mqdefault.jpg", "/maxresdefault.jpg").replace("/hqdefault.jpg", "/maxresdefault.jpg");
+                        vids.add(new String[]{ o.optString("title", "YouTube Video"), hdImg, o.optString("url", "https://m.youtube.com"), "Entertainment" });
+                    }
                 }
             }
             if (!vids.isEmpty()) {
@@ -7955,24 +7969,24 @@ public class MainActivity extends Activity {
                 float w = b.width(), h = b.height();
                 if (w <= 0 || h <= 0) return;
                 paint.setShader(null);
-                paint.setColor(dark ? Color.parseColor("#0B101D") : Color.parseColor("#F4F7FC"));
+                paint.setColor(dark ? Color.parseColor("#060913") : Color.parseColor("#F4F7FC"));
                 c.drawRect(b, paint);
 
                 paint.setShader(new android.graphics.RadialGradient(
-                    w * 0.14f, h * 0.08f, Math.max(w, h) * 0.48f,
-                    dark ? Color.argb(64, 37, 99, 235) : Color.argb(72, 56, 152, 255),
+                    w * 0.14f, h * 0.07f, Math.max(w, h) * 0.52f,
+                    dark ? Color.argb(78, 79, 70, 229) : Color.argb(72, 56, 152, 255),
                     Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(b, paint);
 
                 paint.setShader(new android.graphics.RadialGradient(
-                    w * 0.90f, h * 0.34f, Math.max(w, h) * 0.50f,
-                    dark ? Color.argb(58, 99, 102, 241) : Color.argb(58, 99, 102, 241),
+                    w * 0.92f, h * 0.32f, Math.max(w, h) * 0.48f,
+                    dark ? Color.argb(68, 124, 58, 237) : Color.argb(58, 99, 102, 241),
                     Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(b, paint);
 
                 paint.setShader(new android.graphics.RadialGradient(
-                    w * 0.15f, h * 0.76f, Math.max(w, h) * 0.45f,
-                    dark ? Color.argb(46, 14, 165, 233) : Color.argb(50, 0, 112, 235),
+                    w * 0.14f, h * 0.78f, Math.max(w, h) * 0.46f,
+                    dark ? Color.argb(52, 6, 182, 212) : Color.argb(50, 0, 112, 235),
                     Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(b, paint);
                 paint.setShader(null);
@@ -8219,15 +8233,11 @@ public class MainActivity extends Activity {
     private void configureSystemWpPalette(boolean dark, String accentHex, String tintHex, String backdropHex) {
         nhDominantColor = Color.parseColor(accentHex);
         if (dark) {
-            int base = Color.parseColor(tintHex);
-            int r = nativeToolbarDark ? Math.min(34, Color.red(base) / 2 + 12) : Math.min(48, Color.red(base));
-            int g = nativeToolbarDark ? Math.min(42, Color.green(base) / 2 + 16) : Math.min(58, Color.green(base));
-            int b = nativeToolbarDark ? Math.min(62, Color.blue(base) / 2 + 24) : Math.min(76, Color.blue(base));
-            nativeWpCardBgColor = Color.argb(176, r, g, b);
-            nativeWpPillBgColor = Color.argb(172, r, g, b);
-            nativeWpBorderColor = Color.argb(58, 255, 255, 255);
-            nativeWpAccentColor = nativeToolbarDark ? Color.parseColor("#A5B4FC") : Color.parseColor(accentHex);
-            nativeWpBackdropColor = Color.rgb(Math.max(11, r - 6), Math.max(16, g - 6), Math.max(28, b - 6));
+            nativeWpCardBgColor = Color.argb(216, 17, 23, 39);
+            nativeWpPillBgColor = Color.argb(226, 23, 32, 54);
+            nativeWpBorderColor = Color.argb(52, 165, 180, 252);
+            nativeWpAccentColor = Color.parseColor("#818CF8");
+            nativeWpBackdropColor = Color.parseColor("#0A0F1E");
         } else {
             int tint = Color.parseColor(tintHex);
             // True Transparent Liquid Glass (~68% translucent tinted glass + crisp white specular rim!)
@@ -8282,24 +8292,26 @@ public class MainActivity extends Activity {
         Object tag = v.getTag();
         boolean dark = nativeWpEffectiveDark;
         if ("nhHeaderPill".equals(tag)) {
-            v.setBackground(makeRoundBg(cardBg, 28, cardStrk, 1));
+            int hdrBg = dark ? Color.argb(224, 18, 25, 44) : cardBg;
+            int hdrRim = dark ? Color.argb(60, 165, 180, 252) : cardStrk;
+            v.setBackground(makeRoundBg(hdrBg, 28, hdrRim, 1));
         } else if ("nhHdrCircleBtn".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(195, 34, 44, 66) : Color.argb(235, 255, 255, 255), 99, dark ? Color.argb(46, 255, 255, 255) : Color.argb(240, 255, 255, 255), 1));
+            v.setBackground(makeRoundBg(dark ? Color.argb(228, 30, 40, 68) : Color.argb(235, 255, 255, 255), 99, dark ? Color.argb(68, 165, 180, 252) : Color.argb(240, 255, 255, 255), 1));
         } else if ("nhGlassCard".equals(tag)) {
-            // Crisp 12dp Square-rounded Liquid Glass corners matching 14407.jpg!
-            v.setBackground(makeRoundBg(cardBg, 12, cardStrk, 1));
+            int gBg = dark ? Color.argb(226, 17, 23, 39) : cardBg;
+            v.setBackground(makeRoundBg(gBg, 14, cardStrk, 1));
         } else if ("nhHubCard".equals(tag)) {
-            int hubBg = dark ? Color.argb(214, Color.red(cardBg), Color.green(cardBg), Color.blue(cardBg))
+            int hubBg = dark ? Color.argb(232, 16, 22, 38)
                              : Color.argb(226, Color.red(cardBg), Color.green(cardBg), Color.blue(cardBg));
             v.setBackground(makeRoundBg(hubBg, 16, cardStrk, 1));
         } else if ("nhQpTile".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(200, 30, 41, 59) : Color.argb(215, 255, 255, 255), 12, dark ? Color.argb(48, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1));
+            v.setBackground(makeRoundBg(dark ? Color.argb(236, 26, 35, 58) : Color.argb(215, 255, 255, 255), 13, dark ? Color.argb(64, 165, 180, 252) : Color.argb(245, 255, 255, 255), 1));
         } else if ("nhNewsThumbSoft".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.parseColor("#252E42") : Color.parseColor("#E5E7EB"), 14, 0, 0));
+            v.setBackground(makeRoundBg(dark ? Color.parseColor("#1B243B") : Color.parseColor("#E5E7EB"), 14, 0, 0));
         } else if ("nhDivider".equals(tag)) {
-            v.setBackgroundColor(dark ? Color.argb(32, 255, 255, 255) : Color.argb(20, 15, 23, 42));
+            v.setBackgroundColor(dark ? Color.argb(30, 165, 180, 252) : Color.argb(20, 15, 23, 42));
         } else if ("nhCatChip".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(180, 37, 46, 66) : Color.parseColor("#F1F5F9"), 99, 0, 0));
+            v.setBackground(makeRoundBg(dark ? Color.argb(228, 26, 35, 58) : Color.parseColor("#F1F5F9"), 99, dark ? Color.argb(44, 165, 180, 252) : 0, dark ? 1 : 0));
             if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
         } else if ("nhPill".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
@@ -8565,11 +8577,12 @@ public class MainActivity extends Activity {
         try {
             View[] cards = new View[]{ nhTimeCard, nhCricCard, nhMktCard, nhFestCard, nhThisDayCard, nhGoldCard };
             int glassBg = nativeWpEffectiveDark
-                ? Color.argb(192, Color.red(nativeWpCardBgColor), Color.green(nativeWpCardBgColor), Color.blue(nativeWpCardBgColor))
+                ? Color.argb(228, 19, 26, 46)
                 : Color.argb(214, Color.red(nativeWpCardBgColor), Color.green(nativeWpCardBgColor), Color.blue(nativeWpCardBgColor));
+            int glassRim = nativeWpEffectiveDark ? Color.argb(62, 165, 180, 252) : nativeWpBorderColor;
             for (View cv : cards) {
                 if (cv != null) {
-                    cv.setBackground(makeRoundBg(glassBg, 22, nativeWpBorderColor, 1));
+                    cv.setBackground(makeRoundBg(glassBg, 22, glassRim, 1));
                 }
             }
         } catch (Throwable ignored) {}
@@ -8628,17 +8641,6 @@ public class MainActivity extends Activity {
             foot.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             foot.setGravity(android.view.Gravity.CENTER_VERTICAL);
             foot.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(12));
-
-            FrameLayout playCircle = new FrameLayout(this);
-            playCircle.setBackground(makeRoundBg(Color.WHITE, 99, 0, 0));
-            NativeLineIconView playTri = new NativeLineIconView(this, "play_filled", Color.parseColor("#0F172A"), 1.5f);
-            FrameLayout.LayoutParams ptLp = new FrameLayout.LayoutParams(dpToPx(15), dpToPx(15));
-            ptLp.gravity = android.view.Gravity.CENTER;
-            ptLp.leftMargin = dpToPx(1);
-            playCircle.addView(playTri, ptLp);
-            android.widget.LinearLayout.LayoutParams pcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
-            pcLp.rightMargin = dpToPx(10);
-            foot.addView(playCircle, pcLp);
 
             TextView titleTv = new TextView(this);
             titleTv.setText(v[0]);
@@ -8777,8 +8779,8 @@ public class MainActivity extends Activity {
     private void openNativeQuickPagesDialog() {
         try {
             final boolean isDark = nativeToolbarDark;
-            final int bgCol  = isDark ? Color.parseColor("#0B0E14") : Color.parseColor("#F4F6FB");
-            final int cardBg = isDark ? Color.parseColor("#161B26") : Color.WHITE;
+            final int bgCol  = isDark ? Color.parseColor("#060913") : Color.parseColor("#F4F6FB");
+            final int cardBg = isDark ? Color.parseColor("#12192B") : Color.WHITE;
             final int ink1   = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
             final int ink2   = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
 
@@ -12377,7 +12379,7 @@ public class MainActivity extends Activity {
                     String body = httpGetText(src, 5500);
                     Matcher pm = pinPat.matcher(body);
                     while (pm.find() && imgs.size() < maxItems) {
-                        String u = pm.group(0).replace("/236x/", "/474x/");
+                        String u = pm.group(0).replace("/236x/", "/736x/").replace("/474x/", "/736x/");
                         imgs.add(u);
                     }
                 } catch (Throwable ignored) {}
@@ -12407,7 +12409,7 @@ public class MainActivity extends Activity {
                     if (vid.isEmpty()) continue;
                     Matcher tm = Pattern.compile("<title>([^<]+)</title>", Pattern.CASE_INSENSITIVE).matcher(entry);
                     String title = tm.find() ? tm.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"").trim() : "Watch on YouTube";
-                    String thumb = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg";
+                    String thumb = "https://i.ytimg.com/vi/" + vid + "/maxresdefault.jpg";
                     String link = (asShorts ? "https://m.youtube.com/shorts/" : "https://m.youtube.com/watch?v=") + vid;
                     if (cnt > 0) arr.append(",");
                     arr.append("{\"url\":\"").append(jsonEsc(link)).append("\",\"img\":\"").append(jsonEsc(thumb)).append("\",\"title\":\"").append(jsonEsc(title)).append("\"}");
