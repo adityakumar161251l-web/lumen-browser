@@ -5186,7 +5186,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v51 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v52 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5641,7 +5641,7 @@ public class MainActivity extends Activity {
         public void run() {
             if (isFinishing() || isDestroyed()) return;
             if (onHomeScreen && nhGameCoverIv != null && nativeHomeRoot != null && nativeHomeRoot.getVisibility() == View.VISIBLE) {
-                String nextAsset = advanceOfflineGameCoverAsset();
+                final String nextAsset = advanceOfflineGameCoverAsset();
                 nhGameCoverIv.animate().alpha(0.35f).setDuration(180).withEndAction(() -> {
                     loadImageAsync(nextAsset, nhGameCoverIv);
                     nhGameCoverIv.animate().alpha(1f).setDuration(220).start();
@@ -11032,10 +11032,11 @@ public class MainActivity extends Activity {
                     + ",\"movies\":" + mvArr.toString()
                     + ",\"shorts\":" + shArr.toString()
                     + ",\"pinterest\":" + pinArr.toString() + "}";
+                final boolean hasLiveTrending = (galCount > 0 || plArr.length() > 4);
                 runOnUiThread(() -> {
                     if (uiWebView != null) {
                         try {
-                            if (galCount > 0 || plArr.length() > 4) {
+                            if (hasLiveTrending) {
                                 getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit().putString("trending_json", outJson).apply();
                             }
                         } catch (Throwable ignored) {}
