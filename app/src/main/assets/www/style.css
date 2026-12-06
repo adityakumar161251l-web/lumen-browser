@@ -5,3 +5,5 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .screen { position: relative; width: 100%; height: 100%; background: transparent; }
 .screen.dark { color-scheme: dark; }
 .sheet-backdrop, .sheet, .modal, .dock, .top-bar, .home-scroll, #homeView { opacity: 0; pointer-events: none; }
+
+body > *, #app, .screen > * { visibility: hidden !important; pointer-events: none !important; }

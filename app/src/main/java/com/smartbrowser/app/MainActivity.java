@@ -347,7 +347,8 @@ public class MainActivity extends Activity {
     private TextView nhCricTitleTv = null, nhCricSubTv = null;
     private TextView nhCricT1Badge = null, nhCricT1Name = null, nhCricT1Score = null;
     private TextView nhCricT2Badge = null, nhCricT2Name = null, nhCricT2Score = null;
-    private TextView nhCricStatusTv = null, nhCricCountPill = null;
+    private TextView nhCricStatusTv = null, nhCricCountPill = null, nhCricHdrTv = null;
+    private android.widget.ImageView nhCricT1Logo = null, nhCricT2Logo = null;
     private final java.util.ArrayList<String[]> nhCricketMatches = new java.util.ArrayList<>();
     private int nhCricketIdx = 0;
     private final Runnable cricketTicker = new Runnable() {
@@ -5221,7 +5222,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v56 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v57 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6451,104 +6452,103 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    /** Sportskeeda-Style Clean 2-Row Liquid Glass Cricket Scoreboard Card */
+    /** Exact Sportskeeda Featured Cricket Card Layout (14897.png):
+     *  Top: "1st Test · IND-W vs SA-W" + [Upcoming / Live / Result] pill
+     *  Mid: Team 1 Logo/Flag + Short Code + Score/Date, Team 2 Logo/Flag + Short Code + Score/Time
+     *  Bot: Venue / Toss / Match Result text */
     private android.widget.LinearLayout buildNativeSportskeedaCricketCard() {
         android.widget.LinearLayout card = new android.widget.LinearLayout(this);
         card.setOrientation(android.widget.LinearLayout.VERTICAL);
         card.setTag("nhDayGlassCard");
-        card.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
+        card.setPadding(dpToPx(15), dpToPx(13), dpToPx(15), dpToPx(13));
         if (Build.VERSION.SDK_INT >= 21) card.setElevation(dpToPx(3));
 
+        // Top row: Match Header ("1st Test · IND-W vs SA-W") + Status Pill ("Live" / "Upcoming" / "Result")
         android.widget.LinearLayout top = new android.widget.LinearLayout(this);
         top.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
-        TextView pill = new TextView(this);
-        pill.setText("Live Cricket");
-        pill.setTextColor(Color.parseColor("#1D4ED8"));
-        pill.setTextSize(11f); pill.setTypeface(null, android.graphics.Typeface.BOLD);
-        pill.setBackground(makeRoundBg(Color.argb(30, 29, 78, 216), 99, 0, 0));
-        pill.setPadding(dpToPx(10), dpToPx(3), dpToPx(10), dpToPx(3));
-        top.addView(pill);
-
-        top.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+        nhCricHdrTv = new TextView(this);
+        nhCricHdrTv.setText("Live Cricket · Sportskeeda");
+        nhCricHdrTv.setTag("nhInk2");
+        nhCricHdrTv.setTextSize(11.3f); nhCricHdrTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhCricHdrTv.setSingleLine(true); nhCricHdrTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hLp.rightMargin = dpToPx(8);
+        top.addView(nhCricHdrTv, hLp);
 
         nhCricCountPill = new TextView(this);
-        nhCricCountPill.setText("Sportskeeda");
-        nhCricCountPill.setTextColor(Color.parseColor("#4F46E5"));
+        nhCricCountPill.setText("Live");
+        nhCricCountPill.setTextColor(Color.parseColor("#2563EB"));
         nhCricCountPill.setTextSize(10.8f); nhCricCountPill.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhCricCountPill.setBackground(makeRoundBg(Color.argb(26, 79, 70, 229), 99, 0, 0));
-        nhCricCountPill.setPadding(dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3));
+        nhCricCountPill.setBackground(makeRoundBg(Color.argb(28, 37, 99, 235), 99, 0, 0));
+        nhCricCountPill.setPadding(dpToPx(10), dpToPx(3), dpToPx(10), dpToPx(3));
         top.addView(nhCricCountPill);
         card.addView(top);
 
-        // 2 Clean Team Rows
+        // Middle: 2 Exact Sportskeeda Team Rows (Flag/Logo + Short Team Code + Right Score/Time)
         android.widget.LinearLayout mid = new android.widget.LinearLayout(this);
         mid.setOrientation(android.widget.LinearLayout.VERTICAL);
         mid.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.widget.LinearLayout.LayoutParams mLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         mLp.topMargin = dpToPx(6); mLp.bottomMargin = dpToPx(6);
 
-        TextView[] r1 = addCricketTeamRow(mid, "IN", "#2563EB", "IND", "Live", false);
-        nhCricT1Badge = r1[0]; nhCricT1Name = r1[1]; nhCricT1Score = r1[2];
+        android.widget.ImageView[] logos = new android.widget.ImageView[2];
+        TextView[] r1 = addCricketTeamRow(mid, "IN", "#2563EB", "IND", "Live", false, logos, 0);
+        nhCricT1Badge = r1[0]; nhCricT1Name = r1[1]; nhCricT1Score = r1[2]; nhCricT1Logo = logos[0];
 
-        TextView[] r2 = addCricketTeamRow(mid, "AU", "#059669", "AUS", "Scorecard", true);
-        nhCricT2Badge = r2[0]; nhCricT2Name = r2[1]; nhCricT2Score = r2[2];
+        TextView[] r2 = addCricketTeamRow(mid, "SA", "#059669", "SA", "Yet to bat", true, logos, 1);
+        nhCricT2Badge = r2[0]; nhCricT2Name = r2[1]; nhCricT2Score = r2[2]; nhCricT2Logo = logos[1];
         card.addView(mid, mLp);
 
-        View div = new View(this);
-        div.setTag("nhDivider");
-        div.setBackgroundColor(Color.argb(24, 15, 23, 42));
-        android.widget.LinearLayout.LayoutParams dLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        dLp.bottomMargin = dpToPx(8);
-        card.addView(div, dLp);
-
-        android.widget.LinearLayout foot = new android.widget.LinearLayout(this);
-        foot.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        // Bottom: Exact Sportskeeda Venue / Toss / Result line (clean, no extra clutter!)
         nhCricStatusTv = new TextView(this);
-        nhCricStatusTv.setText("Open on Sportskeeda");
-        nhCricStatusTv.setTag("nhAccentTxt");
-        nhCricStatusTv.setTextColor(Color.parseColor("#4F46E5"));
-        nhCricStatusTv.setTextSize(12f); nhCricStatusTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhCricStatusTv.setText("Sportskeeda · Featured Matches");
+        nhCricStatusTv.setTag("nhInk2");
+        nhCricStatusTv.setTextSize(11.6f);
         nhCricStatusTv.setSingleLine(true); nhCricStatusTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        foot.addView(nhCricStatusTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView ar = new TextView(this);
-        ar.setText("›"); ar.setTag("nhAccentTxt"); ar.setTextColor(Color.parseColor("#4F46E5"));
-        ar.setTextSize(14f); ar.setTypeface(null, android.graphics.Typeface.BOLD);
-        foot.addView(ar);
-        card.addView(foot);
+        card.addView(nhCricStatusTv);
 
         card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.sportskeeda.com/cricket"));
         return card;
     }
 
-    private TextView[] addCricketTeamRow(android.widget.LinearLayout parent, String code, String badgeHex, String name, String score, boolean topMargin) {
+    private TextView[] addCricketTeamRow(android.widget.LinearLayout parent, String code, String badgeHex, String name, String score, boolean topMargin, android.widget.ImageView[] outLogos, int logoSlot) {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
+        FrameLayout logoWrap = new FrameLayout(this);
         TextView badge = new TextView(this);
         badge.setText(code); badge.setTextColor(Color.WHITE); badge.setTextSize(9.5f);
         badge.setTypeface(null, android.graphics.Typeface.BOLD); badge.setGravity(android.view.Gravity.CENTER);
-        badge.setBackground(makeRoundBg(Color.parseColor(badgeHex), 99, 0, 0));
-        android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(dpToPx(24), dpToPx(24));
-        bLp.rightMargin = dpToPx(8);
-        row.addView(badge, bLp);
+        badge.setBackground(makeRoundBg(Color.parseColor(badgeHex), 6, 0, 0));
+        logoWrap.addView(badge, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        iv.setVisibility(View.GONE);
+        logoWrap.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        outLogos[logoSlot] = iv;
+
+        android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(22));
+        bLp.rightMargin = dpToPx(10);
+        row.addView(logoWrap, bLp);
 
         TextView nameTv = new TextView(this);
-        nameTv.setText(name); nameTv.setTag("nhInk1"); nameTv.setTextSize(13.5f);
+        nameTv.setText(name); nameTv.setTag("nhInk1"); nameTv.setTextSize(14f);
         nameTv.setTypeface(null, android.graphics.Typeface.BOLD); nameTv.setSingleLine(true);
         nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         row.addView(nameTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView scoreTv = new TextView(this);
-        scoreTv.setText(score); scoreTv.setTag("nhInk1"); scoreTv.setTextSize(13f);
+        scoreTv.setText(score); scoreTv.setTag("nhInk1"); scoreTv.setTextSize(13.5f);
         scoreTv.setTypeface(null, android.graphics.Typeface.BOLD); scoreTv.setSingleLine(true);
         scoreTv.setPadding(dpToPx(8), 0, 0, 0);
         row.addView(scoreTv);
 
         android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (topMargin) rLp.topMargin = dpToPx(7);
+        if (topMargin) rLp.topMargin = dpToPx(8);
         parent.addView(row, rLp);
         return new TextView[]{ badge, nameTv, scoreTv };
     }
@@ -6556,15 +6556,67 @@ public class MainActivity extends Activity {
     private void bindCricketMatchAt(int idx) {
         if (nhCricketMatches.isEmpty() || idx < 0 || idx >= nhCricketMatches.size()) return;
         final String[] m = nhCricketMatches.get(idx);
+        // m = {t1, s1, t2, s2, bottomInfo, url, header, statePill, logo1, logo2}
+        if (nhCricHdrTv != null) nhCricHdrTv.setText(m.length > 6 && !m[6].isEmpty() ? m[6] : "Cricket · Sportskeeda");
+        if (nhCricCountPill != null) {
+            String pillTxt = (m.length > 7 && !m[7].isEmpty()) ? m[7] : "Live";
+            nhCricCountPill.setText(pillTxt);
+            int pCol = "Live".equalsIgnoreCase(pillTxt) ? Color.parseColor("#DC2626")
+                     : ("Upcoming".equalsIgnoreCase(pillTxt) ? Color.parseColor("#2563EB") : Color.parseColor("#475569"));
+            nhCricCountPill.setTextColor(pCol);
+            nhCricCountPill.setBackground(makeRoundBg(Color.argb(26, Color.red(pCol), Color.green(pCol), Color.blue(pCol)), 99, 0, 0));
+        }
         if (nhCricT1Name != null) nhCricT1Name.setText(m[0]);
         if (nhCricT1Score != null) nhCricT1Score.setText(m[1]);
         if (nhCricT1Badge != null) nhCricT1Badge.setText(shortTeamCode(m[0]));
+        if (nhCricT1Logo != null) {
+            nhCricT1Logo.setVisibility(View.GONE);
+            if (m.length > 8 && m[8] != null && m[8].startsWith("http")) loadImageAsync(m[8], nhCricT1Logo);
+        }
+
         if (nhCricT2Name != null) nhCricT2Name.setText(m[2]);
         if (nhCricT2Score != null) nhCricT2Score.setText(m[3]);
         if (nhCricT2Badge != null) nhCricT2Badge.setText(shortTeamCode(m[2]));
-        if (nhCricCountPill != null) nhCricCountPill.setText((idx + 1) + "/" + nhCricketMatches.size() + " · SK");
-        if (nhCricStatusTv != null) nhCricStatusTv.setText("Sportskeeda · Full Scorecard");
+        if (nhCricT2Logo != null) {
+            nhCricT2Logo.setVisibility(View.GONE);
+            if (m.length > 9 && m[9] != null && m[9].startsWith("http")) loadImageAsync(m[9], nhCricT2Logo);
+        }
+
+        if (nhCricStatusTv != null) nhCricStatusTv.setText(m[4] != null && !m[4].isEmpty() ? m[4] : "Tap for full scorecard");
         if (nhCricCard != null) nhCricCard.setOnClickListener(v -> emitToolbarAction("navigate", m[5]));
+    }
+
+    private String shortTeamLabel(String name) {
+        if (name == null || name.trim().isEmpty()) return "TBA";
+        String n = name.trim();
+        String low = n.toLowerCase(java.util.Locale.US);
+        if (low.contains("india women")) return "IND-W";
+        if (low.contains("south africa women")) return "SA-W";
+        if (low.contains("australia women")) return "AUS-W";
+        if (low.contains("england women")) return "ENG-W";
+        if (low.equals("india")) return "IND";
+        if (low.equals("australia")) return "AUS";
+        if (low.equals("england")) return "ENG";
+        if (low.equals("south africa")) return "SA";
+        if (low.equals("new zealand")) return "NZ";
+        if (low.equals("pakistan")) return "PAK";
+        if (low.equals("sri lanka")) return "SL";
+        if (low.equals("west indies")) return "WI";
+        if (low.equals("bangladesh")) return "BAN";
+        if (low.equals("afghanistan")) return "AFG";
+        if (low.contains("new south wales")) return "NSW";
+        if (low.contains("western australia")) return "WA";
+        if (low.contains("queensland")) return "QLD";
+        if (low.contains("victoria")) return "VIC";
+        if (low.contains("tasmania")) return "TAS";
+        if (n.length() <= 10) return n;
+        String[] w = n.split("\\s+");
+        if (w.length >= 2) {
+            StringBuilder sb = new StringBuilder();
+            for (String x : w) if (!x.isEmpty() && sb.length() < 4) sb.append(Character.toUpperCase(x.charAt(0)));
+            return sb.toString();
+        }
+        return n.substring(0, Math.min(8, n.length()));
     }
 
     private String shortTeamCode(String name) {
@@ -6944,8 +6996,10 @@ public class MainActivity extends Activity {
                     if (mo != null) {
                         nhCricketMatches.add(new String[]{
                             mo.optString("t1", "IND"), mo.optString("s1", "-"),
-                            mo.optString("t2", "AUS"), mo.optString("s2", "-"),
-                            mo.optString("st", "Live Match"), mo.optString("url", "https://www.sportskeeda.com/cricket")
+                            mo.optString("t2", "SA"), mo.optString("s2", "-"),
+                            mo.optString("st", "Sportskeeda"), mo.optString("url", "https://www.sportskeeda.com/cricket"),
+                            mo.optString("hdr", "Cricket · Sportskeeda"), mo.optString("pill", "Live"),
+                            mo.optString("l1", ""), mo.optString("l2", "")
                         });
                     }
                 }
@@ -11316,29 +11370,94 @@ public class MainActivity extends Activity {
                 String cricketTitle = "";
                 String cricketSub = "Sportskeeda · Live Score";
                 String cricketUrl = "https://www.sportskeeda.com/cricket";
-                StringBuilder cArr = new StringBuilder("[");
+                                StringBuilder cArr = new StringBuilder("[");
                 int cCnt = 0;
+                // 1. Primary: Fetch LIVE Featured Matches directly from Sportskeeda's Cricket API/Page!
                 try {
-                    String rss = httpGetText("https://static.cricinfo.com/rss/livescores.xml", 5500);
-                    Matcher im = Pattern.compile("<item>.*?<title>(?:<!\\[CDATA\\[)?([^<\\]]+)(?:\\]\\]>)?\\s*</title>.*?<link>([^<]+)</link>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(rss);
-                    while (im.find() && cCnt < 8) {
-                        String raw = im.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("*", "").trim();
-                        if (cCnt == 0) cricketTitle = raw;
-                        String[] parts = raw.split("\\s+v\\s+", 2);
-                        String p1 = parts.length > 0 ? parts[0].trim() : raw;
-                        String p2 = parts.length > 1 ? parts[1].trim() : "";
-                        String[] t1s = splitTeamAndScore(p1);
-                        String[] t2s = splitTeamAndScore(p2);
-                        if (cCnt > 0) cArr.append(",");
-                        cArr.append("{\"t1\":\"").append(jsonEsc(t1s[0]))
-                            .append("\",\"s1\":\"").append(jsonEsc(t1s[1]))
-                            .append("\",\"t2\":\"").append(jsonEsc(t2s[0]))
-                            .append("\",\"s2\":\"").append(jsonEsc(t2s[1]))
-                            .append("\",\"st\":\"Sportskeeda · Live\"")
-                            .append(",\"url\":\"https://www.sportskeeda.com/cricket\"}");
-                        cCnt++;
+                    String skJson = httpGetText("https://cmc2.sportskeeda.com/live-cricket-score/v2/matches?type=featured", 5500);
+                    if (skJson != null && skJson.contains("{")) {
+                        org.json.JSONObject root = new org.json.JSONObject(skJson);
+                        org.json.JSONArray arr = root.optJSONArray("matches");
+                        if (arr == null) arr = root.optJSONArray("data");
+                        if (arr != null) {
+                            for (int k = 0; k < arr.length() && cCnt < 8; k++) {
+                                org.json.JSONObject m = arr.optJSONObject(k);
+                                if (m == null) continue;
+                                String desc = m.optString("description", m.optString("match_number", "")).trim();
+                                String ser  = m.optString("short_series_name", m.optString("series_name", "")).trim();
+                                String hdr  = (!desc.isEmpty() && !ser.isEmpty()) ? (desc + " · " + ser) : (!ser.isEmpty() ? ser : "Cricket · Featured");
+                                String stRaw = m.optString("status", m.optString("match_state", "live")).toLowerCase(java.util.Locale.US);
+                                String pill = stRaw.contains("pre") || stRaw.contains("upcom") ? "Upcoming" : (stRaw.contains("post") || stRaw.contains("res") || stRaw.contains("comp") ? "Result" : "Live");
+                                org.json.JSONArray tms = m.optJSONArray("teams");
+                                String t1 = "TBA", s1 = "", l1 = "", t2 = "TBA", s2 = "", l2 = "";
+                                if (tms != null && tms.length() >= 2) {
+                                    org.json.JSONObject o1 = tms.optJSONObject(0);
+                                    org.json.JSONObject o2 = tms.optJSONObject(1);
+                                    if (o1 != null) {
+                                        t1 = o1.optString("short_name", o1.optString("name", "TBA"));
+                                        s1 = o1.optString("score", "").trim();
+                                        l1 = o1.optString("flag_url", o1.optString("logo", ""));
+                                    }
+                                    if (o2 != null) {
+                                        t2 = o2.optString("short_name", o2.optString("name", "TBA"));
+                                        s2 = o2.optString("score", "").trim();
+                                        l2 = o2.optString("flag_url", o2.optString("logo", ""));
+                                    }
+                                }
+                                if (s1.isEmpty()) s1 = "Upcoming".equals(pill) ? m.optString("match_date", "Upcoming") : "Yet to bat";
+                                if (s2.isEmpty()) s2 = "Upcoming".equals(pill) ? m.optString("match_time", "") : "Yet to bat";
+                                String botInfo = m.optString("info", m.optString("result", "")).trim();
+                                if (botInfo.isEmpty()) {
+                                    String ven = m.optString("venue", "").trim();
+                                    botInfo = !ven.isEmpty() ? ("Venue: " + ven) : "Tap for full scorecard";
+                                }
+                                String slug = m.optString("url", m.optString("slug", ""));
+                                String mUrl = slug.startsWith("http") ? slug : (slug.startsWith("/") ? ("https://www.sportskeeda.com" + slug) : "https://www.sportskeeda.com/cricket");
+                                if (cCnt > 0) cArr.append(",");
+                                cArr.append("{\"t1\":\"").append(jsonEsc(t1))
+                                    .append("\",\"s1\":\"").append(jsonEsc(s1))
+                                    .append("\",\"t2\":\"").append(jsonEsc(t2))
+                                    .append("\",\"s2\":\"").append(jsonEsc(s2))
+                                    .append("\",\"st\":\"").append(jsonEsc(botInfo))
+                                    .append("\",\"url\":\"").append(jsonEsc(mUrl))
+                                    .append("\",\"hdr\":\"").append(jsonEsc(hdr))
+                                    .append("\",\"pill\":\"").append(jsonEsc(pill))
+                                    .append("\",\"l1\":\"").append(jsonEsc(l1))
+                                    .append("\",\"l2\":\"").append(jsonEsc(l2)).append("\"}");
+                                cCnt++;
+                            }
+                        }
                     }
                 } catch (Throwable ignored) {}
+
+                // 2. Fallback: ESPNcricinfo Live RSS formatted cleanly in exact Sportskeeda style
+                if (cCnt == 0) {
+                    try {
+                        String rss = httpGetText("https://static.cricinfo.com/rss/livescores.xml", 5500);
+                        Matcher im = Pattern.compile("<item>.*?<title>(?:<!\\[CDATA\\[)?([^<\\]]+)(?:\\]\\]>)?\\s*</title>.*?<link>([^<]+)</link>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(rss);
+                        while (im.find() && cCnt < 8) {
+                            String raw = im.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("*", "").trim();
+                            if (cCnt == 0) cricketTitle = raw;
+                            String[] parts = raw.split("\\s+v\\s+", 2);
+                            String p1 = parts.length > 0 ? parts[0].trim() : raw;
+                            String p2 = parts.length > 1 ? parts[1].trim() : "";
+                            String[] t1s = splitTeamAndScore(p1);
+                            String[] t2s = splitTeamAndScore(p2);
+                            String short1 = shortTeamLabel(t1s[0]);
+                            String short2 = shortTeamLabel(t2s[0]);
+                            if (cCnt > 0) cArr.append(",");
+                            cArr.append("{\"t1\":\"").append(jsonEsc(short1))
+                                .append("\",\"s1\":\"").append(jsonEsc(t1s[1]))
+                                .append("\",\"t2\":\"").append(jsonEsc(short2))
+                                .append("\",\"s2\":\"").append(jsonEsc(t2s[1]))
+                                .append("\",\"st\":\"Sportskeeda · Live Scorecard\"")
+                                .append(",\"url\":\"https://www.sportskeeda.com/cricket\"")
+                                .append(",\"hdr\":\"").append(jsonEsc(short1 + " vs " + short2))
+                                .append("\",\"pill\":\"Live\",\"l1\":\"\",\"l2\":\"\"}");
+                            cCnt++;
+                        }
+                    } catch (Throwable ignored) {}
+                }
                 cArr.append("]");
 
                 java.util.Calendar cal = java.util.Calendar.getInstance();
