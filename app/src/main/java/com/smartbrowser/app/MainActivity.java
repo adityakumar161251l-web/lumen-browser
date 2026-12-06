@@ -1056,20 +1056,6 @@ public class MainActivity extends Activity {
             bgWv.postDelayed(kickPlay, 750);
         } else {
             stopBgService();
-        mainHandler.removeCallbacks(gameCoverTicker);
-        mainHandler.postDelayed(gameCoverTicker, 12000L);
-        mainHandler.removeCallbacks(shortsCoverTicker);
-        mainHandler.postDelayed(shortsCoverTicker, 20000L);
-        mainHandler.removeCallbacks(liveClockTicker);
-        mainHandler.removeCallbacks(cricketTicker);
-        mainHandler.postDelayed(liveClockTicker, 1000L);
-        mainHandler.postDelayed(cricketTicker, 8000L);
-        mainHandler.removeCallbacks(shortsCoverTicker);
-        mainHandler.postDelayed(shortsCoverTicker, 20000L);
-        mainHandler.removeCallbacks(liveClockTicker);
-        mainHandler.removeCallbacks(cricketTicker);
-        mainHandler.postDelayed(liveClockTicker, 1000L);
-        mainHandler.postDelayed(cricketTicker, 8000L);
             for (WebView wv : tabWebViews.values()) {
                 wv.onPause();
             }
@@ -1080,6 +1066,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         stopBgService();
+        mainHandler.removeCallbacks(gameCoverTicker);
+        mainHandler.postDelayed(gameCoverTicker, 12000L);
+        mainHandler.removeCallbacks(shortsCoverTicker);
+        mainHandler.postDelayed(shortsCoverTicker, 20000L);
+        mainHandler.removeCallbacks(liveClockTicker);
+        mainHandler.postDelayed(liveClockTicker, 1000L);
+        mainHandler.removeCallbacks(cricketTicker);
+        mainHandler.postDelayed(cricketTicker, 8000L);
         for (WebView wv : tabWebViews.values()) {
             wv.onResume();
         }
@@ -6452,10 +6446,11 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    /** Exact Sportskeeda Featured Cricket Card Layout (14897.png):
-     *  Top: "1st Test · IND-W vs SA-W" + [Upcoming / Live / Result] pill
-     *  Mid: Team 1 Logo/Flag + Short Code + Score/Date, Team 2 Logo/Flag + Short Code + Score/Time
-     *  Bot: Venue / Toss / Match Result text */
+    /** Exact Sportskeeda Featured Cricket Card Layout:
+     *  Top: "1st Test · NZ vs AUS" (bold format + muted teams) + [Upcoming / Live / Result] pill
+     *  Mid: Country Flag + Short Code + Date/Score (row 1), Country Flag + Short Code + Time/Score (row 2)
+     *  Bot: "Venue: Perth Stadium" or live toss/result line
+     *  Auto-rotates every 8 seconds across featured international matches. */
     private android.widget.LinearLayout buildNativeSportskeedaCricketCard() {
         android.widget.LinearLayout card = new android.widget.LinearLayout(this);
         card.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -6463,54 +6458,101 @@ public class MainActivity extends Activity {
         card.setPadding(dpToPx(15), dpToPx(13), dpToPx(15), dpToPx(13));
         if (Build.VERSION.SDK_INT >= 21) card.setElevation(dpToPx(3));
 
-        // Top row: Match Header ("1st Test · IND-W vs SA-W") + Status Pill ("Live" / "Upcoming" / "Result")
+        // Top row: Match Header ("1st Test · NZ vs AUS") + Status Pill ("Upcoming" / "Live" / "Result")
         android.widget.LinearLayout top = new android.widget.LinearLayout(this);
         top.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
         nhCricHdrTv = new TextView(this);
-        nhCricHdrTv.setText("Live Cricket · Sportskeeda");
+        nhCricHdrTv.setText("1st Test · NZ vs AUS");
         nhCricHdrTv.setTag("nhInk2");
-        nhCricHdrTv.setTextSize(11.3f); nhCricHdrTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhCricHdrTv.setTextSize(11.6f);
         nhCricHdrTv.setSingleLine(true); nhCricHdrTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         hLp.rightMargin = dpToPx(8);
         top.addView(nhCricHdrTv, hLp);
 
         nhCricCountPill = new TextView(this);
-        nhCricCountPill.setText("Live");
+        nhCricCountPill.setText("Upcoming");
         nhCricCountPill.setTextColor(Color.parseColor("#2563EB"));
         nhCricCountPill.setTextSize(10.8f); nhCricCountPill.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhCricCountPill.setBackground(makeRoundBg(Color.argb(28, 37, 99, 235), 99, 0, 0));
+        nhCricCountPill.setBackground(makeRoundBg(Color.argb(26, 37, 99, 235), 99, 0, 0));
         nhCricCountPill.setPadding(dpToPx(10), dpToPx(3), dpToPx(10), dpToPx(3));
         top.addView(nhCricCountPill);
         card.addView(top);
 
-        // Middle: 2 Exact Sportskeeda Team Rows (Flag/Logo + Short Team Code + Right Score/Time)
+        // Middle: 2 Exact Sportskeeda Team Rows (Country Flag + Short Team Code + Right Date/Time or Score)
         android.widget.LinearLayout mid = new android.widget.LinearLayout(this);
         mid.setOrientation(android.widget.LinearLayout.VERTICAL);
         mid.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.widget.LinearLayout.LayoutParams mLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        mLp.topMargin = dpToPx(6); mLp.bottomMargin = dpToPx(6);
+        mLp.topMargin = dpToPx(8); mLp.bottomMargin = dpToPx(8);
 
         android.widget.ImageView[] logos = new android.widget.ImageView[2];
-        TextView[] r1 = addCricketTeamRow(mid, "IN", "#2563EB", "IND", "Live", false, logos, 0);
+        TextView[] r1 = addCricketTeamRow(mid, "AU", "#2563EB", "AUS", "Wed, Dec 9", false, logos, 0);
         nhCricT1Badge = r1[0]; nhCricT1Name = r1[1]; nhCricT1Score = r1[2]; nhCricT1Logo = logos[0];
 
-        TextView[] r2 = addCricketTeamRow(mid, "SA", "#059669", "SA", "Yet to bat", true, logos, 1);
+        TextView[] r2 = addCricketTeamRow(mid, "NZ", "#059669", "NZ", "7:50 AM", true, logos, 1);
         nhCricT2Badge = r2[0]; nhCricT2Name = r2[1]; nhCricT2Score = r2[2]; nhCricT2Logo = logos[1];
         card.addView(mid, mLp);
 
-        // Bottom: Exact Sportskeeda Venue / Toss / Result line (clean, no extra clutter!)
+        // Bottom: Exact Sportskeeda Venue / Toss / Result line
         nhCricStatusTv = new TextView(this);
-        nhCricStatusTv.setText("Sportskeeda · Featured Matches");
+        nhCricStatusTv.setText("Venue: Perth Stadium");
         nhCricStatusTv.setTag("nhInk2");
         nhCricStatusTv.setTextSize(11.6f);
         nhCricStatusTv.setSingleLine(true); nhCricStatusTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(nhCricStatusTv);
 
         card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.sportskeeda.com/cricket"));
+
+        // Immediately hydrate from cached matches (or clean featured defaults) so flags & 8s rotation work right away
+        hydrateInitialCricketMatches();
         return card;
+    }
+
+    private void hydrateInitialCricketMatches() {
+        try {
+            String cached = getSharedPreferences("smart_browser_prefs", MODE_PRIVATE).getString("nh_cricket_cache", "");
+            if (cached != null && cached.startsWith("[")) {
+                org.json.JSONArray arr = new org.json.JSONArray(cached);
+                if (arr.length() > 0) {
+                    nhCricketMatches.clear();
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject mo = arr.optJSONObject(i);
+                        if (mo != null) {
+                            nhCricketMatches.add(new String[]{
+                                mo.optString("t1", "AUS"), mo.optString("s1", ""),
+                                mo.optString("t2", "NZ"), mo.optString("s2", ""),
+                                mo.optString("st", "Venue: Perth Stadium"), mo.optString("url", "https://www.sportskeeda.com/cricket"),
+                                mo.optString("hdr", "1st Test · NZ vs AUS"), mo.optString("pill", "Upcoming"),
+                                mo.optString("l1", ""), mo.optString("l2", "")
+                            });
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        if (nhCricketMatches.isEmpty()) {
+            nhCricketMatches.add(new String[]{
+                "AUS", "Wed, Dec 9", "NZ", "7:50 AM",
+                "Venue: Perth Stadium", "https://www.sportskeeda.com/cricket",
+                "1st Test · NZ vs AUS", "Upcoming",
+                "https://flagcdn.com/w80/au.png", "https://flagcdn.com/w80/nz.png"
+            });
+            nhCricketMatches.add(new String[]{
+                "SA", "Mon, Dec 7", "BAN", "5:00 PM",
+                "Venue: Newlands", "https://www.sportskeeda.com/cricket",
+                "3rd ODI · BAN vs SA", "Upcoming",
+                "https://flagcdn.com/w80/za.png", "https://flagcdn.com/w80/bd.png"
+            });
+        }
+        nhCricketIdx = 0;
+        bindCricketMatchAt(0);
+        mainHandler.removeCallbacks(cricketTicker);
+        if (nhCricketMatches.size() > 1) {
+            mainHandler.postDelayed(cricketTicker, 8000L);
+        }
     }
 
     private TextView[] addCricketTeamRow(android.widget.LinearLayout parent, String code, String badgeHex, String name, String score, boolean topMargin, android.widget.ImageView[] outLogos, int logoSlot) {
@@ -6520,9 +6562,10 @@ public class MainActivity extends Activity {
 
         FrameLayout logoWrap = new FrameLayout(this);
         TextView badge = new TextView(this);
-        badge.setText(code); badge.setTextColor(Color.WHITE); badge.setTextSize(9.5f);
+        badge.setText(code); badge.setTextColor(Color.WHITE); badge.setTextSize(10f);
         badge.setTypeface(null, android.graphics.Typeface.BOLD); badge.setGravity(android.view.Gravity.CENTER);
-        badge.setBackground(makeRoundBg(Color.parseColor(badgeHex), 6, 0, 0));
+        badge.setIncludeFontPadding(false);
+        badge.setBackground(makeRoundBg(Color.parseColor(badgeHex), 4, 0, 0));
         logoWrap.addView(badge, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         android.widget.ImageView iv = new android.widget.ImageView(this);
@@ -6530,7 +6573,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             logoWrap.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(4));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(3));
                 }
             });
             logoWrap.setClipToOutline(true);
@@ -6539,12 +6582,12 @@ public class MainActivity extends Activity {
         logoWrap.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         outLogos[logoSlot] = iv;
 
-        android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(22));
+        android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(20));
         bLp.rightMargin = dpToPx(10);
         row.addView(logoWrap, bLp);
 
         TextView nameTv = new TextView(this);
-        nameTv.setText(name); nameTv.setTag("nhInk1"); nameTv.setTextSize(14f);
+        nameTv.setText(name); nameTv.setTag("nhInk1"); nameTv.setTextSize(14.5f);
         nameTv.setTypeface(null, android.graphics.Typeface.BOLD); nameTv.setSingleLine(true);
         nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         row.addView(nameTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -6552,6 +6595,7 @@ public class MainActivity extends Activity {
         TextView scoreTv = new TextView(this);
         scoreTv.setText(score); scoreTv.setTag("nhInk1"); scoreTv.setTextSize(13.5f);
         scoreTv.setTypeface(null, android.graphics.Typeface.BOLD); scoreTv.setSingleLine(true);
+        scoreTv.setGravity(android.view.Gravity.END);
         scoreTv.setPadding(dpToPx(8), 0, 0, 0);
         row.addView(scoreTv);
 
@@ -6561,64 +6605,239 @@ public class MainActivity extends Activity {
         return new TextView[]{ badge, nameTv, scoreTv };
     }
 
+    private void loadCricketFlagAsync(final String url, final android.widget.ImageView target) {
+        if (url == null || url.isEmpty() || target == null) return;
+        target.setTag(url);
+        android.graphics.Bitmap cached = nativeImgCache.get(url);
+        if (cached != null && !cached.isRecycled()) {
+            target.setImageBitmap(cached);
+            target.setVisibility(View.VISIBLE);
+            return;
+        }
+        ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
+        if (pool == null || pool.isShutdown()) return;
+        pool.execute(() -> {
+            try {
+                File cacheFile = getImgDiskCacheFile(url);
+                if (cacheFile.exists() && cacheFile.length() > 64) {
+                    android.graphics.Bitmap diskBmp = android.graphics.BitmapFactory.decodeFile(cacheFile.getAbsolutePath());
+                    if (diskBmp != null) {
+                        nativeImgCache.put(url, diskBmp);
+                        runOnUiThread(() -> {
+                            if (url.equals(target.getTag())) {
+                                target.setImageBitmap(diskBmp);
+                                target.setVisibility(View.VISIBLE);
+                            }
+                        });
+                        return;
+                    }
+                }
+                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(6000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                conn.setRequestProperty("Accept", "image/png,image/webp,image/jpeg,*/*");
+                try (java.io.InputStream is = conn.getInputStream()) {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int r;
+                    while ((r = is.read(buf)) != -1) baos.write(buf, 0, r);
+                    byte[] bytes = baos.toByteArray();
+                    android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (bmp != null) {
+                        nativeImgCache.put(url, bmp);
+                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
+                            fos.write(bytes);
+                        } catch (Throwable ignored) {}
+                        runOnUiThread(() -> {
+                            if (url.equals(target.getTag())) {
+                                target.setImageBitmap(bmp);
+                                target.setVisibility(View.VISIBLE);
+                            }
+                        });
+                    }
+                } finally {
+                    conn.disconnect();
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void applyCricketFlagBadge(TextView badge, android.widget.ImageView logoIv, String teamName, String remoteLogoUrl, String fallbackHex) {
+        String emoji = getCricketTeamFlagEmoji(teamName);
+        if (badge != null) {
+            if (!emoji.isEmpty()) {
+                badge.setText(emoji);
+                badge.setTextSize(17.5f);
+                badge.setBackground(null);
+                badge.setTypeface(null, android.graphics.Typeface.NORMAL);
+            } else {
+                badge.setText(shortTeamCode(teamName));
+                badge.setTextSize(9.5f);
+                badge.setTextColor(Color.WHITE);
+                badge.setTypeface(null, android.graphics.Typeface.BOLD);
+                badge.setBackground(makeRoundBg(Color.parseColor(fallbackHex), 4, 0, 0));
+            }
+        }
+        if (logoIv != null) {
+            logoIv.setVisibility(View.GONE);
+            logoIv.setTag(null);
+            String flagUrl = getCricketTeamFlagUrl(teamName);
+            String targetUrl = !flagUrl.isEmpty() ? flagUrl : (remoteLogoUrl != null && remoteLogoUrl.startsWith("http") ? remoteLogoUrl : "");
+            if (!targetUrl.isEmpty()) loadCricketFlagAsync(targetUrl, logoIv);
+        }
+    }
+
     private void bindCricketMatchAt(int idx) {
         if (nhCricketMatches.isEmpty() || idx < 0 || idx >= nhCricketMatches.size()) return;
         final String[] m = nhCricketMatches.get(idx);
         // m = {t1, s1, t2, s2, bottomInfo, url, header, statePill, logo1, logo2}
-        if (nhCricHdrTv != null) nhCricHdrTv.setText(m.length > 6 && !m[6].isEmpty() ? m[6] : "Cricket · Sportskeeda");
+        boolean dark = nativeWpEffectiveDark;
+        int inkPrimary = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+        int inkMuted   = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+
+        String hdrRaw = (m.length > 6 && !m[6].isEmpty()) ? m[6] : "Cricket · Featured";
+        if (nhCricHdrTv != null) {
+            int dotPos = hdrRaw.indexOf("·");
+            if (dotPos > 0) {
+                android.text.SpannableString sp = new android.text.SpannableString(hdrRaw);
+                sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, dotPos, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sp.setSpan(new android.text.style.ForegroundColorSpan(inkPrimary), 0, dotPos, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sp.setSpan(new android.text.style.ForegroundColorSpan(inkMuted), dotPos, hdrRaw.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                nhCricHdrTv.setText(sp);
+            } else {
+                nhCricHdrTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                nhCricHdrTv.setTextColor(inkPrimary);
+                nhCricHdrTv.setText(hdrRaw);
+            }
+        }
+
+        String pillTxt = (m.length > 7 && !m[7].isEmpty()) ? m[7] : "Upcoming";
+        boolean isUpcoming = "Upcoming".equalsIgnoreCase(pillTxt);
         if (nhCricCountPill != null) {
-            String pillTxt = (m.length > 7 && !m[7].isEmpty()) ? m[7] : "Live";
             nhCricCountPill.setText(pillTxt);
             int pCol = "Live".equalsIgnoreCase(pillTxt) ? Color.parseColor("#DC2626")
-                     : ("Upcoming".equalsIgnoreCase(pillTxt) ? Color.parseColor("#2563EB") : Color.parseColor("#475569"));
+                     : (isUpcoming ? Color.parseColor("#2563EB") : Color.parseColor("#475569"));
             nhCricCountPill.setTextColor(pCol);
             nhCricCountPill.setBackground(makeRoundBg(Color.argb(26, Color.red(pCol), Color.green(pCol), Color.blue(pCol)), 99, 0, 0));
         }
+
         if (nhCricT1Name != null) nhCricT1Name.setText(m[0]);
-        if (nhCricT1Score != null) nhCricT1Score.setText(m[1]);
-        if (nhCricT1Badge != null) nhCricT1Badge.setText(shortTeamCode(m[0]));
-        if (nhCricT1Logo != null) {
-            nhCricT1Logo.setVisibility(View.GONE);
-            String lg1 = (m.length > 8 && m[8] != null && m[8].startsWith("http")) ? m[8] : getCricketTeamFlagUrl(m[0]);
-            if (!lg1.isEmpty()) loadImageAsync(lg1, nhCricT1Logo);
+        if (nhCricT1Score != null) {
+            nhCricT1Score.setText(m[1]);
+            if (isUpcoming) {
+                nhCricT1Score.setTextSize(12.2f);
+                nhCricT1Score.setTypeface(null, android.graphics.Typeface.NORMAL);
+                nhCricT1Score.setTextColor(inkMuted);
+            } else {
+                nhCricT1Score.setTextSize(13.5f);
+                nhCricT1Score.setTypeface(null, android.graphics.Typeface.BOLD);
+                nhCricT1Score.setTextColor(inkPrimary);
+            }
         }
+        applyCricketFlagBadge(nhCricT1Badge, nhCricT1Logo, m[0], m.length > 8 ? m[8] : "", "#2563EB");
 
         if (nhCricT2Name != null) nhCricT2Name.setText(m[2]);
-        if (nhCricT2Score != null) nhCricT2Score.setText(m[3]);
-        if (nhCricT2Badge != null) nhCricT2Badge.setText(shortTeamCode(m[2]));
-        if (nhCricT2Logo != null) {
-            nhCricT2Logo.setVisibility(View.GONE);
-            String lg2 = (m.length > 9 && m[9] != null && m[9].startsWith("http")) ? m[9] : getCricketTeamFlagUrl(m[2]);
-            if (!lg2.isEmpty()) loadImageAsync(lg2, nhCricT2Logo);
+        if (nhCricT2Score != null) {
+            nhCricT2Score.setText(m[3]);
+            if (isUpcoming) {
+                nhCricT2Score.setTextSize(14.5f);
+                nhCricT2Score.setTypeface(null, android.graphics.Typeface.BOLD);
+                nhCricT2Score.setTextColor(inkPrimary);
+            } else {
+                nhCricT2Score.setTextSize(13.5f);
+                nhCricT2Score.setTypeface(null, android.graphics.Typeface.BOLD);
+                nhCricT2Score.setTextColor(inkPrimary);
+            }
         }
+        applyCricketFlagBadge(nhCricT2Badge, nhCricT2Logo, m[2], m.length > 9 ? m[9] : "", "#059669");
 
-        if (nhCricStatusTv != null) nhCricStatusTv.setText(m[4] != null && !m[4].isEmpty() ? m[4] : "Tap for full scorecard");
+        if (nhCricStatusTv != null) nhCricStatusTv.setText(m[4] != null && !m[4].isEmpty() ? m[4] : "Venue: TBA");
         if (nhCricCard != null) nhCricCard.setOnClickListener(v -> emitToolbarAction("navigate", m[5]));
+    }
+
+    /** Instant offline Country Flag Emoji for any International Cricket team */
+    private String getCricketTeamFlagEmoji(String team) {
+        if (team == null) return "";
+        String s = team.trim().toUpperCase(java.util.Locale.US);
+        if (s.equals("IND") || s.startsWith("IND-") || s.startsWith("IND ") || s.contains("INDIA")) return "\uD83C\uDDEE\uD83C\uDDF3";
+        if (s.equals("AUS") || s.startsWith("AUS-") || s.startsWith("AUS ") || s.contains("AUSTRALIA")) return "\uD83C\uDDE6\uD83C\uDDFA";
+        if (s.equals("NZ")  || s.startsWith("NZ-")  || s.startsWith("NZ ")  || s.contains("NEW ZEALAND")) return "\uD83C\uDDF3\uD83C\uDDFF";
+        if (s.equals("SA")  || s.equals("RSA") || s.startsWith("SA-") || s.startsWith("SA ") || s.contains("SOUTH AFRICA")) return "\uD83C\uDDFF\uD83C\uDDE6";
+        if (s.equals("ENG") || s.startsWith("ENG-") || s.startsWith("ENG ") || s.contains("ENGLAND")) return "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F";
+        if (s.equals("PAK") || s.startsWith("PAK-") || s.startsWith("PAK ") || s.contains("PAKISTAN")) return "\uD83C\uDDF5\uD83C\uDDF0";
+        if (s.equals("SL")  || s.startsWith("SL-")  || s.startsWith("SL ")  || s.contains("SRI LANKA")) return "\uD83C\uDDF1\uD83C\uDDF0";
+        if (s.equals("BAN") || s.startsWith("BAN-") || s.startsWith("BAN ") || s.contains("BANGLADESH")) return "\uD83C\uDDE7\uD83C\uDDE9";
+        if (s.equals("AFG") || s.startsWith("AFG-") || s.contains("AFGHANISTAN")) return "\uD83C\uDDE6\uD83C\uDDEB";
+        if (s.equals("IRE") || s.startsWith("IRE-") || s.contains("IRELAND")) return "\uD83C\uDDEE\uD83C\uDDEA";
+        if (s.equals("ZIM") || s.startsWith("ZIM-") || s.contains("ZIMBABWE")) return "\uD83C\uDDFF\uD83C\uDDFC";
+        if (s.equals("NED") || s.startsWith("NED-") || s.contains("NETHERLANDS")) return "\uD83C\uDDF3\uD83C\uDDF1";
+        if (s.equals("SCO") || s.startsWith("SCO-") || s.contains("SCOTLAND")) return "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC73\uDB40\uDC63\uDB40\uDC74\uDB40\uDC7F";
+        if (s.equals("UAE") || s.contains("EMIRATES")) return "\uD83C\uDDE6\uD83C\uDDEA";
+        if (s.equals("NEP") || s.startsWith("NEP ") || s.contains("NEPAL")) return "\uD83C\uDDF3\uD83C\uDDF5";
+        if (s.equals("USA") || s.contains("UNITED STATES")) return "\uD83C\uDDFA\uD83C\uDDF8";
+        if (s.equals("WI")  || s.startsWith("WI-")  || s.contains("WEST INDIES")) return "\uD83C\uDDEF\uD83C\uDDF2";
+        if (s.equals("NAM") || s.contains("NAMIBIA")) return "\uD83C\uDDF3\uD83C\uDDE6";
+        if (s.equals("OMN") || s.contains("OMAN")) return "\uD83C\uDDF4\uD83C\uDDF2";
+        if (s.equals("CAN") || s.contains("CANADA")) return "\uD83C\uDDE8\uD83C\uDDE6";
+        if (s.equals("ITA") || s.contains("ITALY")) return "\uD83C\uDDEE\uD83C\uDDF9";
+        if (s.equals("UGA") || s.contains("UGANDA")) return "\uD83C\uDDFA\uD83C\uDDEC";
+        if (s.equals("KUW") || s.contains("KUWAIT")) return "\uD83C\uDDF0\uD83C\uDDFC";
+        if (s.equals("BHU") || s.contains("BHUTAN")) return "\uD83C\uDDE7\uD83C\uDDF9";
+        if (s.equals("BHR") || s.contains("BAHRAIN")) return "\uD83C\uDDE7\uD83C\uDDED";
+        if (s.equals("THA") || s.contains("THAILAND")) return "\uD83C\uDDF9\uD83C\uDDED";
+        if (s.equals("MDV") || s.contains("MALDIVES")) return "\uD83C\uDDF2\uD83C\uDDFB";
+        if (s.equals("SGP") || s.equals("SIN") || s.contains("SINGAPORE")) return "\uD83C\uDDF8\uD83C\uDDEC";
+        if (s.equals("JER") || s.equals("JSY") || s.contains("JERSEY")) return "\uD83C\uDDEF\uD83C\uDDEA";
+        if (s.equals("HK")  || s.contains("HONG KONG")) return "\uD83C\uDDED\uD83C\uDDF0";
+        if (s.equals("NSW") || s.equals("WA") || s.equals("QLD") || s.equals("VIC") || s.equals("TAS")) return "\uD83C\uDDE6\uD83C\uDDFA";
+        return "";
     }
 
     /** Maps any International Cricket Team name/code to a crisp HD Country Flag PNG */
     private String getCricketTeamFlagUrl(String team) {
         if (team == null) return "";
         String s = team.trim().toUpperCase(java.util.Locale.US);
-        if (s.startsWith("IND") || s.contains("INDIA")) return "https://flagcdn.com/w80/in.png";
-        if (s.startsWith("AUS") || s.contains("AUSTRALIA")) return "https://flagcdn.com/w80/au.png";
-        if (s.startsWith("NZ")  || s.contains("NEW ZEALAND")) return "https://flagcdn.com/w80/nz.png";
-        if (s.startsWith("SA")  || s.contains("SOUTH AFRICA")) return "https://flagcdn.com/w80/za.png";
-        if (s.startsWith("ENG") || s.contains("ENGLAND")) return "https://flagcdn.com/w80/gb-eng.png";
-        if (s.startsWith("PAK") || s.contains("PAKISTAN")) return "https://flagcdn.com/w80/pk.png";
-        if (s.startsWith("SL")  || s.contains("SRI LANKA")) return "https://flagcdn.com/w80/lk.png";
-        if (s.startsWith("BAN") || s.contains("BANGLADESH")) return "https://flagcdn.com/w80/bd.png";
-        if (s.startsWith("AFG") || s.contains("AFGHANISTAN")) return "https://flagcdn.com/w80/af.png";
-        if (s.startsWith("IRE") || s.contains("IRELAND")) return "https://flagcdn.com/w80/ie.png";
-        if (s.startsWith("ZIM") || s.contains("ZIMBABWE")) return "https://flagcdn.com/w80/zw.png";
-        if (s.startsWith("NED") || s.contains("NETHERLANDS")) return "https://flagcdn.com/w80/nl.png";
-        if (s.startsWith("SCO") || s.contains("SCOTLAND")) return "https://flagcdn.com/w80/gb-sct.png";
-        if (s.startsWith("UAE") || s.contains("EMIRATES")) return "https://flagcdn.com/w80/ae.png";
-        if (s.startsWith("NEP") || s.contains("NEPAL")) return "https://flagcdn.com/w80/np.png";
-        if (s.startsWith("USA") || s.contains("UNITED STATES")) return "https://flagcdn.com/w80/us.png";
-        if (s.startsWith("WI")  || s.contains("WEST INDIES")) return "https://flagcdn.com/w80/jm.png";
+        if (s.equals("IND") || s.startsWith("IND-") || s.startsWith("IND ") || s.contains("INDIA")) return "https://flagcdn.com/w80/in.png";
+        if (s.equals("AUS") || s.startsWith("AUS-") || s.startsWith("AUS ") || s.contains("AUSTRALIA")) return "https://flagcdn.com/w80/au.png";
+        if (s.equals("NZ")  || s.startsWith("NZ-")  || s.startsWith("NZ ")  || s.contains("NEW ZEALAND")) return "https://flagcdn.com/w80/nz.png";
+        if (s.equals("SA")  || s.equals("RSA") || s.startsWith("SA-") || s.startsWith("SA ") || s.contains("SOUTH AFRICA")) return "https://flagcdn.com/w80/za.png";
+        if (s.equals("ENG") || s.startsWith("ENG-") || s.startsWith("ENG ") || s.contains("ENGLAND")) return "https://flagcdn.com/w80/gb-eng.png";
+        if (s.equals("PAK") || s.startsWith("PAK-") || s.startsWith("PAK ") || s.contains("PAKISTAN")) return "https://flagcdn.com/w80/pk.png";
+        if (s.equals("SL")  || s.startsWith("SL-")  || s.startsWith("SL ")  || s.contains("SRI LANKA")) return "https://flagcdn.com/w80/lk.png";
+        if (s.equals("BAN") || s.startsWith("BAN-") || s.startsWith("BAN ") || s.contains("BANGLADESH")) return "https://flagcdn.com/w80/bd.png";
+        if (s.equals("AFG") || s.startsWith("AFG-") || s.contains("AFGHANISTAN")) return "https://flagcdn.com/w80/af.png";
+        if (s.equals("IRE") || s.startsWith("IRE-") || s.contains("IRELAND")) return "https://flagcdn.com/w80/ie.png";
+        if (s.equals("ZIM") || s.startsWith("ZIM-") || s.contains("ZIMBABWE")) return "https://flagcdn.com/w80/zw.png";
+        if (s.equals("NED") || s.startsWith("NED-") || s.contains("NETHERLANDS")) return "https://flagcdn.com/w80/nl.png";
+        if (s.equals("SCO") || s.startsWith("SCO-") || s.contains("SCOTLAND")) return "https://flagcdn.com/w80/gb-sct.png";
+        if (s.equals("UAE") || s.contains("EMIRATES")) return "https://flagcdn.com/w80/ae.png";
+        if (s.equals("NEP") || s.startsWith("NEP ") || s.contains("NEPAL")) return "https://flagcdn.com/w80/np.png";
+        if (s.equals("USA") || s.contains("UNITED STATES")) return "https://flagcdn.com/w80/us.png";
+        if (s.equals("WI")  || s.startsWith("WI-")  || s.contains("WEST INDIES")) return "https://flagcdn.com/w80/jm.png";
+        if (s.equals("NAM") || s.contains("NAMIBIA")) return "https://flagcdn.com/w80/na.png";
+        if (s.equals("OMN") || s.contains("OMAN")) return "https://flagcdn.com/w80/om.png";
+        if (s.equals("CAN") || s.contains("CANADA")) return "https://flagcdn.com/w80/ca.png";
+        if (s.equals("ITA") || s.contains("ITALY")) return "https://flagcdn.com/w80/it.png";
+        if (s.equals("UGA") || s.contains("UGANDA")) return "https://flagcdn.com/w80/ug.png";
+        if (s.equals("KUW") || s.contains("KUWAIT")) return "https://flagcdn.com/w80/kw.png";
+        if (s.equals("BHU") || s.contains("BHUTAN")) return "https://flagcdn.com/w80/bt.png";
+        if (s.equals("BHR") || s.contains("BAHRAIN")) return "https://flagcdn.com/w80/bh.png";
+        if (s.equals("THA") || s.contains("THAILAND")) return "https://flagcdn.com/w80/th.png";
+        if (s.equals("MDV") || s.contains("MALDIVES")) return "https://flagcdn.com/w80/mv.png";
+        if (s.equals("SGP") || s.equals("SIN") || s.contains("SINGAPORE")) return "https://flagcdn.com/w80/sg.png";
+        if (s.equals("JER") || s.equals("JSY") || s.contains("JERSEY")) return "https://flagcdn.com/w80/je.png";
+        if (s.equals("HK")  || s.contains("HONG KONG")) return "https://flagcdn.com/w80/hk.png";
         if (s.equals("NSW") || s.equals("WA") || s.equals("QLD") || s.equals("VIC") || s.equals("TAS")) return "https://flagcdn.com/w80/au.png";
         return "";
+    }
+
+    private boolean isInternationalCricketTeam(String team) {
+        if (team == null || team.trim().isEmpty()) return false;
+        String s = team.trim().toUpperCase(java.util.Locale.US);
+        if (s.equals("NSW") || s.equals("WA") || s.equals("QLD") || s.equals("VIC") || s.equals("TAS")) return false;
+        return !getCricketTeamFlagEmoji(team).isEmpty();
     }
 
     private String shortTeamLabel(String name) {
@@ -6629,6 +6848,11 @@ public class MainActivity extends Activity {
         if (low.contains("south africa women")) return "SA-W";
         if (low.contains("australia women")) return "AUS-W";
         if (low.contains("england women")) return "ENG-W";
+        if (low.contains("new zealand women")) return "NZ-W";
+        if (low.contains("sri lanka women")) return "SL-W";
+        if (low.contains("pakistan women")) return "PAK-W";
+        if (low.contains("west indies women")) return "WI-W";
+        if (low.contains("bangladesh women")) return "BAN-W";
         if (low.equals("india")) return "IND";
         if (low.equals("australia")) return "AUS";
         if (low.equals("england")) return "ENG";
@@ -6639,19 +6863,32 @@ public class MainActivity extends Activity {
         if (low.equals("west indies")) return "WI";
         if (low.equals("bangladesh")) return "BAN";
         if (low.equals("afghanistan")) return "AFG";
+        if (low.equals("ireland")) return "IRE";
+        if (low.equals("zimbabwe")) return "ZIM";
+        if (low.equals("netherlands")) return "NED";
+        if (low.equals("scotland")) return "SCO";
+        if (low.equals("nepal")) return "NEP";
+        if (low.equals("namibia")) return "NAM";
+        if (low.equals("oman")) return "OMN";
+        if (low.equals("canada")) return "CAN";
+        if (low.equals("italy")) return "ITA";
+        if (low.equals("uganda")) return "UGA";
+        if (low.equals("kuwait")) return "KUW";
+        if (low.equals("united arab emirates")) return "UAE";
+        if (low.equals("united states") || low.equals("u.s.a.")) return "USA";
         if (low.contains("new south wales")) return "NSW";
         if (low.contains("western australia")) return "WA";
         if (low.contains("queensland")) return "QLD";
         if (low.contains("victoria")) return "VIC";
         if (low.contains("tasmania")) return "TAS";
-        if (n.length() <= 10) return n;
+        if (n.length() <= 6) return n;
         String[] w = n.split("\\s+");
         if (w.length >= 2) {
             StringBuilder sb = new StringBuilder();
             for (String x : w) if (!x.isEmpty() && sb.length() < 4) sb.append(Character.toUpperCase(x.charAt(0)));
             return sb.toString();
         }
-        return n.substring(0, Math.min(8, n.length()));
+        return n.substring(0, Math.min(6, n.length()));
     }
 
     private String shortTeamCode(String name) {
@@ -7030,16 +7267,24 @@ public class MainActivity extends Activity {
                     org.json.JSONObject mo = mArr.optJSONObject(i);
                     if (mo != null) {
                         nhCricketMatches.add(new String[]{
-                            mo.optString("t1", "IND"), mo.optString("s1", "-"),
-                            mo.optString("t2", "SA"), mo.optString("s2", "-"),
-                            mo.optString("st", "Sportskeeda"), mo.optString("url", "https://www.sportskeeda.com/cricket"),
-                            mo.optString("hdr", "Cricket · Sportskeeda"), mo.optString("pill", "Live"),
+                            mo.optString("t1", "AUS"), mo.optString("s1", ""),
+                            mo.optString("t2", "NZ"), mo.optString("s2", ""),
+                            mo.optString("st", "Venue: TBA"), mo.optString("url", "https://www.sportskeeda.com/cricket"),
+                            mo.optString("hdr", "Cricket · Featured"), mo.optString("pill", "Upcoming"),
                             mo.optString("l1", ""), mo.optString("l2", "")
                         });
                     }
                 }
+                try {
+                    getSharedPreferences("smart_browser_prefs", MODE_PRIVATE).edit()
+                        .putString("nh_cricket_cache", mArr.toString()).apply();
+                } catch (Throwable ignored) {}
                 nhCricketIdx = 0;
                 bindCricketMatchAt(0);
+                mainHandler.removeCallbacks(cricketTicker);
+                if (nhCricketMatches.size() > 1) {
+                    mainHandler.postDelayed(cricketTicker, 8000L);
+                }
             }
 
             String y = d.optString("thisDayYear", "");
@@ -11407,120 +11652,273 @@ public class MainActivity extends Activity {
                 String cricketUrl = "https://www.sportskeeda.com/cricket";
                                 StringBuilder cArr = new StringBuilder("[");
                 int cCnt = 0;
-                // 1. Primary: Scrape LIVE Featured Match Cards directly from https://www.sportskeeda.com/cricket HTML!
+
+                // 1. Primary: Live International & Featured Matches JSON API (exact format: "1st Test · NZ vs AUS", "Upcoming", "Wed, Dec 9", "7:50 AM", "Venue: Perth Stadium")
                 try {
-                    String skHtml = httpGetText("https://www.sportskeeda.com/cricket", 6000);
-                    if (skHtml != null && skHtml.length() > 1000) {
-                        // Sportskeeda embeds Featured match cards as <a ... href="/live-cricket-score/...">...</a>
-                        Matcher cardM = Pattern.compile("<a[^>]+href=[\"']((?:https?://www\\.sportskeeda\\.com)?/live-cricket-score/[^\"']+)[\"'][^>]*>(.*?)</a>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(skHtml);
-                        java.util.HashSet<String> seenHref = new java.util.HashSet<>();
-                        while (cardM.find() && cCnt < 8) {
-                            String href = cardM.group(1).trim();
-                            String inner = cardM.group(2);
-                            if (inner == null || inner.length() < 40 || !seenHref.add(href)) continue;
-                            String mUrl = href.startsWith("http") ? href : ("https://www.sportskeeda.com" + href);
+                    java.util.ArrayList<String[]> intlLive = new java.util.ArrayList<>();
+                    java.util.ArrayList<String[]> intlUp   = new java.util.ArrayList<>();
+                    java.util.ArrayList<String[]> intlPost = new java.util.ArrayList<>();
+                    java.util.ArrayList<String[]> otherMs  = new java.util.ArrayList<>();
+                    String[] endpoints = new String[]{
+                        "https://hs-consumer-api.espncricinfo.com/v1/pages/matches/current?lang=en&latest=true",
+                        "https://hs-consumer-api.espncricinfo.com/v1/pages/matches/upcoming?lang=en"
+                    };
+                    java.util.HashSet<String> seenIds = new java.util.HashSet<>();
+                    java.text.SimpleDateFormat iso1 = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
+                    iso1.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                    java.text.SimpleDateFormat iso2 = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US);
+                    iso2.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                    java.text.SimpleDateFormat outDate = new java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.US);
+                    java.text.SimpleDateFormat outTime = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US);
+                    outDate.setTimeZone(java.util.TimeZone.getDefault());
+                    outTime.setTimeZone(java.util.TimeZone.getDefault());
 
-                            // Extract team flag/logo image URLs inside card
-                            java.util.ArrayList<String> imgs = new java.util.ArrayList<>();
-                            Matcher imgM = Pattern.compile("(?:data-src|src)=[\"'](https?://[^\"']+\\.(?:png|jpg|jpeg|webp|svg)[^\"']*)[\"']", Pattern.CASE_INSENSITIVE).matcher(inner);
-                            while (imgM.find() && imgs.size() < 2) {
-                                String u = imgM.group(1).trim();
-                                if (!u.contains("pixel") && !u.contains("spacer")) imgs.add(u);
-                            }
-
-                            // Extract ordered visible text tokens inside the Sportskeeda card
-                            String stripped = inner.replaceAll("(?s)<script.*?</script>", " ")
-                                .replaceAll("(?s)<style.*?</style>", " ")
-                                .replaceAll("<[^>]+>", "\n");
+                    for (String ep : endpoints) {
+                        if (intlLive.size() + intlUp.size() >= 6) break;
+                        try {
+                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(ep).openConnection();
+                            conn.setInstanceFollowRedirects(true);
+                            conn.setConnectTimeout(5500);
+                            conn.setReadTimeout(6000);
+                            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                            conn.setRequestProperty("Accept", "application/json, text/plain, */*");
+                            conn.setRequestProperty("Origin", "https://www.espncricinfo.com");
+                            conn.setRequestProperty("Referer", "https://www.espncricinfo.com/");
+                            conn.setRequestProperty("Accept-Encoding", "gzip");
+                            String body = "";
                             try {
-                                stripped = android.text.Html.fromHtml(stripped, android.text.Html.FROM_HTML_MODE_LEGACY).toString();
-                            } catch (Throwable ignored) {}
-                            java.util.ArrayList<String> toks = new java.util.ArrayList<>();
-                            for (String ln : stripped.split("\\r?\\n")) {
-                                String t = ln.replace('\u00A0', ' ').trim();
-                                if (!t.isEmpty() && !t.equals("•") && !t.equals("·")) toks.add(t);
-                            }
-                            if (toks.size() < 4) continue;
-
-                            String pill = "Live";
-                            int pillIdx = -1;
-                            for (int ti = 0; ti < toks.size(); ti++) {
-                                String tk = toks.get(ti);
-                                if ("Upcoming".equalsIgnoreCase(tk) || "Live".equalsIgnoreCase(tk) || "Result".equalsIgnoreCase(tk) || "Stumps".equalsIgnoreCase(tk)) {
-                                    pill = tk;
-                                    pillIdx = ti;
-                                    break;
+                                java.io.InputStream raw = conn.getInputStream();
+                                java.io.InputStream is = "gzip".equalsIgnoreCase(conn.getContentEncoding())
+                                    ? new java.util.zip.GZIPInputStream(raw) : raw;
+                                try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is, "UTF-8"))) {
+                                    StringBuilder sb = new StringBuilder();
+                                    String line;
+                                    while ((line = br.readLine()) != null) sb.append(line);
+                                    body = sb.toString();
                                 }
+                            } finally {
+                                conn.disconnect();
                             }
-
-                            // Build Header (e.g. "1st Test · NZ vs AUS")
-                            StringBuilder hdrSb = new StringBuilder();
-                            int hdrEnd = (pillIdx > 0 && pillIdx <= 3) ? pillIdx : Math.min(2, toks.size());
-                            for (int hi = 0; hi < hdrEnd; hi++) {
-                                if (hdrSb.length() > 0) hdrSb.append(" · ");
-                                hdrSb.append(toks.get(hi));
+                            if (body.length() < 100) continue;
+                            org.json.JSONObject root = new org.json.JSONObject(body);
+                            org.json.JSONArray matches = root.optJSONArray("matches");
+                            if (matches == null && root.has("content")) {
+                                org.json.JSONObject content = root.optJSONObject("content");
+                                if (content != null) matches = content.optJSONArray("matches");
                             }
-                            String hdr = hdrSb.length() > 0 ? hdrSb.toString() : "Cricket · Featured";
+                            if (matches == null) continue;
+                            for (int i = 0; i < matches.length(); i++) {
+                                org.json.JSONObject mo = matches.optJSONObject(i);
+                                if (mo == null) continue;
+                                String mid = mo.optString("objectId", mo.optString("id", ""));
+                                if (!mid.isEmpty() && !seenIds.add(mid)) continue;
+                                org.json.JSONArray teams = mo.optJSONArray("teams");
+                                if (teams == null || teams.length() < 2) continue;
+                                org.json.JSONObject tm0Wrap = teams.optJSONObject(0);
+                                org.json.JSONObject tm1Wrap = teams.optJSONObject(1);
+                                if (tm0Wrap == null || tm1Wrap == null) continue;
+                                org.json.JSONObject tm0 = tm0Wrap.optJSONObject("team");
+                                org.json.JSONObject tm1 = tm1Wrap.optJSONObject("team");
+                                if (tm0 == null || tm1 == null) continue;
 
-                            // Bottom Venue / Result / Toss info (last token)
-                            String botInfo = toks.get(toks.size() - 1);
-                            int bodyStart = (pillIdx >= 0) ? (pillIdx + 1) : hdrEnd;
-                            int bodyEnd   = toks.size() - 1;
+                                String t1 = tm0.optString("abbreviation", "");
+                                if (t1.isEmpty()) t1 = shortTeamLabel(tm0.optString("longName", tm0.optString("name", "TBA")));
+                                String t2 = tm1.optString("abbreviation", "");
+                                if (t2.isEmpty()) t2 = shortTeamLabel(tm1.optString("longName", tm1.optString("name", "TBA")));
+                                if ("TBA".equalsIgnoreCase(t1) || "TBA".equalsIgnoreCase(t2)) continue;
 
-                            // Remaining middle tokens hold Team 1, Score/Date 1, Team 2, Score/Time 2
-                            java.util.ArrayList<String> midToks = new java.util.ArrayList<>();
-                            for (int mi = bodyStart; mi < bodyEnd; mi++) midToks.add(toks.get(mi));
-                            if (midToks.size() < 2) continue;
+                                boolean isIntl = (tm0.optBoolean("isCountry", false) && tm1.optBoolean("isCountry", false))
+                                    || (isInternationalCricketTeam(t1) && isInternationalCricketTeam(t2))
+                                    || mo.optInt("internationalNumber", 0) > 0;
 
-                            String t1 = midToks.get(0);
-                            String s1 = "";
-                            String t2 = "";
-                            String s2 = "";
-                            if (midToks.size() >= 4) {
-                                // Check whether Sportskeeda ordered [T1, T2, Date, Time] or [T1, S1, T2, S2]
-                                boolean tok1IsScoreOrDate = midToks.get(1).matches(".*(\\d|Yet to bat|AM|PM|Mon|Tue|Wed|Thu|Fri|Sat|Sun).*");
-                                if (tok1IsScoreOrDate) {
-                                    s1 = midToks.get(1);
-                                    t2 = midToks.get(2);
-                                    s2 = midToks.get(3);
+                                String state = mo.optString("state", "").toUpperCase(java.util.Locale.US);
+                                String pill = "LIVE".equals(state) ? "Live" : ("PRE".equals(state) ? "Upcoming" : "Result");
+
+                                String mTitle = mo.optString("title", "").trim();
+                                String hdr = (!mTitle.isEmpty() ? (mTitle + " · ") : "") + t2 + " vs " + t1;
+                                if ("LIVE".equals(state) || "POST".equals(state)) {
+                                    hdr = (!mTitle.isEmpty() ? (mTitle + " · ") : "") + t1 + " vs " + t2;
+                                }
+
+                                org.json.JSONObject gObj = mo.optJSONObject("ground");
+                                String venueName = gObj != null ? gObj.optString("smallName", gObj.optString("name", "")).trim() : "";
+                                if (venueName.contains(",")) venueName = venueName.substring(0, venueName.indexOf(',')).trim();
+
+                                String s1 = "";
+                                String s2 = "";
+                                String botInfo = "";
+                                if ("Upcoming".equals(pill)) {
+                                    String stIso = mo.optString("startTime", "").trim();
+                                    java.util.Date dt = null;
+                                    if (!stIso.isEmpty()) {
+                                        try { dt = iso1.parse(stIso); } catch (Throwable ignored) {}
+                                        if (dt == null) { try { dt = iso2.parse(stIso); } catch (Throwable ignored) {} }
+                                    }
+                                    s1 = dt != null ? outDate.format(dt) : mo.optString("status", "Upcoming");
+                                    s2 = dt != null ? outTime.format(dt) : "TBA";
+                                    botInfo = !venueName.isEmpty() ? ("Venue: " + venueName) : mo.optString("statusText", "Upcoming Match");
                                 } else {
-                                    t2 = midToks.get(1);
-                                    s1 = midToks.get(2);
-                                    s2 = midToks.get(3);
+                                    String sc1 = tm0Wrap.optString("score", "").trim();
+                                    String si1 = tm0Wrap.optString("scoreInfo", "").trim();
+                                    String sc2 = tm1Wrap.optString("score", "").trim();
+                                    String si2 = tm1Wrap.optString("scoreInfo", "").trim();
+                                    s1 = sc1.isEmpty() ? "Yet to bat" : (si1.isEmpty() || sc1.length() > 10 ? sc1 : (sc1 + " " + si1.replace(" ov", "")));
+                                    s2 = sc2.isEmpty() ? "Yet to bat" : (si2.isEmpty() || sc2.length() > 10 ? sc2 : (sc2 + " " + si2.replace(" ov", "")));
+                                    botInfo = mo.optString("statusText", "").trim();
+                                    if (botInfo.isEmpty() && !venueName.isEmpty()) botInfo = "Venue: " + venueName;
                                 }
-                            } else if (midToks.size() == 3) {
-                                t2 = midToks.get(1);
-                                s1 = midToks.get(2);
-                            } else {
-                                t2 = midToks.get(1);
-                            }
 
-                            String l1 = imgs.size() > 0 ? imgs.get(0) : getCricketTeamFlagUrl(t1);
-                            String l2 = imgs.size() > 1 ? imgs.get(1) : getCricketTeamFlagUrl(t2);
-                            if (cCnt > 0) cArr.append(",");
-                            cArr.append("{\"t1\":\"").append(jsonEsc(t1))
-                                .append("\",\"s1\":\"").append(jsonEsc(s1))
-                                .append("\",\"t2\":\"").append(jsonEsc(t2))
-                                .append("\",\"s2\":\"").append(jsonEsc(s2))
-                                .append("\",\"st\":\"").append(jsonEsc(botInfo))
-                                .append("\",\"url\":\"").append(jsonEsc(mUrl))
-                                .append("\",\"hdr\":\"").append(jsonEsc(hdr))
-                                .append("\",\"pill\":\"").append(jsonEsc(pill))
-                                .append("\",\"l1\":\"").append(jsonEsc(l1))
-                                .append("\",\"l2\":\"").append(jsonEsc(l2)).append("\"}");
-                            cCnt++;
-                        }
+                                String[] item = new String[]{
+                                    t1, s1, t2, s2, botInfo,
+                                    "https://www.sportskeeda.com/cricket",
+                                    hdr, pill,
+                                    getCricketTeamFlagUrl(t1), getCricketTeamFlagUrl(t2)
+                                };
+                                if (isIntl) {
+                                    if ("Live".equals(pill)) intlLive.add(item);
+                                    else if ("Upcoming".equals(pill)) intlUp.add(item);
+                                    else intlPost.add(item);
+                                } else {
+                                    otherMs.add(item);
+                                }
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+
+                    java.util.ArrayList<String[]> ordered = new java.util.ArrayList<>();
+                    ordered.addAll(intlLive);
+                    ordered.addAll(intlUp);
+                    ordered.addAll(intlPost);
+                    if (ordered.size() < 4) ordered.addAll(otherMs);
+
+                    for (int oi = 0; oi < ordered.size() && cCnt < 8; oi++) {
+                        String[] it = ordered.get(oi);
+                        if (cCnt == 0) cricketTitle = it[6];
+                        if (cCnt > 0) cArr.append(",");
+                        cArr.append("{\"t1\":\"").append(jsonEsc(it[0]))
+                            .append("\",\"s1\":\"").append(jsonEsc(it[1]))
+                            .append("\",\"t2\":\"").append(jsonEsc(it[2]))
+                            .append("\",\"s2\":\"").append(jsonEsc(it[3]))
+                            .append("\",\"st\":\"").append(jsonEsc(it[4]))
+                            .append("\",\"url\":\"").append(jsonEsc(it[5]))
+                            .append("\",\"hdr\":\"").append(jsonEsc(it[6]))
+                            .append("\",\"pill\":\"").append(jsonEsc(it[7]))
+                            .append("\",\"l1\":\"").append(jsonEsc(it[8]))
+                            .append("\",\"l2\":\"").append(jsonEsc(it[9])).append("\"}");
+                        cCnt++;
                     }
                 } catch (Throwable ignored) {}
 
-                // 2. Fallback: ESPNcricinfo Live RSS formatted cleanly in exact Sportskeeda style
+                // 2. Secondary: Scrape LIVE Featured Match Cards directly from https://www.sportskeeda.com/cricket HTML
+                if (cCnt == 0) {
+                    try {
+                        String skHtml = httpGetText("https://www.sportskeeda.com/cricket", 6000);
+                        if (skHtml != null && skHtml.length() > 1000) {
+                            Matcher cardM = Pattern.compile("<a[^>]+href=[\"']((?:https?://www\\.sportskeeda\\.com)?/live-cricket-score/[^\"']+)[\"'][^>]*>(.*?)</a>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(skHtml);
+                            java.util.HashSet<String> seenHref = new java.util.HashSet<>();
+                            while (cardM.find() && cCnt < 8) {
+                                String href = cardM.group(1).trim();
+                                String inner = cardM.group(2);
+                                if (inner == null || inner.length() < 40 || !seenHref.add(href)) continue;
+                                String mUrl = href.startsWith("http") ? href : ("https://www.sportskeeda.com" + href);
+
+                                java.util.ArrayList<String> imgs = new java.util.ArrayList<>();
+                                Matcher imgM = Pattern.compile("(?:data-src|src)=[\"'](https?://[^\"']+\\.(?:png|jpg|jpeg|webp|svg)[^\"']*)[\"']", Pattern.CASE_INSENSITIVE).matcher(inner);
+                                while (imgM.find() && imgs.size() < 2) {
+                                    String u = imgM.group(1).trim();
+                                    if (!u.contains("pixel") && !u.contains("spacer")) imgs.add(u);
+                                }
+
+                                String stripped = inner.replaceAll("(?s)<script.*?</script>", " ")
+                                    .replaceAll("(?s)<style.*?</style>", " ")
+                                    .replaceAll("<[^>]+>", "\n");
+                                try {
+                                    stripped = android.text.Html.fromHtml(stripped, android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+                                } catch (Throwable ignored) {}
+                                java.util.ArrayList<String> toks = new java.util.ArrayList<>();
+                                for (String ln : stripped.split("\\r?\\n")) {
+                                    String t = ln.replace('\u00A0', ' ').trim();
+                                    if (!t.isEmpty() && !t.equals("•") && !t.equals("·")) toks.add(t);
+                                }
+                                if (toks.size() < 4) continue;
+
+                                String pill = "Upcoming";
+                                int pillIdx = -1;
+                                for (int ti = 0; ti < toks.size(); ti++) {
+                                    String tk = toks.get(ti);
+                                    if ("Upcoming".equalsIgnoreCase(tk) || "Live".equalsIgnoreCase(tk) || "Result".equalsIgnoreCase(tk) || "Stumps".equalsIgnoreCase(tk)) {
+                                        pill = tk;
+                                        pillIdx = ti;
+                                        break;
+                                    }
+                                }
+
+                                StringBuilder hdrSb = new StringBuilder();
+                                int hdrEnd = (pillIdx > 0 && pillIdx <= 3) ? pillIdx : Math.min(2, toks.size());
+                                for (int hi = 0; hi < hdrEnd; hi++) {
+                                    if (hdrSb.length() > 0) hdrSb.append(" · ");
+                                    hdrSb.append(toks.get(hi));
+                                }
+                                String hdr = hdrSb.length() > 0 ? hdrSb.toString() : "Cricket · Featured";
+
+                                String botInfo = toks.get(toks.size() - 1);
+                                int bodyStart = (pillIdx >= 0) ? (pillIdx + 1) : hdrEnd;
+                                int bodyEnd   = toks.size() - 1;
+
+                                java.util.ArrayList<String> midToks = new java.util.ArrayList<>();
+                                for (int mi = bodyStart; mi < bodyEnd; mi++) midToks.add(toks.get(mi));
+                                if (midToks.size() < 2) continue;
+
+                                String t1 = midToks.get(0);
+                                String s1 = "";
+                                String t2 = "";
+                                String s2 = "";
+                                if (midToks.size() >= 4) {
+                                    boolean tok1IsScoreOrDate = midToks.get(1).matches(".*(\\d|Yet to bat|AM|PM|Mon|Tue|Wed|Thu|Fri|Sat|Sun).*");
+                                    if (tok1IsScoreOrDate) {
+                                        s1 = midToks.get(1);
+                                        t2 = midToks.get(2);
+                                        s2 = midToks.get(3);
+                                    } else {
+                                        t2 = midToks.get(1);
+                                        s1 = midToks.get(2);
+                                        s2 = midToks.get(3);
+                                    }
+                                } else if (midToks.size() == 3) {
+                                    t2 = midToks.get(1);
+                                    s1 = midToks.get(2);
+                                } else {
+                                    t2 = midToks.get(1);
+                                }
+
+                                String l1 = !getCricketTeamFlagUrl(t1).isEmpty() ? getCricketTeamFlagUrl(t1) : (imgs.size() > 0 ? imgs.get(0) : "");
+                                String l2 = !getCricketTeamFlagUrl(t2).isEmpty() ? getCricketTeamFlagUrl(t2) : (imgs.size() > 1 ? imgs.get(1) : "");
+                                if (cCnt > 0) cArr.append(",");
+                                cArr.append("{\"t1\":\"").append(jsonEsc(t1))
+                                    .append("\",\"s1\":\"").append(jsonEsc(s1))
+                                    .append("\",\"t2\":\"").append(jsonEsc(t2))
+                                    .append("\",\"s2\":\"").append(jsonEsc(s2))
+                                    .append("\",\"st\":\"").append(jsonEsc(botInfo))
+                                    .append("\",\"url\":\"").append(jsonEsc(mUrl))
+                                    .append("\",\"hdr\":\"").append(jsonEsc(hdr))
+                                    .append("\",\"pill\":\"").append(jsonEsc(pill))
+                                    .append("\",\"l1\":\"").append(jsonEsc(l1))
+                                    .append("\",\"l2\":\"").append(jsonEsc(l2)).append("\"}");
+                                cCnt++;
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+
+                // 3. Fallback: ESPNcricinfo Live RSS (prioritizing International matches over domestic)
                 if (cCnt == 0) {
                     try {
                         String rss = httpGetText("https://static.cricinfo.com/rss/livescores.xml", 5500);
                         Matcher im = Pattern.compile("<item>.*?<title>(?:<!\\[CDATA\\[)?([^<\\]]+)(?:\\]\\]>)?\\s*</title>.*?<link>([^<]+)</link>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(rss);
-                        while (im.find() && cCnt < 8) {
+                        java.util.ArrayList<String[]> intlRss = new java.util.ArrayList<>();
+                        java.util.ArrayList<String[]> domRss  = new java.util.ArrayList<>();
+                        while (im.find()) {
                             String raw = im.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("*", "").trim();
-                            if (cCnt == 0) cricketTitle = raw;
                             String[] parts = raw.split("\\s+v\\s+", 2);
                             String p1 = parts.length > 0 ? parts[0].trim() : raw;
                             String p2 = parts.length > 1 ? parts[1].trim() : "";
@@ -11528,15 +11926,25 @@ public class MainActivity extends Activity {
                             String[] t2s = splitTeamAndScore(p2);
                             String short1 = shortTeamLabel(t1s[0]);
                             String short2 = shortTeamLabel(t2s[0]);
+                            String[] entry = new String[]{ short1, t1s[1], short2, t2s[1], raw };
+                            if (isInternationalCricketTeam(short1) && isInternationalCricketTeam(short2)) intlRss.add(entry);
+                            else domRss.add(entry);
+                        }
+                        java.util.ArrayList<String[]> combined = new java.util.ArrayList<>();
+                        combined.addAll(intlRss);
+                        if (combined.size() < 4) combined.addAll(domRss);
+                        for (int ri = 0; ri < combined.size() && cCnt < 8; ri++) {
+                            String[] e = combined.get(ri);
+                            if (cCnt == 0) cricketTitle = e[4];
                             if (cCnt > 0) cArr.append(",");
-                            cArr.append("{\"t1\":\"").append(jsonEsc(short1))
-                                .append("\",\"s1\":\"").append(jsonEsc(t1s[1]))
-                                .append("\",\"t2\":\"").append(jsonEsc(short2))
-                                .append("\",\"s2\":\"").append(jsonEsc(t2s[1]))
-                                .append("\",\"st\":\"Sportskeeda · Live Scorecard\"")
+                            cArr.append("{\"t1\":\"").append(jsonEsc(e[0]))
+                                .append("\",\"s1\":\"").append(jsonEsc(e[1]))
+                                .append("\",\"t2\":\"").append(jsonEsc(e[2]))
+                                .append("\",\"s2\":\"").append(jsonEsc(e[3]))
+                                .append("\",\"st\":\"Live Scorecard · Tap for details\"")
                                 .append(",\"url\":\"https://www.sportskeeda.com/cricket\"")
-                                .append(",\"hdr\":\"").append(jsonEsc(short1 + " vs " + short2))
-                                .append("\",\"pill\":\"Live\",\"l1\":\"").append(jsonEsc(getCricketTeamFlagUrl(short1))).append("\",\"l2\":\"").append(jsonEsc(getCricketTeamFlagUrl(short2))).append("\"}");
+                                .append(",\"hdr\":\"").append(jsonEsc(e[0] + " vs " + e[2]))
+                                .append("\",\"pill\":\"Live\",\"l1\":\"").append(jsonEsc(getCricketTeamFlagUrl(e[0]))).append("\",\"l2\":\"").append(jsonEsc(getCricketTeamFlagUrl(e[2]))).append("\"}");
                             cCnt++;
                         }
                     } catch (Throwable ignored) {}
