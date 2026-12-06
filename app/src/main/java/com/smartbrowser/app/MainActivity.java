@@ -5831,9 +5831,7 @@ public class MainActivity extends Activity {
                 String nextFb = null;
                 if (url.endsWith("/maxresdefault.jpg")) nextFb = url.replace("/maxresdefault.jpg", "/hq720.jpg");
                 else if (url.endsWith("/oardefault.jpg")) nextFb = url.replace("/oardefault.jpg", "/hq720.jpg");
-                else if (url.endsWith("/hq720.jpg")) nextFb = url.replace("/hq720.jpg", "/sddefault.jpg");
-                else if (url.endsWith("/sddefault.jpg")) nextFb = url.replace("/sddefault.jpg", "/hqdefault.jpg");
-                else if (url.endsWith("/hqdefault.jpg")) nextFb = url.replace("/hqdefault.jpg", "/mqdefault.jpg");
+                else if (url.endsWith("/hq720.jpg")) nextFb = url.replace("/hq720.jpg", "/mqdefault.jpg");
                 if (nextFb != null) {
                     final String fbUrl = nextFb;
                     runOnUiThread(() -> loadImageAsync(fbUrl, target));
@@ -6516,7 +6514,7 @@ public class MainActivity extends Activity {
         nhCricStatusTv.setSingleLine(true); nhCricStatusTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(nhCricStatusTv);
 
-        card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.sportskeeda.com/cricket"));
+        card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.sportskeeda.com/"));
 
         // Immediately hydrate from cached matches (or clean featured defaults) so flags & 8s rotation work right away
         hydrateInitialCricketMatches();
@@ -6949,7 +6947,7 @@ public class MainActivity extends Activity {
         applyCricketFlagBadge(nhCricT2Badge, nhCricT2Logo, m[2], m.length > 9 ? m[9] : "", "#059669");
 
         if (nhCricStatusTv != null) nhCricStatusTv.setText(m[4] != null && !m[4].isEmpty() ? m[4] : "Venue: TBA");
-        if (nhCricCard != null) nhCricCard.setOnClickListener(v -> emitToolbarAction("navigate", m[5]));
+        if (nhCricCard != null) nhCricCard.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.sportskeeda.com/"));
     }
 
     /** Instant offline Country Flag Emoji for any International Cricket team */
