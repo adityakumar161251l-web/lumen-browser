@@ -345,6 +345,25 @@ public class MainActivity extends Activity {
     private TextView nhTimeTv = null, nhAmPmTv = null, nhDateTv = null, nhWxTv = null;
     private TextView nhWxCityTv = null, nhWxDayPctTv = null, nhWxCondTv = null, nhWxHiLoTv = null;
     private TextView nhCricTitleTv = null, nhCricSubTv = null;
+    private TextView nhCricT1Badge = null, nhCricT1Name = null, nhCricT1Score = null;
+    private TextView nhCricT2Badge = null, nhCricT2Name = null, nhCricT2Score = null;
+    private TextView nhCricStatusTv = null, nhCricCountPill = null;
+    private final java.util.ArrayList<String[]> nhCricketMatches = new java.util.ArrayList<>();
+    private int nhCricketIdx = 0;
+    private final Runnable cricketTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (onHomeScreen && nhCricCard != null && nhCricketMatches.size() > 1 && nativeHomeRoot != null && nativeHomeRoot.getVisibility() == View.VISIBLE) {
+                nhCricketIdx = (nhCricketIdx + 1) % nhCricketMatches.size();
+                nhCricCard.animate().alpha(0.55f).setDuration(150).withEndAction(() -> {
+                    bindCricketMatchAt(nhCricketIdx);
+                    nhCricCard.animate().alpha(1f).setDuration(200).start();
+                }).start();
+            }
+            mainHandler.postDelayed(this, 8000L);
+        }
+    };
     private View nhCricCard = null;
     private View nhFestCard = null, nhMktCard = null, nhTimeCard = null, nhThisDayCard = null, nhGoldCard = null;
     private android.widget.LinearLayout nativeFindBar = null;
@@ -572,29 +591,8 @@ public class MainActivity extends Activity {
         enableEdgeToEdge();
         try { setSystemBarIconsDark(!bootDark); } catch (Throwable ignored) {}
 
-        // Hold first frame briefly until UI WebView commits its first paint so Launcher
-        // zooms directly into Lumen UI with zero black-screen flash (300ms fail-safe cap).
-        uiFirstFrameReady = false;
-        preDrawGate = new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                if (uiFirstFrameReady) {
-                    if (rootLayout != null && rootLayout.getViewTreeObserver().isAlive()) {
-                        rootLayout.getViewTreeObserver().removeOnPreDrawListener(this);
-                    }
-                    preDrawGate = null;
-                    return true;
-                }
-                return false;
-            }
-        };
-        rootLayout.getViewTreeObserver().addOnPreDrawListener(preDrawGate);
-        mainHandler.postDelayed(() -> {
-            if (!uiFirstFrameReady && !isFinishing() && !isDestroyed()) {
-                uiFirstFrameReady = true;
-                if (rootLayout != null) rootLayout.invalidate();
-            }
-        }, 300);
+        // v55: Instant 0ms Native Launch (no blank-screen preDrawGate delay!)
+        uiFirstFrameReady = true;
 
         // 1. Live Chromium WebView host container (holds per-tab WebViews)
         contentHost = new FrameLayout(this);
@@ -694,18 +692,22 @@ public class MainActivity extends Activity {
         }
 
         currentInstanceRef = new WeakReference<>(this);
+        // v55: Mount Native Home Screen + Bottom Dock IMMEDIATELY on Frame 1 (0ms blank screen!)
+        nativeToolbarDark = bootDark;
+        ensureNativeToolbarViews();
+        ensureNativeHomeScreen();
+        styleNativeHomeScreen();
+        styleNativeToolbar();
+        if (nativeHomeRoot != null) {
+            nativeHomeRoot.setVisibility(View.VISIBLE);
+            bringToFrontIfNeeded(nativeHomeRoot);
+        }
+        if (nativeDockWrap != null) {
+            nativeDockWrap.setVisibility(View.VISIBLE);
+            bringToFrontIfNeeded(nativeDockWrap);
+        }
         uiWebView.loadUrl("file:///android_asset/www/index.html");
         handleIncomingIntent(getIntent(), true);
-
-        // Defer notification permission prompt slightly so it never interrupts the launch zoom-in animation
-        if (Build.VERSION.SDK_INT >= 33) {
-            mainHandler.postDelayed(() -> {
-                if (!isFinishing() && !isDestroyed()
-                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, 2099);
-                }
-            }, 1400);
-        }
     }
 
     private void setupNetworkMonitor() {
@@ -1019,6 +1021,7 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(gameCoverTicker);
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.removeCallbacks(liveClockTicker);
+        mainHandler.removeCallbacks(cricketTicker);
         String curUrl = "";
         try {
             if (activeContentWebView != null && activeContentWebView.getUrl() != null) {
@@ -1053,11 +1056,15 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.postDelayed(shortsCoverTicker, 20000L);
         mainHandler.removeCallbacks(liveClockTicker);
+        mainHandler.removeCallbacks(cricketTicker);
         mainHandler.postDelayed(liveClockTicker, 1000L);
+        mainHandler.postDelayed(cricketTicker, 8000L);
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.postDelayed(shortsCoverTicker, 20000L);
         mainHandler.removeCallbacks(liveClockTicker);
+        mainHandler.removeCallbacks(cricketTicker);
         mainHandler.postDelayed(liveClockTicker, 1000L);
+        mainHandler.postDelayed(cricketTicker, 8000L);
             for (WebView wv : tabWebViews.values()) {
                 wv.onPause();
             }
@@ -2530,14 +2537,15 @@ public class MainActivity extends Activity {
 
             if (nativeHomeAdSlot != null) {
                 if (nativeHomeAdFallback != null) nativeHomeAdFallback.setVisibility(View.GONE);
-                int mediaDp0 = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
-                int totalDp0 = mediaDp0 + 66;
+                int totalDp0 = 232;
                 container.setVisibility(View.VISIBLE);
+                container.setAlpha(0f);
                 container.setTranslationX(0f);
                 container.setTranslationY(0f);
                 if (Build.VERSION.SDK_INT >= 18) container.setClipBounds(null);
                 nativeHomeAdSlot.addView(container, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, dpToPx(totalDp0)));
+                container.animate().alpha(1f).setDuration(240).start();
             } else {
                 rootLayout.addView(container, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, dpToPx(256)));
@@ -5208,7 +5216,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v54 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v55 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5810,7 +5818,15 @@ public class MainActivity extends Activity {
                 } finally {
                     conn.disconnect();
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable ignored) {
+                if (url.endsWith("/oardefault.jpg")) {
+                    final String fb1 = url.replace("/oardefault.jpg", "/hq720.jpg");
+                    runOnUiThread(() -> loadImageAsync(fb1, target));
+                } else if (url.endsWith("/hq720.jpg")) {
+                    final String fb2 = url.replace("/hq720.jpg", "/mqdefault.jpg");
+                    runOnUiThread(() -> loadImageAsync(fb2, target));
+                }
+            }
         });
     }
 
@@ -5959,6 +5975,7 @@ public class MainActivity extends Activity {
         qpAll.setTextColor(Color.parseColor("#4C4ACA"));
         qpAll.setTextSize(12.2f);
         qpAll.setTypeface(null, android.graphics.Typeface.BOLD);
+        qpAll.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
         qpAll.setOnClickListener(v -> openNativeQuickPagesDialog());
         qpHead.addView(qpAll);
         android.widget.LinearLayout.LayoutParams qhLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -6040,7 +6057,7 @@ public class MainActivity extends Activity {
         adFb.addView(fbT1); adFb.addView(fbT2);
         adFb.setOnClickListener(v -> emitSheetAction("openWallpaper", ""));
         nativeHomeAdFallback = adFb;
-        nativeHomeAdSlot.addView(adFb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(130)));
+        nativeHomeAdSlot.addView(adFb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(232)));
 
         // If AdMob already loaded before Native Home mounted, move it straight in!
         if (smartNativeAdView != null) {
@@ -6070,6 +6087,7 @@ public class MainActivity extends Activity {
         ydCust.setText("Customize");
         ydCust.setTag("nhAccentTxt");
         ydCust.setTextColor(Color.parseColor("#4C4ACA")); ydCust.setTextSize(13f); ydCust.setTypeface(null, android.graphics.Typeface.BOLD);
+        ydCust.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
         ydCust.setOnClickListener(v -> emitSheetAction("openYourDay", ""));
         ydHead.addView(ydCust);
         addHomeBlock(ydHead, 10);
@@ -6084,11 +6102,8 @@ public class MainActivity extends Activity {
         nhTimeCard = buildNativeTimeWeatherCard();
         ydRow.addView(nhTimeCard, dayCardLp(false));
 
-        // Card 2: Rich Live Cricket Card (Deep Blue gradient matching screenshot!)
-        TextView[] outC = new TextView[2];
-        nhCricCard = makeNativeDayCard("Live Cricket", "● Live", "Live Match Scores", "ESPNcricinfo · Live", "Open Scorecard", "#0F4C81", "#1D4ED8",
-            "https://m.cricbuzz.com/", outC);
-        nhCricTitleTv = outC[0]; nhCricSubTv = outC[1];
+        // Card 2: Clean Sportskeeda-Style 2-Row Auto-Rotating Cricket Scoreboard Card!
+        nhCricCard = buildNativeSportskeedaCricketCard();
         ydRow.addView(nhCricCard, dayCardLp(true));
 
         // Card 3: Authentic White Liquid Glass Live Market Card (with IN / US Toggle!)
@@ -6102,10 +6117,10 @@ public class MainActivity extends Activity {
         nhFestTitleTv = outF[0]; nhFestSubTv = outF[1];
         ydRow.addView(nhFestCard, dayCardLp(true));
 
-        // Card 5: This Day
+        // Card 5: This Day (Hindi Wikipedia — आज का इतिहास)
         TextView[] outH = new TextView[2];
-        nhThisDayCard = makeNativeDayCard("This Day", "History", "Today in History", "Notable events on this date", "Read Full Story", "#581C87", "#7E22CE",
-            "https://en.m.wikipedia.org/wiki/Wikipedia:On_this_day/Today", outH);
+        nhThisDayCard = makeNativeDayCard("आज का इतिहास", "हिंदी", "इतिहास में आज का दिन", "आज की प्रमुख ऐतिहासिक घटना", "पूरा पढ़ें (हिंदी)", "#581C87", "#7E22CE",
+            getHindiTodayWikiUrl(), outH);
         nhThisDayTitleTv = outH[0]; nhThisDayYearTv = outH[1];
         ydRow.addView(nhThisDayCard, dayCardLp(true));
 
@@ -6175,6 +6190,7 @@ public class MainActivity extends Activity {
         TextView rdAll = new TextView(this);
         rdAll.setTag("nhAccentTxt");
         rdAll.setText("Top Headlines"); rdAll.setTextColor(Color.parseColor("#4C4ACA")); rdAll.setTextSize(12f); rdAll.setTypeface(null, android.graphics.Typeface.BOLD);
+        rdAll.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
         rdAll.setOnClickListener(v -> openNativeReadHubDialog());
         rdHdr.addView(rdAll);
         android.widget.LinearLayout.LayoutParams rhLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -6199,6 +6215,7 @@ public class MainActivity extends Activity {
         TextView wtAll = new TextView(this);
         wtAll.setTag("nhAccentTxt");
         wtAll.setText("View All"); wtAll.setTextColor(Color.parseColor("#4C4ACA")); wtAll.setTextSize(12f); wtAll.setTypeface(null, android.graphics.Typeface.BOLD);
+        wtAll.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
         wtAll.setOnClickListener(v -> openNativeWatchHubDialog());
         wtHdr.addView(wtAll);
         android.widget.LinearLayout.LayoutParams whLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -6250,9 +6267,33 @@ public class MainActivity extends Activity {
         rootLayout.addView(nativeHomeRoot, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Restore cached Trending + Watch instantly (0ms offline-safe!)
+        // Restore cached Weather, Market, Your Day, Trending + Watch instantly (0ms offline-safe!)
         try {
-            String cachedTr = getSharedPreferences("smart_native_cache", MODE_PRIVATE).getString("trending_json", "");
+            android.content.SharedPreferences csp = getSharedPreferences("smart_native_cache", MODE_PRIVATE);
+            String cCity = csp.getString("wx_city", "");
+            int cTemp = csp.getInt("wx_temp", Integer.MIN_VALUE);
+            int cHi   = csp.getInt("wx_hi", Integer.MIN_VALUE);
+            int cLo   = csp.getInt("wx_lo", Integer.MIN_VALUE);
+            int cCode = csp.getInt("wx_code", 0);
+            if (!cCity.isEmpty() && nhWxCityTv != null) nhWxCityTv.setText(cCity);
+            if (cTemp != Integer.MIN_VALUE && nhWxTv != null) nhWxTv.setText(cTemp + "°");
+            if (nhWxCondTv != null && !cCity.isEmpty()) nhWxCondTv.setText(weatherCodeLabel(cCode));
+            if (cHi != Integer.MIN_VALUE && cLo != Integer.MIN_VALUE && nhWxHiLoTv != null) nhWxHiLoTv.setText("H:" + cHi + "° · L:" + cLo + "°");
+
+            double cNifty = Double.longBitsToDouble(csp.getLong("mkt_nifty", 0L));
+            double cSensex = Double.longBitsToDouble(csp.getLong("mkt_sensex", 0L));
+            double cSp500 = Double.longBitsToDouble(csp.getLong("mkt_sp500", 0L));
+            double cNasdaq = Double.longBitsToDouble(csp.getLong("mkt_nasdaq", 0L));
+            if (cNifty > 0) nhMktNifty = cNifty;
+            if (cSensex > 0) nhMktSensex = cSensex;
+            if (cSp500 > 0) nhMktSp500 = cSp500;
+            if (cNasdaq > 0) nhMktNasdaq = cNasdaq;
+            if (cNifty > 0 || cSensex > 0) renderNativeMarketValues();
+
+            String cachedYd = csp.getString("yourday_json", "");
+            if (cachedYd != null && cachedYd.length() > 20) updateNativeHomeYourDay(cachedYd);
+
+            String cachedTr = csp.getString("trending_json", "");
             if (cachedTr != null && cachedTr.length() > 20) updateNativeHomeTrending(cachedTr);
         } catch (Throwable ignored) {}
         mainHandler.removeCallbacks(gameCoverTicker);
@@ -6402,6 +6443,188 @@ public class MainActivity extends Activity {
 
         card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.google.com/search?q=weather"));
         return card;
+    }
+
+    /** Sportskeeda-Style Clean 2-Row Liquid Glass Cricket Scoreboard Card */
+    private android.widget.LinearLayout buildNativeSportskeedaCricketCard() {
+        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        card.setTag("nhDayGlassCard");
+        card.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
+        if (Build.VERSION.SDK_INT >= 21) card.setElevation(dpToPx(3));
+
+        android.widget.LinearLayout top = new android.widget.LinearLayout(this);
+        top.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView pill = new TextView(this);
+        pill.setText("Live Cricket");
+        pill.setTextColor(Color.parseColor("#1D4ED8"));
+        pill.setTextSize(11f); pill.setTypeface(null, android.graphics.Typeface.BOLD);
+        pill.setBackground(makeRoundBg(Color.argb(30, 29, 78, 216), 99, 0, 0));
+        pill.setPadding(dpToPx(10), dpToPx(3), dpToPx(10), dpToPx(3));
+        top.addView(pill);
+
+        top.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+
+        nhCricCountPill = new TextView(this);
+        nhCricCountPill.setText("Sportskeeda");
+        nhCricCountPill.setTextColor(Color.parseColor("#4F46E5"));
+        nhCricCountPill.setTextSize(10.8f); nhCricCountPill.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhCricCountPill.setBackground(makeRoundBg(Color.argb(26, 79, 70, 229), 99, 0, 0));
+        nhCricCountPill.setPadding(dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3));
+        top.addView(nhCricCountPill);
+        card.addView(top);
+
+        // 2 Clean Team Rows
+        android.widget.LinearLayout mid = new android.widget.LinearLayout(this);
+        mid.setOrientation(android.widget.LinearLayout.VERTICAL);
+        mid.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.LinearLayout.LayoutParams mLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        mLp.topMargin = dpToPx(6); mLp.bottomMargin = dpToPx(6);
+
+        TextView[] r1 = addCricketTeamRow(mid, "IN", "#2563EB", "IND", "Live", false);
+        nhCricT1Badge = r1[0]; nhCricT1Name = r1[1]; nhCricT1Score = r1[2];
+
+        TextView[] r2 = addCricketTeamRow(mid, "AU", "#059669", "AUS", "Scorecard", true);
+        nhCricT2Badge = r2[0]; nhCricT2Name = r2[1]; nhCricT2Score = r2[2];
+        card.addView(mid, mLp);
+
+        View div = new View(this);
+        div.setTag("nhDivider");
+        div.setBackgroundColor(Color.argb(24, 15, 23, 42));
+        android.widget.LinearLayout.LayoutParams dLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        dLp.bottomMargin = dpToPx(8);
+        card.addView(div, dLp);
+
+        android.widget.LinearLayout foot = new android.widget.LinearLayout(this);
+        foot.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        nhCricStatusTv = new TextView(this);
+        nhCricStatusTv.setText("Open on Sportskeeda");
+        nhCricStatusTv.setTag("nhAccentTxt");
+        nhCricStatusTv.setTextColor(Color.parseColor("#4F46E5"));
+        nhCricStatusTv.setTextSize(12f); nhCricStatusTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhCricStatusTv.setSingleLine(true); nhCricStatusTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        foot.addView(nhCricStatusTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView ar = new TextView(this);
+        ar.setText("›"); ar.setTag("nhAccentTxt"); ar.setTextColor(Color.parseColor("#4F46E5"));
+        ar.setTextSize(14f); ar.setTypeface(null, android.graphics.Typeface.BOLD);
+        foot.addView(ar);
+        card.addView(foot);
+
+        card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.sportskeeda.com/cricket"));
+        return card;
+    }
+
+    private TextView[] addCricketTeamRow(android.widget.LinearLayout parent, String code, String badgeHex, String name, String score, boolean topMargin) {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView badge = new TextView(this);
+        badge.setText(code); badge.setTextColor(Color.WHITE); badge.setTextSize(9.5f);
+        badge.setTypeface(null, android.graphics.Typeface.BOLD); badge.setGravity(android.view.Gravity.CENTER);
+        badge.setBackground(makeRoundBg(Color.parseColor(badgeHex), 99, 0, 0));
+        android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(dpToPx(24), dpToPx(24));
+        bLp.rightMargin = dpToPx(8);
+        row.addView(badge, bLp);
+
+        TextView nameTv = new TextView(this);
+        nameTv.setText(name); nameTv.setTag("nhInk1"); nameTv.setTextSize(13.5f);
+        nameTv.setTypeface(null, android.graphics.Typeface.BOLD); nameTv.setSingleLine(true);
+        nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(nameTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView scoreTv = new TextView(this);
+        scoreTv.setText(score); scoreTv.setTag("nhInk1"); scoreTv.setTextSize(13f);
+        scoreTv.setTypeface(null, android.graphics.Typeface.BOLD); scoreTv.setSingleLine(true);
+        scoreTv.setPadding(dpToPx(8), 0, 0, 0);
+        row.addView(scoreTv);
+
+        android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (topMargin) rLp.topMargin = dpToPx(7);
+        parent.addView(row, rLp);
+        return new TextView[]{ badge, nameTv, scoreTv };
+    }
+
+    private void bindCricketMatchAt(int idx) {
+        if (nhCricketMatches.isEmpty() || idx < 0 || idx >= nhCricketMatches.size()) return;
+        final String[] m = nhCricketMatches.get(idx);
+        if (nhCricT1Name != null) nhCricT1Name.setText(m[0]);
+        if (nhCricT1Score != null) nhCricT1Score.setText(m[1]);
+        if (nhCricT1Badge != null) nhCricT1Badge.setText(shortTeamCode(m[0]));
+        if (nhCricT2Name != null) nhCricT2Name.setText(m[2]);
+        if (nhCricT2Score != null) nhCricT2Score.setText(m[3]);
+        if (nhCricT2Badge != null) nhCricT2Badge.setText(shortTeamCode(m[2]));
+        if (nhCricCountPill != null) nhCricCountPill.setText((idx + 1) + "/" + nhCricketMatches.size() + " · SK");
+        if (nhCricStatusTv != null) nhCricStatusTv.setText("Sportskeeda · Full Scorecard");
+        if (nhCricCard != null) nhCricCard.setOnClickListener(v -> emitToolbarAction("navigate", m[5]));
+    }
+
+    private String shortTeamCode(String name) {
+        if (name == null || name.isEmpty()) return "CR";
+        String[] w = name.trim().split("\\s+");
+        if (w.length >= 2) return (w[0].substring(0, 1) + w[1].substring(0, 1)).toUpperCase(java.util.Locale.US);
+        return name.substring(0, Math.min(2, name.length())).toUpperCase(java.util.Locale.US);
+    }
+
+    private String[] splitTeamAndScore(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return new String[]{ "TBA", "Yet to bat" };
+        String s = raw.trim();
+        Matcher m = Pattern.compile("^(.*?)\\s+(\\d+(?:/\\d+)?(?:\\s*&\\s*\\d+(?:/\\d+)?)?.*)$").matcher(s);
+        if (m.find()) {
+            String t = m.group(1).trim();
+            String sc = m.group(2).trim();
+            if (t.length() > 14) t = t.substring(0, 13).trim() + "…";
+            if (sc.length() > 14) sc = sc.substring(0, 13).trim();
+            return new String[]{ t, sc };
+        }
+        if (s.length() > 14) s = s.substring(0, 13).trim() + "…";
+        return new String[]{ s, "Yet to bat" };
+    }
+
+    private String getHindiMonthName(int month1) {
+        String[] m = new String[]{ "", "जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर" };
+        return (month1 >= 1 && month1 <= 12) ? m[month1] : "दिसंबर";
+    }
+
+    private String getHindiTodayWikiUrl() {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int m = cal.get(java.util.Calendar.MONTH) + 1;
+        int d = cal.get(java.util.Calendar.DAY_OF_MONTH);
+        try {
+            return "https://hi.m.wikipedia.org/wiki/" + java.net.URLEncoder.encode(d + "_" + getHindiMonthName(m), "UTF-8");
+        } catch (Throwable ignored) {
+            return "https://hi.m.wikipedia.org/";
+        }
+    }
+
+    private String[] getIndianFestivalToday(int month1, int day1) {
+        String key = month1 + "-" + day1;
+        java.util.HashMap<String, String> map = new java.util.HashMap<>();
+        map.put("1-1", "New Year's Day");
+        map.put("1-14", "Makar Sankranti / Pongal");
+        map.put("1-26", "Republic Day (भारत)");
+        map.put("3-8", "International Women's Day");
+        map.put("4-14", "Ambedkar Jayanti");
+        map.put("5-1", "Maharashtra & Labour Day");
+        map.put("6-21", "International Yoga Day");
+        map.put("8-15", "Independence Day (स्वतंत्रता दिवस)");
+        map.put("9-5", "Teachers' Day (शिक्षक दिवस)");
+        map.put("9-14", "Hindi Diwas (हिंदी दिवस)");
+        map.put("10-2", "Gandhi Jayanti");
+        map.put("10-31", "National Unity Day");
+        map.put("11-14", "Children's Day (बाल दिवस)");
+        map.put("11-26", "Constitution Day (संविधान दिवस)");
+        map.put("12-4", "Indian Navy Day");
+        map.put("12-6", "Mahaparinirvan Diwas");
+        map.put("12-7", "Armed Forces Flag Day");
+        map.put("12-16", "Vijay Diwas");
+        map.put("12-23", "Kisan Diwas");
+        map.put("12-25", "Christmas Day");
+        String dateLabel = day1 + " " + getHindiMonthName(month1) + " · भारतीय पंचांग";
+        if (map.containsKey(key)) return new String[]{ map.get(key), dateLabel };
+        return new String[]{ day1 + " " + getHindiMonthName(month1), "आज का पंचांग व शुभ मुहूर्त" };
     }
 
     private android.widget.LinearLayout buildNativeMarketCard() {
@@ -6628,7 +6851,7 @@ public class MainActivity extends Activity {
         String[][] defs = new String[][]{
             {"", "Photo Gallery", "#EC4899", "", "https://www.movietalkies.com/photo-gallery"},
             {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
-            {"", "Shorts",        "#F43F5E", "https://i.ytimg.com/vi/5X60xmwKCRs/mqdefault.jpg", "https://m.youtube.com/shorts/5X60xmwKCRs"},
+            {"", "Shorts",        "#F43F5E", "https://i.ytimg.com/vi/5X60xmwKCRs/oardefault.jpg", "https://m.youtube.com/shorts/5X60xmwKCRs"},
             {"", "Pinterest",     "#E60023", "", "https://in.pinterest.com/ideas/"},
             {"", "Celeb Pics",    "#8B5CF6", "", "https://www.movietalkies.com/photo-gallery"},
             {"", "Free Movie",    "#F59E0B", "", "https://m.youtube.com/feed/storefront?bp=ogUCKAY%3D"},
@@ -6670,8 +6893,8 @@ public class MainActivity extends Activity {
             if ("Shorts".equals(label)) {
                 nhShortsCoverIv = iv;
                 nhShortsCardView = col;
-                iv.setScaleX(1.78f);
-                iv.setScaleY(1.78f);
+                iv.setScaleX(1.0f);
+                iv.setScaleY(1.0f);
             }
             if (imgU != null && !imgU.isEmpty()) loadImageAsync(imgU, iv);
 
@@ -6703,17 +6926,31 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject d = new org.json.JSONObject(json);
             String fTitle = d.optString("festTitle", "");
+            String fSub   = d.optString("festSub", "");
             if (!fTitle.isEmpty() && nhFestTitleTv != null) nhFestTitleTv.setText(fTitle);
-            String cTitle = d.optString("cricketTitle", "");
-            String cSub   = d.optString("cricketSub", "");
-            String cUrl   = d.optString("cricketUrl", "https://m.cricbuzz.com/");
-            if (!cTitle.isEmpty() && nhCricTitleTv != null) nhCricTitleTv.setText(cTitle);
-            if (!cSub.isEmpty() && nhCricSubTv != null) nhCricSubTv.setText(cSub);
-            if (nhCricCard != null && cUrl.startsWith("http")) nhCricCard.setOnClickListener(v -> emitToolbarAction("navigate", cUrl));
+            if (!fSub.isEmpty() && nhFestSubTv != null) nhFestSubTv.setText(fSub);
+
+            org.json.JSONArray mArr = d.optJSONArray("cricketMatches");
+            if (mArr != null && mArr.length() > 0) {
+                nhCricketMatches.clear();
+                for (int i = 0; i < mArr.length(); i++) {
+                    org.json.JSONObject mo = mArr.optJSONObject(i);
+                    if (mo != null) {
+                        nhCricketMatches.add(new String[]{
+                            mo.optString("t1", "IND"), mo.optString("s1", "-"),
+                            mo.optString("t2", "AUS"), mo.optString("s2", "-"),
+                            mo.optString("st", "Live Match"), mo.optString("url", "https://www.sportskeeda.com/cricket")
+                        });
+                    }
+                }
+                nhCricketIdx = 0;
+                bindCricketMatchAt(0);
+            }
+
             String y = d.optString("thisDayYear", "");
             String t = d.optString("thisDayText", "");
             if (!t.isEmpty() && nhThisDayTitleTv != null) nhThisDayTitleTv.setText(t);
-            if (!y.isEmpty() && nhThisDayYearTv != null) nhThisDayYearTv.setText("Year " + y + " · On This Day");
+            if (!y.isEmpty() && nhThisDayYearTv != null) nhThisDayYearTv.setText(y + " · आज का इतिहास");
             String g = d.optString("gold10g", "");
             String s = d.optString("silver1kg", "");
             if (!g.isEmpty() && nhGoldTv != null) nhGoldTv.setText("24K Gold · ₹" + g + "/10g");
@@ -6747,7 +6984,7 @@ public class MainActivity extends Activity {
             if (nhShortsPool.isEmpty()) {
                 String[] fbIds = new String[]{ "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4", "n403JXX7RXQ" };
                 for (String fid : fbIds) {
-                    nhShortsPool.add(new String[]{ "https://i.ytimg.com/vi/" + fid + "/mqdefault.jpg", "https://m.youtube.com/shorts/" + fid });
+                    nhShortsPool.add(new String[]{ "https://i.ytimg.com/vi/" + fid + "/oardefault.jpg", "https://m.youtube.com/shorts/" + fid });
                 }
             }
             int shIdx = 0;
@@ -6851,6 +7088,17 @@ public class MainActivity extends Activity {
 
             final String fCity = city;
             final int fTemp = tempC, fHi = hiC, fLo = loC, fCode = wCode;
+            if (fTemp != Integer.MIN_VALUE) {
+                try {
+                    getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit()
+                        .putString("wx_city", fCity)
+                        .putInt("wx_temp", fTemp)
+                        .putInt("wx_hi", fHi)
+                        .putInt("wx_lo", fLo)
+                        .putInt("wx_code", fCode)
+                        .apply();
+                } catch (Throwable ignored) {}
+            }
             runOnUiThread(() -> {
                 if (nhWxCityTv != null) nhWxCityTv.setText(fCity);
                 if (fTemp != Integer.MIN_VALUE && nhWxTv != null) nhWxTv.setText(fTemp + "°");
@@ -6869,6 +7117,16 @@ public class MainActivity extends Activity {
             double sensex = fetchYahooPrice("%5EBSESN");
             double sp500 = fetchYahooPrice("%5EGSPC");
             double nasdaq = fetchYahooPrice("%5EIXIC");
+            if (nifty > 0 || sensex > 0) {
+                try {
+                    android.content.SharedPreferences.Editor ed = getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit();
+                    if (nifty > 0) ed.putLong("mkt_nifty", Double.doubleToRawLongBits(nifty));
+                    if (sensex > 0) ed.putLong("mkt_sensex", Double.doubleToRawLongBits(sensex));
+                    if (sp500 > 0) ed.putLong("mkt_sp500", Double.doubleToRawLongBits(sp500));
+                    if (nasdaq > 0) ed.putLong("mkt_nasdaq", Double.doubleToRawLongBits(nasdaq));
+                    ed.apply();
+                } catch (Throwable ignored) {}
+            }
             runOnUiThread(() -> {
                 if (nifty > 0) nhMktNifty = nifty;
                 if (sensex > 0) nhMktSensex = sensex;
@@ -11050,40 +11308,57 @@ public class MainActivity extends Activity {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {
                 String cricketTitle = "";
-                String cricketSub = "Tap for live scores & schedule";
-                String cricketUrl = "https://m.cricbuzz.com/";
+                String cricketSub = "Sportskeeda · Live Score";
+                String cricketUrl = "https://www.sportskeeda.com/cricket";
+                StringBuilder cArr = new StringBuilder("[");
+                int cCnt = 0;
                 try {
                     String rss = httpGetText("https://static.cricinfo.com/rss/livescores.xml", 5500);
                     Matcher im = Pattern.compile("<item>.*?<title>(?:<!\\[CDATA\\[)?([^<\\]]+)(?:\\]\\]>)?\\s*</title>.*?<link>([^<]+)</link>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(rss);
-                    if (im.find()) {
-                        cricketTitle = im.group(1).replace("&amp;", "&").replace("&#39;", "'").trim();
-                        String l = im.group(2).trim();
-                        if (l.startsWith("http")) cricketUrl = l;
-                        cricketSub = "ESPNcricinfo · Live Score";
+                    while (im.find() && cCnt < 8) {
+                        String raw = im.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("*", "").trim();
+                        if (cCnt == 0) cricketTitle = raw;
+                        String[] parts = raw.split("\\s+v\\s+", 2);
+                        String p1 = parts.length > 0 ? parts[0].trim() : raw;
+                        String p2 = parts.length > 1 ? parts[1].trim() : "";
+                        String[] t1s = splitTeamAndScore(p1);
+                        String[] t2s = splitTeamAndScore(p2);
+                        if (cCnt > 0) cArr.append(",");
+                        cArr.append("{\"t1\":\"").append(jsonEsc(t1s[0]))
+                            .append("\",\"s1\":\"").append(jsonEsc(t1s[1]))
+                            .append("\",\"t2\":\"").append(jsonEsc(t2s[0]))
+                            .append("\",\"s2\":\"").append(jsonEsc(t2s[1]))
+                            .append("\",\"st\":\"Sportskeeda · Live\"")
+                            .append(",\"url\":\"https://www.sportskeeda.com/cricket\"}");
+                        cCnt++;
                     }
                 } catch (Throwable ignored) {}
+                cArr.append("]");
 
                 java.util.Calendar cal = java.util.Calendar.getInstance();
-                String mm = String.format(java.util.Locale.US, "%02d", cal.get(java.util.Calendar.MONTH) + 1);
-                String dd = String.format(java.util.Locale.US, "%02d", cal.get(java.util.Calendar.DAY_OF_MONTH));
+                int month1 = cal.get(java.util.Calendar.MONTH) + 1;
+                int day1   = cal.get(java.util.Calendar.DAY_OF_MONTH);
+                String[] indFest = getIndianFestivalToday(month1, day1);
+                String festTitle = indFest[0];
+                String festSub   = indFest[1];
 
-                String festTitle = "";
+                // Hindi "आज का इतिहास" from Hindi Wikipedia
+                String thisDayYear = String.valueOf(day1) + " " + getHindiMonthName(month1);
+                String thisDayText = "आज के दिन की प्रमुख ऐतिहासिक घटनाएँ";
                 try {
-                    String hJson = httpGetText("https://en.wikipedia.org/api/rest_v1/feed/onthisday/holidays/" + mm + "/" + dd, 5000);
-                    Matcher hm = Pattern.compile("\"text\"\\s*:\\s*\"([^\"]{4,90})\"").matcher(hJson);
-                    if (hm.find()) {
-                        festTitle = hm.group(1).replace("\\\"", "\"").trim();
-                    }
-                } catch (Throwable ignored) {}
-
-                String thisDayYear = "";
-                String thisDayText = "";
-                try {
-                    String tJson = httpGetText("https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/" + mm + "/" + dd, 5000);
-                    Matcher ym = Pattern.compile("\"text\"\\s*:\\s*\"([^\"]{10,160})\".*?\"year\"\\s*:\\s*(-?\\d+)", Pattern.DOTALL).matcher(tJson);
-                    if (ym.find()) {
-                        thisDayText = ym.group(1).replace("\\\"", "\"").trim();
-                        thisDayYear = ym.group(2).trim();
+                    String pageTitle = java.net.URLEncoder.encode(day1 + "_" + getHindiMonthName(month1), "UTF-8");
+                    String hiApi = "https://hi.wikipedia.org/w/api.php?action=parse&page=" + pageTitle + "&prop=wikitext&section=1&format=json";
+                    String hiJson = httpGetText(hiApi, 5000);
+                    Matcher wm = Pattern.compile("\\*\\s*\\[?\\[?(\\d{4})\\]?\\]?\\s*[-–:]\\s*([^\\\\n]{12,140})").matcher(hiJson);
+                    if (wm.find()) {
+                        thisDayYear = wm.group(1).trim();
+                        String cleaned = wm.group(2)
+                            .replaceAll("\\[\\[[^|\\]]+\\|([^\\]]+)\\]\\]", "$1")
+                            .replaceAll("\\[\\[([^\\]]+)\\]\\]", "$1")
+                            .replaceAll("''+", "")
+                            .replace("\\\"", "\"").trim();
+                        if (cleaned.length() > 54) cleaned = cleaned.substring(0, 52).trim() + "…";
+                        if (cleaned.length() >= 8) thisDayText = cleaned;
                     }
                 } catch (Throwable ignored) {}
 
@@ -11094,7 +11369,6 @@ public class MainActivity extends Activity {
                 String gold10g = "";
                 String silver1kg = "";
                 if (goldUsdOz > 0) {
-                    // 1 troy oz = 31.1035g; ~1.09x factor for India customs + GST estimate
                     long gInr = Math.round((goldUsdOz / 31.1035) * 10.0 * usdInr * 1.09);
                     gold10g = String.format(java.util.Locale.US, "%,d", gInr);
                 }
@@ -11107,15 +11381,20 @@ public class MainActivity extends Activity {
                     + "\"cricketTitle\":\"" + jsonEsc(cricketTitle) + "\","
                     + "\"cricketSub\":\"" + jsonEsc(cricketSub) + "\","
                     + "\"cricketUrl\":\"" + jsonEsc(cricketUrl) + "\","
+                    + "\"cricketMatches\":" + cArr.toString() + ","
                     + "\"festTitle\":\"" + jsonEsc(festTitle) + "\","
+                    + "\"festSub\":\"" + jsonEsc(festSub) + "\","
                     + "\"thisDayYear\":\"" + jsonEsc(thisDayYear) + "\","
                     + "\"thisDayText\":\"" + jsonEsc(thisDayText) + "\","
                     + "\"gold10g\":\"" + jsonEsc(gold10g) + "\","
                     + "\"silver1kg\":\"" + jsonEsc(silver1kg) + "\""
                     + "}";
+                try {
+                    getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit().putString("yourday_json", outJson).apply();
+                } catch (Throwable ignored) {}
                 runOnUiThread(() -> {
+                    updateNativeHomeYourDay(outJson);
                     if (uiWebView != null) {
-                        updateNativeHomeYourDay(outJson);
                         uiWebView.evaluateJavascript("if(window.onNativeYourDayAuto) window.onNativeYourDayAuto(" + outJson + ");", null);
                     }
                 });
@@ -11147,7 +11426,7 @@ public class MainActivity extends Activity {
                     for (String gu : urls) {
                         try {
                             String pageHtml = httpGetText(gu, 5000);
-                            String img = extractMetaImage(pageHtml);
+                            String img = extractSingleGalleryPhoto(pageHtml);
                             if (!img.isEmpty() && seenImgs.add(img)) {
                                 if (galCount > 0) galArr.append(",");
                                 galArr.append("{\"url\":\"").append(jsonEsc(gu)).append("\",\"img\":\"").append(jsonEsc(img)).append("\"}");
@@ -11189,6 +11468,31 @@ public class MainActivity extends Activity {
                     }
                 });
             });
+        }
+
+        /** Picks a clean SINGLE portrait gallery photo (1/5, 2/5, 3/5) instead of MovieTalkies's 3-panel collage og:image! */
+        private String extractSingleGalleryPhoto(String html) {
+            if (html == null || html.isEmpty()) return "";
+            String ogImg = extractMetaImage(html);
+            // Look for individual MovieTalkies gallery slide photos (wp-content/uploads or media/images) skipping og:image collage
+            Matcher im = Pattern.compile("(?:data-src|data-lazy-src|src)=[\"'](https?://[^\"']+\\.(?:jpg|jpeg|webp|png)(?:\\?[^\"']*)?)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+            java.util.ArrayList<String> cands = new java.util.ArrayList<>();
+            while (im.find() && cands.size() < 8) {
+                String u = im.group(1).trim();
+                String low = u.toLowerCase(java.util.Locale.US);
+                if (u.equals(ogImg)) continue;
+                if (low.contains("logo") || low.contains("icon") || low.contains("avatar") || low.contains("favicon")
+                    || low.contains("placeholder") || low.contains("pixel") || low.contains("ads") || low.contains("banner")
+                    || low.contains("150x150") || low.contains("100x100") || low.contains("collage")) continue;
+                if (low.contains("movietalkies") || low.contains("cloudfront") || low.contains("akamaized") || low.contains("uploads") || low.contains("gallery")) {
+                    if (!cands.contains(u)) cands.add(u);
+                }
+            }
+            if (!cands.isEmpty()) {
+                // Prefer the 2nd or 3rd slide if available (like JioSphere's close-up portrait!)
+                return cands.get(Math.min(1, cands.size() - 1));
+            }
+            return ogImg;
         }
 
         private String extractMetaImage(String html) {
@@ -11245,7 +11549,7 @@ public class MainActivity extends Activity {
             StringBuilder arr = new StringBuilder("[");
             int cnt = 0;
             for (String vid : vids) {
-                String thumb = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg";
+                String thumb = "https://i.ytimg.com/vi/" + vid + "/oardefault.jpg";
                 String link  = "https://m.youtube.com/shorts/" + vid;
                 if (cnt > 0) arr.append(",");
                 arr.append("{\"url\":\"").append(jsonEsc(link)).append("\",\"img\":\"").append(jsonEsc(thumb)).append("\"}");
