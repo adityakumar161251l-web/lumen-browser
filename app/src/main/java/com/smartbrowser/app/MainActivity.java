@@ -489,6 +489,10 @@ public class MainActivity extends Activity {
             clp.bottomMargin = 0;
         }
         contentHost.setLayoutParams(clp);
+        if (nativeHomeCol != null) {
+            nativeHomeCol.setPadding(dpToPx(14), statusInsetPx + dpToPx(12), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
+        }
+        styleNativeToolbar();
         updateNativeToolbarLayout();
         updateUiWebViewBounds();
     }
@@ -2537,7 +2541,8 @@ public class MainActivity extends Activity {
 
             if (nativeHomeAdSlot != null) {
                 if (nativeHomeAdFallback != null) nativeHomeAdFallback.setVisibility(View.GONE);
-                int totalDp0 = 232;
+                int mediaDp0 = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
+                int totalDp0 = mediaDp0 + 66;
                 container.setVisibility(View.VISIBLE);
                 container.setAlpha(0f);
                 container.setTranslationX(0f);
@@ -5216,7 +5221,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v55 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v56 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -5866,7 +5871,8 @@ public class MainActivity extends Activity {
 
         nativeHomeCol = new android.widget.LinearLayout(this);
         nativeHomeCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-        nativeHomeCol.setPadding(dpToPx(14), statusInsetPx + dpToPx(12), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
+        int initTop = statusInsetPx > 0 ? statusInsetPx : dpToPx(34);
+        nativeHomeCol.setPadding(dpToPx(14), initTop + dpToPx(12), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
 
         // 1. Top Floating Liquid Glass Header Pill (Avatar + Greeting + Smart Browser + Green Shield + Wallpaper)
         android.widget.LinearLayout hdr = new android.widget.LinearLayout(this);
@@ -6057,7 +6063,7 @@ public class MainActivity extends Activity {
         adFb.addView(fbT1); adFb.addView(fbT2);
         adFb.setOnClickListener(v -> emitSheetAction("openWallpaper", ""));
         nativeHomeAdFallback = adFb;
-        nativeHomeAdSlot.addView(adFb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(232)));
+        nativeHomeAdSlot.addView(adFb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(264)));
 
         // If AdMob already loaded before Native Home mounted, move it straight in!
         if (smartNativeAdView != null) {
