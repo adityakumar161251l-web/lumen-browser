@@ -136,6 +136,32 @@ public class MainActivity extends Activity {
     private InterstitialAd smartInterstitialAd = null;
     private String lastShortsUrl = "";
     private int shortsSwipeCount = 0;
+    private int nextShortsAdTarget = 7;
+    private volatile boolean suppressNextBgPlayOnBack = false;
+
+    // 15-Country Multi-Region Engine (South Asia + High-eCPM Global + Fallback)
+    // {code, name, emoji, flagCode, city, lat, lon, mkt1Name, mkt1Sym, mkt2Name, mkt2Sym, newsRss, newsSrc, googleGl, ytPlCh, ytMvCh, shortsPl1, shortsPl2}
+    private static final String[][] COUNTRY_PROFILES = new String[][]{
+        {"IN", "India",          "\uD83C\uDDEE\uD83C\uDDF3", "in", "New Delhi", "28.6139", "77.2090", "NIFTY 50", "%5ENSEI",   "SENSEX",  "%5EBSESN",  "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",                 "Times of India",  "IN", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHbFfulMFypw9oJ4PqAH2USw", "UUSHOQmJtNxOWUMQ5f8U8NOAyA"},
+        {"PK", "Pakistan",       "\uD83C\uDDF5\uD83C\uDDF0", "pk", "Islamabad", "33.6844", "73.0479", "KSE 100",  "%5EKSE",    "S&P 500", "%5EGSPC",   "https://www.dawn.com/feeds/home",                                            "Dawn News",       "PK", "UC4JCksJF76g_MdzPVBJoC3Q", "UC25Ntv5hqL-B4V3C9e2d8Tw", "UUSH4JCksJF76g_MdzPVBJoC3Q", "UUSHFFbwnve3yF62-tVXkTyHqg"},
+        {"BD", "Bangladesh",     "\uD83C\uDDE7\uD83C\uDDE9", "bd", "Dhaka",     "23.8103", "90.4125", "S&P 500",  "%5EGSPC",   "NIFTY 50","%5ENSEI",   "https://www.thedailystar.net/frontpage/rss.xml",                             "The Daily Star",  "BD", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSHq-Fj5jknLsUf-MWSy4_brA"},
+        {"NP", "Nepal",          "\uD83C\uDDF3\uD83C\uDDF5", "np", "Kathmandu", "27.7172", "85.3240", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://english.onlinekhabar.com/feed",                                      "OnlineKhabar",    "NP", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHbFfulMFypw9oJ4PqAH2USw", "UUSHq-Fj5jknLsUf-MWSy4_brA"},
+        {"LK", "Sri Lanka",      "\uD83C\uDDF1\uD83C\uDDF0", "lk", "Colombo",   "6.9271",  "79.8612", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "http://www.adaderana.lk/rss.php",                                            "Ada Derana",      "LK", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
+        {"BT", "Bhutan",         "\uD83C\uDDE7\uD83C\uDDF9", "bt", "Thimphu",   "27.4728", "89.6393", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "BT", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
+        {"MV", "Maldives",       "\uD83C\uDDF2\uD83C\uDDFB", "mv", "Male",      "4.1755",  "73.5093", "S&P 500",  "%5EGSPC",   "FTSE 100","%5EFTSE",   "https://edition.mv/rss",                                                     "The Edition MV",  "MV", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
+        {"MM", "Myanmar",        "\uD83C\uDDF2\uD83C\uDDF2", "mm", "Yangon",    "16.8661", "96.1951", "STI",      "%5ESTI",    "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "MM", "UCq-Fj5jknLsUf-MWSy4_brA", "UC-9-kyTW8ZkZNDHQJ6FgpwQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
+        {"US", "United States",  "\uD83C\uDDFA\uD83C\uDDF8", "us", "New York",  "40.7128", "-74.0060","S&P 500",  "%5EGSPC",   "NASDAQ",  "%5EIXIC",   "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",                  "NY Times",        "US", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UC8-Th83bH_thdKZDJCrn88g", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSH8-Th83bH_thdKZDJCrn88g"},
+        {"GB", "United Kingdom", "\uD83C\uDDEC\uD83C\uDDE7", "gb", "London",    "51.5074", "-0.1278", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/uk/rss.xml",                                   "BBC UK",          "GB", "UC16niRr50-MSBwiO3YDb3RA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
+        {"AU", "Australia",      "\uD83C\uDDE6\uD83C\uDDFA", "au", "Sydney",    "-33.8688","151.2093","ASX 200",  "%5EAXJO",   "S&P 500", "%5EGSPC",   "https://www.abc.net.au/news/feed/2942460/rss.xml",                           "ABC Australia",   "AU", "UCVgO39Bk5sMo66-6o6Spn6Q", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHVgO39Bk5sMo66-6o6Spn6Q", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
+        {"CA", "Canada",         "\uD83C\uDDE8\uD83C\uDDE6", "ca", "Toronto",   "43.6532", "-79.3832","TSX",      "%5EGSPTSE", "S&P 500", "%5EGSPC",   "https://www.cbc.ca/webfeed/rss/rss-topstories",                              "CBC News",        "CA", "UCuFFtHWoLl5fauMMD5Ww2jA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHuFFtHWoLl5fauMMD5Ww2jA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
+        {"AE", "UAE",            "\uD83C\uDDE6\uD83C\uDDEA", "ae", "Dubai",     "25.2048", "55.2708", "S&P 500",  "%5EGSPC",   "GOLD",    "GC%3DF",    "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml",                    "BBC Middle East", "AE", "UCq-Fj5jknLsUf-MWSy4_brA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSHOQmJtNxOWUMQ5f8U8NOAyA"},
+        {"SG", "Singapore",      "\uD83C\uDDF8\uD83C\uDDEC", "sg", "Singapore", "1.3521",  "103.8198","STI",      "%5ESTI",    "S&P 500", "%5EGSPC",   "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",       "CNA Singapore",   "SG", "UC83jt4dlz1Gjl5_njQvsFVw", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH83jt4dlz1Gjl5_njQvsFVw", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
+        {"GLOBAL", "Global",     "\uD83C\uDF0D",             "",   "London",    "51.5074", "-0.1278", "S&P 500",  "%5EGSPC",   "FTSE 100","%5EFTSE",   "https://feeds.bbci.co.uk/news/world/rss.xml",                                "BBC World",       "US", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UC16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA"}
+    };
+    private String activeCountryCode = "IN";
+    private boolean userManuallySetCountry = false;
+    private TextView nhHeaderFlagEmojiTv = null;
+    private android.widget.ImageView nhHeaderFlagIv = null;
     private NativeAd smartNativeAd = null;
     private TouchPassAdContainer smartNativeAdView = null;
     private MediaView smartMediaView = null;
@@ -1041,7 +1067,7 @@ public class MainActivity extends Activity {
             || curUrl.contains("jiosaavn.com") || curUrl.contains("gaana.com")
             || curUrl.contains("wynk.in") || curUrl.contains("spotify.com");
 
-        if (bgPlayEnabled && !onHomeScreen && activeContentWebView != null && (hasActiveAudibleMedia || isMediaSite)) {
+        if (!suppressNextBgPlayOnBack && bgPlayEnabled && !onHomeScreen && activeContentWebView != null && (hasActiveAudibleMedia || isMediaSite)) {
             // Keep WebView timers + YouTube/Music media playing in background with Android Media Notification
             activeContentWebView.resumeTimers();
             activeContentWebView.onResume();
@@ -1058,7 +1084,8 @@ public class MainActivity extends Activity {
             bgWv.postDelayed(kickPlay, 220);
             bgWv.postDelayed(kickPlay, 750);
         } else {
-            stopBgService();
+            suppressNextBgPlayOnBack = false;
+        stopBgService();
             for (WebView wv : tabWebViews.values()) {
                 wv.onPause();
             }
@@ -1192,15 +1219,34 @@ public class MainActivity extends Activity {
                 if (activeContentWebView.canGoBack()) {
                     activeContentWebView.goBack();
                 } else {
+                    pauseAllWebMediaNow();
                     uiWebView.evaluateJavascript("window.goHomeFromNative && window.goHomeFromNative()", null);
                 }
                 return;
             }
-            // Use moveTaskToBack(true) instead of finish() so Android plays the exact
-            // native Launcher zoom-out animation and preserves the warm Activity/WebView
-            // snapshot for instant zoom-in launch (zero icon splash, zero black flash).
+            // Stop all media/background audio when exiting via Back button
+            suppressNextBgPlayOnBack = true;
+            pauseAllWebMediaNow();
             moveTaskToBack(true);
         });
+    }
+
+    private void pauseAllWebMediaNow() {
+        try {
+            hasActiveAudibleMedia = false;
+            stopBgService();
+            final String pauseJs = "(function(){try{var els=document.querySelectorAll('video,audio');for(var i=0;i<els.length;i++){try{els[i].pause();els[i].muted=true;}catch(e){}}}catch(e){}})();";
+            for (WebView wv : tabWebViews.values()) {
+                if (wv != null) {
+                    try { wv.evaluateJavascript(pauseJs, null); } catch (Throwable ignored) {}
+                    try { wv.onPause(); } catch (Throwable ignored) {}
+                }
+            }
+            if (activeContentWebView != null) {
+                try { activeContentWebView.evaluateJavascript(pauseJs, null); } catch (Throwable ignored) {}
+                try { activeContentWebView.onPause(); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void exitFullscreenVideo() {
@@ -1533,7 +1579,9 @@ public class MainActivity extends Activity {
                     if (!url.equals(lastShortsUrl)) {
                         lastShortsUrl = url;
                         shortsSwipeCount++;
-                        if (shortsSwipeCount % 4 == 0) {
+                        if (shortsSwipeCount >= nextShortsAdTarget) {
+                            shortsSwipeCount = 0;
+                            nextShortsAdTarget = 6 + new java.util.Random().nextInt(3); // 6, 7, or 8 videos
                             runOnUiThread(() -> showInterstitialOnShortsSwipe());
                         }
                     }
@@ -2324,6 +2372,9 @@ public class MainActivity extends Activity {
     private void showInterstitialOnShortsSwipe() {
         try {
             if (smartInterstitialAd != null) {
+                if (activeContentWebView != null) {
+                    try { activeContentWebView.evaluateJavascript("(function(){document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();}catch(e){}});})();", null); } catch (Throwable ignored) {}
+                }
                 InterstitialAd ad = smartInterstitialAd;
                 smartInterstitialAd = null;
                 ad.setFullScreenContentCallback(new FullScreenContentCallback() {
@@ -5905,17 +5956,33 @@ public class MainActivity extends Activity {
         hdr.setPadding(dpToPx(10), dpToPx(9), dpToPx(12), dpToPx(9));
         if (Build.VERSION.SDK_INT >= 21) hdr.setElevation(0f);
 
-        TextView av = new TextView(this);
-        av.setText("S");
-        av.setTextColor(Color.WHITE);
-        av.setTextSize(15.5f);
-        av.setTypeface(null, android.graphics.Typeface.BOLD);
-        av.setGravity(android.view.Gravity.CENTER);
-        av.setTag("nhAccentBg");
-        av.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 99, 0, 0));
+        initActiveCountryFromPrefs();
+        FrameLayout flagBtn = new FrameLayout(this);
+        flagBtn.setTag("nhAccentBg");
+        flagBtn.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 99, 0, 0));
+        if (Build.VERSION.SDK_INT >= 21) {
+            flagBtn.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
+            });
+            flagBtn.setClipToOutline(true);
+        }
+        nhHeaderFlagEmojiTv = new TextView(this);
+        nhHeaderFlagEmojiTv.setTextSize(18f);
+        nhHeaderFlagEmojiTv.setGravity(android.view.Gravity.CENTER);
+        flagBtn.addView(nhHeaderFlagEmojiTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        nhHeaderFlagIv = new android.widget.ImageView(this);
+        nhHeaderFlagIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        nhHeaderFlagIv.setVisibility(View.GONE);
+        flagBtn.addView(nhHeaderFlagIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        updateHeaderCountryFlag();
+        flagBtn.setOnClickListener(v -> openNativeCountryPickerDialog());
         android.widget.LinearLayout.LayoutParams avLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
         avLp.rightMargin = dpToPx(11);
-        hdr.addView(av, avLp);
+        hdr.addView(flagBtn, avLp);
 
         android.widget.LinearLayout titleCol = new android.widget.LinearLayout(this);
         titleCol.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -6077,14 +6144,13 @@ public class MainActivity extends Activity {
         adFb.setBackground(fbGrad);
         adFb.setPadding(dpToPx(16), dpToPx(24), dpToPx(16), dpToPx(24));
         TextView fbT1 = new TextView(this);
-        fbT1.setText("Smart Browser · Liquid Glass");
-        fbT1.setTextColor(Color.WHITE); fbT1.setTextSize(16f); fbT1.setTypeface(null, android.graphics.Typeface.BOLD);
-        TextView fbT2 = new TextView(this);
-        fbT2.setText("100% Native 120Hz Engine · Tap to customize Wallpaper");
-        fbT2.setTextColor(Color.argb(215, 255, 255, 255)); fbT2.setTextSize(12f);
-        fbT2.setPadding(0, dpToPx(4), 0, 0);
-        adFb.addView(fbT1); adFb.addView(fbT2);
-        adFb.setOnClickListener(v -> emitSheetAction("openWallpaper", ""));
+        fbT1.setText("Ad Space");
+        fbT1.setTextColor(Color.WHITE); fbT1.setTextSize(18f); fbT1.setTypeface(null, android.graphics.Typeface.BOLD);
+        if (Build.VERSION.SDK_INT >= 21) fbT1.setLetterSpacing(0.05f);
+        adFb.addView(fbT1);
+        adFb.setClickable(false);
+        adFb.setFocusable(false);
+        adFb.setOnClickListener(null);
         nativeHomeAdFallback = adFb;
         nativeHomeAdSlot.addView(adFb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(264)));
 
@@ -7264,12 +7330,18 @@ public class MainActivity extends Activity {
 
     private void renderNativeMarketValues() {
         if (nhMktMainTv == null || nhMktSubTv == null) return;
+        String[] cp = getActiveCountryProfile();
+        if (nhMktToggleBtn != null) {
+            String cc = "GLOBAL".equals(cp[0]) ? "GL" : cp[0];
+            nhMktToggleBtn.setText("US".equals(cc) ? "US ⇄ GL" : (cc + " ⇄ US"));
+        }
         if (nhMktUsMode) {
             nhMktMainTv.setText(nhMktSp500 > 0 ? ("S&P 500 · " + String.format(java.util.Locale.US, "%,.0f", nhMktSp500)) : "S&P 500 · Live");
             nhMktSubTv.setText(nhMktNasdaq > 0 ? ("NASDAQ · " + String.format(java.util.Locale.US, "%,.0f", nhMktNasdaq)) : "NASDAQ · Loading…");
         } else {
-            nhMktMainTv.setText(nhMktNifty > 0 ? ("NIFTY 50 · " + String.format(java.util.Locale.US, "%,.0f", nhMktNifty)) : "NIFTY 50 · Live");
-            nhMktSubTv.setText(nhMktSensex > 0 ? ("SENSEX · " + String.format(java.util.Locale.US, "%,.0f", nhMktSensex)) : "SENSEX · Loading…");
+            String n1 = cp[7], n2 = cp[9];
+            nhMktMainTv.setText(nhMktNifty > 0 ? (n1 + " · " + String.format(java.util.Locale.US, "%,.0f", nhMktNifty)) : (n1 + " · Live"));
+            nhMktSubTv.setText(nhMktSensex > 0 ? (n2 + " · " + String.format(java.util.Locale.US, "%,.0f", nhMktSensex)) : (n2 + " · Loading…"));
         }
     }
 
@@ -7608,19 +7680,22 @@ public class MainActivity extends Activity {
     private void loadNativeHomeWeather() {
         if (suggestionExecutor == null) return;
         suggestionExecutor.execute(() -> {
-            String city = "Local";
-            double lat = 25.5941, lon = 85.1376;
-            try {
-                String geo = httpGetText("https://get.geojs.io/v1/ip/geo.json", 4500);
-                if (geo != null && geo.contains("{")) {
-                    org.json.JSONObject g = new org.json.JSONObject(geo);
-                    String c = g.optString("city", "").trim();
-                    if (!c.isEmpty()) city = c;
-                    double la = g.optDouble("latitude", Double.NaN);
-                    double lo = g.optDouble("longitude", Double.NaN);
-                    if (!Double.isNaN(la) && !Double.isNaN(lo)) { lat = la; lon = lo; }
-                }
-            } catch (Throwable ignored) {}
+            String[] cp = getActiveCountryProfile();
+            String city = cp[4];
+            double lat = Double.parseDouble(cp[5]), lon = Double.parseDouble(cp[6]);
+            if (!userManuallySetCountry) {
+                try {
+                    String geo = httpGetText("https://get.geojs.io/v1/ip/geo.json", 4500);
+                    if (geo != null && geo.contains("{")) {
+                        org.json.JSONObject g = new org.json.JSONObject(geo);
+                        String c = g.optString("city", "").trim();
+                        if (!c.isEmpty()) city = c;
+                        double la = g.optDouble("latitude", Double.NaN);
+                        double lo = g.optDouble("longitude", Double.NaN);
+                        if (!Double.isNaN(la) && !Double.isNaN(lo)) { lat = la; lon = lo; }
+                    }
+                } catch (Throwable ignored) {}
+            }
 
             int tempC = Integer.MIN_VALUE, hiC = Integer.MIN_VALUE, loC = Integer.MIN_VALUE, wCode = 0;
             try {
@@ -7670,9 +7745,10 @@ public class MainActivity extends Activity {
 
     private void loadNativeHomeMarkets() {
         if (suggestionExecutor == null) return;
+        final String[] cp = getActiveCountryProfile();
         suggestionExecutor.execute(() -> {
-            double nifty = fetchYahooPrice("%5ENSEI");
-            double sensex = fetchYahooPrice("%5EBSESN");
+            double nifty = fetchYahooPrice(cp[8]);
+            double sensex = fetchYahooPrice(cp[10]);
             double sp500 = fetchYahooPrice("%5EGSPC");
             double nasdaq = fetchYahooPrice("%5EIXIC");
             if (nifty > 0 || sensex > 0) {
@@ -7693,6 +7769,156 @@ public class MainActivity extends Activity {
                 renderNativeMarketValues();
             });
         });
+    }
+
+    private void initActiveCountryFromPrefs() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            String saved = sp.getString("country_code", "");
+            if (saved != null && !saved.isEmpty()) {
+                activeCountryCode = saved;
+                userManuallySetCountry = sp.getBoolean("country_manual", false);
+                return;
+            }
+            // Auto-detect from device Locale on first launch
+            String iso = java.util.Locale.getDefault().getCountry();
+            if (iso != null) iso = iso.toUpperCase(java.util.Locale.US);
+            for (String[] cp : COUNTRY_PROFILES) {
+                if (cp[0].equals(iso)) {
+                    activeCountryCode = cp[0];
+                    return;
+                }
+            }
+            activeCountryCode = "IN";
+        } catch (Throwable ignored) {
+            activeCountryCode = "IN";
+        }
+    }
+
+    private String[] getActiveCountryProfile() {
+        for (String[] cp : COUNTRY_PROFILES) {
+            if (cp[0].equals(activeCountryCode)) return cp;
+        }
+        return COUNTRY_PROFILES[0];
+    }
+
+    private void updateHeaderCountryFlag() {
+        String[] cp = getActiveCountryProfile();
+        if (nhHeaderFlagEmojiTv != null) {
+            nhHeaderFlagEmojiTv.setText(cp[2]);
+            nhHeaderFlagEmojiTv.setVisibility(View.VISIBLE);
+        }
+        if (nhHeaderFlagIv != null) {
+            if (cp[3] != null && !cp[3].isEmpty()) {
+                nhHeaderFlagIv.setImageDrawable(null);
+                nhHeaderFlagIv.setVisibility(View.GONE);
+                loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", nhHeaderFlagIv);
+            } else {
+                nhHeaderFlagIv.setImageDrawable(null);
+                nhHeaderFlagIv.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private void openNativeCountryPickerDialog() {
+        try {
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createBaseNativeSheet(nativeToolbarDark, "Select Country / Region", null, 0, null, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+            boolean dk = nativeToolbarDark;
+
+            body.addView(makeSectionHdr(dk, "SOUTH ASIA & NEIGHBORS"));
+            for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
+                if (i == 8) body.addView(makeSectionHdr(dk, "GLOBAL REGIONS"));
+                final String[] cp = COUNTRY_PROFILES[i];
+                final boolean sel = cp[0].equals(activeCountryCode);
+
+                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                int bg = sel
+                    ? (dk ? Color.argb(72, 99, 102, 241) : Color.argb(28, 79, 70, 229))
+                    : (dk ? Color.argb(190, 22, 30, 50) : Color.argb(225, 255, 255, 255));
+                row.setBackground(makeRoundBg(bg, 14, 0, 0));
+
+                TextView flTv = new TextView(this);
+                flTv.setText(cp[2]);
+                flTv.setTextSize(20f);
+                flTv.setPadding(0, 0, dpToPx(12), 0);
+                row.addView(flTv);
+
+                android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
+                txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+                TextView nameTv = new TextView(this);
+                nameTv.setText(cp[1]);
+                nameTv.setTextColor(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
+                nameTv.setTextSize(14.5f);
+                nameTv.setTypeface(null, sel ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                TextView subTv = new TextView(this);
+                subTv.setText(cp[4] + " \u00B7 " + cp[7] + " \u00B7 " + cp[12]);
+                subTv.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+                subTv.setTextSize(11.5f);
+                subTv.setSingleLine(true);
+                txtCol.addView(nameTv);
+                txtCol.addView(subTv);
+                row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                if (sel) {
+                    TextView chk = new TextView(this);
+                    chk.setText("\u2713");
+                    chk.setTextColor(Color.parseColor("#6366F1"));
+                    chk.setTextSize(16f);
+                    chk.setTypeface(null, android.graphics.Typeface.BOLD);
+                    row.addView(chk);
+                }
+
+                row.setOnClickListener(v -> {
+                    dlg.dismiss();
+                    if (!cp[0].equals(activeCountryCode)) {
+                        applySelectedCountry(cp[0]);
+                    }
+                });
+                addSpacedRow(body, row);
+            }
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void applySelectedCountry(String code) {
+        activeCountryCode = code;
+        userManuallySetCountry = true;
+        try {
+            getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+                .putString("country_code", activeCountryCode)
+                .putBoolean("country_manual", true)
+                .apply();
+            getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit().clear().apply();
+        } catch (Throwable ignored) {}
+
+        updateHeaderCountryFlag();
+        nhMktUsMode = false;
+        nhMktNifty = 0; nhMktSensex = 0; nhMktSp500 = 0; nhMktNasdaq = 0;
+        renderNativeMarketValues();
+
+        String[] cp = getActiveCountryProfile();
+        if (nhWxCityTv != null) nhWxCityTv.setText(cp[4]);
+        try {
+            android.widget.Toast.makeText(this, cp[2] + " " + cp[1] + " selected", android.widget.Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {}
+
+        // Refresh ALL Home Cards (Weather, Markets, News, Your Day, Trending, Watch)
+        loadNativeHomeWeather();
+        loadNativeHomeMarkets();
+        loadNativeHomeNews(nhActiveCat);
+        if (suggestionExecutor != null) {
+            suggestionExecutor.execute(() -> {
+                try {
+                    new LumenBridge().fetchYourDayAutoData();
+                    new LumenBridge().fetchTrendingGallery();
+                } catch (Throwable ignored) {}
+            });
+        }
     }
 
     private void openNativeInterestsDialog() {
@@ -7920,22 +8146,25 @@ public class MainActivity extends Activity {
             final java.util.ArrayList<String[]> enList = new java.util.ArrayList<>();
             final java.util.ArrayList<String[]> hiList = new java.util.ArrayList<>();
 
-            if (nhNewsEn) {
-                String enFeed = "https://timesofindia.indiatimes.com/rssfeedstopstories.cms";
-                String enSrc  = "Times of India";
-                if ("tech".equals(cat)) { enFeed = "https://feeds.feedburner.com/gadgets360-latest"; enSrc = "Gadgets 360"; }
-                else if ("finance".equals(cat) || "business".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms"; enSrc = "TOI Business"; }
+            String[] cp = getActiveCountryProfile();
+            boolean isIndia = "IN".equals(cp[0]);
+            if (nhNewsEn || !isIndia) {
+                String enFeed = cp[11];
+                String enSrc  = cp[12];
+                if ("tech".equals(cat)) { enFeed = isIndia ? "https://feeds.feedburner.com/gadgets360-latest" : "https://www.theverge.com/rss/index.xml"; enSrc = isIndia ? "Gadgets 360" : "The Verge"; }
+                else if ("finance".equals(cat) || "business".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms" : "https://feeds.bbci.co.uk/news/business/rss.xml"; enSrc = isIndia ? "TOI Business" : "BBC Business"; }
                 else if ("world".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/world/rss.xml"; enSrc = "BBC World"; }
-                else if ("india".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms"; enSrc = "Times of India"; }
-                else if ("cricket".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms"; enSrc = "TOI Sports"; }
-                else if ("science".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/-2128672765.cms"; enSrc = "TOI Science"; }
-                else if ("entertainment".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms"; enSrc = "TOI Entertainment"; }
+                else if ("india".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms" : cp[11]; enSrc = isIndia ? "Times of India" : cp[12]; }
+                else if ("cricket".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms"; enSrc = "Sports News"; }
+                else if ("science".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"; enSrc = "BBC Science"; }
+                else if ("entertainment".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms" : "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"; enSrc = isIndia ? "TOI Entertainment" : "BBC Entertainment"; }
                 enList.addAll(parseRssWithPhotos(enFeed, enSrc, 10));
                 if (enList.size() < 4) {
-                    enList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", "BBC India", 8));
+                    String gl = cp[13];
+                    enList.addAll(parseRssWithPhotos("https://news.google.com/rss?hl=en-" + gl + "&gl=" + gl + "&ceid=" + gl + ":en", cp[1] + " News", 8));
                 }
             }
-            if (nhNewsHi) {
+            if (nhNewsHi && isIndia) {
                 String hiFeed = "https://navbharattimes.indiatimes.com/rssfeedsdefault.cms";
                 String hiSrc  = "नवभारत टाइम्स";
                 if ("tech".equals(cat)) { hiFeed = "https://navbharattimes.indiatimes.com/tech/rssfeedsection/2027848.cms"; hiSrc = "NBT टेक"; }
@@ -12259,9 +12488,10 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
                 galArr.append("]");
 
-                // 2. Fetch live YouTube RSS thumbnails (mqdefault.jpg = pure 16:9, zero black bars!)
-                StringBuilder plArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCq-Fj5jknLsUf-MWSy4_brA", 5, false);
-                StringBuilder mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UC07J2Vs5OYLgLIQVPB2vwhQ", 5, false);
+                // 2. Fetch live YouTube RSS thumbnails per active country
+                String[] cProf = getActiveCountryProfile();
+                StringBuilder plArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=" + cProf[14], 5, false);
+                StringBuilder mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=" + cProf[15], 5, false);
                 if (mvArr.length() <= 2) {
                     mvArr = fetchYtFeedThumbs("https://www.youtube.com/feeds/videos.xml?channel_id=UCP6uH_XlsxrXwZQ4DlqbqPg", 5, false);
                 }
@@ -12330,11 +12560,15 @@ public class MainActivity extends Activity {
 
         private StringBuilder buildMatchedShortsArray() {
             // Round-robin live Shorts from user's favorite channels + Bollywood Glamour & News Shorts
-            String[] creatorFeeds = new String[]{
+            String[] cProf = getActiveCountryProfile();
+            String[] creatorFeeds = "IN".equals(cProf[0]) ? new String[]{
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHbFfulMFypw9oJ4PqAH2USw", // Anu Rangili (@AnuRangili)
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHOQmJtNxOWUMQ5f8U8NOAyA", // Nora Fatehi (@NoraFatehi)
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHnytMcs0G0vBi71YH3HCM5g", // Uorfi (@TheUorfi)
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH9rOGbnTmlFcxFp17zyGysQ"  // Shetty Brothers (@SHETTYBROTHERS)
+            } : new String[]{
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=" + cProf[16],
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=" + cProf[17]
             };
             java.util.ArrayList<java.util.ArrayList<String>> buckets = new java.util.ArrayList<>();
             for (String feed : creatorFeeds) {
