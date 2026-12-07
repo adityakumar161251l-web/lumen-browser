@@ -2578,7 +2578,7 @@ public class MainActivity extends Activity {
         }
         if (smartNativeAdView != null) {
             GradientDrawable frameBg = new GradientDrawable();
-            frameBg.setColor(isDark ? Color.parseColor("#2A3347") : Color.WHITE);
+            frameBg.setColor(isDark ? Color.parseColor("#121829") : Color.WHITE);
             frameBg.setCornerRadius(dpToPx(12));
             smartNativeAdView.setBackground(frameBg);
             if (Build.VERSION.SDK_INT >= 21) smartNativeAdView.setElevation(0f);
@@ -5766,6 +5766,22 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private android.graphics.Bitmap cropShortsLandscapeIfNeeded(android.graphics.Bitmap bmp, android.widget.ImageView target) {
+        if (bmp == null || target == null || target != nhShortsCoverIv) return bmp;
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        if (w > h && h > 40) {
+            int side = Math.min(w, Math.round(h * 0.56f));
+            if (side >= 40) {
+                int x = Math.max(0, (w - side) / 2);
+                int y = Math.max(0, (h - side) / 2);
+                try {
+                    return android.graphics.Bitmap.createBitmap(bmp, x, y, side, side);
+                } catch (Throwable ignored) {}
+            }
+        }
+        return bmp;
+    }
+
     private void loadImageAsync(final String url, final android.widget.ImageView target) {
         if (url != null && url.startsWith("asset://")) {
             loadAssetImage(url.substring(8), target);
@@ -5774,7 +5790,7 @@ public class MainActivity extends Activity {
         if (url == null || url.isEmpty() || target == null) return;
         android.graphics.Bitmap cached = nativeImgCache.get(url);
         if (cached != null && !cached.isRecycled()) {
-            target.setImageBitmap(cached);
+            target.setImageBitmap(cropShortsLandscapeIfNeeded(cached, target));
             target.setVisibility(View.VISIBLE);
             return;
         }
@@ -5788,8 +5804,9 @@ public class MainActivity extends Activity {
                     android.graphics.Bitmap diskBmp = android.graphics.BitmapFactory.decodeFile(cacheFile.getAbsolutePath());
                     if (diskBmp != null) {
                         nativeImgCache.put(url, diskBmp);
+                        final android.graphics.Bitmap showDisk = cropShortsLandscapeIfNeeded(diskBmp, target);
                         runOnUiThread(() -> {
-                            target.setImageBitmap(diskBmp);
+                            target.setImageBitmap(showDisk);
                             target.setVisibility(View.VISIBLE);
                         });
                         return;
@@ -5817,8 +5834,9 @@ public class MainActivity extends Activity {
                         try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
                             fos.write(bytes);
                         } catch (Throwable ignored) {}
+                        final android.graphics.Bitmap showBmp = cropShortsLandscapeIfNeeded(bmp, target);
                         runOnUiThread(() -> {
-                            target.setImageBitmap(bmp);
+                            target.setImageBitmap(showBmp);
                             target.setVisibility(View.VISIBLE);
                         });
                     } else if (isYtTinyPlaceholder) {
@@ -7400,7 +7418,7 @@ public class MainActivity extends Activity {
             col.setOrientation(android.widget.LinearLayout.VERTICAL);
 
             FrameLayout box = new FrameLayout(this);
-            box.setBackground(makeRoundBg(Color.parseColor(color), 16, Color.argb(140, 255, 255, 255), 1));
+            box.setBackground(makeRoundBg(Color.parseColor(color), 16, 0, 0));
             box.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
                     outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(16));
@@ -8233,7 +8251,7 @@ public class MainActivity extends Activity {
         if (dark) {
             nativeWpCardBgColor = Color.argb(216, 17, 23, 39);
             nativeWpPillBgColor = Color.argb(226, 23, 32, 54);
-            nativeWpBorderColor = Color.argb(52, 165, 180, 252);
+            nativeWpBorderColor = Color.TRANSPARENT;
             nativeWpAccentColor = Color.parseColor("#818CF8");
             nativeWpBackdropColor = Color.parseColor("#0A0F1E");
         } else {
@@ -8291,30 +8309,29 @@ public class MainActivity extends Activity {
         boolean dark = nativeWpEffectiveDark;
         if ("nhHeaderPill".equals(tag)) {
             int hdrBg = dark ? Color.argb(224, 18, 25, 44) : cardBg;
-            int hdrRim = dark ? Color.argb(60, 165, 180, 252) : cardStrk;
-            v.setBackground(makeRoundBg(hdrBg, 28, hdrRim, 1));
+            v.setBackground(makeRoundBg(hdrBg, 28, dark ? 0 : cardStrk, dark ? 0 : 1));
         } else if ("nhHdrCircleBtn".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(228, 30, 40, 68) : Color.argb(235, 255, 255, 255), 99, dark ? Color.argb(68, 165, 180, 252) : Color.argb(240, 255, 255, 255), 1));
+            v.setBackground(makeRoundBg(dark ? Color.argb(228, 30, 40, 68) : Color.argb(235, 255, 255, 255), 99, dark ? 0 : Color.argb(240, 255, 255, 255), dark ? 0 : 1));
         } else if ("nhGlassCard".equals(tag)) {
             int gBg = dark ? Color.argb(226, 17, 23, 39) : cardBg;
-            v.setBackground(makeRoundBg(gBg, 14, cardStrk, 1));
+            v.setBackground(makeRoundBg(gBg, 14, dark ? 0 : cardStrk, dark ? 0 : 1));
         } else if ("nhHubCard".equals(tag)) {
             int hubBg = dark ? Color.argb(232, 16, 22, 38)
                              : Color.argb(226, Color.red(cardBg), Color.green(cardBg), Color.blue(cardBg));
-            v.setBackground(makeRoundBg(hubBg, 16, cardStrk, 1));
+            v.setBackground(makeRoundBg(hubBg, 16, dark ? 0 : cardStrk, dark ? 0 : 1));
         } else if ("nhQpTile".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(236, 26, 35, 58) : Color.argb(215, 255, 255, 255), 13, dark ? Color.argb(64, 165, 180, 252) : Color.argb(245, 255, 255, 255), 1));
+            v.setBackground(makeRoundBg(dark ? Color.argb(236, 26, 35, 58) : Color.argb(215, 255, 255, 255), 13, dark ? 0 : Color.argb(245, 255, 255, 255), dark ? 0 : 1));
         } else if ("nhNewsThumbSoft".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? Color.parseColor("#1B243B") : Color.parseColor("#E5E7EB"), 14, 0, 0));
         } else if ("nhDivider".equals(tag)) {
-            v.setBackgroundColor(dark ? Color.argb(30, 165, 180, 252) : Color.argb(20, 15, 23, 42));
+            v.setBackgroundColor(dark ? Color.argb(22, 148, 163, 184) : Color.argb(20, 15, 23, 42));
         } else if ("nhCatChip".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(228, 26, 35, 58) : Color.parseColor("#F1F5F9"), 99, dark ? Color.argb(44, 165, 180, 252) : 0, dark ? 1 : 0));
+            v.setBackground(makeRoundBg(dark ? Color.argb(228, 26, 35, 58) : Color.parseColor("#F1F5F9"), 99, 0, 0));
             if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
         } else if ("nhPill".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
+            v.setBackground(makeRoundBg(pillBg, 99, dark ? 0 : cardStrk, dark ? 0 : 1));
         } else if ("nhPillBtn".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, cardStrk, 1));
+            v.setBackground(makeRoundBg(pillBg, 99, dark ? 0 : cardStrk, dark ? 0 : 1));
             if (v instanceof TextView) ((TextView) v).setTextColor(ink1);
         } else if ("nhAccentBg".equals(tag)) {
             int avBg = dark ? Color.parseColor("#6366F1") : nativeWpAccentColor;
@@ -8577,10 +8594,11 @@ public class MainActivity extends Activity {
             int glassBg = nativeWpEffectiveDark
                 ? Color.argb(228, 19, 26, 46)
                 : Color.argb(214, Color.red(nativeWpCardBgColor), Color.green(nativeWpCardBgColor), Color.blue(nativeWpCardBgColor));
-            int glassRim = nativeWpEffectiveDark ? Color.argb(62, 165, 180, 252) : nativeWpBorderColor;
+            int glassRim = nativeWpEffectiveDark ? 0 : nativeWpBorderColor;
+            int rimW = nativeWpEffectiveDark ? 0 : 1;
             for (View cv : cards) {
                 if (cv != null) {
-                    cv.setBackground(makeRoundBg(glassBg, 22, glassRim, 1));
+                    cv.setBackground(makeRoundBg(glassBg, 22, glassRim, rimW));
                 }
             }
         } catch (Throwable ignored) {}
@@ -12311,44 +12329,55 @@ public class MainActivity extends Activity {
         }
 
         private StringBuilder buildMatchedShortsArray() {
-            // Interleave 2 categories 1-by-1: Bollywood Glamour/Fashion/Music Shorts + News Shorts
-            java.util.ArrayList<String> glamVids = new java.util.ArrayList<>();
-            java.util.ArrayList<String> newsVids = new java.util.ArrayList<>();
-            String[] glamFeeds = new String[]{
-                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg",
-                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHq-Fj5jknLsUf-MWSy4_brA"
+            // Round-robin live Shorts from user's favorite channels + Bollywood Glamour & News Shorts
+            String[] creatorFeeds = new String[]{
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHbFfulMFypw9oJ4PqAH2USw", // Anu Rangili (@AnuRangili)
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHOQmJtNxOWUMQ5f8U8NOAyA", // Nora Fatehi (@NoraFatehi)
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHnytMcs0G0vBi71YH3HCM5g", // Uorfi (@TheUorfi)
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH9rOGbnTmlFcxFp17zyGysQ"  // Shetty Brothers (@SHETTYBROTHERS)
             };
-            for (String feed : glamFeeds) {
-                if (glamVids.size() >= 6) break;
+            java.util.ArrayList<java.util.ArrayList<String>> buckets = new java.util.ArrayList<>();
+            for (String feed : creatorFeeds) {
+                java.util.ArrayList<String> list = new java.util.ArrayList<>();
                 try {
-                    String xml = httpGetText(feed, 5000);
+                    String xml = httpGetText(feed, 4500);
                     Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
-                    while (vm.find() && glamVids.size() < 6) {
+                    while (vm.find() && list.size() < 3) {
                         String vid = vm.group(1).trim();
-                        if (!vid.isEmpty() && !glamVids.contains(vid)) glamVids.add(vid);
+                        if (!vid.isEmpty() && !list.contains(vid)) list.add(vid);
+                    }
+                } catch (Throwable ignored) {}
+                if (!list.isEmpty()) buckets.add(list);
+            }
+            // Also include Bollywood Glamour & News Shorts feeds
+            java.util.ArrayList<String> extraVids = new java.util.ArrayList<>();
+            String[] extraFeeds = new String[]{
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg",
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg"
+            };
+            for (String feed : extraFeeds) {
+                try {
+                    String xml = httpGetText(feed, 4000);
+                    Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
+                    int got = 0;
+                    while (vm.find() && got < 2) {
+                        String vid = vm.group(1).trim();
+                        if (!vid.isEmpty() && !extraVids.contains(vid)) { extraVids.add(vid); got++; }
                     }
                 } catch (Throwable ignored) {}
             }
-            // Add curated Bollywood actress red-carpet glamour Shorts into glamVids
-            String[] curatedGlam = new String[]{ "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4", "n403JXX7RXQ" };
-            for (String cid : curatedGlam) {
-                if (!glamVids.contains(cid)) glamVids.add(cid);
-            }
-            // Fetch live News Shorts
-            try {
-                String xml = httpGetText("https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg", 5000);
-                Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
-                while (vm.find() && newsVids.size() < 6) {
-                    String vid = vm.group(1).trim();
-                    if (!vid.isEmpty() && !newsVids.contains(vid)) newsVids.add(vid);
-                }
-            } catch (Throwable ignored) {}
+            if (!extraVids.isEmpty()) buckets.add(extraVids);
 
             java.util.LinkedHashSet<String> vids = new java.util.LinkedHashSet<>();
-            int maxLen = Math.max(glamVids.size(), newsVids.size());
-            for (int i = 0; i < maxLen && vids.size() < 14; i++) {
-                if (i < glamVids.size()) vids.add(glamVids.get(i));
-                if (i < newsVids.size()) vids.add(newsVids.get(i));
+            for (int r = 0; r < 4 && vids.size() < 16; r++) {
+                for (java.util.ArrayList<String> b : buckets) {
+                    if (r < b.size() && vids.size() < 16) vids.add(b.get(r));
+                }
+            }
+            // Curated fallback IDs if network is offline
+            String[] curatedGlam = new String[]{ "cJ5RycDGAJY", "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4" };
+            for (String cid : curatedGlam) {
+                if (vids.size() < 16) vids.add(cid);
             }
             StringBuilder arr = new StringBuilder("[");
             int cnt = 0;
