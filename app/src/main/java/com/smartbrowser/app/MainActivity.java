@@ -7940,7 +7940,10 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
         root.setBackgroundColor(dk ? Color.parseColor("#0A0F1E") : Color.parseColor("#EEF2F8"));
-        root.setPadding(dpToPx(18), statusInsetPx + dpToPx(16), dpToPx(18), navInsetPx + dpToPx(16));
+        int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(12);
+        int safeBotPx = Math.max(navInsetPx, dpToPx(24)) + dpToPx(16);
+        root.setPadding(dpToPx(18), safeTopPx, dpToPx(18), safeBotPx);
+        updateSystemStatusBarForTone(dk);
         root.setClickable(true);
         root.setFocusable(true);
 
@@ -8062,15 +8065,25 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) {}
             if (nhOnboardingOverlay != null) {
                 nhOnboardingOverlay.setVisibility(View.GONE);
-                nativeHomeRoot.removeView(nhOnboardingOverlay);
+                if (nhOnboardingOverlay.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) nhOnboardingOverlay.getParent()).removeView(nhOnboardingOverlay);
+                }
                 nhOnboardingOverlay = null;
             }
+            if (nativeToolbar != null && onHomeScreen) nativeToolbar.setVisibility(View.VISIBLE);
+            applyCurrentHomeGlassPalette();
             applySelectedCountry(pickedCode[0]);
         });
         root.addView(confirmBtn, blp);
 
         nhOnboardingOverlay = root;
-        nativeHomeRoot.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (nativeToolbar != null) nativeToolbar.setVisibility(View.GONE);
+        if (rootLayout != null) {
+            rootLayout.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            root.bringToFront();
+        } else {
+            nativeHomeRoot.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
 
         // Auto-detect IP Country via geojs.io (defaults to GLOBAL if unmapped or offline)
         if (suggestionExecutor != null) {
