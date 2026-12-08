@@ -171,6 +171,7 @@ public class MainActivity extends Activity {
     private TextView nhThisDayBadgeTv = null, nhThisDayFooterTv = null;
     private TextView nhGoldBadgeTv = null, nhGoldFooterTv = null;
     private View nhCountryLoadingOverlay = null;
+    private android.app.Dialog nhCountryLoadingDlg = null;
     private TextView nhCountryLoadingTv = null;
     private View nhOnboardingOverlay = null;
     private volatile int pendingCountryTasks = 0;
@@ -1232,6 +1233,7 @@ public class MainActivity extends Activity {
                     activeContentWebView.goBack();
                 } else {
                     pauseAllWebMediaNow();
+                    try { activeContentWebView.loadUrl("about:blank"); } catch (Throwable ignored) {}
                     uiWebView.evaluateJavascript("window.goHomeFromNative && window.goHomeFromNative()", null);
                 }
                 return;
@@ -7886,42 +7888,68 @@ public class MainActivity extends Activity {
     }
 
     private void mountCountryLoadingOverlay() {
-        if (nativeHomeRoot == null || nhCountryLoadingOverlay != null) return;
-        android.widget.LinearLayout ov = new android.widget.LinearLayout(this);
-        ov.setOrientation(android.widget.LinearLayout.VERTICAL);
-        ov.setGravity(android.view.Gravity.CENTER);
-        ov.setBackgroundColor(Color.argb(175, 10, 15, 30));
-        ov.setClickable(true);
-        ov.setFocusable(true);
-        ov.setVisibility(View.GONE);
+        // Loading dialog is shown dynamically via showCountryLoadingDialog() so it covers the entire screen including the Search Bar.
+    }
 
-        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
-        box.setOrientation(android.widget.LinearLayout.VERTICAL);
-        box.setGravity(android.view.Gravity.CENTER);
-        box.setPadding(dpToPx(28), dpToPx(22), dpToPx(28), dpToPx(22));
-        box.setBackground(makeRoundBg(Color.parseColor("#161F33"), 22, Color.argb(60, 255, 255, 255), 1));
+    private void showCountryLoadingDialog(String msg) {
+        try {
+            dismissCountryLoadingDialog();
+            android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            d.setCancelable(false);
+            d.setCanceledOnTouchOutside(false);
 
-        android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
-        box.addView(pb, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
+            android.widget.LinearLayout ov = new android.widget.LinearLayout(this);
+            ov.setOrientation(android.widget.LinearLayout.VERTICAL);
+            ov.setGravity(android.view.Gravity.CENTER);
+            ov.setBackgroundColor(Color.argb(185, 10, 15, 30));
 
-        nhCountryLoadingTv = new TextView(this);
-        nhCountryLoadingTv.setText("Updating content\u2026");
-        nhCountryLoadingTv.setTextColor(Color.WHITE);
-        nhCountryLoadingTv.setTextSize(14.5f);
-        nhCountryLoadingTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhCountryLoadingTv.setPadding(0, dpToPx(12), 0, 0);
-        box.addView(nhCountryLoadingTv);
+            android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+            box.setOrientation(android.widget.LinearLayout.VERTICAL);
+            box.setGravity(android.view.Gravity.CENTER);
+            box.setMinimumWidth(dpToPx(200));
+            box.setPadding(dpToPx(28), dpToPx(24), dpToPx(28), dpToPx(24));
+            box.setBackground(makeRoundBg(Color.parseColor("#161F33"), 22, Color.argb(55, 255, 255, 255), 1));
 
-        ov.addView(box, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        nhCountryLoadingOverlay = ov;
-        nativeHomeRoot.addView(ov, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+            box.addView(pb, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
+
+            nhCountryLoadingTv = new TextView(this);
+            nhCountryLoadingTv.setText(msg);
+            nhCountryLoadingTv.setTextColor(Color.WHITE);
+            nhCountryLoadingTv.setTextSize(15f);
+            nhCountryLoadingTv.setSingleLine(true);
+            nhCountryLoadingTv.setGravity(android.view.Gravity.CENTER);
+            nhCountryLoadingTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            nhCountryLoadingTv.setPadding(0, dpToPx(14), 0, 0);
+            box.addView(nhCountryLoadingTv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            ov.addView(box, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            d.setContentView(ov);
+            android.view.Window w = d.getWindow();
+            if (w != null) {
+                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            }
+            nhCountryLoadingDlg = d;
+            if (!isFinishing() && !isDestroyed()) d.show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void dismissCountryLoadingDialog() {
+        try {
+            if (nhCountryLoadingDlg != null) {
+                if (nhCountryLoadingDlg.isShowing()) nhCountryLoadingDlg.dismiss();
+                nhCountryLoadingDlg = null;
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void markCountryTaskDone() {
         runOnUiThread(() -> {
             if (pendingCountryTasks > 0) pendingCountryTasks--;
-            if (pendingCountryTasks <= 0 && nhCountryLoadingOverlay != null && nhCountryLoadingOverlay.getVisibility() == View.VISIBLE) {
-                nhCountryLoadingOverlay.setVisibility(View.GONE);
+            if (pendingCountryTasks <= 0) {
+                dismissCountryLoadingDialog();
             }
         });
     }
@@ -7932,7 +7960,7 @@ public class MainActivity extends Activity {
             if (sp.getBoolean("country_confirmed", false)) return;
         } catch (Throwable ignored) { return; }
 
-        final boolean dk = nativeToolbarDark;
+        final boolean dk = false;
         final String[] pickedCode = new String[]{ "GLOBAL" };
         final java.util.ArrayList<View> rowViews = new java.util.ArrayList<>();
         final java.util.ArrayList<TextView> chkViews = new java.util.ArrayList<>();
@@ -8074,10 +8102,21 @@ public class MainActivity extends Activity {
         android.view.Window win = dlg.getWindow();
         if (win != null) {
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(dk ? Color.parseColor("#0A0F1E") : Color.parseColor("#EEF2F8")));
+            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.parseColor("#F4F6FB")));
             if (Build.VERSION.SDK_INT >= 21) {
-                win.setStatusBarColor(Color.TRANSPARENT);
-                win.setNavigationBarColor(Color.TRANSPARENT);
+                win.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                win.setStatusBarColor(Color.parseColor("#F4F6FB"));
+                win.setNavigationBarColor(Color.parseColor("#F4F6FB"));
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController ic = win.getInsetsController();
+                if (ic != null) {
+                    int fl = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                           | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ic.setSystemBarsAppearance(fl, fl);
+                }
+            } else if (Build.VERSION.SDK_INT >= 23) {
+                win.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
             }
         }
         mainHandler.post(() -> {
@@ -8215,30 +8254,23 @@ public class MainActivity extends Activity {
         nhMktUsMode = false;
         nhMktNifty = 0; nhMktSensex = 0; nhMktSp500 = 0; nhMktNasdaq = 0;
         renderNativeMarketValues();
+        nhCachedNews.clear();
+        nhCachedVideos.clear();
 
         String[] cp = getActiveCountryProfile();
-        if (nhCountryLoadingOverlay != null) {
-            if (nhCountryLoadingTv != null) nhCountryLoadingTv.setText("Loading " + cp[1] + "\u2026");
-            nhCountryLoadingOverlay.setVisibility(View.VISIBLE);
-            pendingCountryTasks = 4;
-            mainHandler.postDelayed(() -> {
-                pendingCountryTasks = 0;
-                if (nhCountryLoadingOverlay != null) nhCountryLoadingOverlay.setVisibility(View.GONE);
-            }, 4500L);
-        }
+        pendingCountryTasks = 4;
+        showCountryLoadingDialog("Loading " + cp[1] + "\u2026");
+        mainHandler.postDelayed(() -> {
+            pendingCountryTasks = 0;
+            dismissCountryLoadingDialog();
+        }, 8500L);
 
         // Refresh ALL Home Cards (Live IP Weather, Country Markets, News, Your Day, Trending, Watch)
         loadNativeHomeWeather();
         loadNativeHomeMarkets();
         loadNativeHomeNews(nhActiveCat);
-        if (suggestionExecutor != null) {
-            suggestionExecutor.execute(() -> {
-                try { new LumenBridge().fetchYourDayAutoData(); } catch (Throwable ignored) {}
-                markCountryTaskDone();
-                try { new LumenBridge().fetchTrendingGallery(); } catch (Throwable ignored) {}
-                markCountryTaskDone();
-            });
-        }
+        new LumenBridge().fetchYourDayAutoData();
+        new LumenBridge().fetchTrendingGallery();
     }
 
     private void openNativeInterestsDialog() {
@@ -8503,7 +8535,7 @@ public class MainActivity extends Activity {
             }
 
             if (merged.isEmpty()) {
-                // Keep previously cached news visible instead of clearing!
+                markCountryTaskDone();
                 return;
             }
             saveNewsToDiskCache(cat, merged);
@@ -8796,13 +8828,12 @@ public class MainActivity extends Activity {
             nativeWpAccentColor = Color.parseColor("#818CF8");
             nativeWpBackdropColor = Color.parseColor("#0A0F1E");
         } else {
-            int tint = Color.parseColor(tintHex);
-            // True Transparent Liquid Glass (~68% translucent tinted glass + crisp white specular rim!)
-            nativeWpCardBgColor = Color.argb(174, Color.red(tint), Color.green(tint), Color.blue(tint));
-            nativeWpPillBgColor = Color.argb(168, Color.red(tint), Color.green(tint), Color.blue(tint));
-            nativeWpBorderColor = Color.argb(236, 255, 255, 255);
-            nativeWpAccentColor = Color.parseColor(accentHex);
-            nativeWpBackdropColor = Color.parseColor(backdropHex);
+            // Day Mode: ALWAYS pure White Frosted Liquid Glass across EVERY wallpaper!
+            nativeWpCardBgColor = Color.argb(194, 255, 255, 255);
+            nativeWpPillBgColor = Color.argb(186, 255, 255, 255);
+            nativeWpBorderColor = Color.argb(242, 255, 255, 255);
+            nativeWpAccentColor = Color.parseColor("#4C4ACA");
+            nativeWpBackdropColor = Color.parseColor("#EEF3FC");
         }
     }
 
@@ -12889,6 +12920,7 @@ public class MainActivity extends Activity {
                     if (uiWebView != null) {
                         uiWebView.evaluateJavascript("if(window.onNativeYourDayAuto) window.onNativeYourDayAuto(" + outJson + ");", null);
                     }
+                    markCountryTaskDone();
                 });
             });
         }
@@ -12969,6 +13001,7 @@ public class MainActivity extends Activity {
                         updateNativeHomeTrending(outJson);
                         uiWebView.evaluateJavascript("if(window.onNativeGalleryData) window.onNativeGalleryData(" + outJson + ");", null);
                     }
+                    markCountryTaskDone();
                 });
             });
         }
