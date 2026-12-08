@@ -8070,14 +8070,14 @@ public class MainActivity extends Activity {
                 }
                 nhOnboardingOverlay = null;
             }
-            if (nativeToolbar != null && onHomeScreen) nativeToolbar.setVisibility(View.VISIBLE);
+            if (nativeDockWrap != null && onHomeScreen) nativeDockWrap.setVisibility(View.VISIBLE);
             applyCurrentHomeGlassPalette();
             applySelectedCountry(pickedCode[0]);
         });
         root.addView(confirmBtn, blp);
 
         nhOnboardingOverlay = root;
-        if (nativeToolbar != null) nativeToolbar.setVisibility(View.GONE);
+        if (nativeDockWrap != null) nativeDockWrap.setVisibility(View.GONE);
         if (rootLayout != null) {
             rootLayout.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.bringToFront();
@@ -8666,7 +8666,7 @@ public class MainActivity extends Activity {
             if (cnt == 0) return;
             int avgR = (int)(rSum / cnt), avgG = (int)(gSum / cnt), avgB = (int)(bSum / cnt);
             double lum = (0.299 * avgR + 0.587 * avgG + 0.114 * avgB);
-            boolean photoDark = nativeToolbarDark || lum < 128.0;
+            boolean photoDark = nativeToolbarDark;
             nhDominantColor = Color.rgb(avgR, avgG, avgB);
             nativeWpEffectiveDark = photoDark;
             if (photoDark) {
