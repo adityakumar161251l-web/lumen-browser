@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
         {"BT", "Bhutan",         "\uD83C\uDDE7\uD83C\uDDF9", "bt", "Thimphu",   "27.4728", "89.6393", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "BT", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
         {"MV", "Maldives",       "\uD83C\uDDF2\uD83C\uDDFB", "mv", "Male",      "4.1755",  "73.5093", "S&P 500",  "%5EGSPC",   "FTSE 100","%5EFTSE",   "https://edition.mv/rss",                                                     "The Edition MV",  "MV", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
         {"MM", "Myanmar",        "\uD83C\uDDF2\uD83C\uDDF2", "mm", "Yangon",    "16.8661", "96.1951", "STI",      "%5ESTI",    "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "MM", "UCq-Fj5jknLsUf-MWSy4_brA", "UC-9-kyTW8ZkZNDHQJ6FgpwQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
-        {"US", "United States",  "\uD83C\uDDFA\uD83C\uDDF8", "us", "New York",  "40.7128", "-74.0060","S&P 500",  "%5EGSPC",   "NASDAQ",  "%5EIXIC",   "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",                  "NY Times",        "US", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UC8-Th83bH_thdKZDJCrn88g", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSH8-Th83bH_thdKZDJCrn88g"},
+        {"US", "United States",  "\uD83C\uDDFA\uD83C\uDDF8", "us", "New York",  "40.7128", "-74.0060","S&P 500",  "%5EGSPC",   "NASDAQ",  "%5EIXIC",   "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",                  "NY Times",        "US", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UCRijo3ddMTht_IHyNSNXpNQ", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSHRijo3ddMTht_IHyNSNXpNQ"},
         {"GB", "United Kingdom", "\uD83C\uDDEC\uD83C\uDDE7", "gb", "London",    "51.5074", "-0.1278", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/uk/rss.xml",                                   "BBC UK",          "GB", "UC16niRr50-MSBwiO3YDb3RA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"AU", "Australia",      "\uD83C\uDDE6\uD83C\uDDFA", "au", "Sydney",    "-33.8688","151.2093","ASX 200",  "%5EAXJO",   "S&P 500", "%5EGSPC",   "https://www.abc.net.au/news/feed/2942460/rss.xml",                           "ABC Australia",   "AU", "UCVgO39Bk5sMo66-6o6Spn6Q", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHVgO39Bk5sMo66-6o6Spn6Q", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"CA", "Canada",         "\uD83C\uDDE8\uD83C\uDDE6", "ca", "Toronto",   "43.6532", "-79.3832","TSX",      "%5EGSPTSE", "S&P 500", "%5EGSPC",   "https://www.cbc.ca/webfeed/rss/rss-topstories",                              "CBC News",        "CA", "UCuFFtHWoLl5fauMMD5Ww2jA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHuFFtHWoLl5fauMMD5Ww2jA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
@@ -158,10 +158,22 @@ public class MainActivity extends Activity {
         {"SG", "Singapore",      "\uD83C\uDDF8\uD83C\uDDEC", "sg", "Singapore", "1.3521",  "103.8198","STI",      "%5ESTI",    "S&P 500", "%5EGSPC",   "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",       "CNA Singapore",   "SG", "UC83jt4dlz1Gjl5_njQvsFVw", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH83jt4dlz1Gjl5_njQvsFVw", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"GLOBAL", "Global",     "\uD83C\uDF0D",             "",   "London",    "51.5074", "-0.1278", "S&P 500",  "%5EGSPC",   "FTSE 100","%5EFTSE",   "https://feeds.bbci.co.uk/news/world/rss.xml",                                "BBC World",       "US", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UC16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA"}
     };
-    private String activeCountryCode = "IN";
+    private String activeCountryCode = "GLOBAL";
     private boolean userManuallySetCountry = false;
+    private volatile String liveIpTimezoneId = "";
     private TextView nhHeaderFlagEmojiTv = null;
     private android.widget.ImageView nhHeaderFlagIv = null;
+    private TextView nhQpViewAllTv = null;
+    private View nhYdHeadView = null, nhYdHsvView = null;
+    private View nhTrHdrView = null, nhTrHsvView = null;
+    private View nhRdHdrView = null, nhWtHdrView = null, nhWtHsvView = null, nhHubView = null;
+    private TextView nhFestBadgeTv = null, nhFestFooterTv = null;
+    private TextView nhThisDayBadgeTv = null, nhThisDayFooterTv = null;
+    private TextView nhGoldBadgeTv = null, nhGoldFooterTv = null;
+    private View nhCountryLoadingOverlay = null;
+    private TextView nhCountryLoadingTv = null;
+    private View nhOnboardingOverlay = null;
+    private volatile int pendingCountryTasks = 0;
     private NativeAd smartNativeAd = null;
     private TouchPassAdContainer smartNativeAdView = null;
     private MediaView smartMediaView = null;
@@ -2422,6 +2434,9 @@ public class MainActivity extends Activity {
                     @Override
                     public void onAdFailedToLoad(LoadAdError error) {
                         smartAdLoaded = false;
+                        runOnUiThread(() -> {
+                            if (nativeHomeAdSlot != null) nativeHomeAdSlot.setVisibility(View.GONE);
+                        });
                     }
                 })
                 .withNativeAdOptions(new NativeAdOptions.Builder()
@@ -2590,6 +2605,7 @@ public class MainActivity extends Activity {
             applySmartAdTheme(smartAdLastDark);
 
             if (nativeHomeAdSlot != null) {
+                if (nativeHomeAdSlot != null) nativeHomeAdSlot.setVisibility(View.VISIBLE);
                 if (nativeHomeAdFallback != null) nativeHomeAdFallback.setVisibility(View.GONE);
                 int mediaDp0 = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
                 int totalDp0 = mediaDp0 + 66;
@@ -4443,8 +4459,7 @@ public class MainActivity extends Activity {
             sv.setVerticalScrollBarEnabled(false);
             sv.setClipChildren(true);
             sv.setClipToPadding(true);
-            sv.setVerticalFadingEdgeEnabled(true);
-            sv.setFadingEdgeLength(dpToPx(12));
+            sv.setVerticalFadingEdgeEnabled(false);
             sv.addView(body);
             sheet.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
@@ -5765,11 +5780,18 @@ public class MainActivity extends Activity {
             if (isFinishing() || isDestroyed()) return;
             if (onHomeScreen && nhTimeTv != null) {
                 java.util.Date nowD = new java.util.Date();
-                nhTimeTv.setText(new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(nowD));
-                if (nhAmPmTv != null) nhAmPmTv.setText(" " + new java.text.SimpleDateFormat("a", java.util.Locale.US).format(nowD));
-                if (nhDateTv != null) nhDateTv.setText(new java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.US).format(nowD));
+                java.util.TimeZone tz = (liveIpTimezoneId != null && !liveIpTimezoneId.isEmpty())
+                    ? java.util.TimeZone.getTimeZone(liveIpTimezoneId)
+                    : java.util.TimeZone.getDefault();
+                java.text.SimpleDateFormat fTime = new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US);
+                java.text.SimpleDateFormat fAmPm = new java.text.SimpleDateFormat("a", java.util.Locale.US);
+                java.text.SimpleDateFormat fDate = new java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.US);
+                fTime.setTimeZone(tz); fAmPm.setTimeZone(tz); fDate.setTimeZone(tz);
+                nhTimeTv.setText(fTime.format(nowD));
+                if (nhAmPmTv != null) nhAmPmTv.setText(" " + fAmPm.format(nowD));
+                if (nhDateTv != null) nhDateTv.setText(fDate.format(nowD));
                 if (nhWxDayPctTv != null) {
-                    java.util.Calendar nowC = java.util.Calendar.getInstance();
+                    java.util.Calendar nowC = java.util.Calendar.getInstance(tz);
                     int pctDay = Math.max(1, Math.min(99, Math.round(((nowC.get(java.util.Calendar.HOUR_OF_DAY) * 60 + nowC.get(java.util.Calendar.MINUTE)) / 1440f) * 100f)));
                     nhWxDayPctTv.setText(pctDay + "% day");
                 }
@@ -6065,15 +6087,16 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) qpKicker.setLetterSpacing(0.06f);
         qpKicker.setTag("nhInk2");
         qpHead.addView(qpKicker, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView qpAll = new TextView(this);
-        qpAll.setText("View All");
-        qpAll.setTag("nhAccentTxt");
-        qpAll.setTextColor(Color.parseColor("#4C4ACA"));
-        qpAll.setTextSize(12.2f);
-        qpAll.setTypeface(null, android.graphics.Typeface.BOLD);
-        qpAll.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
-        qpAll.setOnClickListener(v -> openNativeQuickPagesDialog());
-        qpHead.addView(qpAll);
+        nhQpViewAllTv = new TextView(this);
+        nhQpViewAllTv.setText("View All");
+        nhQpViewAllTv.setTag("nhAccentTxt");
+        nhQpViewAllTv.setTextColor(Color.parseColor("#4C4ACA"));
+        nhQpViewAllTv.setTextSize(12.2f);
+        nhQpViewAllTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhQpViewAllTv.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
+        nhQpViewAllTv.setOnClickListener(v -> openNativeQuickPagesDialog());
+        nhQpViewAllTv.setVisibility("IN".equals(activeCountryCode) ? View.VISIBLE : View.GONE);
+        qpHead.addView(nhQpViewAllTv);
         android.widget.LinearLayout.LayoutParams qhLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         qhLp.bottomMargin = dpToPx(16);
         qpCard.addView(qpHead, qhLp);
@@ -6137,22 +6160,26 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout adFb = new android.widget.LinearLayout(this);
         adFb.setOrientation(android.widget.LinearLayout.VERTICAL);
         adFb.setGravity(android.view.Gravity.CENTER);
-        android.graphics.drawable.GradientDrawable fbGrad = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{ Color.parseColor("#2563EB"), Color.parseColor("#4F46E5") });
-        fbGrad.setCornerRadius(dpToPx(20));
-        adFb.setBackground(fbGrad);
+        adFb.setTag("nhGlassCard");
+        adFb.setBackground(makeRoundBg(Color.argb(174, 255, 255, 255), 20, Color.argb(230, 255, 255, 255), 1));
         adFb.setPadding(dpToPx(16), dpToPx(24), dpToPx(16), dpToPx(24));
+        android.widget.ProgressBar adSpin = new android.widget.ProgressBar(this);
+        adFb.addView(adSpin, new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26)));
         TextView fbT1 = new TextView(this);
-        fbT1.setText("Ad Space");
-        fbT1.setTextColor(Color.WHITE); fbT1.setTextSize(18f); fbT1.setTypeface(null, android.graphics.Typeface.BOLD);
-        if (Build.VERSION.SDK_INT >= 21) fbT1.setLetterSpacing(0.05f);
+        fbT1.setText("Sponsored");
+        fbT1.setTag("nhInk2");
+        fbT1.setTextSize(12.5f);
+        fbT1.setPadding(0, dpToPx(8), 0, 0);
         adFb.addView(fbT1);
         adFb.setClickable(false);
         adFb.setFocusable(false);
-        adFb.setOnClickListener(null);
         nativeHomeAdFallback = adFb;
-        nativeHomeAdSlot.addView(adFb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(264)));
+        nativeHomeAdSlot.addView(adFb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(220)));
+        mainHandler.postDelayed(() -> {
+            if (!smartAdLoaded && nativeHomeAdSlot != null) {
+                nativeHomeAdSlot.setVisibility(View.GONE);
+            }
+        }, 3500L);
 
         // If AdMob already loaded before Native Home mounted, move it straight in!
         if (smartNativeAdView != null) {
@@ -6185,9 +6212,11 @@ public class MainActivity extends Activity {
         ydCust.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
         ydCust.setOnClickListener(v -> emitSheetAction("openYourDay", ""));
         ydHead.addView(ydCust);
+        nhYdHeadView = ydHead;
         addHomeBlock(ydHead, 10);
 
         android.widget.HorizontalScrollView ydHsv = new android.widget.HorizontalScrollView(this);
+        nhYdHsvView = ydHsv;
         ydHsv.setHorizontalScrollBarEnabled(false);
         android.widget.LinearLayout ydRow = new android.widget.LinearLayout(this);
         ydRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -6206,24 +6235,24 @@ public class MainActivity extends Activity {
         ydRow.addView(nhMktCard, dayCardLp(true));
 
         // Card 4: Today Festival
-        TextView[] outF = new TextView[2];
-        nhFestCard = makeNativeDayCard("Today Festival", "Today", "Indian Calendar", "Festivals, Panchang & Special Days", "View Today's Calendar", "#B45309", "#EA580C",
-            "https://www.drikpanchang.com/calendars/indian/indiancalendar.html", outF);
-        nhFestTitleTv = outF[0]; nhFestSubTv = outF[1];
+        TextView[] outF = new TextView[4];
+        nhFestCard = makeNativeDayCard("Today Festival", "Today", "Calendar", "Festivals & Special Days", "View Calendar", "#B45309", "#EA580C",
+            "https://www.timeanddate.com/holidays/", outF);
+        nhFestTitleTv = outF[0]; nhFestSubTv = outF[1]; nhFestBadgeTv = outF[2]; nhFestFooterTv = outF[3];
         ydRow.addView(nhFestCard, dayCardLp(true));
 
-        // Card 5: This Day (Hindi Wikipedia — आज का इतिहास)
-        TextView[] outH = new TextView[2];
-        nhThisDayCard = makeNativeDayCard("आज का इतिहास", "हिंदी", "इतिहास में आज का दिन", "आज की प्रमुख ऐतिहासिक घटना", "पूरा पढ़ें (हिंदी)", "#581C87", "#7E22CE",
-            getHindiTodayWikiUrl(), outH);
-        nhThisDayTitleTv = outH[0]; nhThisDayYearTv = outH[1];
+        // Card 5: This Day (Country-aware: Hindi for IN, English for Global/Others)
+        TextView[] outH = new TextView[4];
+        nhThisDayCard = makeNativeDayCard("On This Day", "History", "Today in History", "Notable historical event", "Read more", "#581C87", "#7E22CE",
+            "https://en.wikipedia.org/wiki/Portal:Current_events", outH);
+        nhThisDayTitleTv = outH[0]; nhThisDayYearTv = outH[1]; nhThisDayBadgeTv = outH[2]; nhThisDayFooterTv = outH[3];
         ydRow.addView(nhThisDayCard, dayCardLp(true));
 
         // Card 6: Silver & Gold
-        TextView[] outG = new TextView[2];
-        nhGoldCard = makeNativeDayCard("Silver & Gold", "Est. India", "24K Gold · Loading…", "Silver (1kg) · Est. India", "Check City Gold Rates", "#713F12", "#CA8A04",
+        TextView[] outG = new TextView[4];
+        nhGoldCard = makeNativeDayCard("Silver & Gold", "Live", "24K Gold · Loading…", "Silver · Loading…", "Check Live Rates", "#713F12", "#CA8A04",
             "https://www.goodreturns.in/gold-rates/", outG);
-        nhGoldTv = outG[0]; nhSilverTv = outG[1];
+        nhGoldTv = outG[0]; nhSilverTv = outG[1]; nhGoldBadgeTv = outG[2]; nhGoldFooterTv = outG[3];
         ydRow.addView(nhGoldCard, dayCardLp(true));
 
         ydHsv.addView(ydRow);
@@ -6233,6 +6262,7 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout hub = new android.widget.LinearLayout(this);
         hub.setOrientation(android.widget.LinearLayout.VERTICAL);
         hub.setTag("nhHubCard");
+        nhHubView = hub;
         hub.setPadding(dpToPx(15), dpToPx(15), dpToPx(15), dpToPx(16));
         if (Build.VERSION.SDK_INT >= 21) hub.setElevation(dpToPx(3));
 
@@ -6260,10 +6290,12 @@ public class MainActivity extends Activity {
         // Clean header (no 'Live' text)
         android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         thLp.bottomMargin = dpToPx(10);
+        nhTrHdrView = trHdr;
         hub.addView(trHdr, thLp);
 
         // Trending Horizontal Row (2.58 cards per screen, CLEAN photos with ZERO text/badge overlay!)
         android.widget.HorizontalScrollView trHsv = new android.widget.HorizontalScrollView(this);
+        nhTrHsvView = trHsv;
         trHsv.setHorizontalScrollBarEnabled(false);
         nhTrendRow = new android.widget.LinearLayout(this);
         nhTrendRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -6290,6 +6322,7 @@ public class MainActivity extends Activity {
         rdHdr.addView(rdAll);
         android.widget.LinearLayout.LayoutParams rhLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rhLp.bottomMargin = dpToPx(6);
+        nhRdHdrView = rdHdr;
         hub.addView(rdHdr, rhLp);
 
         nhNewsList = new android.widget.LinearLayout(this);
@@ -6315,9 +6348,11 @@ public class MainActivity extends Activity {
         wtHdr.addView(wtAll);
         android.widget.LinearLayout.LayoutParams whLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         whLp.bottomMargin = dpToPx(10);
+        nhWtHdrView = wtHdr;
         hub.addView(wtHdr, whLp);
 
         android.widget.HorizontalScrollView wtHsv = new android.widget.HorizontalScrollView(this);
+        nhWtHsvView = wtHsv;
         wtHsv.setHorizontalScrollBarEnabled(false);
         nhWatchRow = new android.widget.LinearLayout(this);
         nhWatchRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -6343,6 +6378,9 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         nativeHomeRoot.addView(nativeHomeHost, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        applyHomeSectionVisibility();
+        mountCountryLoadingOverlay();
+        maybeShowFirstTimeCountryOnboarding();
 
         // Load saved Native Wallpaper preference
         try {
@@ -6365,6 +6403,8 @@ public class MainActivity extends Activity {
         // Restore cached Weather, Market, Your Day, Trending + Watch instantly (0ms offline-safe!)
         try {
             android.content.SharedPreferences csp = getSharedPreferences("smart_native_cache", MODE_PRIVATE);
+            String cTz = csp.getString("wx_tz", "");
+            if (cTz != null && !cTz.isEmpty()) liveIpTimezoneId = cTz;
             String cCity = csp.getString("wx_city", "");
             int cTemp = csp.getInt("wx_temp", Integer.MIN_VALUE);
             int cHi   = csp.getInt("wx_hi", Integer.MIN_VALUE);
@@ -7456,7 +7496,7 @@ public class MainActivity extends Activity {
         card.addView(foot);
 
         card.setOnClickListener(v -> emitToolbarAction("navigate", url));
-        if (outRefs != null && outRefs.length >= 2) { outRefs[0] = tTv; outRefs[1] = sTv; }
+        if (outRefs != null && outRefs.length >= 2) { outRefs[0] = tTv; outRefs[1] = sTv; if (outRefs.length >= 4) { outRefs[2] = bTv; outRefs[3] = fTv; } }
         return card;
     }
 
@@ -7571,14 +7611,20 @@ public class MainActivity extends Activity {
                 }
             }
 
+            boolean isInNow = "IN".equals(activeCountryCode);
+            if (nhFestBadgeTv != null) nhFestBadgeTv.setText(isInNow ? "Today Festival" : "Holidays & Days");
+            if (nhThisDayBadgeTv != null) nhThisDayBadgeTv.setText(isInNow ? "आज का इतिहास" : "On This Day");
+            if (nhThisDayFooterTv != null) nhThisDayFooterTv.setText(isInNow ? "पूरा पढ़ें (हिंदी)" : "Read more (English)");
+            if (nhGoldBadgeTv != null) nhGoldBadgeTv.setText("Silver & Gold");
+            if (nhGoldFooterTv != null) nhGoldFooterTv.setText(isInNow ? "Check City Gold Rates" : "Check Live Metal Rates");
             String y = d.optString("thisDayYear", "");
             String t = d.optString("thisDayText", "");
             if (!t.isEmpty() && nhThisDayTitleTv != null) nhThisDayTitleTv.setText(t);
-            if (!y.isEmpty() && nhThisDayYearTv != null) nhThisDayYearTv.setText(y + " · आज का इतिहास");
+            if (!y.isEmpty() && nhThisDayYearTv != null) nhThisDayYearTv.setText(y + (isInNow ? " · आज का इतिहास" : " · On This Day"));
             String g = d.optString("gold10g", "");
             String s = d.optString("silver1kg", "");
-            if (!g.isEmpty() && nhGoldTv != null) nhGoldTv.setText("24K Gold · ₹" + g + "/10g");
-            if (!s.isEmpty() && nhSilverTv != null) nhSilverTv.setText("Silver · ₹" + s + "/kg");
+            if (!g.isEmpty() && nhGoldTv != null) nhGoldTv.setText(g.contains("Gold") ? g : ("24K Gold · ₹" + g + "/10g"));
+            if (!s.isEmpty() && nhSilverTv != null) nhSilverTv.setText(s.contains("Silver") ? s : ("Silver · ₹" + s + "/kg"));
         } catch (Throwable ignored) {}
     }
 
@@ -7680,22 +7726,24 @@ public class MainActivity extends Activity {
     private void loadNativeHomeWeather() {
         if (suggestionExecutor == null) return;
         suggestionExecutor.execute(() -> {
-            String[] cp = getActiveCountryProfile();
-            String city = cp[4];
-            double lat = Double.parseDouble(cp[5]), lon = Double.parseDouble(cp[6]);
-            if (!userManuallySetCountry) {
-                try {
-                    String geo = httpGetText("https://get.geojs.io/v1/ip/geo.json", 4500);
-                    if (geo != null && geo.contains("{")) {
-                        org.json.JSONObject g = new org.json.JSONObject(geo);
-                        String c = g.optString("city", "").trim();
-                        if (!c.isEmpty()) city = c;
-                        double la = g.optDouble("latitude", Double.NaN);
-                        double lo = g.optDouble("longitude", Double.NaN);
-                        if (!Double.isNaN(la) && !Double.isNaN(lo)) { lat = la; lon = lo; }
-                    }
-                } catch (Throwable ignored) {}
-            }
+            // Always use Live IP Location & Timezone regardless of selected App Country
+            String city = "Local";
+            double lat = 25.5941, lon = 85.1376;
+            String tzId = "";
+            try {
+                String geo = httpGetText("https://get.geojs.io/v1/ip/geo.json", 5000);
+                if (geo != null && geo.contains("{")) {
+                    org.json.JSONObject g = new org.json.JSONObject(geo);
+                    String c = g.optString("city", "").trim();
+                    if (!c.isEmpty()) city = c;
+                    String tz = g.optString("timezone", "").trim();
+                    if (!tz.isEmpty()) tzId = tz;
+                    double la = g.optDouble("latitude", Double.NaN);
+                    double lo = g.optDouble("longitude", Double.NaN);
+                    if (!Double.isNaN(la) && !Double.isNaN(lo)) { lat = la; lon = lo; }
+                }
+            } catch (Throwable ignored) {}
+            if (!tzId.isEmpty()) liveIpTimezoneId = tzId;
 
             int tempC = Integer.MIN_VALUE, hiC = Integer.MIN_VALUE, loC = Integer.MIN_VALUE, wCode = 0;
             try {
@@ -7729,6 +7777,7 @@ public class MainActivity extends Activity {
                         .putInt("wx_hi", fHi)
                         .putInt("wx_lo", fLo)
                         .putInt("wx_code", fCode)
+                        .putString("wx_tz", liveIpTimezoneId)
                         .apply();
                 } catch (Throwable ignored) {}
             }
@@ -7768,6 +7817,7 @@ public class MainActivity extends Activity {
                 if (nasdaq > 0) nhMktNasdaq = nasdaq;
                 renderNativeMarketValues();
             });
+            markCountryTaskDone();
         });
     }
 
@@ -7780,18 +7830,9 @@ public class MainActivity extends Activity {
                 userManuallySetCountry = sp.getBoolean("country_manual", false);
                 return;
             }
-            // Auto-detect from device Locale on first launch
-            String iso = java.util.Locale.getDefault().getCountry();
-            if (iso != null) iso = iso.toUpperCase(java.util.Locale.US);
-            for (String[] cp : COUNTRY_PROFILES) {
-                if (cp[0].equals(iso)) {
-                    activeCountryCode = cp[0];
-                    return;
-                }
-            }
-            activeCountryCode = "IN";
+            activeCountryCode = "GLOBAL";
         } catch (Throwable ignored) {
-            activeCountryCode = "IN";
+            activeCountryCode = "GLOBAL";
         }
     }
 
@@ -7799,7 +7840,7 @@ public class MainActivity extends Activity {
         for (String[] cp : COUNTRY_PROFILES) {
             if (cp[0].equals(activeCountryCode)) return cp;
         }
-        return COUNTRY_PROFILES[0];
+        return COUNTRY_PROFILES[COUNTRY_PROFILES.length - 1];
     }
 
     private void updateHeaderCountryFlag() {
@@ -7818,14 +7859,248 @@ public class MainActivity extends Activity {
                 nhHeaderFlagIv.setVisibility(View.GONE);
             }
         }
+        if (nhQpViewAllTv != null) {
+            nhQpViewAllTv.setVisibility("IN".equals(cp[0]) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void applyHomeSectionVisibility() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            boolean showYd = sp.getBoolean("sec_yd", true);
+            boolean showTr = sp.getBoolean("sec_tr", true);
+            boolean showRd = sp.getBoolean("sec_rd", true);
+            boolean showWt = sp.getBoolean("sec_wt", true);
+            if (nhYdHeadView != null) nhYdHeadView.setVisibility(showYd ? View.VISIBLE : View.GONE);
+            if (nhYdHsvView != null) nhYdHsvView.setVisibility(showYd ? View.VISIBLE : View.GONE);
+            if (nhTrHdrView != null) nhTrHdrView.setVisibility(showTr ? View.VISIBLE : View.GONE);
+            if (nhTrHsvView != null) nhTrHsvView.setVisibility(showTr ? View.VISIBLE : View.GONE);
+            if (nhRdHdrView != null) nhRdHdrView.setVisibility(showRd ? View.VISIBLE : View.GONE);
+            if (nhNewsList != null) nhNewsList.setVisibility(showRd ? View.VISIBLE : View.GONE);
+            if (nhWtHdrView != null) nhWtHdrView.setVisibility(showWt ? View.VISIBLE : View.GONE);
+            if (nhWtHsvView != null) nhWtHsvView.setVisibility(showWt ? View.VISIBLE : View.GONE);
+            if (nhHubView != null) nhHubView.setVisibility((showTr || showRd || showWt) ? View.VISIBLE : View.GONE);
+        } catch (Throwable ignored) {}
+    }
+
+    private void mountCountryLoadingOverlay() {
+        if (nativeHomeRoot == null || nhCountryLoadingOverlay != null) return;
+        android.widget.LinearLayout ov = new android.widget.LinearLayout(this);
+        ov.setOrientation(android.widget.LinearLayout.VERTICAL);
+        ov.setGravity(android.view.Gravity.CENTER);
+        ov.setBackgroundColor(Color.argb(175, 10, 15, 30));
+        ov.setClickable(true);
+        ov.setFocusable(true);
+        ov.setVisibility(View.GONE);
+
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER);
+        box.setPadding(dpToPx(28), dpToPx(22), dpToPx(28), dpToPx(22));
+        box.setBackground(makeRoundBg(Color.parseColor("#161F33"), 22, Color.argb(60, 255, 255, 255), 1));
+
+        android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+        box.addView(pb, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
+
+        nhCountryLoadingTv = new TextView(this);
+        nhCountryLoadingTv.setText("Updating content\u2026");
+        nhCountryLoadingTv.setTextColor(Color.WHITE);
+        nhCountryLoadingTv.setTextSize(14.5f);
+        nhCountryLoadingTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhCountryLoadingTv.setPadding(0, dpToPx(12), 0, 0);
+        box.addView(nhCountryLoadingTv);
+
+        ov.addView(box, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        nhCountryLoadingOverlay = ov;
+        nativeHomeRoot.addView(ov, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void markCountryTaskDone() {
+        runOnUiThread(() -> {
+            if (pendingCountryTasks > 0) pendingCountryTasks--;
+            if (pendingCountryTasks <= 0 && nhCountryLoadingOverlay != null && nhCountryLoadingOverlay.getVisibility() == View.VISIBLE) {
+                nhCountryLoadingOverlay.setVisibility(View.GONE);
+            }
+        });
+    }
+
+    private void maybeShowFirstTimeCountryOnboarding() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            if (sp.getBoolean("country_confirmed", false) || nativeHomeRoot == null) return;
+        } catch (Throwable ignored) { return; }
+
+        final boolean dk = nativeToolbarDark;
+        final String[] pickedCode = new String[]{ "GLOBAL" };
+        final java.util.ArrayList<View> rowViews = new java.util.ArrayList<>();
+        final java.util.ArrayList<TextView> chkViews = new java.util.ArrayList<>();
+
+        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setBackgroundColor(dk ? Color.parseColor("#0A0F1E") : Color.parseColor("#EEF2F8"));
+        root.setPadding(dpToPx(18), statusInsetPx + dpToPx(16), dpToPx(18), navInsetPx + dpToPx(16));
+        root.setClickable(true);
+        root.setFocusable(true);
+
+        TextView titleTv = new TextView(this);
+        titleTv.setText("Choose Your Country");
+        titleTv.setTextColor(dk ? Color.WHITE : Color.parseColor("#020617"));
+        titleTv.setTextSize(22f);
+        titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        root.addView(titleTv);
+
+        TextView subHdr = new TextView(this);
+        subHdr.setText("Auto-detected from your network \u00B7 You can change this anytime");
+        subHdr.setTextColor(dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"));
+        subHdr.setTextSize(13f);
+        subHdr.setPadding(0, dpToPx(4), 0, dpToPx(14));
+        root.addView(subHdr);
+
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        android.widget.LinearLayout listCol = new android.widget.LinearLayout(this);
+        listCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+
+        Runnable refreshRows = () -> {
+            for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
+                boolean s = COUNTRY_PROFILES[i][0].equals(pickedCode[0]);
+                int bg = s
+                    ? (dk ? Color.parseColor("#232E52") : Color.parseColor("#EEF2FF"))
+                    : (dk ? Color.parseColor("#161F33") : Color.WHITE);
+                int bd = s ? Color.parseColor("#6366F1") : (dk ? Color.argb(38, 255, 255, 255) : Color.parseColor("#CBD5E1"));
+                rowViews.get(i).setBackground(makeRoundBg(bg, 14, bd, 1));
+                chkViews.get(i).setVisibility(s ? View.VISIBLE : View.INVISIBLE);
+            }
+        };
+
+        for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
+            final String[] cp = COUNTRY_PROFILES[i];
+            android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+
+            FrameLayout flagBox = new FrameLayout(this);
+            flagBox.setBackground(makeRoundBg(dk ? Color.parseColor("#252E42") : Color.parseColor("#E2E8F0"), 8, 0, 0));
+            if (Build.VERSION.SDK_INT >= 21) {
+                flagBox.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View view, Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(8));
+                    }
+                });
+                flagBox.setClipToOutline(true);
+            }
+            TextView flTv = new TextView(this);
+            flTv.setText(cp[2]);
+            flTv.setTextColor(dk ? Color.WHITE : Color.BLACK);
+            flTv.setTextSize(17f);
+            flTv.setGravity(android.view.Gravity.CENTER);
+            flagBox.addView(flTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (cp[3] != null && !cp[3].isEmpty()) {
+                android.widget.ImageView fIv = new android.widget.ImageView(this);
+                fIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                fIv.setVisibility(View.GONE);
+                flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
+            }
+            android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(24));
+            fbLp.rightMargin = dpToPx(12);
+            row.addView(flagBox, fbLp);
+
+            android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
+            txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            TextView nameTv = new TextView(this);
+            nameTv.setText(cp[1]);
+            nameTv.setTextColor(dk ? Color.WHITE : Color.parseColor("#020617"));
+            nameTv.setTextSize(14.5f);
+            nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            TextView subTv = new TextView(this);
+            subTv.setText(cp[4] + " \u00B7 " + cp[7]);
+            subTv.setTextColor(dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"));
+            subTv.setTextSize(11.5f);
+            txtCol.addView(nameTv);
+            txtCol.addView(subTv);
+            row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView chk = new TextView(this);
+            chk.setText("\u2713");
+            chk.setTextColor(Color.parseColor("#4F46E5"));
+            chk.setTextSize(16f);
+            chk.setTypeface(null, android.graphics.Typeface.BOLD);
+            row.addView(chk);
+
+            rowViews.add(row);
+            chkViews.add(chk);
+            row.setOnClickListener(v -> {
+                pickedCode[0] = cp[0];
+                refreshRows.run();
+            });
+            android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = dpToPx(8);
+            listCol.addView(row, rlp);
+        }
+        refreshRows.run();
+        sv.addView(listCol);
+        root.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        TextView confirmBtn = new TextView(this);
+        confirmBtn.setText("Confirm & Continue");
+        confirmBtn.setTextColor(Color.WHITE);
+        confirmBtn.setTextSize(15.5f);
+        confirmBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+        confirmBtn.setGravity(android.view.Gravity.CENTER);
+        confirmBtn.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+        confirmBtn.setBackground(makeRoundBg(Color.parseColor("#4F46E5"), 16, 0, 0));
+        android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dpToPx(12);
+        confirmBtn.setOnClickListener(v -> {
+            try {
+                getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+                    .putBoolean("country_confirmed", true).apply();
+            } catch (Throwable ignored) {}
+            if (nhOnboardingOverlay != null) {
+                nhOnboardingOverlay.setVisibility(View.GONE);
+                nativeHomeRoot.removeView(nhOnboardingOverlay);
+                nhOnboardingOverlay = null;
+            }
+            applySelectedCountry(pickedCode[0]);
+        });
+        root.addView(confirmBtn, blp);
+
+        nhOnboardingOverlay = root;
+        nativeHomeRoot.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Auto-detect IP Country via geojs.io (defaults to GLOBAL if unmapped or offline)
+        if (suggestionExecutor != null) {
+            suggestionExecutor.execute(() -> {
+                String detected = "GLOBAL";
+                try {
+                    String geo = httpGetText("https://get.geojs.io/v1/ip/geo.json", 4000);
+                    if (geo != null && geo.contains("{")) {
+                        org.json.JSONObject g = new org.json.JSONObject(geo);
+                        String cc = g.optString("country_code", "").trim().toUpperCase(java.util.Locale.US);
+                        for (String[] cp : COUNTRY_PROFILES) {
+                            if (cp[0].equals(cc)) { detected = cc; break; }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+                final String fDet = detected;
+                runOnUiThread(() -> {
+                    if (nhOnboardingOverlay != null) {
+                        pickedCode[0] = fDet;
+                        refreshRows.run();
+                    }
+                });
+            });
+        }
     }
 
     private void openNativeCountryPickerDialog() {
         try {
+            final boolean dk = nativeToolbarDark || nativeWpEffectiveDark;
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createBaseNativeSheet(nativeToolbarDark, "Select Country / Region", null, 0, null, bodyRef);
+            final android.app.Dialog dlg = createBaseNativeSheet(dk, "Select Country / Region", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
-            boolean dk = nativeToolbarDark;
 
             body.addView(makeSectionHdr(dk, "SOUTH ASIA & NEIGHBORS"));
             for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
@@ -7838,27 +8113,53 @@ public class MainActivity extends Activity {
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
                 int bg = sel
-                    ? (dk ? Color.argb(72, 99, 102, 241) : Color.argb(28, 79, 70, 229))
-                    : (dk ? Color.argb(190, 22, 30, 50) : Color.argb(225, 255, 255, 255));
-                row.setBackground(makeRoundBg(bg, 14, 0, 0));
+                    ? (dk ? Color.parseColor("#232E52") : Color.parseColor("#EEF2FF"))
+                    : (dk ? Color.parseColor("#1C2333") : Color.WHITE);
+                int border = sel
+                    ? Color.parseColor("#6366F1")
+                    : (dk ? Color.argb(38, 255, 255, 255) : Color.parseColor("#CBD5E1"));
+                row.setBackground(makeRoundBg(bg, 14, border, 1));
+                if (Build.VERSION.SDK_INT >= 21 && !dk) row.setElevation(dpToPx(1));
 
+                FrameLayout flagBox = new FrameLayout(this);
+                flagBox.setBackground(makeRoundBg(dk ? Color.parseColor("#252E42") : Color.parseColor("#E2E8F0"), 8, 0, 0));
+                if (Build.VERSION.SDK_INT >= 21) {
+                    flagBox.setOutlineProvider(new ViewOutlineProvider() {
+                        @Override public void getOutline(View view, Outline outline) {
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(8));
+                        }
+                    });
+                    flagBox.setClipToOutline(true);
+                }
                 TextView flTv = new TextView(this);
                 flTv.setText(cp[2]);
-                flTv.setTextSize(20f);
-                flTv.setPadding(0, 0, dpToPx(12), 0);
-                row.addView(flTv);
+                flTv.setTextColor(dk ? Color.WHITE : Color.BLACK);
+                flTv.setTextSize(17f);
+                flTv.setGravity(android.view.Gravity.CENTER);
+                flagBox.addView(flTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                if (cp[3] != null && !cp[3].isEmpty()) {
+                    android.widget.ImageView fIv = new android.widget.ImageView(this);
+                    fIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                    fIv.setVisibility(View.GONE);
+                    flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
+                }
+                android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(24));
+                fbLp.rightMargin = dpToPx(12);
+                row.addView(flagBox, fbLp);
 
                 android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
                 txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
                 TextView nameTv = new TextView(this);
                 nameTv.setText(cp[1]);
-                nameTv.setTextColor(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
-                nameTv.setTextSize(14.5f);
+                nameTv.setTextColor(dk ? Color.parseColor("#FFFFFF") : Color.parseColor("#020617"));
+                nameTv.setTextSize(15f);
                 nameTv.setTypeface(null, sel ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
                 TextView subTv = new TextView(this);
                 subTv.setText(cp[4] + " \u00B7 " + cp[7] + " \u00B7 " + cp[12]);
-                subTv.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
-                subTv.setTextSize(11.5f);
+                subTv.setTextColor(dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155"));
+                subTv.setTextSize(12f);
                 subTv.setSingleLine(true);
                 txtCol.addView(nameTv);
                 txtCol.addView(subTv);
@@ -7867,7 +8168,7 @@ public class MainActivity extends Activity {
                 if (sel) {
                     TextView chk = new TextView(this);
                     chk.setText("\u2713");
-                    chk.setTextColor(Color.parseColor("#6366F1"));
+                    chk.setTextColor(dk ? Color.parseColor("#818CF8") : Color.parseColor("#4F46E5"));
                     chk.setTextSize(16f);
                     chk.setTypeface(null, android.graphics.Typeface.BOLD);
                     row.addView(chk);
@@ -7902,21 +8203,26 @@ public class MainActivity extends Activity {
         renderNativeMarketValues();
 
         String[] cp = getActiveCountryProfile();
-        if (nhWxCityTv != null) nhWxCityTv.setText(cp[4]);
-        try {
-            android.widget.Toast.makeText(this, cp[2] + " " + cp[1] + " selected", android.widget.Toast.LENGTH_SHORT).show();
-        } catch (Throwable ignored) {}
+        if (nhCountryLoadingOverlay != null) {
+            if (nhCountryLoadingTv != null) nhCountryLoadingTv.setText("Loading " + cp[1] + "\u2026");
+            nhCountryLoadingOverlay.setVisibility(View.VISIBLE);
+            pendingCountryTasks = 4;
+            mainHandler.postDelayed(() -> {
+                pendingCountryTasks = 0;
+                if (nhCountryLoadingOverlay != null) nhCountryLoadingOverlay.setVisibility(View.GONE);
+            }, 4500L);
+        }
 
-        // Refresh ALL Home Cards (Weather, Markets, News, Your Day, Trending, Watch)
+        // Refresh ALL Home Cards (Live IP Weather, Country Markets, News, Your Day, Trending, Watch)
         loadNativeHomeWeather();
         loadNativeHomeMarkets();
         loadNativeHomeNews(nhActiveCat);
         if (suggestionExecutor != null) {
             suggestionExecutor.execute(() -> {
-                try {
-                    new LumenBridge().fetchYourDayAutoData();
-                    new LumenBridge().fetchTrendingGallery();
-                } catch (Throwable ignored) {}
+                try { new LumenBridge().fetchYourDayAutoData(); } catch (Throwable ignored) {}
+                markCountryTaskDone();
+                try { new LumenBridge().fetchTrendingGallery(); } catch (Throwable ignored) {}
+                markCountryTaskDone();
             });
         }
     }
@@ -7942,30 +8248,7 @@ public class MainActivity extends Activity {
                 }));
             }
 
-            // NEWS LANGUAGE section right below Business (English + Hindi, both ON by default!)
-            body.addView(makeSectionHdr(nativeToolbarDark, "NEWS LANGUAGE"));
-            addSpacedRow(body, makeNativeSwitchRow(nativeToolbarDark, "English", "Show English news headlines", nhNewsEn, on -> {
-                if (!on && !nhNewsHi) {
-                    nhNewsHi = true;
-                }
-                nhNewsEn = on;
-                try {
-                    getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
-                        .putBoolean("news_en", nhNewsEn).putBoolean("news_hi", nhNewsHi).apply();
-                } catch (Throwable ignored) {}
-                loadNativeHomeNews(nhActiveCat);
-            }));
-            addSpacedRow(body, makeNativeSwitchRow(nativeToolbarDark, "हिंदी (Hindi)", "हिंदी समाचार हेडलाइंस दिखाएँ", nhNewsHi, on -> {
-                if (!on && !nhNewsEn) {
-                    nhNewsEn = true;
-                }
-                nhNewsHi = on;
-                try {
-                    getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
-                        .putBoolean("news_en", nhNewsEn).putBoolean("news_hi", nhNewsHi).apply();
-                } catch (Throwable ignored) {}
-                loadNativeHomeNews(nhActiveCat);
-            }));
+
             dlg.show();
         } catch (Throwable ignored) {}
     }
@@ -8147,24 +8430,26 @@ public class MainActivity extends Activity {
             final java.util.ArrayList<String[]> hiList = new java.util.ArrayList<>();
 
             String[] cp = getActiveCountryProfile();
-            boolean isIndia = "IN".equals(cp[0]);
-            if (nhNewsEn || !isIndia) {
-                String enFeed = cp[11];
-                String enSrc  = cp[12];
-                if ("tech".equals(cat)) { enFeed = isIndia ? "https://feeds.feedburner.com/gadgets360-latest" : "https://www.theverge.com/rss/index.xml"; enSrc = isIndia ? "Gadgets 360" : "The Verge"; }
-                else if ("finance".equals(cat) || "business".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms" : "https://feeds.bbci.co.uk/news/business/rss.xml"; enSrc = isIndia ? "TOI Business" : "BBC Business"; }
-                else if ("world".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/world/rss.xml"; enSrc = "BBC World"; }
-                else if ("india".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms" : cp[11]; enSrc = isIndia ? "Times of India" : cp[12]; }
-                else if ("cricket".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms"; enSrc = "Sports News"; }
-                else if ("science".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"; enSrc = "BBC Science"; }
-                else if ("entertainment".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms" : "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"; enSrc = isIndia ? "TOI Entertainment" : "BBC Entertainment"; }
-                enList.addAll(parseRssWithPhotos(enFeed, enSrc, 10));
-                if (enList.size() < 4) {
-                    String gl = cp[13];
-                    enList.addAll(parseRssWithPhotos("https://news.google.com/rss?hl=en-" + gl + "&gl=" + gl + "&ceid=" + gl + ":en", cp[1] + " News", 8));
-                }
+            String cc = cp[0];
+            boolean isIndia = "IN".equals(cc);
+            // 1. Always load English news for the selected region
+            String enFeed = cp[11];
+            String enSrc  = cp[12];
+            if ("tech".equals(cat)) { enFeed = isIndia ? "https://feeds.feedburner.com/gadgets360-latest" : "https://www.theverge.com/rss/index.xml"; enSrc = isIndia ? "Gadgets 360" : "The Verge"; }
+            else if ("finance".equals(cat) || "business".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms" : "https://feeds.bbci.co.uk/news/business/rss.xml"; enSrc = isIndia ? "TOI Business" : "BBC Business"; }
+            else if ("world".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/world/rss.xml"; enSrc = "BBC World"; }
+            else if ("india".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms" : cp[11]; enSrc = isIndia ? "Times of India" : cp[12]; }
+            else if ("cricket".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms"; enSrc = "Sports News"; }
+            else if ("science".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"; enSrc = "BBC Science"; }
+            else if ("entertainment".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms" : "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"; enSrc = isIndia ? "TOI Entertainment" : "BBC Entertainment"; }
+            enList.addAll(parseRssWithPhotos(enFeed, enSrc, 10));
+            if (enList.size() < 4) {
+                String gl = cp[13];
+                enList.addAll(parseRssWithPhotos("https://news.google.com/rss?hl=en-" + gl + "&gl=" + gl + "&ceid=" + gl + ":en", cp[1] + " News", 8));
             }
-            if (nhNewsHi && isIndia) {
+
+            // 2. Automatically load Regional Language news based on selected Country
+            if (isIndia) {
                 String hiFeed = "https://navbharattimes.indiatimes.com/rssfeedsdefault.cms";
                 String hiSrc  = "नवभारत टाइम्स";
                 if ("tech".equals(cat)) { hiFeed = "https://navbharattimes.indiatimes.com/tech/rssfeedsection/2027848.cms"; hiSrc = "NBT टेक"; }
@@ -8178,6 +8463,18 @@ public class MainActivity extends Activity {
                 if (hiList.size() < 4) {
                     hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/hindi/rss.xml", "BBC हिंदी", 8));
                 }
+            } else if ("PK".equals(cc)) {
+                hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/urdu/rss.xml", "BBC Urdu", 10));
+            } else if ("BD".equals(cc)) {
+                hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/bengali/rss.xml", "BBC Bangla", 10));
+            } else if ("NP".equals(cc)) {
+                hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/nepali/rss.xml", "BBC नेपाली", 10));
+            } else if ("LK".equals(cc)) {
+                hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/sinhala/rss.xml", "BBC Sinhala", 10));
+            } else if ("MM".equals(cc)) {
+                hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/burmese/rss.xml", "BBC Burmese", 10));
+            } else if ("AE".equals(cc)) {
+                hiList.addAll(parseRssWithPhotos("https://feeds.bbci.co.uk/arabic/rss.xml", "BBC Arabic", 10));
             }
 
             // Interleave Hindi & English when both ON so user gets balanced bilingual feed
@@ -8196,6 +8493,7 @@ public class MainActivity extends Activity {
                 return;
             }
             saveNewsToDiskCache(cat, merged);
+            markCountryTaskDone();
             runOnUiThread(() -> {
                 nhCachedNews.clear();
                 nhCachedNews.addAll(merged);
@@ -8397,7 +8695,7 @@ public class MainActivity extends Activity {
         for (String[] w : NATIVE_ART_WPS) {
             if (w[0].equals(nativeActiveWpId)) {
                 if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
-                boolean dark = nativeToolbarDark || "1".equals(w[5]);
+                boolean dark = nativeToolbarDark;
                 nativeWpEffectiveDark = dark;
                 if ("art_html_glass".equals(w[0])) {
                     nativeHomeRoot.setBackground(makeV25LiquidGlassBg(nativeToolbarDark));
@@ -8421,7 +8719,7 @@ public class MainActivity extends Activity {
         for (String[] w : NATIVE_GRAD_WPS) {
             if (w[0].equals(nativeActiveWpId)) {
                 if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
-                boolean dark = nativeToolbarDark || "1".equals(w[5]);
+                boolean dark = nativeToolbarDark;
                 nativeWpEffectiveDark = dark;
                 int c1 = Color.parseColor(w[2]), c2 = Color.parseColor(w[3]), c3 = Color.parseColor(w[4]);
                 if (nativeToolbarDark && "0".equals(w[5])) {
@@ -8439,7 +8737,7 @@ public class MainActivity extends Activity {
         // 3. Check 18 Adaptive Internet Wallpapers
         for (String[] w : NATIVE_NET_WPS) {
             if (w[0].equals(nativeActiveWpId)) {
-                boolean dark = nativeToolbarDark || "dark".equals(w[5]);
+                boolean dark = nativeToolbarDark;
                 nativeWpEffectiveDark = dark;
                 nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
@@ -9018,6 +9316,35 @@ public class MainActivity extends Activity {
             if (i > 0) ilp.leftMargin = dpToPx(8);
             nhQpRow.addView(item, ilp);
         }
+        // '+' Add Custom Quick Page tile at the end
+        android.widget.LinearLayout addCol = new android.widget.LinearLayout(this);
+        addCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+        addCol.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        FrameLayout addTile = new FrameLayout(this);
+        addTile.setTag("nhQpTile");
+        addTile.setBackground(makeRoundBg(dark ? Color.argb(200, 30, 41, 59) : Color.argb(218, 255, 255, 255), 12,
+            dark ? Color.argb(48, 255, 255, 255) : Color.argb(242, 255, 255, 255), 1));
+        if (Build.VERSION.SDK_INT >= 21) addTile.setElevation(dpToPx(2));
+        TextView plusTv = new TextView(this);
+        plusTv.setText("+");
+        plusTv.setTextColor(nativeWpAccentColor);
+        plusTv.setTextSize(22f);
+        plusTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        plusTv.setGravity(android.view.Gravity.CENTER);
+        addTile.addView(plusTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)));
+        TextView addLbl = new TextView(this);
+        addLbl.setText("Add");
+        addLbl.setTextSize(11.5f);
+        addLbl.setTextColor(ink1);
+        addLbl.setTag("nhInk1");
+        addLbl.setGravity(android.view.Gravity.CENTER);
+        addLbl.setPadding(0, dpToPx(8), 0, 0);
+        addCol.addView(addLbl);
+        addCol.setOnClickListener(v -> openAddQuickPageDialog(null));
+        android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(dpToPx(62), ViewGroup.LayoutParams.WRAP_CONTENT);
+        aLp.leftMargin = dpToPx(8);
+        nhQpRow.addView(addCol, aLp);
     }
 
     /** Full-Screen 100% Native Quick Pages Directory (14718–14722 Exact Style!) */
@@ -9879,6 +10206,23 @@ public class MainActivity extends Activity {
             };
             View[] cardViews = new View[]{ nhFestCard, nhMktCard, nhTimeCard, nhCricCard, nhThisDayCard, nhGoldCard };
 
+            body.addView(makeSectionHdr(isDark, "HOME SECTIONS"));
+            android.content.SharedPreferences secSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            String[][] secDefs = new String[][]{
+                {"sec_yd", "Your Day", "Weather, Cricket, Market, Festival & Gold"},
+                {"sec_tr", "Trending", "Photo Gallery, Free Games, Shorts & Movies"},
+                {"sec_rd", "Read",     "Top News Headlines & Stories"},
+                {"sec_wt", "Watch",    "Trending Videos Carousel"}
+            };
+            for (final String[] sd : secDefs) {
+                boolean sOn = secSp.getBoolean(sd[0], true);
+                addSpacedRow(body, makeNativeSwitchRow(isDark, sd[1], sd[2], sOn, isOn -> {
+                    secSp.edit().putBoolean(sd[0], isOn).apply();
+                    applyHomeSectionVisibility();
+                }));
+            }
+
+            body.addView(makeSectionHdr(isDark, "YOUR DAY CARDS"));
             for (int i = 0; i < defs.length; i++) {
                 final String k = defs[i][0];
                 final View cv = cardViews[i];
@@ -12386,46 +12730,129 @@ public class MainActivity extends Activity {
                 }
                 cArr.append("]");
 
+                String[] cProf = getActiveCountryProfile();
+                String cc = cProf[0];
+                boolean isIndia = "IN".equals(cc);
                 java.util.Calendar cal = java.util.Calendar.getInstance();
                 int month1 = cal.get(java.util.Calendar.MONTH) + 1;
                 int day1   = cal.get(java.util.Calendar.DAY_OF_MONTH);
-                String[] indFest = getIndianFestivalToday(month1, day1);
-                String festTitle = indFest[0];
-                String festSub   = indFest[1];
-
-                // Hindi "आज का इतिहास" from Hindi Wikipedia
-                String thisDayYear = String.valueOf(day1) + " " + getHindiMonthName(month1);
-                String thisDayText = "आज के दिन की प्रमुख ऐतिहासिक घटनाएँ";
-                try {
-                    String pageTitle = java.net.URLEncoder.encode(day1 + "_" + getHindiMonthName(month1), "UTF-8");
-                    String hiApi = "https://hi.wikipedia.org/w/api.php?action=parse&page=" + pageTitle + "&prop=wikitext&section=1&format=json";
-                    String hiJson = httpGetText(hiApi, 5000);
-                    Matcher wm = Pattern.compile("\\*\\s*\\[?\\[?(\\d{4})\\]?\\]?\\s*[-–:]\\s*([^\\\\n]{12,140})").matcher(hiJson);
-                    if (wm.find()) {
-                        thisDayYear = wm.group(1).trim();
-                        String cleaned = wm.group(2)
-                            .replaceAll("\\[\\[[^|\\]]+\\|([^\\]]+)\\]\\]", "$1")
-                            .replaceAll("\\[\\[([^\\]]+)\\]\\]", "$1")
-                            .replaceAll("''+", "")
-                            .replace("\\\"", "\"").trim();
-                        if (cleaned.length() > 54) cleaned = cleaned.substring(0, 52).trim() + "…";
-                        if (cleaned.length() >= 8) thisDayText = cleaned;
+                String festTitle = "";
+                String festSub   = "";
+                if (isIndia) {
+                    String[] indFest = getIndianFestivalToday(month1, day1);
+                    festTitle = indFest[0];
+                    festSub   = indFest[1];
+                } else {
+                    festTitle = "International Day";
+                    festSub   = cProf[1] + " \u00B7 Holidays & Observances";
+                    if (!"GLOBAL".equals(cc)) {
+                        try {
+                            int yr = cal.get(java.util.Calendar.YEAR);
+                            String holJson = httpGetText("https://date.nager.at/api/v3/PublicHolidays/" + yr + "/" + cc, 4000);
+                            if (holJson != null && holJson.startsWith("[")) {
+                                String todayIso = String.format(java.util.Locale.US, "%04d-%02d-%02d", yr, month1, day1);
+                                org.json.JSONArray ha = new org.json.JSONArray(holJson);
+                                for (int hi = 0; hi < ha.length(); hi++) {
+                                    org.json.JSONObject ho = ha.optJSONObject(hi);
+                                    if (ho != null && todayIso.equals(ho.optString("date", ""))) {
+                                        festTitle = ho.optString("name", festTitle);
+                                        festSub   = cProf[1] + " \u00B7 Public Holiday";
+                                        break;
+                                    }
+                                }
+                                if ("International Day".equals(festTitle)) {
+                                    for (int hi = 0; hi < ha.length(); hi++) {
+                                        org.json.JSONObject ho = ha.optJSONObject(hi);
+                                        if (ho != null && ho.optString("date", "").compareTo(todayIso) >= 0) {
+                                            festTitle = ho.optString("name", festTitle);
+                                            festSub   = "Next (" + ho.optString("date", "") + ") \u00B7 " + cProf[1];
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {}
                     }
-                } catch (Throwable ignored) {}
+                    if ("International Day".equals(festTitle)) {
+                        festTitle = new java.text.SimpleDateFormat("MMMM d", java.util.Locale.US).format(new java.util.Date()) + " Observances";
+                        festSub   = "Global Calendar \u00B7 Special Days";
+                    }
+                }
 
+                // On This Day: Hindi for India, English for Global & other countries
+                String thisDayYear = "";
+                String thisDayText = "";
+                if (isIndia) {
+                    thisDayYear = String.valueOf(day1) + " " + getHindiMonthName(month1);
+                    thisDayText = "\u0906\u091C \u0915\u0947 \u0926\u093F\u0928 \u0915\u0940 \u092A\u094D\u0930\u092E\u0941\u0916 \u0910\u0924\u093F\u0939\u093E\u0938\u093F\u0915 \u0918\u091F\u0928\u093E\u090F\u0901";
+                    try {
+                        String pageTitle = java.net.URLEncoder.encode(day1 + "_" + getHindiMonthName(month1), "UTF-8");
+                        String hiApi = "https://hi.wikipedia.org/w/api.php?action=parse&page=" + pageTitle + "&prop=wikitext&section=1&format=json";
+                        String hiJson = httpGetText(hiApi, 5000);
+                        Matcher wm = Pattern.compile("\\*\\s*\\[?\\[?(\\d{4})\\]?\\]?\\s*[-\u2013:]\\s*([^\\\\n]{12,140})").matcher(hiJson);
+                        if (wm.find()) {
+                            thisDayYear = wm.group(1).trim();
+                            String cleaned = wm.group(2)
+                                .replaceAll("\\[\\[[^|\\]]+\\|([^\\]]+)\\]\\]", "$1")
+                                .replaceAll("\\[\\[([^\\]]+)\\]\\]", "$1")
+                                .replaceAll("''+", "")
+                                .replace("\\\"", "\"").trim();
+                            if (cleaned.length() > 54) cleaned = cleaned.substring(0, 52).trim() + "\u2026";
+                            if (cleaned.length() >= 8) thisDayText = cleaned;
+                        }
+                    } catch (Throwable ignored) {}
+                } else {
+                    thisDayYear = new java.text.SimpleDateFormat("d MMM", java.util.Locale.US).format(new java.util.Date());
+                    thisDayText = "Notable events on this day in history";
+                    try {
+                        String mmStr = String.format(java.util.Locale.US, "%02d", month1);
+                        String ddStr = String.format(java.util.Locale.US, "%02d", day1);
+                        String enJson = httpGetText("https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/" + mmStr + "/" + ddStr, 5000);
+                        if (enJson != null && enJson.contains("\"events\"")) {
+                            org.json.JSONArray evs = new org.json.JSONObject(enJson).optJSONArray("events");
+                            if (evs != null && evs.length() > 0) {
+                                org.json.JSONObject ev0 = evs.optJSONObject(0);
+                                if (ev0 != null) {
+                                    int y0 = ev0.optInt("year", 0);
+                                    String t0 = ev0.optString("text", "").trim();
+                                    if (y0 > 0) thisDayYear = String.valueOf(y0);
+                                    if (t0.length() > 56) t0 = t0.substring(0, 54).trim() + "\u2026";
+                                    if (!t0.isEmpty()) thisDayText = t0;
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+
+                // Silver & Gold in Country Currency (Dollars for Global & US!)
                 double goldUsdOz = fetchYahooPrice("GC=F");
                 double silverUsdOz = fetchYahooPrice("SI=F");
-                double usdInr = fetchYahooPrice("INR=X");
-                if (usdInr <= 0) usdInr = 84.5;
                 String gold10g = "";
                 String silver1kg = "";
-                if (goldUsdOz > 0) {
-                    long gInr = Math.round((goldUsdOz / 31.1035) * 10.0 * usdInr * 1.09);
-                    gold10g = String.format(java.util.Locale.US, "%,d", gInr);
-                }
-                if (silverUsdOz > 0) {
-                    long sInr = Math.round((silverUsdOz / 31.1035) * 1000.0 * usdInr * 1.09);
-                    silver1kg = String.format(java.util.Locale.US, "%,d", sInr);
+                if (isIndia) {
+                    double usdInr = fetchYahooPrice("INR=X");
+                    if (usdInr <= 0) usdInr = 84.5;
+                    if (goldUsdOz > 0) gold10g = "24K Gold \u00B7 \u20B9" + String.format(java.util.Locale.US, "%,d", Math.round((goldUsdOz / 31.1035) * 10.0 * usdInr * 1.09)) + "/10g";
+                    if (silverUsdOz > 0) silver1kg = "Silver \u00B7 \u20B9" + String.format(java.util.Locale.US, "%,d", Math.round((silverUsdOz / 31.1035) * 1000.0 * usdInr * 1.09)) + "/kg";
+                } else if ("GLOBAL".equals(cc) || "US".equals(cc)) {
+                    if (goldUsdOz > 0) gold10g = "Gold \u00B7 $" + String.format(java.util.Locale.US, "%,.0f", goldUsdOz) + "/oz";
+                    if (silverUsdOz > 0) silver1kg = "Silver \u00B7 $" + String.format(java.util.Locale.US, "%,.2f", silverUsdOz) + "/oz";
+                } else {
+                    String curSym = "$";
+                    String fxPair = "";
+                    if ("GB".equals(cc)) { curSym = "\u00A3"; fxPair = "GBP=X"; }
+                    else if ("AU".equals(cc)) { curSym = "A$"; fxPair = "AUD=X"; }
+                    else if ("CA".equals(cc)) { curSym = "C$"; fxPair = "CAD=X"; }
+                    else if ("AE".equals(cc)) { curSym = "AED "; fxPair = "AED=X"; }
+                    else if ("SG".equals(cc)) { curSym = "S$"; fxPair = "SGD=X"; }
+                    else if ("PK".equals(cc)) { curSym = "Rs "; fxPair = "PKR=X"; }
+                    else if ("BD".equals(cc)) { curSym = "\u09F3"; fxPair = "BDT=X"; }
+                    else if ("NP".equals(cc)) { curSym = "NPR "; fxPair = "NPR=X"; }
+                    else if ("LK".equals(cc)) { curSym = "LKR "; fxPair = "LKR=X"; }
+                    double fx = !fxPair.isEmpty() ? fetchYahooPrice(fxPair) : 1.0;
+                    if (fx <= 0) fx = 1.0;
+                    if (goldUsdOz > 0) gold10g = "Gold \u00B7 " + curSym + String.format(java.util.Locale.US, "%,.0f", goldUsdOz * fx) + "/oz";
+                    if (silverUsdOz > 0) silver1kg = "Silver \u00B7 " + curSym + String.format(java.util.Locale.US, "%,.2f", silverUsdOz * fx) + "/oz";
                 }
 
                 final String outJson = "{"
@@ -12458,32 +12885,42 @@ public class MainActivity extends Activity {
         public void fetchTrendingGallery() {
             if (suggestionExecutor == null) return;
             suggestionExecutor.execute(() -> {
-                // 1. Fetch up to 6 distinct latest Photo Galleries from MovieTalkies (supports relative + absolute hrefs)
+                // 1. Fetch Country/Global-Aware Photo Galleries (MovieTalkies for South Asia, International Entertainment for Global/Other)
                 StringBuilder galArr = new StringBuilder("[");
                 int galCount = 0;
+                String[] cProfGal = getActiveCountryProfile();
+                boolean southAsiaGal = "IN".equals(cProfGal[0]) || "PK".equals(cProfGal[0]) || "BD".equals(cProfGal[0]) || "NP".equals(cProfGal[0]) || "LK".equals(cProfGal[0]);
                 try {
-                    String listHtml = httpGetText("https://www.movietalkies.com/photo-gallery", 6500);
-                    Matcher lm = Pattern.compile("href=[\"']((?:https?://(?:www\\.)?movietalkies\\.com)?/photo-gallery/[a-z0-9-]+-\\d+)[\"']", Pattern.CASE_INSENSITIVE).matcher(listHtml);
-                    java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
-                    while (lm.find() && urls.size() < 6) {
-                        String u = lm.group(1).trim();
-                        if (u.startsWith("/")) u = "https://www.movietalkies.com" + u;
-                        urls.add(u);
-                    }
-                    if (urls.isEmpty()) {
-                        urls.add("https://www.movietalkies.com/photo-gallery/jonita-gandhi-black-embellished-dress-quietly-bold-12860255");
-                    }
-                    java.util.HashSet<String> seenImgs = new java.util.HashSet<>();
-                    for (String gu : urls) {
-                        try {
-                            String pageHtml = httpGetText(gu, 5000);
-                            String img = extractSingleGalleryPhoto(pageHtml);
-                            if (!img.isEmpty() && seenImgs.add(img)) {
+                    if (southAsiaGal) {
+                        String listHtml = httpGetText("https://www.movietalkies.com/photo-gallery", 6500);
+                        Matcher lm = Pattern.compile("href=[\"']((?:https?://(?:www\\.)?movietalkies\\.com)?/photo-gallery/[a-z0-9-]+-\\d+)[\"']", Pattern.CASE_INSENSITIVE).matcher(listHtml);
+                        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+                        while (lm.find() && urls.size() < 6) {
+                            String u = lm.group(1).trim();
+                            if (u.startsWith("/")) u = "https://www.movietalkies.com" + u;
+                            urls.add(u);
+                        }
+                        java.util.HashSet<String> seenImgs = new java.util.HashSet<>();
+                        for (String gu : urls) {
+                            try {
+                                String pageHtml = httpGetText(gu, 5000);
+                                String img = extractSingleGalleryPhoto(pageHtml);
+                                if (!img.isEmpty() && seenImgs.add(img)) {
+                                    if (galCount > 0) galArr.append(",");
+                                    galArr.append("{\"url\":\"").append(jsonEsc(gu)).append("\",\"img\":\"").append(jsonEsc(img)).append("\"}");
+                                    galCount++;
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                    } else {
+                        java.util.ArrayList<String[]> entItems = parseRssWithPhotos("https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", "Entertainment", 6);
+                        for (String[] ei : entItems) {
+                            if (ei.length > 3 && !ei[3].isEmpty()) {
                                 if (galCount > 0) galArr.append(",");
-                                galArr.append("{\"url\":\"").append(jsonEsc(gu)).append("\",\"img\":\"").append(jsonEsc(img)).append("\"}");
+                                galArr.append("{\"url\":\"").append(jsonEsc(ei[2])).append("\",\"img\":\"").append(jsonEsc(ei[3])).append("\"}");
                                 galCount++;
                             }
-                        } catch (Throwable ignored) {}
+                        }
                     }
                 } catch (Throwable ignored) {}
                 galArr.append("]");
