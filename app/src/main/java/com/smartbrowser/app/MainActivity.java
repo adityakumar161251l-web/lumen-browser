@@ -7929,7 +7929,7 @@ public class MainActivity extends Activity {
     private void maybeShowFirstTimeCountryOnboarding() {
         try {
             android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
-            if (sp.getBoolean("country_confirmed", false) || nativeHomeRoot == null) return;
+            if (sp.getBoolean("country_confirmed", false)) return;
         } catch (Throwable ignored) { return; }
 
         final boolean dk = nativeToolbarDark;
@@ -7937,15 +7937,17 @@ public class MainActivity extends Activity {
         final java.util.ArrayList<View> rowViews = new java.util.ArrayList<>();
         final java.util.ArrayList<TextView> chkViews = new java.util.ArrayList<>();
 
+        final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_NoTitleBar);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        dlg.setCancelable(false);
+        dlg.setCanceledOnTouchOutside(false);
+
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
         root.setBackgroundColor(dk ? Color.parseColor("#0A0F1E") : Color.parseColor("#EEF2F8"));
         int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(12);
         int safeBotPx = Math.max(navInsetPx, dpToPx(24)) + dpToPx(16);
         root.setPadding(dpToPx(18), safeTopPx, dpToPx(18), safeBotPx);
-        updateSystemStatusBarForTone(dk);
-        root.setClickable(true);
-        root.setFocusable(true);
 
         TextView titleTv = new TextView(this);
         titleTv.setText("Choose Your Country");
@@ -8063,27 +8065,24 @@ public class MainActivity extends Activity {
                 getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
                     .putBoolean("country_confirmed", true).apply();
             } catch (Throwable ignored) {}
-            if (nhOnboardingOverlay != null) {
-                nhOnboardingOverlay.setVisibility(View.GONE);
-                if (nhOnboardingOverlay.getParent() instanceof ViewGroup) {
-                    ((ViewGroup) nhOnboardingOverlay.getParent()).removeView(nhOnboardingOverlay);
-                }
-                nhOnboardingOverlay = null;
-            }
-            if (nativeDockWrap != null && onHomeScreen) nativeDockWrap.setVisibility(View.VISIBLE);
-            applyCurrentHomeGlassPalette();
+            try { dlg.dismiss(); } catch (Throwable ignored) {}
             applySelectedCountry(pickedCode[0]);
         });
         root.addView(confirmBtn, blp);
 
-        nhOnboardingOverlay = root;
-        if (nativeDockWrap != null) nativeDockWrap.setVisibility(View.GONE);
-        if (rootLayout != null) {
-            rootLayout.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            root.bringToFront();
-        } else {
-            nativeHomeRoot.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        dlg.setContentView(root);
+        android.view.Window win = dlg.getWindow();
+        if (win != null) {
+            win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(dk ? Color.parseColor("#0A0F1E") : Color.parseColor("#EEF2F8")));
+            if (Build.VERSION.SDK_INT >= 21) {
+                win.setStatusBarColor(Color.TRANSPARENT);
+                win.setNavigationBarColor(Color.TRANSPARENT);
+            }
         }
+        mainHandler.post(() -> {
+            try { if (!isFinishing() && !isDestroyed()) dlg.show(); } catch (Throwable ignored) {}
+        });
 
         // Auto-detect IP Country via geojs.io (defaults to GLOBAL if unmapped or offline)
         if (suggestionExecutor != null) {
@@ -8101,7 +8100,7 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
                 final String fDet = detected;
                 runOnUiThread(() -> {
-                    if (nhOnboardingOverlay != null) {
+                    if (dlg.isShowing()) {
                         pickedCode[0] = fDet;
                         refreshRows.run();
                     }
