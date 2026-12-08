@@ -1247,16 +1247,14 @@ public class MainActivity extends Activity {
         try {
             hasActiveAudibleMedia = false;
             stopBgService();
-            final String pauseJs = "(function(){try{var els=document.querySelectorAll('video,audio');for(var i=0;i<els.length;i++){try{els[i].pause();els[i].muted=true;}catch(e){}}}catch(e){}})();";
+            final String pauseJs = "(function(){try{var els=document.querySelectorAll('video,audio');for(var i=0;i<els.length;i++){try{els[i].pause();}catch(e){}}}catch(e){}})();";
             for (WebView wv : tabWebViews.values()) {
                 if (wv != null) {
                     try { wv.evaluateJavascript(pauseJs, null); } catch (Throwable ignored) {}
-                    try { wv.onPause(); } catch (Throwable ignored) {}
                 }
             }
             if (activeContentWebView != null) {
                 try { activeContentWebView.evaluateJavascript(pauseJs, null); } catch (Throwable ignored) {}
-                try { activeContentWebView.onPause(); } catch (Throwable ignored) {}
             }
         } catch (Throwable ignored) {}
     }
@@ -1363,6 +1361,10 @@ public class MainActivity extends Activity {
         WebView target = getOrCreateTabWebView(tabKey);
         activeTabKey = tabKey;
         activeContentWebView = target;
+        try {
+            target.onResume();
+            target.resumeTimers();
+        } catch (Throwable ignored) {}
         for (Map.Entry<String, WebView> entry : tabWebViews.entrySet()) {
             entry.getValue().setVisibility(entry.getKey().equals(tabKey) ? View.VISIBLE : View.GONE);
         }
