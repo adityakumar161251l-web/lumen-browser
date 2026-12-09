@@ -6731,6 +6731,34 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    /** Liquid Glass background: translucent vertical gradient + bright top rim + soft inner edge. */
+    private android.graphics.drawable.Drawable makeLiquidGlassBg(boolean dark, boolean inc, int radiusDp) {
+        int fTop, fBot, sTop, sBot;
+        if (inc) {
+            fTop = Color.argb(120, 168, 85, 247); fBot = Color.argb(60, 99, 52, 180);
+            sTop = Color.argb(200, 216, 180, 255); sBot = Color.argb(70, 168, 85, 247);
+        } else if (dark) {
+            fTop = Color.argb(70, 255, 255, 255); fBot = Color.argb(26, 255, 255, 255);
+            sTop = Color.argb(150, 255, 255, 255); sBot = Color.argb(34, 255, 255, 255);
+        } else {
+            fTop = Color.argb(150, 255, 255, 255); fBot = Color.argb(84, 226, 232, 245);
+            sTop = Color.argb(255, 255, 255, 255); sBot = Color.argb(120, 255, 255, 255);
+        }
+        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ fTop, fBot });
+        base.setCornerRadius(dpToPx(radiusDp));
+        base.setStroke(dpToPx(1), sBot);
+        // top specular highlight (liquid sheen)
+        android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.argb(dark ? 60 : 130, 255, 255, 255), Color.TRANSPARENT });
+        sheen.setCornerRadius(dpToPx(radiusDp));
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{ base, sheen });
+        ld.setLayerInset(1, dpToPx(2), dpToPx(1), dpToPx(2), dpToPx(14));
+        return ld;
+    }
+
     private void styleNativeToolbar() {
         if (nativeDockWrap == null) return;
         boolean dark = nativeToolbarDark || nativeToolbarIncognito;
@@ -6755,7 +6783,7 @@ public class MainActivity extends Activity {
             tbBg.setColor(bgCol);
             nativeTopBar.setBackground(tbBg);
             if (nativeTopPill != null) {
-                nativeTopPill.setBackground(makeRoundBg(btnBg, 20, pillStroke, 1));
+                nativeTopPill.setBackground(makeLiquidGlassBg(dark, inc, 20));
                 if (Build.VERSION.SDK_INT >= 21) nativeTopPill.setElevation(dpToPx(1));
             }
             if (nativeTopInput != null) {
@@ -6806,7 +6834,7 @@ public class MainActivity extends Activity {
                 new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
             nativeDockWrap.setBackground(dockVeil);
             nativeDockWrap.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
-            nativeDockCard.setBackground(makeRoundBg(floatBg, 26, borderCol, 1));
+            nativeDockCard.setBackground(makeLiquidGlassBg(effDark, inc, 26));
             nativeDockCard.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(8));
             if (Build.VERSION.SDK_INT >= 21) {
                 nativeDockCard.setElevation(dpToPx(6));
@@ -6817,7 +6845,17 @@ public class MainActivity extends Activity {
             }
         }
         if (nativeOmniPill != null) {
-            nativeOmniPill.setBackground(makeRoundBg(omniBg, 22, 0, 0));
+            {
+                android.graphics.drawable.GradientDrawable omniGlass = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    inc ? new int[]{ Color.argb(110, 168, 85, 247), Color.argb(60, 120, 60, 200) }
+                        : (effDark ? new int[]{ Color.argb(64, 255, 255, 255), Color.argb(22, 255, 255, 255) }
+                                   : new int[]{ Color.argb(120, 215, 222, 238), Color.argb(70, 235, 239, 248) }));
+                omniGlass.setCornerRadius(dpToPx(22));
+                omniGlass.setStroke(dpToPx(1), inc ? Color.argb(150, 216, 180, 255)
+                    : (effDark ? Color.argb(70, 255, 255, 255) : Color.argb(210, 255, 255, 255)));
+                nativeOmniPill.setBackground(omniGlass);
+            }
             nativeOmniPill.setVisibility(View.VISIBLE);
             if (nativeOmniHost != null) nativeOmniHost.setVisibility(View.VISIBLE);
         }
