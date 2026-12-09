@@ -5068,7 +5068,8 @@ public class MainActivity extends Activity {
             TextView expBtn = new TextView(this);
             expBtn.setText("Export HTML"); expBtn.setTextColor(ink1); expBtn.setTextSize(12.5f); expBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             expBtn.setGravity(android.view.Gravity.CENTER);
-            expBtn.setBackground(makeRoundBg(pillBg, 14, 0, 0));
+            expBtn.setBackground(makeLiquidGlassCard(isDark, 14));
+            applyLiquidElevation(expBtn, 2, softShadow);
             expBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
             expBtn.setOnClickListener(v -> exportBookmarksHtml(items));
             ioRow.addView(expBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -5090,9 +5091,9 @@ public class MainActivity extends Activity {
                     android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                     row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                     row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    row.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
+                    row.setBackground(makeLiquidGlassCard(isDark, 20));
                     row.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(11));
-                    applyLiquidElevation(row, 3, softShadow);
+                    applyLiquidElevation(row, 4, softShadow);
 
                     FrameLayout ico = makeIconBox("bookmark", Color.parseColor("#D97706"),
                         isDark ? Color.argb(46, 217, 119, 6) : Color.parseColor("#FEF3C7"), 38, 19, 12);
@@ -5161,9 +5162,9 @@ public class MainActivity extends Activity {
                     android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                     row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                     row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    row.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
+                    row.setBackground(makeLiquidGlassCard(isDark, 20));
                     row.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(11));
-                    applyLiquidElevation(row, 3, softShadow);
+                    applyLiquidElevation(row, 4, softShadow);
 
                     FrameLayout ico = makeIconBox("clock", Color.parseColor("#7C3AED"),
                         isDark ? Color.argb(46, 139, 92, 246) : Color.parseColor("#EDE9FE"), 36, 18, 12);
@@ -6116,9 +6117,9 @@ public class MainActivity extends Activity {
             body.addView(makeSectionHdr(isDark, "ZOOM & MEDIA"));
             android.widget.LinearLayout zoomCard = new android.widget.LinearLayout(this);
             zoomCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            zoomCard.setBackground(makeRoundBg(cardBg, 24, cardStroke, 1));
+            zoomCard.setBackground(makeLiquidGlassCard(isDark, 24));
             zoomCard.setPadding(dpToPx(15), dpToPx(14), dpToPx(15), dpToPx(13));
-            applyLiquidElevation(zoomCard, 3, softShadow);
+            applyLiquidElevation(zoomCard, 5, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(34, 15, 23, 42));
 
             android.widget.LinearLayout zHead = new android.widget.LinearLayout(this);
             zHead.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -6244,7 +6245,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v78 · Liquid Glass Depth UI");
+            ver.setText("Smart Browser v79 · Liquid Glass Depth UI");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -11040,7 +11041,7 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout root = new android.widget.LinearLayout(this);
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            root.setBackgroundColor(bgCol);
+            root.setBackground(makeLiquidBackdrop(isDark));
             root.setPadding(0, statusInsetPx, 0, navInsetPx);
 
             // Top Bar: < Quick pages
@@ -11461,7 +11462,7 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout root = new android.widget.LinearLayout(this);
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            root.setBackgroundColor(bgCol);
+            root.setBackground(makeLiquidBackdrop(isDark));
             root.setPadding(0, statusInsetPx, 0, navInsetPx);
 
             // Top bar: < Read + Filter
@@ -11706,7 +11707,7 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout root = new android.widget.LinearLayout(this);
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            root.setBackgroundColor(bgCol);
+            root.setBackground(makeLiquidBackdrop(isDark));
             root.setPadding(0, statusInsetPx, 0, navInsetPx);
 
             // Top bar: < Watch + Filter
@@ -12281,9 +12282,9 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout card = new android.widget.LinearLayout(this);
             card.setOrientation(android.widget.LinearLayout.VERTICAL);
-            card.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+            card.setBackground(makeLiquidGlassCard(isDark, 22));
             card.setPadding(dpToPx(16), dpToPx(15), dpToPx(16), dpToPx(15));
-            applyLiquidElevation(card, 3, softShadow);
+            applyLiquidElevation(card, 5, softShadow);
 
             TextView t1 = new TextView(this);
             t1.setText(isStartPg ? "Local Start Page (Private)" : (isHttps ? "Encrypted HTTPS Connection" : "Unencrypted HTTP Connection"));
@@ -12323,7 +12324,8 @@ public class MainActivity extends Activity {
                 upBtn.setText("Try Loading Over HTTPS");
                 upBtn.setTextColor(Color.WHITE); upBtn.setTextSize(13.5f); upBtn.setTypeface(null, android.graphics.Typeface.BOLD);
                 upBtn.setGravity(android.view.Gravity.CENTER);
-                upBtn.setBackground(makeRoundBg(Color.parseColor("#0A84FF"), 99, 0, 0));
+                upBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#38BDF8"), Color.parseColor("#0A84FF"), 99));
+                applyLiquidElevation(upBtn, 5, Color.argb(85, 10, 132, 255));
                 upBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
                 final String httpsUrl = "https://" + url.substring(7);
                 upBtn.setOnClickListener(v -> { dlg.dismiss(); emitToolbarAction("navigate", httpsUrl); });
@@ -12364,9 +12366,9 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout infoCard = new android.widget.LinearLayout(this);
             infoCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            infoCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+            infoCard.setBackground(makeLiquidGlassCard(isDark, 22));
             infoCard.setPadding(dpToPx(15), dpToPx(13), dpToPx(15), dpToPx(13));
-            applyLiquidElevation(infoCard, 3, softShadow);
+            applyLiquidElevation(infoCard, 5, softShadow);
             TextView c1 = new TextView(this);
             c1.setText(host); c1.setTextColor(ink1); c1.setTextSize(14f); c1.setTypeface(null, android.graphics.Typeface.BOLD);
             TextView c2 = new TextView(this);
@@ -12379,7 +12381,8 @@ public class MainActivity extends Activity {
             clrBtn.setText("Clear Cookies & Site Storage");
             clrBtn.setTextColor(Color.WHITE); clrBtn.setTextSize(13.8f); clrBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             clrBtn.setGravity(android.view.Gravity.CENTER);
-            clrBtn.setBackground(makeRoundBg(Color.parseColor("#EF4444"), 99, 0, 0));
+            clrBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#F43F5E"), Color.parseColor("#DC2626"), 99));
+            applyLiquidElevation(clrBtn, 6, Color.argb(100, 239, 68, 68));
             clrBtn.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
             clrBtn.setOnClickListener(v -> {
                 try {
@@ -12666,7 +12669,7 @@ public class MainActivity extends Activity {
             final android.widget.EditText urlInput = new android.widget.EditText(this);
             urlInput.setHint("https://example.com/search?q=%s");
             urlInput.setTextColor(ink1); urlInput.setHintTextColor(ink2); urlInput.setTextSize(13.5f); urlInput.setSingleLine(true);
-            urlInput.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
+            urlInput.setBackground(makeLiquidGlassCard(isDark, 18));
             urlInput.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
             addSpacedRow(body, urlInput);
 
@@ -12721,7 +12724,7 @@ public class MainActivity extends Activity {
             pinInput.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(4) });
             pinInput.setTextColor(ink1); pinInput.setHintTextColor(ink2);
             pinInput.setTextSize(16f); pinInput.setGravity(android.view.Gravity.CENTER);
-            pinInput.setBackground(makeRoundBg(cardBg, 18, cardStroke, 1));
+            pinInput.setBackground(makeLiquidGlassCard(isDark, 18));
             pinInput.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
             addSpacedRow(body, pinInput);
 
@@ -12797,9 +12800,9 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
+                row.setBackground(makeLiquidGlassCard(isDark, 20));
                 row.setPadding(dpToPx(15), dpToPx(13), dpToPx(15), dpToPx(13));
-                applyLiquidElevation(row, 3, softShadow);
+                applyLiquidElevation(row, 4, softShadow);
 
                 final TextView chk = new TextView(this);
                 chk.setTextSize(12.5f); chk.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -12896,9 +12899,9 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout pgCard = new android.widget.LinearLayout(this);
             pgCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             pgCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            pgCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+            pgCard.setBackground(makeLiquidGlassCard(isDark, 22));
             pgCard.setPadding(dpToPx(15), dpToPx(14), dpToPx(15), dpToPx(14));
-            applyLiquidElevation(pgCard, 3, softShadow);
+            applyLiquidElevation(pgCard, 5, softShadow);
 
             TextView mono = new TextView(this);
             mono.setText(fTitle.length() > 0 ? fTitle.substring(0, 1).toUpperCase(java.util.Locale.US) : "S");
@@ -12935,6 +12938,8 @@ public class MainActivity extends Activity {
                 col.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
 
                 FrameLayout box = makeIconBox(acts[i][0], ink1, tileBg, 54, 21, 16);
+                box.setBackground(makeLiquidGlassCard(isDark, 18));
+                applyLiquidElevation(box, 4, softShadow);
                 col.addView(box);
 
                 TextView lbl = new TextView(this);
