@@ -753,7 +753,7 @@ public class SmartDownloadManager {
         if (m.startsWith("video/") || n.endsWith(".mp4") || n.endsWith(".mkv") || n.endsWith(".webm") || n.endsWith(".mov")) return "video";
         if (m.startsWith("audio/") || n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".wav") || n.endsWith(".ogg") || n.endsWith(".flac")) return "audio";
         if (m.startsWith("image/") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".webp") || n.endsWith(".gif")) return "image";
-        if (n.endsWith(".apk") || n.endsWith(".xapk") || m.contains("android.package-archive")) return "apk";
+        if (n.endsWith(".apk") || n.endsWith(".xapk") || n.endsWith(".apks") || n.endsWith(".aab") || m.contains("android.package-archive") || m.contains("vnd.android.package")) return "apk";
         if (m.contains("pdf") || m.contains("document") || m.contains("text") || n.endsWith(".pdf") || n.endsWith(".doc") || n.endsWith(".docx") || n.endsWith(".xls") || n.endsWith(".xlsx") || n.endsWith(".ppt") || n.endsWith(".zip") || n.endsWith(".rar")) return "doc";
         return "other";
     }
