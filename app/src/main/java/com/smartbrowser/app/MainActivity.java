@@ -2875,6 +2875,83 @@ public class MainActivity extends Activity {
         return gd;
     }
 
+    /** v74 Multi-Layer Liquid Glass Surface with Top Specular Highlight & Optical Depth */
+    private android.graphics.drawable.LayerDrawable makeLiquidGlassSurface(int topFill, int bottomFill, int radiusDp, int strokeColor, int strokeDp, int topSpecularColor) {
+        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ topFill, bottomFill });
+        float r = dpToPx(radiusDp);
+        base.setCornerRadius(r);
+        if (strokeDp > 0 && strokeColor != 0) {
+            base.setStroke(Math.max(1, dpToPx(strokeDp)), strokeColor);
+        }
+
+        android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ topSpecularColor, Color.TRANSPARENT, Color.TRANSPARENT });
+        float innerR = Math.max(0f, r - dpToPx(1));
+        sheen.setCornerRadius(innerR);
+
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{ base, sheen });
+        int inset = Math.max(1, dpToPx(1));
+        ld.setLayerInset(1, inset, inset, inset, inset);
+        return ld;
+    }
+
+    /** v74 Liquid Glass Elevated Card Surface (Light: Luminous Pearl Frosted Glass, Dark: Obsidian Sapphire Glass) */
+    private android.graphics.drawable.Drawable makeLiquidGlassCard(boolean isDark, int radiusDp) {
+        return makeLiquidGlassSurface(
+            isDark ? Color.argb(232, 34, 44, 66)   : Color.argb(248, 255, 255, 255),
+            isDark ? Color.argb(238, 23, 31, 48)   : Color.argb(240, 244, 248, 255),
+            radiusDp,
+            isDark ? Color.argb(46, 255, 255, 255) : Color.argb(250, 255, 255, 255),
+            1,
+            isDark ? Color.argb(34, 255, 255, 255) : Color.argb(145, 255, 255, 255));
+    }
+
+    /** v74 Selected / Highlighted Liquid Glass Card with Accent Luminous Glow */
+    private android.graphics.drawable.Drawable makeLiquidGlassCardSelected(boolean isDark, int radiusDp, int accentColor) {
+        int topWash = isDark
+            ? Color.argb(240, Math.min(255, 28 + Color.red(accentColor) / 7), Math.min(255, 38 + Color.green(accentColor) / 7), Math.min(255, 62 + Color.blue(accentColor) / 5))
+            : Color.argb(248, 238, 245, 255);
+        int botWash = isDark
+            ? Color.argb(242, 20, 29, 48)
+            : Color.argb(244, 226, 238, 255);
+        int rimCol = Color.argb(isDark ? 190 : 180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor));
+        return makeLiquidGlassSurface(
+            topWash, botWash, radiusDp, rimCol, 2,
+            isDark ? Color.argb(44, 255, 255, 255) : Color.argb(170, 255, 255, 255));
+    }
+
+    /** v74 Floating Detached Liquid Glass Sheet Container */
+    private android.graphics.drawable.Drawable makeLiquidSheetSurface(boolean isDark, int radiusDp) {
+        return makeLiquidGlassSurface(
+            isDark ? Color.argb(247, 22, 29, 46)   : Color.argb(250, 248, 250, 254),
+            isDark ? Color.argb(248, 15, 20, 34)   : Color.argb(248, 234, 240, 249),
+            radiusDp,
+            isDark ? Color.argb(58, 255, 255, 255) : Color.argb(252, 255, 255, 255),
+            1,
+            isDark ? Color.argb(38, 255, 255, 255) : Color.argb(175, 255, 255, 255));
+    }
+
+    /** v74 Full-Screen Ambient Liquid Glass Canvas (Country Onboarding, Downloads, Full Views) */
+    private android.graphics.drawable.GradientDrawable makeLiquidBackdrop(boolean isDark) {
+        return new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            isDark
+                ? new int[]{ Color.parseColor("#0B1120"), Color.parseColor("#111B33"), Color.parseColor("#0C1324") }
+                : new int[]{ Color.parseColor("#E6EEFB"), Color.parseColor("#F3F6FD"), Color.parseColor("#E3EAF7") });
+    }
+
+    /** v74 Glossy Liquid Gradient Pill CTA with Specular Top Highlight */
+    private android.graphics.drawable.Drawable makeLiquidAccentPill(int topCol, int botCol, int radiusDp) {
+        return makeLiquidGlassSurface(
+            topCol, botCol, radiusDp,
+            Color.argb(95, 255, 255, 255), 1,
+            Color.argb(85, 255, 255, 255));
+    }
+
     /** Crisp anti-aliased Android Canvas Vector Line Icons (SF-Symbols / iOS style, zero emojis!) */
     private class NativeLineIconView extends View {
         private final String kind;
@@ -3690,15 +3767,9 @@ public class MainActivity extends Activity {
             // ---------- Glass sheet ----------
             android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
-            android.graphics.drawable.GradientDrawable sheetBg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                isDark ? new int[]{ Color.argb(245, 22, 29, 45), Color.argb(245, 17, 22, 35) }
-                       : new int[]{ Color.argb(247, 244, 246, 250), Color.argb(247, 233, 236, 243) });
-            sheetBg.setCornerRadius(mS * 29f);
-            sheetBg.setStroke(Math.max(1, mp(1f)), isDark ? Color.argb(36, 255, 255, 255) : Color.argb(225, 255, 255, 255));
-            sheet.setBackground(sheetBg);
+            sheet.setBackground(makeLiquidSheetSurface(isDark, 30));
             sheet.setPadding(mp(20.8f), mp(12.5f), mp(20.8f), mp(30f));
-            if (Build.VERSION.SDK_INT >= 21) sheet.setElevation(mp(9));
+            applyLiquidElevation(sheet, 14, isDark ? Color.argb(125, 0, 0, 0) : Color.argb(48, 15, 23, 42));
 
             // Grabber
             View grabber = new View(this);
@@ -4268,9 +4339,9 @@ public class MainActivity extends Activity {
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
             sheet.setClipChildren(false);
             sheet.setClipToPadding(false);
-            sheet.setBackground(makeRoundBg(sheetBg, 32, sheetBorder, 1));
+            sheet.setBackground(makeLiquidSheetSurface(isDark, 32));
             sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(14));
-            applyLiquidElevation(sheet, 10, softShadow);
+            applyLiquidElevation(sheet, 14, isDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
 
             View grabber = new View(this);
             grabber.setBackground(makeRoundBg(isDark ? Color.argb(72, 255, 255, 255) : Color.parseColor("#C7CCD6"), 99, 0, 0));
@@ -4632,7 +4703,7 @@ public class MainActivity extends Activity {
         sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
         sheet.setClipChildren(true);
         sheet.setClipToPadding(true);
-        sheet.setBackground(makeRoundBg(sheetBg, 32, sheetBorder, 1));
+        sheet.setBackground(makeLiquidSheetSurface(isDark, 32));
         sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(16));
         if (Build.VERSION.SDK_INT >= 21) {
             sheet.setOutlineProvider(new ViewOutlineProvider() {
@@ -4642,7 +4713,7 @@ public class MainActivity extends Activity {
             });
             sheet.setClipToOutline(true);
         }
-        applyLiquidElevation(sheet, 10, softShadow);
+        applyLiquidElevation(sheet, 14, isDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
 
         View grabber = new View(this);
         grabber.setBackground(makeRoundBg(isDark ? Color.argb(72, 255, 255, 255) : Color.parseColor("#C7CCD6"), 99, 0, 0));
@@ -4691,7 +4762,12 @@ public class MainActivity extends Activity {
             applyLiquidElevation(doneBtn, 4, Color.argb(95, 10, 132, 255));
         } else {
             doneBtn.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#007AFF"));
-            doneBtn.setBackground(makeRoundBg(pillBg, 99, 0, 0));
+            doneBtn.setBackground(makeLiquidGlassSurface(
+                isDark ? Color.argb(220, 42, 54, 80) : Color.argb(245, 238, 243, 251),
+                isDark ? Color.argb(230, 31, 41, 62) : Color.argb(245, 224, 232, 245),
+                99, isDark ? Color.argb(45, 255, 255, 255) : Color.argb(240, 255, 255, 255), 1,
+                isDark ? Color.argb(34, 255, 255, 255) : Color.argb(150, 255, 255, 255)));
+            applyLiquidElevation(doneBtn, 2, softShadow);
         }
         doneBtn.setPadding(dpToPx(16), dpToPx(7), dpToPx(16), dpToPx(7));
         doneBtn.setOnClickListener(v -> dlg.dismiss());
@@ -4762,8 +4838,8 @@ public class MainActivity extends Activity {
         final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(30, 15, 23, 42);
         android.widget.LinearLayout grp = new android.widget.LinearLayout(this);
         grp.setOrientation(android.widget.LinearLayout.VERTICAL);
-        grp.setBackground(makeRoundBg(cardBg, 24, cardStroke, 1));
-        applyLiquidElevation(grp, 3, softShadow);
+        grp.setBackground(makeLiquidGlassCard(isDark, 24));
+        applyLiquidElevation(grp, 5, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(34, 15, 23, 42));
         return grp;
     }
 
@@ -4787,9 +4863,9 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+        row.setBackground(makeLiquidGlassCard(isDark, 22));
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-        applyLiquidElevation(row, 3, softShadow);
+        applyLiquidElevation(row, 4, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(34, 15, 23, 42));
 
         android.widget.LinearLayout txt = new android.widget.LinearLayout(this);
         txt.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -5252,8 +5328,8 @@ public class MainActivity extends Activity {
             ensureGlobalDownloadListener();
             org.json.JSONObject obj = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark = obj.optBoolean("dark", nativeToolbarDark);
-            final int bgCol      = isDark ? Color.parseColor("#0F1523") : Color.parseColor("#FFFFFF");
-            final int cardBg     = isDark ? Color.parseColor("#182133") : Color.parseColor("#F5F7FA");
+            final int bgCol      = isDark ? Color.parseColor("#0B1120") : Color.parseColor("#E6EEFB");
+            final int cardBg     = isDark ? Color.parseColor("#1B2438") : Color.parseColor("#F8FAFF");
             final int cardStroke = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(18, 15, 23, 42);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#111827");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#6B7280");
@@ -5276,7 +5352,7 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout root = new android.widget.LinearLayout(this);
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            root.setBackgroundColor(bgCol);
+            root.setBackground(makeLiquidBackdrop(isDark));
             root.setPadding(0, statusInsetPx, 0, Math.max(dpToPx(8), navInsetPx));
 
             // 1. Top Header Bar: [←]  Downloads   [⋮]  [🔍]
@@ -5346,7 +5422,9 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout gaugeRow = new android.widget.LinearLayout(this);
             gaugeRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             gaugeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            gaugeRow.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(18));
+            gaugeRow.setBackground(makeLiquidGlassCard(isDark, 24));
+            gaugeRow.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
+            applyLiquidElevation(gaugeRow, 6, isDark ? Color.argb(105, 0, 0, 0) : Color.argb(36, 15, 23, 42));
 
             android.widget.LinearLayout speedCol = new android.widget.LinearLayout(this);
             speedCol.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -5365,7 +5443,9 @@ public class MainActivity extends Activity {
             final TextView etaVal = new TextView(this); etaVal.setText("--"); etaVal.setTextColor(ink1); etaVal.setTextSize(15.5f); etaVal.setTypeface(null, android.graphics.Typeface.BOLD); etaVal.setGravity(android.view.Gravity.END);
             etaCol.addView(etaLbl); etaCol.addView(etaVal);
             gaugeRow.addView(etaCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            body.addView(gaugeRow);
+            android.widget.LinearLayout.LayoutParams gRowLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            gRowLp.bottomMargin = dpToPx(16);
+            body.addView(gaugeRow, gRowLp);
 
             // 3. Recent downloads section (Horizontal Cards like 15312.png)
             final TextView recentHdr = new TextView(this);
@@ -5448,7 +5528,8 @@ public class MainActivity extends Activity {
                     chip.setTextSize(12.5f);
                     chip.setTypeface(null, android.graphics.Typeface.BOLD);
                     chip.setTextColor(sel ? Color.WHITE : ink2);
-                    chip.setBackground(makeRoundBg(sel ? accent : cardBg, 99, sel ? 0 : cardStroke, 1));
+                    chip.setBackground(sel ? makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 99) : makeLiquidGlassCard(isDark, 99));
+                    applyLiquidElevation(chip, sel ? 4 : 2, sel ? Color.argb(80, 37, 99, 235) : (isDark ? Color.argb(70, 0, 0, 0) : Color.argb(24, 15, 23, 42)));
                     chip.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
                     android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     lp.rightMargin = dpToPx(8);
@@ -5519,8 +5600,9 @@ public class MainActivity extends Activity {
                             final SmartDownloadManager.DownloadItem it = all.get(i);
                             android.widget.LinearLayout card = new android.widget.LinearLayout(MainActivity.this);
                             card.setOrientation(android.widget.LinearLayout.VERTICAL);
-                            card.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
-                            card.setPadding(dpToPx(12), dpToPx(11), dpToPx(10), dpToPx(11));
+                            card.setBackground(makeLiquidGlassCard(isDark, 20));
+                            card.setPadding(dpToPx(13), dpToPx(12), dpToPx(11), dpToPx(12));
+                            applyLiquidElevation(card, 5, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(30, 15, 23, 42));
 
                             android.widget.LinearLayout top = new android.widget.LinearLayout(MainActivity.this);
                             top.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -5614,8 +5696,9 @@ public class MainActivity extends Activity {
                         android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
                         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                        row.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
-                        row.setPadding(dpToPx(12), dpToPx(11), dpToPx(8), dpToPx(11));
+                        row.setBackground(makeLiquidGlassCard(isDark, 20));
+                        row.setPadding(dpToPx(13), dpToPx(12), dpToPx(10), dpToPx(12));
+                        applyLiquidElevation(row, 4, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(30, 15, 23, 42));
 
                         boolean isRun = it.status == SmartDownloadManager.STATUS_RUNNING;
                         boolean isPause = it.status == SmartDownloadManager.STATUS_PAUSED;
@@ -6161,7 +6244,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v73 · Native Liquid Glass");
+            ver.setText("Smart Browser v78 · Liquid Glass Depth UI");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6283,16 +6366,18 @@ public class MainActivity extends Activity {
             final Runnable syncCards = () -> {
                 boolean isTop = curTop[0];
                 if (cardBottomRef[0] != null) {
-                    cardBottomRef[0].setBackground(makeRoundBg(cardBg, 20, !isTop ? accent : cardStroke, !isTop ? 2 : 1));
+                    cardBottomRef[0].setBackground(!isTop ? makeLiquidGlassCardSelected(isDark, 22, accent) : makeLiquidGlassCard(isDark, 22));
+                    applyLiquidElevation(cardBottomRef[0], !isTop ? 6 : 3, !isTop ? Color.argb(68, 10, 132, 255) : Color.argb(28, 15, 23, 42));
                     chkBottomRef[0].setText(!isTop ? "✓ Selected" : "Select");
                     chkBottomRef[0].setTextColor(!isTop ? Color.WHITE : ink2);
-                    chkBottomRef[0].setBackground(makeRoundBg(!isTop ? accent : (isDark ? Color.parseColor("#252E42") : Color.parseColor("#EEF2F6")), 99, 0, 0));
+                    chkBottomRef[0].setBackground(!isTop ? makeLiquidAccentPill(Color.parseColor("#38BDF8"), accent, 99) : makeRoundBg(isDark ? Color.parseColor("#252E42") : Color.parseColor("#E6ECF5"), 99, 0, 0));
                 }
                 if (cardTopRef[0] != null) {
-                    cardTopRef[0].setBackground(makeRoundBg(cardBg, 20, isTop ? accent : cardStroke, isTop ? 2 : 1));
+                    cardTopRef[0].setBackground(isTop ? makeLiquidGlassCardSelected(isDark, 22, accent) : makeLiquidGlassCard(isDark, 22));
+                    applyLiquidElevation(cardTopRef[0], isTop ? 6 : 3, isTop ? Color.argb(68, 10, 132, 255) : Color.argb(28, 15, 23, 42));
                     chkTopRef[0].setText(isTop ? "✓ Selected" : "Select");
                     chkTopRef[0].setTextColor(isTop ? Color.WHITE : ink2);
-                    chkTopRef[0].setBackground(makeRoundBg(isTop ? accent : (isDark ? Color.parseColor("#252E42") : Color.parseColor("#EEF2F6")), 99, 0, 0));
+                    chkTopRef[0].setBackground(isTop ? makeLiquidAccentPill(Color.parseColor("#38BDF8"), accent, 99) : makeRoundBg(isDark ? Color.parseColor("#252E42") : Color.parseColor("#E6ECF5"), 99, 0, 0));
                 }
             };
 
@@ -6422,9 +6507,9 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+        row.setBackground(makeLiquidGlassCard(isDark, 22));
         row.setPadding(dpToPx(13), dpToPx(12), dpToPx(14), dpToPx(12));
-        applyLiquidElevation(row, 3, softShadow);
+        applyLiquidElevation(row, 4, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(34, 15, 23, 42));
 
         int tint = Color.parseColor(iconHex);
         FrameLayout ico = makeIconBox(iconKind, Color.WHITE, tint, 38, 19, 12);
@@ -6459,9 +6544,9 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+        row.setBackground(makeLiquidGlassCard(isDark, 22));
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-        applyLiquidElevation(row, 3, softShadow);
+        applyLiquidElevation(row, 4, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(34, 15, 23, 42));
 
         android.widget.LinearLayout col = new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -6493,9 +6578,9 @@ public class MainActivity extends Activity {
         nativeTopBar.setVisibility(View.VISIBLE);
         nativeTopBar.setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6));
 
-        nativeTopHomeBtn = makeIconBox("home_filled", Color.parseColor("#1F2937"), Color.WHITE, 36, 18, 99);
+        nativeTopHomeBtn = makeIconBox("home_filled", Color.parseColor("#1F2937"), Color.WHITE, 38, 18, 99);
         nativeTopHomeBtn.setOnClickListener(v -> emitToolbarAction("home", ""));
-        android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+        android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         thLp.rightMargin = dpToPx(7);
         nativeTopBar.addView(nativeTopHomeBtn, thLp);
 
@@ -6538,9 +6623,9 @@ public class MainActivity extends Activity {
         nativeTopBar.addView(nativeTopPill, pillLp);
         attachAddressBarGestures(nativeTopPill);
 
-        nativeTopPlusBtn = makeIconBox("plus", Color.parseColor("#1E293B"), Color.WHITE, 36, 17, 99);
+        nativeTopPlusBtn = makeIconBox("plus", Color.parseColor("#1E293B"), Color.WHITE, 38, 17, 99);
         nativeTopPlusBtn.setOnClickListener(v -> emitToolbarAction("newTab", ""));
-        android.widget.LinearLayout.LayoutParams tpBtnLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+        android.widget.LinearLayout.LayoutParams tpBtnLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         tpBtnLp.rightMargin = dpToPx(6);
         nativeTopBar.addView(nativeTopPlusBtn, tpBtnLp);
 
@@ -6554,13 +6639,13 @@ public class MainActivity extends Activity {
         tctLp.gravity = android.view.Gravity.CENTER;
         nativeTopTabsBtn.addView(nativeTopTabsCountTv, tctLp);
         nativeTopTabsBtn.setOnClickListener(v -> emitToolbarAction("tabs", ""));
-        android.widget.LinearLayout.LayoutParams ttBtnLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+        android.widget.LinearLayout.LayoutParams ttBtnLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ttBtnLp.rightMargin = dpToPx(6);
         nativeTopBar.addView(nativeTopTabsBtn, ttBtnLp);
 
-        nativeTopMenuBtn = makeIconBox("dots_v", Color.parseColor("#1E293B"), Color.WHITE, 36, 18, 99);
+        nativeTopMenuBtn = makeIconBox("dots_v", Color.parseColor("#1E293B"), Color.WHITE, 38, 18, 99);
         nativeTopMenuBtn.setOnClickListener(v -> emitToolbarAction("menu", ""));
-        nativeTopBar.addView(nativeTopMenuBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
+        nativeTopBar.addView(nativeTopMenuBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)));
 
         nativeTopBarHost = new FrameLayout(this);
         nativeTopBarHost.setVisibility(View.GONE);
@@ -6617,8 +6702,8 @@ public class MainActivity extends Activity {
             if (nativeToolbarOnHome) openNativeSearchEngineDialog();
             else openNativeSiteInfoDialog();
         });
-        android.widget.LinearLayout.LayoutParams gPodLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
-        gPodLp.rightMargin = dpToPx(6);
+        android.widget.LinearLayout.LayoutParams gPodLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+        gPodLp.rightMargin = dpToPx(8);
         nativeOmniPill.addView(gPod, gPodLp);
 
         nativeDockInput = new android.widget.EditText(this);
@@ -6653,7 +6738,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             nativeOmniHost.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(22));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(24));
                 }
             });
             nativeOmniHost.setClipToOutline(true);
@@ -6671,8 +6756,8 @@ public class MainActivity extends Activity {
         nativeOmniHost.addView(nativeOmniProgress, opLp);
 
         android.widget.LinearLayout.LayoutParams omniLp = new android.widget.LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(46));
-        omniLp.bottomMargin = dpToPx(5);
+            ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(48));
+        omniLp.bottomMargin = dpToPx(6);
         nativeDockCard.addView(nativeOmniHost, omniLp);
         attachAddressBarGestures(nativeOmniPill);
 
@@ -6731,34 +6816,6 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    /** Liquid Glass background: translucent vertical gradient + bright top rim + soft inner edge. */
-    private android.graphics.drawable.Drawable makeLiquidGlassBg(boolean dark, boolean inc, int radiusDp) {
-        int fTop, fBot, sTop, sBot;
-        if (inc) {
-            fTop = Color.argb(120, 168, 85, 247); fBot = Color.argb(60, 99, 52, 180);
-            sTop = Color.argb(200, 216, 180, 255); sBot = Color.argb(70, 168, 85, 247);
-        } else if (dark) {
-            fTop = Color.argb(70, 255, 255, 255); fBot = Color.argb(26, 255, 255, 255);
-            sTop = Color.argb(150, 255, 255, 255); sBot = Color.argb(34, 255, 255, 255);
-        } else {
-            fTop = Color.argb(150, 255, 255, 255); fBot = Color.argb(84, 226, 232, 245);
-            sTop = Color.argb(255, 255, 255, 255); sBot = Color.argb(120, 255, 255, 255);
-        }
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ fTop, fBot });
-        base.setCornerRadius(dpToPx(radiusDp));
-        base.setStroke(dpToPx(1), sBot);
-        // top specular highlight (liquid sheen)
-        android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.argb(dark ? 60 : 130, 255, 255, 255), Color.TRANSPARENT });
-        sheen.setCornerRadius(dpToPx(radiusDp));
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[]{ base, sheen });
-        ld.setLayerInset(1, dpToPx(2), dpToPx(1), dpToPx(2), dpToPx(14));
-        return ld;
-    }
-
     private void styleNativeToolbar() {
         if (nativeDockWrap == null) return;
         boolean dark = nativeToolbarDark || nativeToolbarIncognito;
@@ -6766,25 +6823,34 @@ public class MainActivity extends Activity {
         boolean amoled = dark && isAmoledBlackEnabled() && !inc;
         boolean compactTop = !nativeToolbarOnHome && nativeToolbarTopMode;
         boolean effDark = dark || (nativeToolbarOnHome && nativeWpEffectiveDark);
-        int bgCol     = inc ? Color.parseColor("#120D1F") : (amoled ? Color.BLACK : (dark ? Color.parseColor("#111827") : Color.parseColor("#F3F4F6")));
-        int btnBg     = inc ? Color.parseColor("#1E1633") : (amoled ? Color.parseColor("#111318") : (dark ? Color.parseColor("#1E293B") : Color.WHITE));
-        int pillStroke = inc ? Color.parseColor("#A855F7") : (dark ? Color.parseColor("#334155") : Color.parseColor("#D1D5DB"));
-        int btnStroke = inc ? Color.argb(90, 168, 85, 247) : (dark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42));
-        int floatBg   = inc ? Color.argb(246, 18, 13, 31) : (amoled ? Color.argb(248, 8, 10, 14) : (effDark ? Color.argb(238, 20, 27, 42) : Color.argb(246, 255, 255, 255)));
-        int omniBg    = inc ? Color.parseColor("#23193C") : (amoled ? Color.parseColor("#151820") : (effDark ? Color.parseColor("#222B3E") : Color.parseColor("#E5E7EB")));
-        int borderCol = inc ? Color.argb(140, 168, 85, 247) : (effDark ? Color.argb(38, 255, 255, 255) : Color.argb(245, 255, 255, 255));
-        int ink1      = effDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1E293B");
-        int ink2      = effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+        int ink1      = effDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#111827");
+        int ink2      = effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472");
 
+        // 1. Compact Top Search Bar — Liquid Glass Style (matches Screenshot 2: frosted top glass bar,
+        //    elevated circular white glass Home / + / [Tabs] / ⋮ orbs & luminous glass URL capsule)
         if (nativeTopBar != null) {
-            int tbInk1 = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1F2937");
-            int tbInk2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#6B7280");
-            android.graphics.drawable.GradientDrawable tbBg = new android.graphics.drawable.GradientDrawable();
-            tbBg.setColor(bgCol);
-            nativeTopBar.setBackground(tbBg);
+            int tbInk1 = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#1E2430");
+            int tbInk2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472");
+            int topShellA = inc ? Color.argb(242, 22, 16, 40) : (amoled ? Color.argb(248, 4, 6, 10) : (dark ? Color.argb(240, 17, 24, 39) : Color.argb(242, 244, 247, 252)));
+            int topShellB = inc ? Color.argb(245, 16, 11, 30) : (amoled ? Color.argb(250, 0, 0, 0)  : (dark ? Color.argb(244, 13, 19, 32) : Color.argb(246, 236, 240, 248)));
+            android.graphics.drawable.GradientDrawable tbGrad = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{ topShellA, topShellB });
+            android.graphics.drawable.GradientDrawable tbRim = new android.graphics.drawable.GradientDrawable();
+            tbRim.setColor(Color.TRANSPARENT);
+            tbRim.setStroke(Math.max(1, dpToPx(1)), inc ? Color.argb(90, 168, 85, 247) : (dark ? Color.argb(26, 255, 255, 255) : Color.argb(200, 255, 255, 255)));
+            nativeTopBar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ tbGrad, tbRim }));
+
+            int orbTop   = inc ? Color.argb(242, 42, 31, 72)  : (amoled ? Color.argb(244, 24, 28, 38) : (dark ? Color.argb(236, 36, 46, 68)  : Color.argb(252, 255, 255, 255)));
+            int orbBot   = inc ? Color.argb(245, 30, 22, 54)  : (amoled ? Color.argb(248, 16, 19, 27) : (dark ? Color.argb(242, 24, 33, 52)  : Color.argb(245, 246, 249, 255)));
+            int orbStrk  = inc ? Color.argb(120, 168, 85, 247): (dark ? Color.argb(52, 255, 255, 255) : Color.argb(245, 255, 255, 255));
+            int orbSpec  = dark ? Color.argb(46, 255, 255, 255) : Color.argb(185, 255, 255, 255);
+            int orbShad  = dark ? Color.argb(110, 0, 0, 0) : Color.argb(34, 15, 23, 42);
+
             if (nativeTopPill != null) {
-                nativeTopPill.setBackground(makeLiquidGlassBg(dark, inc, 20));
-                if (Build.VERSION.SDK_INT >= 21) nativeTopPill.setElevation(dpToPx(1));
+                int pillStrk = inc ? Color.argb(145, 168, 85, 247) : (dark ? Color.argb(58, 255, 255, 255) : Color.argb(255, 214, 223, 236));
+                nativeTopPill.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 20, pillStrk, 1, orbSpec));
+                applyLiquidElevation(nativeTopPill, 3, orbShad);
             }
             if (nativeTopInput != null) {
                 nativeTopInput.setTextColor(tbInk1);
@@ -6793,8 +6859,8 @@ public class MainActivity extends Activity {
             FrameLayout[] topBtns = new FrameLayout[]{ nativeTopHomeBtn, nativeTopPlusBtn, nativeTopMenuBtn };
             for (FrameLayout fb : topBtns) {
                 if (fb == null) continue;
-                fb.setBackground(makeRoundBg(btnBg, 99, btnStroke, 1));
-                if (Build.VERSION.SDK_INT >= 21) fb.setElevation(dpToPx(2));
+                fb.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 99, orbStrk, 1, orbSpec));
+                applyLiquidElevation(fb, 4, orbShad);
                 if (fb.getChildCount() > 0 && fb.getChildAt(0) instanceof NativeLineIconView) {
                     NativeLineIconView iv = (NativeLineIconView) fb.getChildAt(0);
                     iv.p.setColor(tbInk1);
@@ -6803,61 +6869,65 @@ public class MainActivity extends Activity {
                 }
             }
             if (nativeTopTabsBtn != null) {
-                nativeTopTabsBtn.setBackground(makeRoundBg(btnBg, 99, dark ? Color.argb(40, 99, 102, 241) : Color.argb(35, 59, 130, 246), 1));
-                if (Build.VERSION.SDK_INT >= 21) nativeTopTabsBtn.setElevation(dpToPx(2));
+                // Luminous sapphire glass halo ring on Tabs counter orb (exact Screenshot 2 touch!)
+                int tabRing = inc ? Color.argb(150, 192, 132, 252) : (dark ? Color.argb(115, 96, 165, 250) : Color.argb(105, 59, 130, 246));
+                nativeTopTabsBtn.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 99, tabRing, 1, orbSpec));
+                applyLiquidElevation(nativeTopTabsBtn, 4, dark ? Color.argb(110, 0, 0, 0) : Color.argb(46, 59, 130, 246));
             }
             if (nativeTopTabsCountTv != null) {
-                int tabBoxCol = dark ? Color.parseColor("#93C5FD") : Color.parseColor("#374151");
+                int tabBoxCol = inc ? Color.parseColor("#C4B5FD") : (dark ? Color.parseColor("#93C5FD") : Color.parseColor("#475569"));
                 nativeTopTabsCountTv.setTextColor(tbInk1);
-                nativeTopTabsCountTv.setBackground(makeRoundBg(Color.TRANSPARENT, 4, tabBoxCol, 2));
+                nativeTopTabsCountTv.setBackground(makeRoundBg(Color.TRANSPARENT, 5, tabBoxCol, 2));
             }
             if (nativeTopSiteBtn != null && nativeTopSiteBtn.getChildCount() > 0 && nativeTopSiteBtn.getChildAt(0) instanceof NativeLineIconView) {
                 NativeLineIconView sv = (NativeLineIconView) nativeTopSiteBtn.getChildAt(0);
-                sv.p.setColor(ink2);
+                sv.p.setColor(tbInk1);
                 sv.invalidate();
             }
             if (nativeTopReloadBtn != null) {
                 nativeTopReloadBtn.setVisibility(nativeToolbarOnHome ? View.GONE : View.VISIBLE);
                 if (nativeTopReloadBtn.getChildCount() > 0 && nativeTopReloadBtn.getChildAt(0) instanceof NativeLineIconView) {
                     NativeLineIconView rv = (NativeLineIconView) nativeTopReloadBtn.getChildAt(0);
-                    rv.p.setColor(ink2);
+                    rv.p.setColor(tbInk2);
                     rv.invalidate();
                 }
             }
         }
 
+        // 2. Main Bottom Dock Search Bar — Liquid Glass Style (matches Screenshot 3: floating frosted
+        //    glass card with luminous top sheen, soft cool-silver recessed search capsule, elevated white G orb)
         if (nativeDockCard != null && !compactTop) {
-            int veilSolid = effDark ? Color.argb(242, 11, 16, 29) : Color.argb(242, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
-            int veilMid   = effDark ? Color.argb(180, 11, 16, 29) : Color.argb(180, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+            int veilSolid = effDark ? Color.argb(232, 10, 15, 28) : Color.argb(232, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+            int veilMid   = effDark ? Color.argb(145, 10, 15, 28) : Color.argb(145, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
             android.graphics.drawable.GradientDrawable dockVeil = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
             nativeDockWrap.setBackground(dockVeil);
             nativeDockWrap.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
-            nativeDockCard.setBackground(makeLiquidGlassBg(effDark, inc, 26));
-            nativeDockCard.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(8));
-            if (Build.VERSION.SDK_INT >= 21) {
-                nativeDockCard.setElevation(dpToPx(6));
-                if (Build.VERSION.SDK_INT >= 28) {
-                    nativeDockCard.setOutlineAmbientShadowColor(Color.argb(38, 15, 23, 42));
-                    nativeDockCard.setOutlineSpotShadowColor(Color.argb(46, 15, 23, 42));
-                }
-            }
+
+            int dockTop  = inc ? Color.argb(246, 30, 21, 52)  : (amoled ? Color.argb(248, 12, 15, 22) : (effDark ? Color.argb(236, 26, 34, 54) : Color.argb(248, 255, 255, 255)));
+            int dockBot  = inc ? Color.argb(248, 19, 13, 34)  : (amoled ? Color.argb(250, 6, 8, 12)   : (effDark ? Color.argb(244, 17, 23, 38) : Color.argb(242, 245, 248, 254)));
+            int dockRim  = inc ? Color.argb(150, 168, 85, 247): (effDark ? Color.argb(56, 255, 255, 255) : Color.argb(252, 255, 255, 255));
+            int dockSpec = effDark ? Color.argb(42, 255, 255, 255) : Color.argb(210, 255, 255, 255);
+            nativeDockCard.setBackground(makeLiquidGlassSurface(dockTop, dockBot, 28, dockRim, 1, dockSpec));
+            nativeDockCard.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(8));
+            applyLiquidElevation(nativeDockCard, 10, effDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
         }
         if (nativeOmniPill != null) {
-            {
-                android.graphics.drawable.GradientDrawable omniGlass = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    inc ? new int[]{ Color.argb(110, 168, 85, 247), Color.argb(60, 120, 60, 200) }
-                        : (effDark ? new int[]{ Color.argb(64, 255, 255, 255), Color.argb(22, 255, 255, 255) }
-                                   : new int[]{ Color.argb(120, 215, 222, 238), Color.argb(70, 235, 239, 248) }));
-                omniGlass.setCornerRadius(dpToPx(22));
-                omniGlass.setStroke(dpToPx(1), inc ? Color.argb(150, 216, 180, 255)
-                    : (effDark ? Color.argb(70, 255, 255, 255) : Color.argb(210, 255, 255, 255)));
-                nativeOmniPill.setBackground(omniGlass);
-            }
+            int omniTop  = inc ? Color.argb(242, 43, 30, 74)  : (amoled ? Color.argb(246, 24, 28, 38) : (effDark ? Color.argb(236, 38, 48, 70) : Color.argb(235, 226, 231, 239)));
+            int omniBot  = inc ? Color.argb(246, 33, 22, 58)  : (amoled ? Color.argb(248, 18, 21, 30) : (effDark ? Color.argb(242, 29, 38, 56) : Color.argb(240, 219, 225, 235)));
+            int omniRim  = inc ? Color.argb(115, 192, 132, 252) : (effDark ? Color.argb(42, 255, 255, 255) : Color.argb(175, 255, 255, 255));
+            int omniSpec = effDark ? Color.argb(28, 255, 255, 255) : Color.argb(115, 255, 255, 255);
+            nativeOmniPill.setBackground(makeLiquidGlassSurface(omniTop, omniBot, 24, omniRim, 1, omniSpec));
             nativeOmniPill.setVisibility(View.VISIBLE);
             if (nativeOmniHost != null) nativeOmniHost.setVisibility(View.VISIBLE);
+            if (nativeOmniPill.getChildCount() > 0 && nativeOmniPill.getChildAt(0) instanceof FrameLayout) {
+                FrameLayout gPod = (FrameLayout) nativeOmniPill.getChildAt(0);
+                gPod.setBackground(makeLiquidGlassSurface(
+                    Color.argb(255, 255, 255, 255), Color.argb(250, 246, 249, 255),
+                    99, Color.argb(240, 255, 255, 255), 1, Color.argb(210, 255, 255, 255)));
+                applyLiquidElevation(gPod, 3, Color.argb(38, 15, 23, 42));
+            }
         }
         if (nativeDockInput != null) {
             nativeDockInput.setTextColor(ink1);
@@ -6868,7 +6938,7 @@ public class MainActivity extends Activity {
             nativeDockMicBtn.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
             if (nativeDockMicBtn.getChildCount() > 0 && nativeDockMicBtn.getChildAt(0) instanceof NativeLineIconView) {
                 NativeLineIconView mv = (NativeLineIconView) nativeDockMicBtn.getChildAt(0);
-                mv.p.setColor(ink2);
+                mv.p.setColor(effDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155"));
                 mv.invalidate();
             }
         }
@@ -6877,7 +6947,7 @@ public class MainActivity extends Activity {
         if (nativeDockReloadBtn != null) nativeDockReloadBtn.setVisibility(nativeToolbarOnHome ? View.GONE : View.VISIBLE);
         if (nativeDockSwapBtn != null) nativeDockSwapBtn.setVisibility(View.GONE);
 
-        int mutedNav = dark ? Color.parseColor("#475569") : Color.parseColor("#94A3B8");
+        int mutedNav = effDark ? Color.parseColor("#475569") : Color.parseColor("#94A3B8");
         if (nativeDockCard != null && nativeDockCard.getChildCount() > 1) {
             View nr = nativeDockCard.getChildAt(1);
             if (nr instanceof ViewGroup) {
@@ -9206,10 +9276,14 @@ public class MainActivity extends Activity {
             if (sp.getBoolean("country_confirmed", false)) return;
         } catch (Throwable ignored) { return; }
 
-        final boolean dk = false;
+        final boolean dk = nativeToolbarDark;
+        final int accentCol = Color.parseColor("#2563EB");
+        final int softShadow = dk ? Color.argb(105, 0, 0, 0) : Color.argb(34, 15, 23, 42);
+        final int activeShadow = Color.argb(dk ? 130 : 78, 37, 99, 235);
         final String[] pickedCode = new String[]{ "GLOBAL" };
         final java.util.ArrayList<View> rowViews = new java.util.ArrayList<>();
         final java.util.ArrayList<TextView> chkViews = new java.util.ArrayList<>();
+        final java.util.ArrayList<TextView> nameViews = new java.util.ArrayList<>();
 
         final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_NoTitleBar);
         dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -9218,55 +9292,85 @@ public class MainActivity extends Activity {
 
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
-        root.setBackgroundColor(dk ? Color.parseColor("#0A0F1E") : Color.parseColor("#EEF2F8"));
-        int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(12);
+        root.setBackground(makeLiquidBackdrop(dk));
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
+        int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(14);
         int safeBotPx = Math.max(navInsetPx, dpToPx(24)) + dpToPx(16);
         root.setPadding(dpToPx(18), safeTopPx, dpToPx(18), safeBotPx);
 
+        // Luminous Liquid Glass Header Block
+        android.widget.LinearLayout hdrRow = new android.widget.LinearLayout(this);
+        hdrRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        hdrRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        FrameLayout globePod = makeGradientIconBox("globe", "#38BDF8", "#2563EB", 44, 22, 15, Color.argb(95, 37, 99, 235));
+        android.widget.LinearLayout.LayoutParams gpLp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
+        gpLp.rightMargin = dpToPx(12);
+        hdrRow.addView(globePod, gpLp);
+
+        android.widget.LinearLayout hdrTxt = new android.widget.LinearLayout(this);
+        hdrTxt.setOrientation(android.widget.LinearLayout.VERTICAL);
         TextView titleTv = new TextView(this);
         titleTv.setText("Choose Your Country");
-        titleTv.setTextColor(dk ? Color.WHITE : Color.parseColor("#020617"));
-        titleTv.setTextSize(22f);
+        titleTv.setTextColor(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
+        titleTv.setTextSize(23f);
         titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        root.addView(titleTv);
-
         TextView subHdr = new TextView(this);
-        subHdr.setText("Auto-detected from your network \u00B7 You can change this anytime");
-        subHdr.setTextColor(dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"));
-        subHdr.setTextSize(13f);
-        subHdr.setPadding(0, dpToPx(4), 0, dpToPx(14));
-        root.addView(subHdr);
+        subHdr.setText("Tailors live weather, news, markets & local feeds");
+        subHdr.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
+        subHdr.setTextSize(12.8f);
+        subHdr.setPadding(0, dpToPx(2), 0, 0);
+        hdrTxt.addView(titleTv);
+        hdrTxt.addView(subHdr);
+        hdrRow.addView(hdrTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.LinearLayout.LayoutParams hrLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hrLp.bottomMargin = dpToPx(14);
+        root.addView(hdrRow, hrLp);
 
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
+        sv.setClipToPadding(false);
+        sv.setClipChildren(false);
         android.widget.LinearLayout listCol = new android.widget.LinearLayout(this);
         listCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+        listCol.setClipChildren(false);
+        listCol.setPadding(dpToPx(2), dpToPx(4), dpToPx(2), dpToPx(8));
 
         Runnable refreshRows = () -> {
             for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
                 boolean s = COUNTRY_PROFILES[i][0].equals(pickedCode[0]);
-                int bg = s
-                    ? (dk ? Color.parseColor("#232E52") : Color.parseColor("#EEF2FF"))
-                    : (dk ? Color.parseColor("#161F33") : Color.WHITE);
-                int bd = s ? Color.parseColor("#6366F1") : (dk ? Color.argb(38, 255, 255, 255) : Color.parseColor("#CBD5E1"));
-                rowViews.get(i).setBackground(makeRoundBg(bg, 14, bd, 1));
+                rowViews.get(i).setBackground(s
+                    ? makeLiquidGlassCardSelected(dk, 20, accentCol)
+                    : makeLiquidGlassCard(dk, 20));
+                applyLiquidElevation(rowViews.get(i), s ? 7 : 3, s ? activeShadow : softShadow);
                 chkViews.get(i).setVisibility(s ? View.VISIBLE : View.INVISIBLE);
+                nameViews.get(i).setTextColor(s
+                    ? (dk ? Color.parseColor("#93C5FD") : Color.parseColor("#1D4ED8"))
+                    : (dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A")));
             }
         };
 
         for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
             final String[] cp = COUNTRY_PROFILES[i];
+            if (i == 0) listCol.addView(makeSectionHdr(dk, "SOUTH ASIA & NEIGHBORS"));
+            if (i == 8) listCol.addView(makeSectionHdr(dk, "GLOBAL REGIONS"));
+
             android.widget.LinearLayout row = new android.widget.LinearLayout(this);
             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+            row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
 
             FrameLayout flagBox = new FrameLayout(this);
-            flagBox.setBackground(makeRoundBg(dk ? Color.parseColor("#252E42") : Color.parseColor("#E2E8F0"), 8, 0, 0));
+            flagBox.setBackground(makeLiquidGlassSurface(
+                dk ? Color.parseColor("#2A354D") : Color.parseColor("#FFFFFF"),
+                dk ? Color.parseColor("#1F283B") : Color.parseColor("#E6ECF5"),
+                10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1,
+                Color.argb(110, 255, 255, 255)));
+            applyLiquidElevation(flagBox, 2, softShadow);
             if (Build.VERSION.SDK_INT >= 21) {
                 flagBox.setOutlineProvider(new ViewOutlineProvider() {
                     @Override public void getOutline(View view, Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(8));
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(10));
                     }
                 });
                 flagBox.setClipToOutline(true);
@@ -9274,7 +9378,7 @@ public class MainActivity extends Activity {
             TextView flTv = new TextView(this);
             flTv.setText(cp[2]);
             flTv.setTextColor(dk ? Color.WHITE : Color.BLACK);
-            flTv.setTextSize(17f);
+            flTv.setTextSize(18f);
             flTv.setGravity(android.view.Gravity.CENTER);
             flagBox.addView(flTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             if (cp[3] != null && !cp[3].isEmpty()) {
@@ -9284,40 +9388,45 @@ public class MainActivity extends Activity {
                 flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
             }
-            android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(24));
-            fbLp.rightMargin = dpToPx(12);
+            android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(28));
+            fbLp.rightMargin = dpToPx(13);
             row.addView(flagBox, fbLp);
 
             android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
             txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
             TextView nameTv = new TextView(this);
             nameTv.setText(cp[1]);
-            nameTv.setTextColor(dk ? Color.WHITE : Color.parseColor("#020617"));
-            nameTv.setTextSize(14.5f);
+            nameTv.setTextColor(dk ? Color.WHITE : Color.parseColor("#0F172A"));
+            nameTv.setTextSize(15f);
             nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
             TextView subTv = new TextView(this);
             subTv.setText(cp[4] + " \u00B7 " + cp[7]);
-            subTv.setTextColor(dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"));
-            subTv.setTextSize(11.5f);
+            subTv.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
+            subTv.setTextSize(11.8f);
+            subTv.setPadding(0, dpToPx(1), 0, 0);
             txtCol.addView(nameTv);
             txtCol.addView(subTv);
             row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView chk = new TextView(this);
             chk.setText("\u2713");
-            chk.setTextColor(Color.parseColor("#4F46E5"));
-            chk.setTextSize(16f);
+            chk.setTextColor(Color.WHITE);
+            chk.setTextSize(13f);
             chk.setTypeface(null, android.graphics.Typeface.BOLD);
-            row.addView(chk);
+            chk.setGravity(android.view.Gravity.CENTER);
+            chk.setBackground(makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 99));
+            applyLiquidElevation(chk, 3, activeShadow);
+            row.addView(chk, new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28)));
 
             rowViews.add(row);
             chkViews.add(chk);
+            nameViews.add(nameTv);
             row.setOnClickListener(v -> {
                 pickedCode[0] = cp[0];
                 refreshRows.run();
             });
             android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rlp.bottomMargin = dpToPx(8);
+            rlp.bottomMargin = dpToPx(10);
             listCol.addView(row, rlp);
         }
         refreshRows.run();
@@ -9330,10 +9439,11 @@ public class MainActivity extends Activity {
         confirmBtn.setTextSize(15.5f);
         confirmBtn.setTypeface(null, android.graphics.Typeface.BOLD);
         confirmBtn.setGravity(android.view.Gravity.CENTER);
-        confirmBtn.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
-        confirmBtn.setBackground(makeRoundBg(Color.parseColor("#4F46E5"), 16, 0, 0));
+        confirmBtn.setPadding(dpToPx(18), dpToPx(15), dpToPx(18), dpToPx(15));
+        confirmBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 20));
+        applyLiquidElevation(confirmBtn, 8, activeShadow);
         android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        blp.topMargin = dpToPx(12);
+        blp.topMargin = dpToPx(14);
         confirmBtn.setOnClickListener(v -> {
             try {
                 getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
@@ -9347,22 +9457,23 @@ public class MainActivity extends Activity {
         dlg.setContentView(root);
         android.view.Window win = dlg.getWindow();
         if (win != null) {
+            int barCol = dk ? Color.parseColor("#0B1120") : Color.parseColor("#E6EEFB");
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.parseColor("#F4F6FB")));
+            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(barCol));
             if (Build.VERSION.SDK_INT >= 21) {
                 win.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-                win.setStatusBarColor(Color.parseColor("#F4F6FB"));
-                win.setNavigationBarColor(Color.parseColor("#F4F6FB"));
+                win.setStatusBarColor(barCol);
+                win.setNavigationBarColor(dk ? Color.parseColor("#0C1324") : Color.parseColor("#E3EAF7"));
             }
             if (Build.VERSION.SDK_INT >= 30) {
                 android.view.WindowInsetsController ic = win.getInsetsController();
                 if (ic != null) {
                     int fl = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                    ic.setSystemBarsAppearance(fl, fl);
+                    ic.setSystemBarsAppearance(dk ? 0 : fl, fl);
                 }
             } else if (Build.VERSION.SDK_INT >= 23) {
-                win.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                win.getDecorView().setSystemUiVisibility(dk ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
             }
         }
         mainHandler.post(() -> {
@@ -9397,6 +9508,9 @@ public class MainActivity extends Activity {
     private void openNativeCountryPickerDialog() {
         try {
             final boolean dk = nativeToolbarDark || nativeWpEffectiveDark;
+            final int accentCol = getActiveAccentColor(dk);
+            final int softShadow = dk ? Color.argb(95, 0, 0, 0) : Color.argb(30, 15, 23, 42);
+            final int activeShadow = Color.argb(dk ? 120 : 72, Color.red(accentCol), Color.green(accentCol), Color.blue(accentCol));
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog dlg = createBaseNativeSheet(dk, "Select Country / Region", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
@@ -9410,22 +9524,23 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                int bg = sel
-                    ? (dk ? Color.parseColor("#232E52") : Color.parseColor("#EEF2FF"))
-                    : (dk ? Color.parseColor("#1C2333") : Color.WHITE);
-                int border = sel
-                    ? Color.parseColor("#6366F1")
-                    : (dk ? Color.argb(38, 255, 255, 255) : Color.parseColor("#CBD5E1"));
-                row.setBackground(makeRoundBg(bg, 14, border, 1));
-                if (Build.VERSION.SDK_INT >= 21 && !dk) row.setElevation(dpToPx(1));
+                row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+                row.setBackground(sel
+                    ? makeLiquidGlassCardSelected(dk, 20, accentCol)
+                    : makeLiquidGlassCard(dk, 20));
+                applyLiquidElevation(row, sel ? 6 : 3, sel ? activeShadow : softShadow);
 
                 FrameLayout flagBox = new FrameLayout(this);
-                flagBox.setBackground(makeRoundBg(dk ? Color.parseColor("#252E42") : Color.parseColor("#E2E8F0"), 8, 0, 0));
+                flagBox.setBackground(makeLiquidGlassSurface(
+                    dk ? Color.parseColor("#2A354D") : Color.parseColor("#FFFFFF"),
+                    dk ? Color.parseColor("#1F283B") : Color.parseColor("#E6ECF5"),
+                    10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1,
+                    Color.argb(110, 255, 255, 255)));
+                applyLiquidElevation(flagBox, 2, softShadow);
                 if (Build.VERSION.SDK_INT >= 21) {
                     flagBox.setOutlineProvider(new ViewOutlineProvider() {
                         @Override public void getOutline(View view, Outline outline) {
-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(8));
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(10));
                         }
                     });
                     flagBox.setClipToOutline(true);
@@ -9433,7 +9548,7 @@ public class MainActivity extends Activity {
                 TextView flTv = new TextView(this);
                 flTv.setText(cp[2]);
                 flTv.setTextColor(dk ? Color.WHITE : Color.BLACK);
-                flTv.setTextSize(17f);
+                flTv.setTextSize(17.5f);
                 flTv.setGravity(android.view.Gravity.CENTER);
                 flagBox.addView(flTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -9444,7 +9559,7 @@ public class MainActivity extends Activity {
                     flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                     loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
                 }
-                android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(24));
+                android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(26));
                 fbLp.rightMargin = dpToPx(12);
                 row.addView(flagBox, fbLp);
 
@@ -9452,13 +9567,15 @@ public class MainActivity extends Activity {
                 txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
                 TextView nameTv = new TextView(this);
                 nameTv.setText(cp[1]);
-                nameTv.setTextColor(dk ? Color.parseColor("#FFFFFF") : Color.parseColor("#020617"));
+                nameTv.setTextColor(sel
+                    ? (dk ? Color.parseColor("#93C5FD") : Color.parseColor("#1D4ED8"))
+                    : (dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A")));
                 nameTv.setTextSize(15f);
-                nameTv.setTypeface(null, sel ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
                 TextView subTv = new TextView(this);
                 subTv.setText(cp[4] + " \u00B7 " + cp[7] + " \u00B7 " + cp[12]);
-                subTv.setTextColor(dk ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155"));
-                subTv.setTextSize(12f);
+                subTv.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
+                subTv.setTextSize(11.8f);
                 subTv.setSingleLine(true);
                 txtCol.addView(nameTv);
                 txtCol.addView(subTv);
@@ -9467,10 +9584,13 @@ public class MainActivity extends Activity {
                 if (sel) {
                     TextView chk = new TextView(this);
                     chk.setText("\u2713");
-                    chk.setTextColor(dk ? Color.parseColor("#818CF8") : Color.parseColor("#4F46E5"));
-                    chk.setTextSize(16f);
+                    chk.setTextColor(Color.WHITE);
+                    chk.setTextSize(12.5f);
                     chk.setTypeface(null, android.graphics.Typeface.BOLD);
-                    row.addView(chk);
+                    chk.setGravity(android.view.Gravity.CENTER);
+                    chk.setBackground(makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 99));
+                    applyLiquidElevation(chk, 3, activeShadow);
+                    row.addView(chk, new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26)));
                 }
 
                 row.setOnClickListener(v -> {
@@ -11827,11 +11947,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout hero = new android.widget.LinearLayout(this);
             hero.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            int heroFill = isDark ? Color.parseColor("#17253D") : Color.parseColor("#EBF7FE");
-            int heroStrk = isDark ? Color.argb(48, 56, 189, 248) : Color.parseColor("#BAE6FD");
-            hero.setBackground(makeRoundBg(heroFill, 22, heroStrk, 1));
+            int heroTop  = isDark ? Color.argb(242, 24, 42, 72) : Color.argb(250, 236, 248, 255);
+            int heroBot  = isDark ? Color.argb(245, 16, 29, 52) : Color.argb(246, 219, 239, 254);
+            int heroStrk = isDark ? Color.argb(85, 56, 189, 248) : Color.argb(220, 147, 197, 253);
+            hero.setBackground(makeLiquidGlassSurface(heroTop, heroBot, 22, heroStrk, 1, isDark ? Color.argb(46, 255, 255, 255) : Color.argb(190, 255, 255, 255)));
             hero.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
-            applyLiquidElevation(hero, 3, softShadow);
+            applyLiquidElevation(hero, 6, Color.argb(isDark ? 110 : 58, 10, 132, 255));
 
             FrameLayout hIco = makeGradientIconBox("globe", "#22A2FF", "#0A84FF", 42, 21, 13, Color.argb(85, 10, 132, 255));
             android.widget.LinearLayout.LayoutParams hIcoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
@@ -11865,10 +11986,9 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                int rFill = act ? (isDark ? Color.parseColor("#182942") : Color.parseColor("#F0F8FF")) : cardBg;
-                row.setBackground(makeRoundBg(rFill, 20, act ? Color.parseColor("#0A84FF") : cardStroke, act ? 2 : 1));
+                row.setBackground(act ? makeLiquidGlassCardSelected(isDark, 20, Color.parseColor("#0A84FF")) : makeLiquidGlassCard(isDark, 20));
                 row.setPadding(dpToPx(13), dpToPx(12), dpToPx(13), dpToPx(12));
-                applyLiquidElevation(row, 3, softShadow);
+                applyLiquidElevation(row, act ? 6 : 4, act ? Color.argb(isDark ? 115 : 64, 10, 132, 255) : softShadow);
 
                 TextView badge = new TextView(this);
                 badge.setText(pr[1]); badge.setTextColor(Color.WHITE); badge.setTextSize(13f);
@@ -12013,9 +12133,9 @@ public class MainActivity extends Activity {
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
             sheet.setClipChildren(false);
             sheet.setClipToPadding(false);
-            sheet.setBackground(makeRoundBg(sheetBg, 32, sheetBorder, 1));
+            sheet.setBackground(makeLiquidSheetSurface(isDark, 32));
             sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(16));
-            applyLiquidElevation(sheet, 10, softShadow);
+            applyLiquidElevation(sheet, 14, isDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
 
             View grabber = new View(this);
             grabber.setBackground(makeRoundBg(isDark ? Color.argb(72, 255, 255, 255) : Color.parseColor("#C7CCD6"), 99, 0, 0));
@@ -12120,9 +12240,9 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+        row.setBackground(makeLiquidGlassCard(isDark, 22));
         row.setPadding(dpToPx(14), dpToPx(14), dpToPx(16), dpToPx(14));
-        applyLiquidElevation(row, 3, softShadow);
+        applyLiquidElevation(row, 4, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(34, 15, 23, 42));
 
         int tint = (isDark && "#1E293B".equals(iconHex)) ? Color.parseColor("#CBD5E1") : Color.parseColor(iconHex);
         FrameLayout ico = makeIconBox(iconKind, tint, Color.TRANSPARENT, 34, 20, 10);
@@ -12461,10 +12581,9 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                int rFill = act ? (isDark ? Color.parseColor("#252E42") : Color.parseColor("#E8ECF2")) : cardBg;
-                row.setBackground(makeRoundBg(rFill, 20, cardStroke, 1));
+                row.setBackground(act ? makeLiquidGlassCardSelected(isDark, 20, Color.parseColor("#0A84FF")) : makeLiquidGlassCard(isDark, 20));
                 row.setPadding(dpToPx(13), dpToPx(12), dpToPx(14), dpToPx(12));
-                applyLiquidElevation(row, 3, softShadow);
+                applyLiquidElevation(row, act ? 6 : 4, act ? Color.argb(isDark ? 110 : 62, 10, 132, 255) : softShadow);
 
                 FrameLayout logoBox = new FrameLayout(this);
                 logoBox.setBackground(makeRoundBg(isDark ? Color.parseColor("#131824") : Color.WHITE, 12, isDark ? Color.argb(24, 255, 255, 255) : Color.argb(14, 15, 23, 42), 1));
@@ -12503,9 +12622,9 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout addRow = new android.widget.LinearLayout(this);
             addRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             addRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            addRow.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
+            addRow.setBackground(makeLiquidGlassCard(isDark, 20));
             addRow.setPadding(dpToPx(13), dpToPx(12), dpToPx(14), dpToPx(12));
-            applyLiquidElevation(addRow, 3, softShadow);
+            applyLiquidElevation(addRow, 4, softShadow);
 
             FrameLayout pBox = makeIconBox("plus", Color.parseColor("#0A84FF"), isDark ? Color.parseColor("#252E42") : Color.parseColor("#ECEFF4"), 40, 18, 12);
             android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
@@ -12922,7 +13041,8 @@ public class MainActivity extends Activity {
         int bgC = dark ? Color.parseColor("#1C2333") : Color.WHITE;
         int ink1 = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
         int ink2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-        nativeFindBar.setBackground(makeRoundBg(bgC, 16, dark ? Color.argb(40, 255, 255, 255) : Color.argb(28, 15, 23, 42), 1));
+        nativeFindBar.setBackground(makeLiquidGlassCard(dark, 20));
+        applyLiquidElevation(nativeFindBar, 8, dark ? Color.argb(110, 0, 0, 0) : Color.argb(38, 15, 23, 42));
         if (Build.VERSION.SDK_INT >= 21) nativeFindBar.setElevation(dpToPx(8));
         nativeFindInput.setTextColor(ink1); nativeFindInput.setHintTextColor(ink2);
         nativeFindCountTv.setTextColor(ink2);
