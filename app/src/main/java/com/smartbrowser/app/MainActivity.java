@@ -10178,7 +10178,7 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            String cc = getSelectedCountryCode();
+            String cc = activeCountryCode != null ? activeCountryCode : "IN";
             String tl = "hi";
             if ("PK".equals(cc)) tl = "ur";
             else if ("BD".equals(cc)) tl = "bn";
