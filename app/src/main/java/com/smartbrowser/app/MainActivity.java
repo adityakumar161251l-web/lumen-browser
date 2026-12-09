@@ -2834,10 +2834,12 @@ public class MainActivity extends Activity {
     private void applySmartAdTheme(boolean isDark) {
         smartAdLastDark = isDark;
         if (smartAdFooter == null || smartAdHeadline == null || smartAdBody == null) return;
+        boolean amoled = isDark && isAmoledBlackEnabled();
+        int adDarkBg = amoled ? Color.parseColor("#08080A") : Color.parseColor("#161618");
         if (isDark) {
-            smartAdFooter.setBackgroundColor(Color.parseColor("#121829"));
+            smartAdFooter.setBackgroundColor(adDarkBg);
             smartAdHeadline.setTextColor(Color.parseColor("#F8FAFC"));
-            smartAdBody.setTextColor(Color.parseColor("#94A3B8"));
+            smartAdBody.setTextColor(Color.parseColor("#A1A1AA"));
         } else {
             smartAdFooter.setBackgroundColor(Color.WHITE);
             smartAdHeadline.setTextColor(Color.parseColor("#0F172A"));
@@ -2845,8 +2847,9 @@ public class MainActivity extends Activity {
         }
         if (smartNativeAdView != null) {
             GradientDrawable frameBg = new GradientDrawable();
-            frameBg.setColor(isDark ? Color.parseColor("#121829") : Color.WHITE);
+            frameBg.setColor(isDark ? adDarkBg : Color.WHITE);
             frameBg.setCornerRadius(dpToPx(12));
+            if (isDark) frameBg.setStroke(Math.max(1, dpToPx(1)), amoled ? Color.argb(38, 255, 255, 255) : Color.argb(24, 255, 255, 255));
             smartNativeAdView.setBackground(frameBg);
             if (Build.VERSION.SDK_INT >= 21) smartNativeAdView.setElevation(0f);
         }
@@ -2899,48 +2902,55 @@ public class MainActivity extends Activity {
         return ld;
     }
 
-    /** v74 Liquid Glass Elevated Card Surface (Light: Luminous Pearl Frosted Glass, Dark: Obsidian Sapphire Glass) */
+    /** v80 Liquid Glass Elevated Card Surface (Light: Pearl Frosted Glass, Dark: Pure Neutral Charcoal / AMOLED Black) */
     private android.graphics.drawable.Drawable makeLiquidGlassCard(boolean isDark, int radiusDp) {
+        boolean amoled = isDark && isAmoledBlackEnabled();
         return makeLiquidGlassSurface(
-            isDark ? Color.argb(232, 34, 44, 66)   : Color.argb(248, 255, 255, 255),
-            isDark ? Color.argb(238, 23, 31, 48)   : Color.argb(240, 244, 248, 255),
+            isDark ? (amoled ? Color.argb(244, 14, 14, 16) : Color.argb(236, 30, 30, 34)) : Color.argb(248, 255, 255, 255),
+            isDark ? (amoled ? Color.argb(248, 8, 8, 10)   : Color.argb(242, 22, 22, 25)) : Color.argb(240, 244, 248, 255),
             radiusDp,
-            isDark ? Color.argb(46, 255, 255, 255) : Color.argb(250, 255, 255, 255),
+            isDark ? (amoled ? Color.argb(44, 255, 255, 255) : Color.argb(38, 255, 255, 255)) : Color.argb(250, 255, 255, 255),
             1,
-            isDark ? Color.argb(34, 255, 255, 255) : Color.argb(145, 255, 255, 255));
+            isDark ? Color.argb(28, 255, 255, 255) : Color.argb(145, 255, 255, 255));
     }
 
-    /** v74 Selected / Highlighted Liquid Glass Card with Accent Luminous Glow */
+    /** v80 Selected / Highlighted Liquid Glass Card with Accent Luminous Glow */
     private android.graphics.drawable.Drawable makeLiquidGlassCardSelected(boolean isDark, int radiusDp, int accentColor) {
+        boolean amoled = isDark && isAmoledBlackEnabled();
+        int baseVal = amoled ? 12 : 24;
         int topWash = isDark
-            ? Color.argb(240, Math.min(255, 28 + Color.red(accentColor) / 7), Math.min(255, 38 + Color.green(accentColor) / 7), Math.min(255, 62 + Color.blue(accentColor) / 5))
+            ? Color.argb(242, Math.min(255, baseVal + Color.red(accentColor) / 8), Math.min(255, baseVal + Color.green(accentColor) / 8), Math.min(255, baseVal + Color.blue(accentColor) / 8))
             : Color.argb(248, 238, 245, 255);
         int botWash = isDark
-            ? Color.argb(242, 20, 29, 48)
+            ? (amoled ? Color.argb(248, 8, 8, 10) : Color.argb(244, 20, 20, 24))
             : Color.argb(244, 226, 238, 255);
         int rimCol = Color.argb(isDark ? 190 : 180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor));
         return makeLiquidGlassSurface(
             topWash, botWash, radiusDp, rimCol, 2,
-            isDark ? Color.argb(44, 255, 255, 255) : Color.argb(170, 255, 255, 255));
+            isDark ? Color.argb(38, 255, 255, 255) : Color.argb(170, 255, 255, 255));
     }
 
-    /** v74 Floating Detached Liquid Glass Sheet Container */
+    /** v80 Floating Detached Liquid Glass Sheet Container */
     private android.graphics.drawable.Drawable makeLiquidSheetSurface(boolean isDark, int radiusDp) {
+        boolean amoled = isDark && isAmoledBlackEnabled();
         return makeLiquidGlassSurface(
-            isDark ? Color.argb(247, 22, 29, 46)   : Color.argb(250, 248, 250, 254),
-            isDark ? Color.argb(248, 15, 20, 34)   : Color.argb(248, 234, 240, 249),
+            isDark ? (amoled ? Color.argb(252, 8, 8, 10)  : Color.argb(248, 24, 24, 27)) : Color.argb(250, 248, 250, 254),
+            isDark ? (amoled ? Color.argb(254, 0, 0, 0)   : Color.argb(250, 16, 16, 19)) : Color.argb(248, 234, 240, 249),
             radiusDp,
-            isDark ? Color.argb(58, 255, 255, 255) : Color.argb(252, 255, 255, 255),
+            isDark ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(46, 255, 255, 255)) : Color.argb(252, 255, 255, 255),
             1,
-            isDark ? Color.argb(38, 255, 255, 255) : Color.argb(175, 255, 255, 255));
+            isDark ? Color.argb(32, 255, 255, 255) : Color.argb(175, 255, 255, 255));
     }
 
-    /** v74 Full-Screen Ambient Liquid Glass Canvas (Country Onboarding, Downloads, Full Views) */
+    /** v80 Full-Screen Ambient Liquid Glass Canvas (Country Onboarding, Downloads, Full Views) */
     private android.graphics.drawable.GradientDrawable makeLiquidBackdrop(boolean isDark) {
+        boolean amoled = isDark && isAmoledBlackEnabled();
         return new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             isDark
-                ? new int[]{ Color.parseColor("#0B1120"), Color.parseColor("#111B33"), Color.parseColor("#0C1324") }
+                ? (amoled
+                    ? new int[]{ Color.parseColor("#000000"), Color.parseColor("#050506"), Color.parseColor("#000000") }
+                    : new int[]{ Color.parseColor("#0E0E10"), Color.parseColor("#161619"), Color.parseColor("#101012") })
                 : new int[]{ Color.parseColor("#E6EEFB"), Color.parseColor("#F3F6FD"), Color.parseColor("#E3EAF7") });
     }
 
@@ -4322,7 +4332,7 @@ public class MainActivity extends Activity {
             final int incCount    = incTabs != null ? incTabs.length() : 0;
             final int sheetBg     = isDark ? Color.parseColor("#131824") : Color.parseColor("#F4F6FB");
             final int sheetBorder = isDark ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255);
-            final int cardBg      = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
+            final int cardBg      = isDark ? Color.parseColor("#18181B") : Color.WHITE;
             final int cardStroke  = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(235, 255, 255, 255);
             final int activeStrk  = getActiveAccentColor(isDark);
             final int ink1        = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
@@ -4833,7 +4843,7 @@ public class MainActivity extends Activity {
     }
 
     private android.widget.LinearLayout makeGroupedCardContainer(boolean isDark) {
-        final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+        final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
         final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
         final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(30, 15, 23, 42);
         android.widget.LinearLayout grp = new android.widget.LinearLayout(this);
@@ -4854,7 +4864,7 @@ public class MainActivity extends Activity {
     }
 
     private android.widget.LinearLayout makeNativeSwitchRow(boolean isDark, String title, String sub, boolean initialOn, java.util.function.Consumer<Boolean> onToggle) {
-        final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+        final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
         final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
         final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
         final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -5033,7 +5043,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject obj = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark = obj.optBoolean("dark", smartAdLastDark);
             final org.json.JSONArray items = obj.optJSONArray("items");
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -5127,7 +5137,7 @@ public class MainActivity extends Activity {
             final boolean isDark = obj.optBoolean("dark", smartAdLastDark);
             final boolean dontSave = obj.optBoolean("dontSave", true);
             final org.json.JSONArray items = obj.optJSONArray("items");
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -5329,7 +5339,7 @@ public class MainActivity extends Activity {
             ensureGlobalDownloadListener();
             org.json.JSONObject obj = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark = obj.optBoolean("dark", nativeToolbarDark);
-            final int bgCol      = isDark ? Color.parseColor("#0B1120") : Color.parseColor("#E6EEFB");
+            final int bgCol      = isDark ? Color.parseColor("#0D0D0F") : Color.parseColor("#E6EEFB");
             final int cardBg     = isDark ? Color.parseColor("#1B2438") : Color.parseColor("#F8FAFF");
             final int cardStroke = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(18, 15, 23, 42);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#111827");
@@ -6052,7 +6062,7 @@ public class MainActivity extends Activity {
             final int curZoom       = Math.max(50, Math.min(200, st.optInt("zoom", pageZoomPercent)));
             final String curDns     = st.optString("dns", "off");
 
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -6245,7 +6255,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v79 · Liquid Glass Depth UI");
+            ver.setText("Smart Browser v80 · Pure Dark & Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6257,7 +6267,7 @@ public class MainActivity extends Activity {
     /** 5b. Native Customisation Sheet (Search Bar Style Picker + Layout Options — 15309.png) */
     private void openNativeCustomisationDialog(final boolean isDark, final boolean initialTopBar, final boolean initialFlt, final boolean initialShowMenuZ) {
         try {
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -6832,8 +6842,8 @@ public class MainActivity extends Activity {
         if (nativeTopBar != null) {
             int tbInk1 = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#1E2430");
             int tbInk2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472");
-            int topShellA = inc ? Color.argb(242, 22, 16, 40) : (amoled ? Color.argb(248, 4, 6, 10) : (dark ? Color.argb(240, 17, 24, 39) : Color.argb(242, 244, 247, 252)));
-            int topShellB = inc ? Color.argb(245, 16, 11, 30) : (amoled ? Color.argb(250, 0, 0, 0)  : (dark ? Color.argb(244, 13, 19, 32) : Color.argb(246, 236, 240, 248)));
+            int topShellA = inc ? Color.argb(242, 22, 16, 40) : (amoled ? Color.argb(252, 4, 4, 5) : (dark ? Color.argb(242, 20, 20, 23) : Color.argb(242, 244, 247, 252)));
+            int topShellB = inc ? Color.argb(245, 16, 11, 30) : (amoled ? Color.argb(255, 0, 0, 0) : (dark ? Color.argb(246, 14, 14, 16) : Color.argb(246, 236, 240, 248)));
             android.graphics.drawable.GradientDrawable tbGrad = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{ topShellA, topShellB });
@@ -6842,8 +6852,8 @@ public class MainActivity extends Activity {
             tbRim.setStroke(Math.max(1, dpToPx(1)), inc ? Color.argb(90, 168, 85, 247) : (dark ? Color.argb(26, 255, 255, 255) : Color.argb(200, 255, 255, 255)));
             nativeTopBar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ tbGrad, tbRim }));
 
-            int orbTop   = inc ? Color.argb(242, 42, 31, 72)  : (amoled ? Color.argb(244, 24, 28, 38) : (dark ? Color.argb(236, 36, 46, 68)  : Color.argb(252, 255, 255, 255)));
-            int orbBot   = inc ? Color.argb(245, 30, 22, 54)  : (amoled ? Color.argb(248, 16, 19, 27) : (dark ? Color.argb(242, 24, 33, 52)  : Color.argb(245, 246, 249, 255)));
+            int orbTop   = inc ? Color.argb(242, 42, 31, 72)  : (amoled ? Color.argb(248, 18, 18, 20) : (dark ? Color.argb(240, 34, 34, 38)  : Color.argb(252, 255, 255, 255)));
+            int orbBot   = inc ? Color.argb(245, 30, 22, 54)  : (amoled ? Color.argb(250, 10, 10, 12) : (dark ? Color.argb(244, 24, 24, 28)  : Color.argb(245, 246, 249, 255)));
             int orbStrk  = inc ? Color.argb(120, 168, 85, 247): (dark ? Color.argb(52, 255, 255, 255) : Color.argb(245, 255, 255, 255));
             int orbSpec  = dark ? Color.argb(46, 255, 255, 255) : Color.argb(185, 255, 255, 255);
             int orbShad  = dark ? Color.argb(110, 0, 0, 0) : Color.argb(34, 15, 23, 42);
@@ -6898,25 +6908,25 @@ public class MainActivity extends Activity {
         // 2. Main Bottom Dock Search Bar — Liquid Glass Style (matches Screenshot 3: floating frosted
         //    glass card with luminous top sheen, soft cool-silver recessed search capsule, elevated white G orb)
         if (nativeDockCard != null && !compactTop) {
-            int veilSolid = effDark ? Color.argb(232, 10, 15, 28) : Color.argb(232, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
-            int veilMid   = effDark ? Color.argb(145, 10, 15, 28) : Color.argb(145, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+            int veilSolid = effDark ? (amoled ? Color.argb(242, 0, 0, 0) : Color.argb(234, 12, 12, 14)) : Color.argb(232, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+            int veilMid   = effDark ? (amoled ? Color.argb(155, 0, 0, 0) : Color.argb(145, 12, 12, 14)) : Color.argb(145, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
             android.graphics.drawable.GradientDrawable dockVeil = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
             nativeDockWrap.setBackground(dockVeil);
             nativeDockWrap.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
 
-            int dockTop  = inc ? Color.argb(246, 30, 21, 52)  : (amoled ? Color.argb(248, 12, 15, 22) : (effDark ? Color.argb(236, 26, 34, 54) : Color.argb(248, 255, 255, 255)));
-            int dockBot  = inc ? Color.argb(248, 19, 13, 34)  : (amoled ? Color.argb(250, 6, 8, 12)   : (effDark ? Color.argb(244, 17, 23, 38) : Color.argb(242, 245, 248, 254)));
-            int dockRim  = inc ? Color.argb(150, 168, 85, 247): (effDark ? Color.argb(56, 255, 255, 255) : Color.argb(252, 255, 255, 255));
-            int dockSpec = effDark ? Color.argb(42, 255, 255, 255) : Color.argb(210, 255, 255, 255);
+            int dockTop  = inc ? Color.argb(246, 30, 21, 52)  : (amoled ? Color.argb(252, 8, 8, 10)   : (effDark ? Color.argb(240, 24, 24, 27) : Color.argb(248, 255, 255, 255)));
+            int dockBot  = inc ? Color.argb(248, 19, 13, 34)  : (amoled ? Color.argb(255, 0, 0, 0)    : (effDark ? Color.argb(246, 16, 16, 19) : Color.argb(242, 245, 248, 254)));
+            int dockRim  = inc ? Color.argb(150, 168, 85, 247): (effDark ? Color.argb(46, 255, 255, 255) : Color.argb(252, 255, 255, 255));
+            int dockSpec = effDark ? Color.argb(32, 255, 255, 255) : Color.argb(210, 255, 255, 255);
             nativeDockCard.setBackground(makeLiquidGlassSurface(dockTop, dockBot, 28, dockRim, 1, dockSpec));
             nativeDockCard.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(8));
             applyLiquidElevation(nativeDockCard, 10, effDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
         }
         if (nativeOmniPill != null) {
-            int omniTop  = inc ? Color.argb(242, 43, 30, 74)  : (amoled ? Color.argb(246, 24, 28, 38) : (effDark ? Color.argb(236, 38, 48, 70) : Color.argb(235, 226, 231, 239)));
-            int omniBot  = inc ? Color.argb(246, 33, 22, 58)  : (amoled ? Color.argb(248, 18, 21, 30) : (effDark ? Color.argb(242, 29, 38, 56) : Color.argb(240, 219, 225, 235)));
+            int omniTop  = inc ? Color.argb(242, 43, 30, 74)  : (amoled ? Color.argb(250, 18, 18, 20) : (effDark ? Color.argb(242, 34, 34, 38) : Color.argb(235, 226, 231, 239)));
+            int omniBot  = inc ? Color.argb(246, 33, 22, 58)  : (amoled ? Color.argb(252, 12, 12, 14) : (effDark ? Color.argb(246, 26, 26, 30) : Color.argb(240, 219, 225, 235)));
             int omniRim  = inc ? Color.argb(115, 192, 132, 252) : (effDark ? Color.argb(42, 255, 255, 255) : Color.argb(175, 255, 255, 255));
             int omniSpec = effDark ? Color.argb(28, 255, 255, 255) : Color.argb(115, 255, 255, 255);
             nativeOmniPill.setBackground(makeLiquidGlassSurface(omniTop, omniBot, 24, omniRim, 1, omniSpec));
@@ -9458,13 +9468,13 @@ public class MainActivity extends Activity {
         dlg.setContentView(root);
         android.view.Window win = dlg.getWindow();
         if (win != null) {
-            int barCol = dk ? Color.parseColor("#0B1120") : Color.parseColor("#E6EEFB");
+            int barCol = dk ? Color.parseColor("#0D0D0F") : Color.parseColor("#E6EEFB");
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(barCol));
             if (Build.VERSION.SDK_INT >= 21) {
                 win.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                 win.setStatusBarColor(barCol);
-                win.setNavigationBarColor(dk ? Color.parseColor("#0C1324") : Color.parseColor("#E3EAF7"));
+                win.setNavigationBarColor(dk ? Color.parseColor("#0D0D0F") : Color.parseColor("#E3EAF7"));
             }
             if (Build.VERSION.SDK_INT >= 30) {
                 android.view.WindowInsetsController ic = win.getInsetsController();
@@ -10456,12 +10466,12 @@ public class MainActivity extends Activity {
         nhDominantColor = dynAccent;
         boolean amoled = dark && isAmoledBlackEnabled();
         if (dark) {
-            nativeWpCardBgColor   = amoled ? Color.argb(240, 11, 13, 18) : Color.argb(218, 17, 23, 39);
-            nativeWpPillBgColor   = amoled ? Color.argb(245, 16, 19, 26) : Color.argb(226, 23, 32, 54);
+            nativeWpCardBgColor   = amoled ? Color.argb(246, 8, 8, 10)   : Color.argb(228, 20, 20, 23);
+            nativeWpPillBgColor   = amoled ? Color.argb(248, 16, 16, 18) : Color.argb(234, 30, 30, 34);
             // Crisp subtle white-alpha glass highlight border in Dark/AMOLED mode!
-            nativeWpBorderColor   = amoled ? Color.argb(34, 255, 255, 255) : Color.argb(28, 255, 255, 255);
+            nativeWpBorderColor   = amoled ? Color.argb(38, 255, 255, 255) : Color.argb(26, 255, 255, 255);
             nativeWpAccentColor   = dynAccent;
-            nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#0A0F1E");
+            nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#0D0D0F");
         } else {
             // Day Mode: ALWAYS pure White Frosted Liquid Glass across EVERY wallpaper!
             nativeWpCardBgColor   = Color.argb(194, 255, 255, 255);
@@ -10514,27 +10524,32 @@ public class MainActivity extends Activity {
     private void restyleTree(View v, int cardBg, int cardStrk, int pillBg, int ink1, int ink2) {
         Object tag = v.getTag();
         boolean dark = nativeWpEffectiveDark;
+        boolean amoled = dark && isAmoledBlackEnabled();
+        int darkRim = amoled ? Color.argb(38, 255, 255, 255) : Color.argb(24, 255, 255, 255);
         if ("nhHeaderPill".equals(tag)) {
-            int hdrBg = dark ? Color.argb(224, 18, 25, 44) : cardBg;
-            v.setBackground(makeRoundBg(hdrBg, 28, dark ? 0 : cardStrk, dark ? 0 : 1));
+            int hdrBg = dark ? (amoled ? Color.argb(246, 8, 8, 10) : Color.argb(232, 20, 20, 23)) : cardBg;
+            v.setBackground(makeRoundBg(hdrBg, 28, dark ? darkRim : cardStrk, 1));
         } else if ("nhHdrCircleBtn".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(228, 30, 40, 68) : Color.argb(235, 255, 255, 255), 99, dark ? 0 : Color.argb(240, 255, 255, 255), dark ? 0 : 1));
+            int cBg = dark ? (amoled ? Color.argb(246, 18, 18, 20) : Color.argb(236, 34, 34, 38)) : Color.argb(235, 255, 255, 255);
+            v.setBackground(makeRoundBg(cBg, 99, dark ? darkRim : Color.argb(240, 255, 255, 255), 1));
         } else if ("nhGlassCard".equals(tag)) {
-            int gBg = dark ? Color.argb(226, 17, 23, 39) : cardBg;
-            v.setBackground(makeRoundBg(gBg, 14, dark ? 0 : cardStrk, dark ? 0 : 1));
+            int gBg = dark ? (amoled ? Color.argb(246, 8, 8, 10) : Color.argb(232, 20, 20, 23)) : cardBg;
+            v.setBackground(makeRoundBg(gBg, 14, dark ? darkRim : cardStrk, 1));
         } else if ("nhHubCard".equals(tag)) {
-            int hubBg = dark ? Color.argb(232, 16, 22, 38)
+            int hubBg = dark ? (amoled ? Color.argb(248, 8, 8, 10) : Color.argb(236, 20, 20, 23))
                              : Color.argb(226, Color.red(cardBg), Color.green(cardBg), Color.blue(cardBg));
-            v.setBackground(makeRoundBg(hubBg, 16, dark ? 0 : cardStrk, dark ? 0 : 1));
+            v.setBackground(makeRoundBg(hubBg, 16, dark ? darkRim : cardStrk, 1));
         } else if ("nhQpTile".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(236, 26, 35, 58) : Color.argb(215, 255, 255, 255), 13, dark ? 0 : Color.argb(245, 255, 255, 255), dark ? 0 : 1));
+            int qpBg = dark ? (amoled ? Color.argb(248, 16, 16, 19) : Color.argb(238, 30, 30, 34)) : Color.argb(215, 255, 255, 255);
+            v.setBackground(makeRoundBg(qpBg, 13, dark ? darkRim : Color.argb(245, 255, 255, 255), 1));
         } else if ("nhNewsThumbSoft".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.parseColor("#1B243B") : Color.parseColor("#E5E7EB"), 14, 0, 0));
+            v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#111114") : Color.parseColor("#222226")) : Color.parseColor("#E5E7EB"), 14, 0, 0));
         } else if ("nhDivider".equals(tag)) {
-            v.setBackgroundColor(dark ? Color.argb(22, 148, 163, 184) : Color.argb(20, 15, 23, 42));
+            v.setBackgroundColor(dark ? Color.argb(24, 255, 255, 255) : Color.argb(20, 15, 23, 42));
         } else if ("nhCatChip".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(228, 26, 35, 58) : Color.parseColor("#F1F5F9"), 99, 0, 0));
-            if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
+            int chipBg = dark ? (amoled ? Color.argb(246, 16, 16, 19) : Color.argb(236, 30, 30, 34)) : Color.parseColor("#F1F5F9");
+            v.setBackground(makeRoundBg(chipBg, 99, dark ? darkRim : 0, dark ? 1 : 0));
+            if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E4E4E7") : Color.parseColor("#334155"));
         } else if ("nhPill".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 99, dark ? 0 : cardStrk, dark ? 0 : 1));
         } else if ("nhPillBtn".equals(tag)) {
@@ -10798,11 +10813,12 @@ public class MainActivity extends Activity {
     private void applyAdaptiveYourDayCards() {
         try {
             View[] cards = new View[]{ nhTimeCard, nhCricCard, nhMktCard, nhFestCard, nhThisDayCard, nhGoldCard };
+            boolean amoled = nativeWpEffectiveDark && isAmoledBlackEnabled();
             int glassBg = nativeWpEffectiveDark
-                ? Color.argb(228, 19, 26, 46)
+                ? (amoled ? Color.argb(248, 8, 8, 10) : Color.argb(236, 20, 20, 23))
                 : Color.argb(214, Color.red(nativeWpCardBgColor), Color.green(nativeWpCardBgColor), Color.blue(nativeWpCardBgColor));
-            int glassRim = nativeWpEffectiveDark ? 0 : nativeWpBorderColor;
-            int rimW = nativeWpEffectiveDark ? 0 : 1;
+            int glassRim = nativeWpEffectiveDark ? (amoled ? Color.argb(38, 255, 255, 255) : Color.argb(24, 255, 255, 255)) : nativeWpBorderColor;
+            int rimW = 1;
             for (View cv : cards) {
                 if (cv != null) {
                     cv.setBackground(makeRoundBg(glassBg, 22, glassRim, rimW));
@@ -11331,7 +11347,7 @@ public class MainActivity extends Activity {
     private void openAddQuickPageDialog(final android.app.Dialog parentDirDlg) {
         try {
             final boolean isDark = nativeToolbarDark;
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.parseColor("#CBD5E1");
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -11922,7 +11938,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark = st.optBoolean("dark", nativeToolbarDark);
             final String curDns  = st.optString("dns", "off");
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12103,7 +12119,7 @@ public class MainActivity extends Activity {
             final boolean isDark  = nativeToolbarDark;
             final int sheetBg     = isDark ? Color.parseColor("#131824") : Color.parseColor("#F4F6FB");
             final int sheetBorder = isDark ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255);
-            final int cardBg      = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg      = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke  = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1        = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2        = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12270,7 +12286,7 @@ public class MainActivity extends Activity {
     private void openNativeSslDialog(String host, String url, boolean isStartPg, boolean isHttps) {
         try {
             final boolean isDark = nativeToolbarDark;
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12339,7 +12355,7 @@ public class MainActivity extends Activity {
     private void openNativeCookiesDialog(String host, String url) {
         try {
             final boolean isDark = nativeToolbarDark;
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12561,7 +12577,7 @@ public class MainActivity extends Activity {
     private void openNativeSearchEngineDialog() {
         try {
             final boolean isDark = nativeToolbarDark;
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12657,7 +12673,7 @@ public class MainActivity extends Activity {
     private void openNativeCustomSearchDialog() {
         try {
             final boolean isDark = nativeToolbarDark;
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.parseColor("#CBD5E1");
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12703,7 +12719,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark = st.optBoolean("dark", nativeToolbarDark);
             final boolean hasPin = st.optBoolean("hasPin", false);
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.parseColor("#CBD5E1");
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12777,7 +12793,7 @@ public class MainActivity extends Activity {
             final String bmCnt   = st.optString("bm", "4") + " saved";
             final boolean[] opts = new boolean[]{ true, true, true, false, false };
 
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -12884,7 +12900,7 @@ public class MainActivity extends Activity {
             final String fUrl = url;
             final String fTitle = title;
 
-            final int cardBg     = isDark ? Color.parseColor("#1C2333") : Color.parseColor("#FCFDFF");
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
             final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255);
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -13043,7 +13059,7 @@ public class MainActivity extends Activity {
             rootLayout.addView(nativeFindBar, flp);
         }
         boolean dark = nativeToolbarDark;
-        int bgC = dark ? Color.parseColor("#1C2333") : Color.WHITE;
+        int bgC = dark ? Color.parseColor("#18181B") : Color.WHITE;
         int ink1 = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
         int ink2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
         nativeFindBar.setBackground(makeLiquidGlassCard(dark, 20));
