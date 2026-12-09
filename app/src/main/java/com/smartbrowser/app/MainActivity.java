@@ -2354,7 +2354,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onDownloadCompleted(SmartDownloadManager.DownloadItem item) {
                 showChromeDownloadBar("Downloaded " + item.fileName, "Open", Color.parseColor("#10B981"),
-                    v -> SmartDownloadManager.getInstance(MainActivity.this).openFile(MainActivity.this, item));
+                    v -> openDownloadedItemSmart(item));
             }
             @Override public void onDownloadFailed(SmartDownloadManager.DownloadItem item, String reason) {
                 showChromeDownloadBar("Failed: " + item.fileName, "Details", Color.parseColor("#EF4444"),
@@ -4140,52 +4140,47 @@ public class MainActivity extends Activity {
             }
             body.addView(libRow, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 10.8f));
 
-            // ---------- Rows 3-5: 2x3 tools ----------
+            // ---------- Compact 3-Column Tool Grid (15544.png style: 12 compact icon-above-label tiles!) ----------
+            int accTileFill = Color.argb(isDark ? 42 : 24, Color.red(blue), Color.green(blue), Color.blue(blue));
             Object[][] tools = new Object[][]{
-                {"search",   "Find in Page",  "Highlight text",     false, "mFind"},
-                {"book",     "Reader Mode",   "Clean view",         rdrOn, "mReader"},
-                {"monitor",  "Desktop Site",  "PC layout",          dskOn, "mDesktopSite"},
-                {"moon",     "AMOLED Dark",   "Force dark web",     fdkOn, "mForceDark"},
-                {"file_doc", "Save as PDF",   "Print / export PDF", false, "native_pdf"},
-                {"globe",    "Translate",     "All languages",      false, "native_translate"},
-                {"play_filled", "PiP Video",  "Floating player",    false, "native_pip"},
-                {"sliders",  "Site Settings", "Per-domain rules",   false, "native_persite"},
-                {"sparkle",  "AI Assistant",  "Chat & summarize",   false, "native_ai"},
-                {"download", "Download Page", "Save offline (.mht)",false, "native_save_page"}
+                {"shield",      "Ad Shield",     adOn[0], "mAdBlock"},
+                {"monitor",     "Desktop",       dskOn,   "mDesktopSite"},
+                {"book",        "Reader",        rdrOn,   "mReader"},
+                {"moon",        "Force Dark",    fdkOn,   "mForceDark"},
+                {"search",      "Find Page",     false,   "mFind"},
+                {"globe",       "Translate",     false,   "native_translate"},
+                {"sparkle",     "AI Assistant",  false,   "native_ai"},
+                {"download",    "Save Page",     false,   "native_save_page"},
+                {"file_doc",    "Save PDF",      false,   "native_pdf"},
+                {"play_filled", "PiP Video",     false,   "native_pip"},
+                {"sliders",     "Site Rules",    false,   "native_persite"},
+                {"share",       "Share",         false,   "mShare"}
             };
-            for (int r = 0; r < 5; r++) {
+            for (int r = 0; r < 4; r++) {
                 android.widget.LinearLayout tr = new android.widget.LinearLayout(this);
                 tr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                for (int c = 0; c < 2; c++) {
-                    Object[] td = tools[r * 2 + c];
-                    final String act = (String) td[4];
-                    boolean isOn = (Boolean) td[3];
+                for (int c = 0; c < 3; c++) {
+                    Object[] td = tools[r * 3 + c];
+                    final String act = (String) td[3];
+                    boolean isOn = (Boolean) td[2];
                     android.widget.LinearLayout tc = new android.widget.LinearLayout(this);
-                    tc.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    tc.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    tc.setBackground(mBg(isOn ? activeFill : glassFill, 18f, isOn ? blue : glassStroke, isOn ? 1.3f : 1f));
-                    tc.setPadding(mp(12.5f), mp(10f), mp(12f), mp(10f));
+                    tc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    tc.setGravity(android.view.Gravity.CENTER);
+                    tc.setBackground(mBg(isOn ? accTileFill : glassFill, 16f, isOn ? blue : glassStroke, isOn ? 1.3f : 1f));
+                    tc.setPadding(mp(6f), mp(10f), mp(6f), mp(9f));
 
-                    FrameLayout tIco = mIconBox((String) td[0], isOn ? Color.WHITE : ink1,
-                        mBg(isOn ? blue : podFill, 11f, isOn ? 0 : podStroke, 1f), 34f, 16f, 1.4f);
-                    tc.addView(tIco, mLp(mp(34f), mp(34f), 0, 0, 10.5f, 0));
+                    FrameLayout tIco = mIconBox((String) td[0], isOn ? blue : ink1, null, 22f, 18f, 1.5f);
+                    tc.addView(tIco);
 
-                    android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
-                    txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
                     TextView t1 = new TextView(this);
                     t1.setText((String) td[1]);
-                    t1.setTextColor(ink1);
-                    mText(t1, 12.5f);
+                    t1.setTextColor(isOn ? blue : ink1);
+                    mText(t1, 11.2f);
                     t1.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    t1.setGravity(android.view.Gravity.CENTER);
                     t1.setSingleLine(true);
-                    txtCol.addView(t1);
-                    TextView t2 = new TextView(this);
-                    t2.setText((String) td[2]);
-                    t2.setTextColor(isOn ? blue : ink2);
-                    mText(t2, 10.5f);
-                    t2.setSingleLine(true);
-                    txtCol.addView(t2, mLp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2.5f, 0, 0));
-                    tc.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    tc.addView(t1, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 5f, 0, 0));
 
                     tc.setOnClickListener(v -> {
                         dlg.dismiss();
@@ -4195,12 +4190,13 @@ public class MainActivity extends Activity {
                         else if ("native_persite".equals(act)) openPerSiteSettingsDialog();
                         else if ("native_ai".equals(act)) openNativeAiChatDialog();
                         else if ("native_save_page".equals(act)) saveCurrentPageOfflineMht();
+                        else if ("mShare".equals(act)) emitToolbarAction("share", "");
                         else emitMenuAction(act, 0);
                     });
-                    tr.addView(tc, mLp(0, ViewGroup.LayoutParams.WRAP_CONTENT, c == 1 ? 8.75f : 0f, 0, 0, 0));
+                    tr.addView(tc, mLp(0, ViewGroup.LayoutParams.WRAP_CONTENT, c > 0 ? 7.5f : 0f, 0, 0, 0));
                     ((android.widget.LinearLayout.LayoutParams) tc.getLayoutParams()).weight = 1f;
                 }
-                body.addView(tr, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, r < 2 ? 8.75f : 10.4f));
+                body.addView(tr, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, r < 3 ? 7.5f : 10.4f));
             }
 
             // ---------- Row 6: Zoom ----------
@@ -5822,7 +5818,7 @@ public class MainActivity extends Activity {
                     if (id == 1) mgr.pause(item.id);
                     else if (id == 2) mgr.cancel(item.id);
                     else if (id == 3) mgr.resume(item.id);
-                    else if (id == 4) mgr.openFile(MainActivity.this, item);
+                    else if (id == 4) openDownloadedItemSmart(item);
                     else if (id == 5) mgr.shareFile(MainActivity.this, item);
                     else if (id == 6) mgr.delete(item.id);
                     return true;
@@ -5933,7 +5929,7 @@ public class MainActivity extends Activity {
                             card.addView(subTv);
 
                             card.setOnClickListener(v -> {
-                                if (it.status == SmartDownloadManager.STATUS_COMPLETED) mgr.openFile(MainActivity.this, it);
+                                if (it.status == SmartDownloadManager.STATUS_COMPLETED) { dlg.dismiss(); openDownloadedItemSmart(it); }
                                 else if (it.status == SmartDownloadManager.STATUS_RUNNING) mgr.pause(it.id);
                                 else mgr.resume(it.id);
                             });
@@ -6048,7 +6044,7 @@ public class MainActivity extends Activity {
                         row.addView(rMore);
 
                         row.setOnClickListener(v -> {
-                            if (it.status == SmartDownloadManager.STATUS_COMPLETED) mgr.openFile(MainActivity.this, it);
+                            if (it.status == SmartDownloadManager.STATUS_COMPLETED) { dlg.dismiss(); openDownloadedItemSmart(it); }
                             else if (isRun) mgr.pause(it.id);
                             else mgr.resume(it.id);
                         });
@@ -6515,10 +6511,10 @@ public class MainActivity extends Activity {
             grp4.addView(makeGroupedIconNavRow(isDark, "download", "#0EA5E9", "#0284C7", "Download Page", "Save current webpage offline (.mht)", 0, false,
                 v -> { dlg.dismiss(); saveCurrentPageOfflineMht(); }));
             grp4.addView(makeGroupedDivider(isDark));
-            String aiProv = v72Sp.getString("ai_provider_name", "ChatGPT");
+            String aiProv = v72Sp.getString("ai_provider_name", "");
             String aiKey  = v72Sp.getString("ai_api_key", "");
-            String aiModel = v72Sp.getString("ai_active_model", "gpt-4.1-mini");
-            String aiSub = aiKey.isEmpty() ? "Configure ChatGPT / Gemini / Custom API" : (aiProv + " · " + aiModel);
+            String aiModel = v72Sp.getString("ai_active_model", "");
+            String aiSub = (aiKey.isEmpty() || aiModel.isEmpty()) ? "Not configured · Tap to set Provider, URL & Key" : ((aiProv.isEmpty() ? "AI" : aiProv) + " · " + aiModel);
             grp4.addView(makeGroupedIconNavRow(isDark, "sparkle", "#8B5CF6", "#6D28D9", "AI", aiSub, 0, false,
                 v -> { dlg.dismiss(); openNativeAiSettingsDialog(isDark); }));
             addSpacedRow(body, grp4);
@@ -6531,7 +6527,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v82 · Pure Dark, AI & Liquid Glass");
+            ver.setText("Smart Browser v83 · Pure Dark, AI & Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -11004,16 +11000,31 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            String rawTitle = (activePageTitle != null && !activePageTitle.trim().isEmpty()) ? activePageTitle.trim() : "webpage";
-            String safeName = rawTitle.replaceAll("[^a-zA-Z0-9._-]", "_");
-            if (safeName.length() > 48) safeName = safeName.substring(0, 48);
-            java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
-            if (dir == null) dir = getFilesDir();
-            if (!dir.exists()) dir.mkdirs();
-            final String outFile = new java.io.File(dir, safeName + "_" + (System.currentTimeMillis() % 10000) + ".mht").getAbsolutePath();
-            activeContentWebView.saveWebArchive(outFile, false, value -> {
+            String rawTitle = (activePageTitle != null && !activePageTitle.trim().isEmpty()) ? activePageTitle.trim() : "Webpage";
+            String safeName = rawTitle.replaceAll("[\\/:*?\"<>|]", " ").replaceAll("\\s+", " ").trim();
+            if (safeName.length() > 54) safeName = safeName.substring(0, 54).trim();
+            if (safeName.isEmpty()) safeName = "Webpage";
+            final String displayFileName = safeName + ".mht";
+
+            java.io.File tmpDir = new java.io.File(getCacheDir(), "mht_tmp");
+            if (!tmpDir.exists()) tmpDir.mkdirs();
+            final java.io.File tmpFile = new java.io.File(tmpDir, "page_" + System.currentTimeMillis() + ".mht");
+
+            Toast.makeText(this, "Saving page offline…", Toast.LENGTH_SHORT).show();
+            activeContentWebView.saveWebArchive(tmpFile.getAbsolutePath(), false, value -> {
                 if (value != null && !value.isEmpty()) {
-                    Toast.makeText(MainActivity.this, "Page saved offline: " + new java.io.File(value).getName(), Toast.LENGTH_LONG).show();
+                    new Thread(() -> {
+                        SmartDownloadManager.DownloadItem saved = SmartDownloadManager
+                            .getInstance(MainActivity.this)
+                            .registerSavedOfflineFile(new java.io.File(value), displayFileName, "multipart/related");
+                        runOnUiThread(() -> {
+                            if (saved != null) {
+                                Toast.makeText(MainActivity.this, "Saved to Downloads: " + saved.fileName, Toast.LENGTH_LONG).show();
+                            } else {
+                                Toast.makeText(MainActivity.this, "Unable to save page to Downloads", Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    }).start();
                 } else {
                     Toast.makeText(MainActivity.this, "Unable to save page offline", Toast.LENGTH_SHORT).show();
                 }
@@ -11021,6 +11032,31 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             Toast.makeText(this, "Unable to save page offline", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void openDownloadedItemSmart(SmartDownloadManager.DownloadItem item) {
+        if (item == null || item.savedUri == null || item.savedUri.isEmpty()) {
+            Toast.makeText(this, "File not ready yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String fn = item.fileName != null ? item.fileName.toLowerCase(java.util.Locale.US) : "";
+        if (fn.endsWith(".mht") || fn.endsWith(".mhtml")) {
+            try {
+                if (activeContentWebView != null) {
+                    activeContentWebView.getSettings().setAllowContentAccess(true);
+                    activeContentWebView.getSettings().setAllowFileAccess(true);
+                    String targetUri = item.savedUri.startsWith("content://") ? item.savedUri : ("file://" + item.savedUri);
+                    activeContentWebView.loadUrl(targetUri);
+                    nativeToolbarOnHome = false;
+                    if (nativeHomeRoot != null) nativeHomeRoot.setVisibility(View.GONE);
+                    styleNativeToolbar();
+                    updateNativeToolbarLayout();
+                    Toast.makeText(this, "Opened offline page: " + item.fileName, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            } catch (Throwable ignored) {}
+        }
+        SmartDownloadManager.getInstance(this).openFile(this, item);
     }
 
     private void openNativeUserAgentDialog(final boolean isDark) {
@@ -11197,32 +11233,35 @@ public class MainActivity extends Activity {
             final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "AI Configuration", null, 0, null, "Close", false, 0f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
-            // Provider Name
-            body.addView(makeSectionHdr(isDark, "PROVIDER & API ENDPOINT"));
+            // Provider Name (empty by default, clear label & hint)
+            body.addView(makeSectionHdr(isDark, "PROVIDER NAME"));
             final android.widget.EditText nameEt = new android.widget.EditText(this);
-            nameEt.setHint("Provider Name (e.g. ChatGPT, Gemini)");
-            nameEt.setText(sp.getString("ai_provider_name", "ChatGPT"));
-            nameEt.setTextColor(ink1); nameEt.setHintTextColor(ink2); nameEt.setTextSize(14f); nameEt.setSingleLine(true);
+            nameEt.setHint("Enter provider name (e.g. Gemini, ChatGPT, Groq)");
+            nameEt.setText(sp.getString("ai_provider_name", ""));
+            nameEt.setTextColor(ink1); nameEt.setHintTextColor(ink2); nameEt.setTextSize(13.8f); nameEt.setSingleLine(true);
             nameEt.setBackground(makeLiquidGlassCard(isDark, 16));
             nameEt.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             addSpacedRow(body, nameEt);
 
+            // API Base URL
+            body.addView(makeSectionHdr(isDark, "API BASE URL (OPENAI COMPATIBLE)"));
             final android.widget.EditText urlEt = new android.widget.EditText(this);
-            urlEt.setHint("https://api.openai.com/v1");
-            urlEt.setText(sp.getString("ai_base_url", "https://api.openai.com/v1"));
-            urlEt.setTextColor(ink1); urlEt.setHintTextColor(ink2); urlEt.setTextSize(13.5f); urlEt.setSingleLine(true);
+            urlEt.setHint("e.g. https://generativelanguage.googleapis.com/v1beta/openai");
+            urlEt.setText(sp.getString("ai_base_url", ""));
+            urlEt.setTextColor(ink1); urlEt.setHintTextColor(ink2); urlEt.setTextSize(13.2f); urlEt.setSingleLine(true);
             urlEt.setBackground(makeLiquidGlassCard(isDark, 16));
             urlEt.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             addSpacedRow(body, urlEt);
 
             // API Key row with show/hide eye toggle
+            body.addView(makeSectionHdr(isDark, "API KEY"));
             android.widget.LinearLayout keyRow = new android.widget.LinearLayout(this);
             keyRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             keyRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
             keyRow.setBackground(makeLiquidGlassCard(isDark, 16));
             keyRow.setPadding(dpToPx(14), dpToPx(4), dpToPx(10), dpToPx(4));
             final android.widget.EditText keyEt = new android.widget.EditText(this);
-            keyEt.setHint("API key");
+            keyEt.setHint("Paste your API key here (key only, not cURL)");
             keyEt.setText(sp.getString("ai_api_key", ""));
             keyEt.setTextColor(ink1); keyEt.setHintTextColor(ink2); keyEt.setTextSize(13.5f); keyEt.setSingleLine(true);
             keyEt.setBackground(null);
@@ -11243,15 +11282,14 @@ public class MainActivity extends Activity {
             keyRow.addView(eyeBtn);
             addSpacedRow(body, keyRow);
 
-            // Model IDs list (like Via Browser 143450_Via.png!)
-            body.addView(makeSectionHdr(isDark, "MODEL ID"));
+            // Model IDs list (empty by default — no outdated presets!)
+            body.addView(makeSectionHdr(isDark, "MODEL ID (TYPE & TAP + TO ADD)"));
             final java.util.ArrayList<String> models = new java.util.ArrayList<>();
-            String rawModels = sp.getString("ai_models_csv", "gpt-4.1-mini,o4-mini,o3");
+            String rawModels = sp.getString("ai_models_csv", "");
             for (String m : rawModels.split(",")) {
                 if (!m.trim().isEmpty()) models.add(m.trim());
             }
-            if (models.isEmpty()) models.add("gpt-4.1-mini");
-            final String[] activeModel = new String[]{ sp.getString("ai_active_model", models.get(0)) };
+            final String[] activeModel = new String[]{ sp.getString("ai_active_model", models.isEmpty() ? "" : models.get(0)) };
 
             android.widget.LinearLayout addModRow = new android.widget.LinearLayout(this);
             addModRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -11259,7 +11297,7 @@ public class MainActivity extends Activity {
             addModRow.setBackground(makeLiquidGlassCard(isDark, 16));
             addModRow.setPadding(dpToPx(14), dpToPx(4), dpToPx(8), dpToPx(4));
             final android.widget.EditText modEt = new android.widget.EditText(this);
-            modEt.setHint("Add Model ID (e.g. gemini-2.5-flash)");
+            modEt.setHint("e.g. gemini-3.5-flash-lite, gpt-4.1-mini");
             modEt.setTextColor(ink1); modEt.setHintTextColor(ink2); modEt.setTextSize(13.5f); modEt.setSingleLine(true);
             modEt.setBackground(null);
             addModRow.addView(modEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -11276,6 +11314,14 @@ public class MainActivity extends Activity {
             final Runnable[] renderModelsRef = new Runnable[1];
             renderModelsRef[0] = () -> {
                 modListCol.removeAllViews();
+                if (models.isEmpty()) {
+                    TextView emptyTv = new TextView(MainActivity.this);
+                    emptyTv.setText("No model added yet — type a Model ID above and tap +");
+                    emptyTv.setTextColor(ink2); emptyTv.setTextSize(12f);
+                    emptyTv.setPadding(dpToPx(6), dpToPx(4), dpToPx(6), dpToPx(4));
+                    modListCol.addView(emptyTv);
+                    return;
+                }
                 for (int i = 0; i < models.size(); i++) {
                     final String mid = models.get(i);
                     boolean sel = mid.equals(activeModel[0]);
@@ -11291,11 +11337,9 @@ public class MainActivity extends Activity {
                     TextView delX = new TextView(MainActivity.this);
                     delX.setText("×"); delX.setTextColor(ink2); delX.setTextSize(18f); delX.setPadding(dpToPx(10), dpToPx(2), dpToPx(6), dpToPx(2));
                     delX.setOnClickListener(v -> {
-                        if (models.size() > 1) {
-                            models.remove(mid);
-                            if (mid.equals(activeModel[0])) activeModel[0] = models.get(0);
-                            renderModelsRef[0].run();
-                        }
+                        models.remove(mid);
+                        if (mid.equals(activeModel[0])) activeModel[0] = models.isEmpty() ? "" : models.get(0);
+                        renderModelsRef[0].run();
                     });
                     mr.addView(delX);
                     mr.setOnClickListener(v -> { activeModel[0] = mid; renderModelsRef[0].run(); });
@@ -11386,16 +11430,42 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private CharSequence renderAiMarkdown(String md) {
+        if (md == null) return "";
+        try {
+            String esc = md.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+            // Headings ### / ## / #
+            esc = esc.replaceAll("(?m)^#{1,3}\\s+(.+)$", "<b>$1</b>");
+            // Bullet lines (* or -)
+            esc = esc.replaceAll("(?m)^\\s*[\\*\\-]\\s+", "&bull;&nbsp;");
+            // Bold **text**
+            esc = esc.replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>");
+            // Italic *text*
+            esc = esc.replaceAll("(?<!\\*)\\*([^\\*\\n]+?)\\*(?!\\*)", "<i>$1</i>");
+            // Inline code `text`
+            esc = esc.replaceAll("`([^`]+)`", "<tt>$1</tt>");
+            // Newlines
+            esc = esc.replace("\r\n", "<br>").replace("\n", "<br>");
+            if (Build.VERSION.SDK_INT >= 24) {
+                return android.text.Html.fromHtml(esc, android.text.Html.FROM_HTML_MODE_LEGACY);
+            }
+            return android.text.Html.fromHtml(esc);
+        } catch (Throwable e) {
+            return md;
+        }
+    }
+
     private void openNativeAiChatDialog() {
         try {
             final android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
             final String apiKey = sp.getString("ai_api_key", "").trim();
-            final String baseUrl = sp.getString("ai_base_url", "https://api.openai.com/v1").trim().replaceAll("/+$", "");
-            final String model = sp.getString("ai_active_model", "gpt-4.1-mini").trim();
-            final String prov = sp.getString("ai_provider_name", "AI").trim();
+            final String baseUrl = sp.getString("ai_base_url", "").trim().replaceAll("/+$", "");
+            final String model = sp.getString("ai_active_model", "").trim();
+            final String provRaw = sp.getString("ai_provider_name", "").trim();
+            final String prov = provRaw.isEmpty() ? "AI" : provRaw;
             final boolean isDark = nativeToolbarDark || nativeToolbarIncognito;
-            if (apiKey.isEmpty()) {
-                Toast.makeText(this, "Set your API Key in AI Settings first", Toast.LENGTH_SHORT).show();
+            if (apiKey.isEmpty() || baseUrl.isEmpty() || model.isEmpty()) {
+                Toast.makeText(this, "Configure Base URL, API Key & Model ID first", Toast.LENGTH_SHORT).show();
                 openNativeAiSettingsDialog(isDark);
                 return;
             }
@@ -11404,7 +11474,12 @@ public class MainActivity extends Activity {
             final int acc  = getActiveAccentColor(isDark);
 
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, prov + " · " + model, "Setup", acc, v -> openNativeAiSettingsDialog(isDark), "Close", false, 0f, bodyRef);
+            final android.app.Dialog[] dlgHolder = new android.app.Dialog[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, prov + " · " + model, "Setup", acc, v -> {
+                if (dlgHolder[0] != null) dlgHolder[0].dismiss();
+                openNativeAiSettingsDialog(isDark);
+            }, "Close", false, 0f, bodyRef);
+            dlgHolder[0] = dlg;
             android.widget.LinearLayout body = bodyRef[0];
 
             final TextView outTv = new TextView(this);
@@ -11454,7 +11529,7 @@ public class MainActivity extends Activity {
                             ans = "API Error (" + rc + "): " + resp.toString();
                         }
                         final String finalAns = ans;
-                        runOnUiThread(() -> outTv.setText(finalAns));
+                        runOnUiThread(() -> outTv.setText(renderAiMarkdown(finalAns)));
                     } catch (Throwable e) {
                         final String err = "Request failed: " + e.getMessage();
                         runOnUiThread(() -> outTv.setText(err));

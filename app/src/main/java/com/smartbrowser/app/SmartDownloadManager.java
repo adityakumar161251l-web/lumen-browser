@@ -256,6 +256,46 @@ public class SmartDownloadManager {
         return item;
     }
 
+    public DownloadItem registerSavedOfflineFile(File srcFile, String rawFileName, String mimeType) {
+        try {
+            if (srcFile == null || !srcFile.exists()) return null;
+            String safeName = makeUniqueFileName(sanitizeFileName(rawFileName));
+            String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "multipart/related";
+            String savedUri = publishToPublicDownloads(srcFile, safeName, safeMime);
+            long len = srcFile.length();
+            try { srcFile.delete(); } catch (Throwable ignored) {}
+
+            DownloadItem item = new DownloadItem();
+            item.id = UUID.randomUUID().toString();
+            item.url = savedUri;
+            item.userAgent = "";
+            item.cookies = "";
+            item.mimeType = safeMime;
+            item.fileName = safeName;
+            item.downloadedBytes = len;
+            item.totalBytes = len;
+            item.speedBytesPerSec = 0L;
+            item.etaSeconds = 0L;
+            item.status = STATUS_COMPLETED;
+            item.createdAt = System.currentTimeMillis();
+            item.completedAt = item.createdAt;
+            item.tempPath = "";
+            item.savedUri = savedUri;
+            item.errorMsg = "";
+
+            synchronized (items) {
+                items.add(0, item);
+            }
+            savePersisted();
+            notifyUpdated();
+            notifyCompleted(item);
+            SmartDownloadService.notifyCompleted(appCtx, item);
+            return item;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     public void pause(String id) {
         DownloadItem it = getById(id);
         if (it == null) return;
@@ -754,7 +794,7 @@ public class SmartDownloadManager {
         if (m.startsWith("audio/") || n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".wav") || n.endsWith(".ogg") || n.endsWith(".flac")) return "audio";
         if (m.startsWith("image/") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".webp") || n.endsWith(".gif")) return "image";
         if (n.endsWith(".apk") || n.endsWith(".xapk") || n.endsWith(".apks") || n.endsWith(".aab") || m.contains("android.package-archive") || m.contains("vnd.android.package")) return "apk";
-        if (m.contains("pdf") || m.contains("document") || m.contains("text") || n.endsWith(".pdf") || n.endsWith(".doc") || n.endsWith(".docx") || n.endsWith(".xls") || n.endsWith(".xlsx") || n.endsWith(".ppt") || n.endsWith(".zip") || n.endsWith(".rar")) return "doc";
+        if (m.contains("pdf") || m.contains("document") || m.contains("text") || m.contains("multipart/related") || n.endsWith(".mht") || n.endsWith(".mhtml") || n.endsWith(".pdf") || n.endsWith(".doc") || n.endsWith(".docx") || n.endsWith(".xls") || n.endsWith(".xlsx") || n.endsWith(".ppt") || n.endsWith(".zip") || n.endsWith(".rar")) return "doc";
         return "other";
     }
 
