@@ -4555,7 +4555,7 @@ function getOmniboxDisplayText(entry){
 
   function applyOmniboxPosition(){
     const onWeb = currentEntry().type !== 'home';
-    const isTop = onWeb && !!state.topSearchBar;
+    const isTop = !!state.topSearchBar;
     screenEl.classList.toggle('top-omni', isTop);
     const omni = document.getElementById('dockOmnibox');
     const dock = document.querySelector('.dock');
@@ -4568,7 +4568,7 @@ function getOmniboxDisplayText(entry){
     }
     if(posBtn) posBtn.classList.toggle('hidden', !onWeb);
     if(typeof window.LumenNative !== 'undefined' && typeof window.LumenNative.setTopBarHeightDp === 'function'){
-      try{ window.LumenNative.setTopBarHeightDp(isTop ? 52 : 0); }catch(_){}
+      try{ window.LumenNative.setTopBarHeightDp(isTop ? 56 : 0); }catch(_){}
     }
     if(typeof window.syncNativeDockHeight === 'function') window.syncNativeDockHeight();
   }
@@ -5942,6 +5942,11 @@ function getOmniboxDisplayText(entry){
         const b = document.getElementById('shareBtn'); if(b) b.click();
         return;
       }
+      if(action === 'newTab'){
+        if(typeof openNewTab === 'function') openNewTab(activeIncognito);
+        pushToolbarState();
+        return;
+      }
       if(action === 'tabs'){
         if(typeof window.openNativeTabsNow === 'function') window.openNativeTabsNow();
         return;
@@ -5955,7 +5960,7 @@ function getOmniboxDisplayText(entry){
         saveState();
         if(typeof window.applyOmniboxPosition === 'function') window.applyOmniboxPosition();
         pushToolbarState();
-        if(typeof toastMsg === 'function') toastMsg(state.topSearchBar ? 'Opera Top Search Bar ON' : 'Floating Bottom Dock ON');
+        if(typeof toastMsg === 'function') toastMsg(state.topSearchBar ? 'Compact Top Search Bar ON' : 'Main Bottom Dock ON');
         return;
       }
     }catch(_){}

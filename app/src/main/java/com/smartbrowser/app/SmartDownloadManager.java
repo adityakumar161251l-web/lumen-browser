@@ -1,0 +1,799 @@
+package com.smartbrowser.app;
+
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.webkit.MimeTypeMap;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Smart Browser v70 — 100% Native Chrome/Opera-style In-App Download Engine
+ * Supports multi-file background downloads, HTTP Range Pause/Resume, real-time speed/ETA,
+ * public Downloads folder saving (MediaStore API 29+ & legacy API 26-28), and UI/Service callbacks.
+ */
+public class SmartDownloadManager {
+
+    public static final int STATUS_RUNNING   = 1;
+    public static final int STATUS_PAUSED    = 2;
+    public static final int STATUS_COMPLETED = 3;
+    public static final int STATUS_FAILED    = 4;
+    public static final int STATUS_CANCELLED = 5;
+
+    public interface Listener {
+        void onDownloadsUpdated();
+        void onDownloadStarted(DownloadItem item);
+        void onDownloadCompleted(DownloadItem item);
+        void onDownloadFailed(DownloadItem item, String reason);
+    }
+
+    public static class DownloadItem {
+        public String id;
+        public String url;
+        public String userAgent;
+        public String cookies;
+        public String mimeType;
+        public String fileName;
+        public long downloadedBytes;
+        public long totalBytes;
+        public long speedBytesPerSec;
+        public long etaSeconds = -1;
+        public int status;
+        public long createdAt;
+        public long completedAt;
+        public String tempPath;
+        public String savedUri;
+        public String errorMsg = "";
+
+        public volatile boolean pauseRequested = false;
+        public volatile boolean cancelRequested = false;
+
+        public int getProgressPercent() {
+            if (status == STATUS_COMPLETED) return 100;
+            if (totalBytes <= 0) return 0;
+            int p = (int) ((downloadedBytes * 100L) / totalBytes);
+            return Math.max(0, Math.min(100, p));
+        }
+
+        public JSONObject toJson() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("id", id);
+                o.put("url", url);
+                o.put("userAgent", userAgent != null ? userAgent : "");
+                o.put("cookies", cookies != null ? cookies : "");
+                o.put("mimeType", mimeType != null ? mimeType : "*/*");
+                o.put("fileName", fileName);
+                o.put("downloadedBytes", downloadedBytes);
+                o.put("totalBytes", totalBytes);
+                o.put("status", status);
+                o.put("createdAt", createdAt);
+                o.put("completedAt", completedAt);
+                o.put("tempPath", tempPath != null ? tempPath : "");
+                o.put("savedUri", savedUri != null ? savedUri : "");
+                o.put("errorMsg", errorMsg != null ? errorMsg : "");
+            } catch (Exception ignored) {}
+            return o;
+        }
+
+        public static DownloadItem fromJson(JSONObject o) {
+            DownloadItem it = new DownloadItem();
+            it.id = o.optString("id", UUID.randomUUID().toString());
+            it.url = o.optString("url", "");
+            it.userAgent = o.optString("userAgent", "");
+            it.cookies = o.optString("cookies", "");
+            it.mimeType = o.optString("mimeType", "*/*");
+            it.fileName = o.optString("fileName", "download.bin");
+            it.downloadedBytes = o.optLong("downloadedBytes", 0L);
+            it.totalBytes = o.optLong("totalBytes", -1L);
+            it.status = o.optInt("status", STATUS_PAUSED);
+            // If app was killed while running, restore as paused so user can resume cleanly
+            if (it.status == STATUS_RUNNING) it.status = STATUS_PAUSED;
+            it.createdAt = o.optLong("createdAt", System.currentTimeMillis());
+            it.completedAt = o.optLong("completedAt", 0L);
+            it.tempPath = o.optString("tempPath", "");
+            it.savedUri = o.optString("savedUri", "");
+            it.errorMsg = o.optString("errorMsg", "");
+            return it;
+        }
+    }
+
+    private static final String PREFS_NAME = "smart_downloads_v1";
+    private static final String KEY_ITEMS  = "items_json";
+
+    private static volatile SmartDownloadManager instance;
+
+    private final Context appCtx;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private final List<DownloadItem> items = Collections.synchronizedList(new ArrayList<>());
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+
+    private SmartDownloadManager(Context ctx) {
+        this.appCtx = ctx.getApplicationContext();
+        loadPersisted();
+    }
+
+    public static SmartDownloadManager getInstance(Context ctx) {
+        if (instance == null) {
+            synchronized (SmartDownloadManager.class) {
+                if (instance == null) {
+                    instance = new SmartDownloadManager(ctx);
+                }
+            }
+        }
+        return instance;
+    }
+
+    public void addListener(Listener l) {
+        if (l != null && !listeners.contains(l)) listeners.add(l);
+    }
+
+    public void removeListener(Listener l) {
+        if (l != null) listeners.remove(l);
+    }
+
+    public List<DownloadItem> getAllItems() {
+        synchronized (items) {
+            return new ArrayList<>(items);
+        }
+    }
+
+    public DownloadItem getById(String id) {
+        if (id == null) return null;
+        synchronized (items) {
+            for (DownloadItem it : items) {
+                if (id.equals(it.id)) return it;
+            }
+        }
+        return null;
+    }
+
+    public int getActiveCount() {
+        int c = 0;
+        synchronized (items) {
+            for (DownloadItem it : items) {
+                if (it.status == STATUS_RUNNING) c++;
+            }
+        }
+        return c;
+    }
+
+    public long getTotalActiveSpeedBytesPerSec() {
+        long sum = 0;
+        synchronized (items) {
+            for (DownloadItem it : items) {
+                if (it.status == STATUS_RUNNING) sum += Math.max(0L, it.speedBytesPerSec);
+            }
+        }
+        return sum;
+    }
+
+    public long getTotalEtaSeconds() {
+        long speed = getTotalActiveSpeedBytesPerSec();
+        if (speed <= 0) return -1L;
+        long rem = 0;
+        boolean known = false;
+        synchronized (items) {
+            for (DownloadItem it : items) {
+                if (it.status == STATUS_RUNNING && it.totalBytes > it.downloadedBytes) {
+                    rem += (it.totalBytes - it.downloadedBytes);
+                    known = true;
+                }
+            }
+        }
+        if (!known || rem <= 0) return -1L;
+        return Math.max(1L, rem / speed);
+    }
+
+    public long getTotalCompletedBytes() {
+        long sum = 0;
+        synchronized (items) {
+            for (DownloadItem it : items) {
+                if (it.status == STATUS_COMPLETED) {
+                    sum += Math.max(it.totalBytes, it.downloadedBytes);
+                }
+            }
+        }
+        return sum;
+    }
+
+    public DownloadItem enqueue(String url, String userAgent, String cookies, String mimeType, String rawFileName, long contentLength) {
+        String safeName = sanitizeFileName(rawFileName);
+        safeName = makeUniqueFileName(safeName);
+
+        DownloadItem item = new DownloadItem();
+        item.id = UUID.randomUUID().toString();
+        item.url = url;
+        item.userAgent = userAgent != null ? userAgent : "";
+        item.cookies = cookies != null ? cookies : "";
+        item.mimeType = (mimeType != null && !mimeType.isEmpty()) ? mimeType : guessMimeFromName(safeName);
+        item.fileName = safeName;
+        item.downloadedBytes = 0L;
+        item.totalBytes = contentLength > 0 ? contentLength : -1L;
+        item.status = STATUS_RUNNING;
+        item.createdAt = System.currentTimeMillis();
+
+        File tmpDir = new File(appCtx.getExternalFilesDir(null), "dl_temp");
+        if (!tmpDir.exists()) tmpDir.mkdirs();
+        item.tempPath = new File(tmpDir, item.id + ".part").getAbsolutePath();
+
+        synchronized (items) {
+            items.add(0, item);
+        }
+        savePersisted();
+        startForegroundServiceSafe();
+        notifyStarted(item);
+        notifyUpdated();
+        submitWorker(item);
+        return item;
+    }
+
+    public void pause(String id) {
+        DownloadItem it = getById(id);
+        if (it == null) return;
+        if (it.status == STATUS_RUNNING) {
+            it.pauseRequested = true;
+            it.speedBytesPerSec = 0;
+            it.etaSeconds = -1;
+            it.status = STATUS_PAUSED;
+            savePersisted();
+            notifyUpdated();
+            SmartDownloadService.notifyProgress(appCtx);
+        }
+    }
+
+    public void resume(String id) {
+        DownloadItem it = getById(id);
+        if (it == null) return;
+        if (it.status == STATUS_PAUSED || it.status == STATUS_FAILED || it.status == STATUS_CANCELLED) {
+            it.pauseRequested = false;
+            it.cancelRequested = false;
+            it.errorMsg = "";
+            it.status = STATUS_RUNNING;
+            savePersisted();
+            startForegroundServiceSafe();
+            notifyUpdated();
+            submitWorker(it);
+        }
+    }
+
+    public void cancel(String id) {
+        DownloadItem it = getById(id);
+        if (it == null) return;
+        it.cancelRequested = true;
+        it.pauseRequested = false;
+        it.speedBytesPerSec = 0;
+        it.etaSeconds = -1;
+        it.status = STATUS_CANCELLED;
+        deleteTempFile(it);
+        savePersisted();
+        notifyUpdated();
+        SmartDownloadService.notifyProgress(appCtx);
+    }
+
+    public void delete(String id) {
+        DownloadItem target = null;
+        synchronized (items) {
+            for (int i = 0; i < items.size(); i++) {
+                if (id.equals(items.get(i).id)) {
+                    target = items.remove(i);
+                    break;
+                }
+            }
+        }
+        if (target != null) {
+            target.cancelRequested = true;
+            deleteTempFile(target);
+            if (target.savedUri != null && !target.savedUri.isEmpty()) {
+                try {
+                    if (target.savedUri.startsWith("content://")) {
+                        appCtx.getContentResolver().delete(Uri.parse(target.savedUri), null, null);
+                    } else {
+                        File f = new File(target.savedUri);
+                        if (f.exists()) f.delete();
+                    }
+                } catch (Throwable ignored) {}
+            }
+            savePersisted();
+            notifyUpdated();
+            SmartDownloadService.notifyProgress(appCtx);
+        }
+    }
+
+    public void clearCompleted() {
+        synchronized (items) {
+            for (int i = items.size() - 1; i >= 0; i--) {
+                int st = items.get(i).status;
+                if (st == STATUS_COMPLETED || st == STATUS_CANCELLED || st == STATUS_FAILED) {
+                    deleteTempFile(items.get(i));
+                    items.remove(i);
+                }
+            }
+        }
+        savePersisted();
+        notifyUpdated();
+    }
+
+    public void clearAll() {
+        synchronized (items) {
+            for (DownloadItem it : items) {
+                it.cancelRequested = true;
+                deleteTempFile(it);
+            }
+            items.clear();
+        }
+        savePersisted();
+        notifyUpdated();
+        SmartDownloadService.notifyProgress(appCtx);
+    }
+
+    private void deleteTempFile(DownloadItem it) {
+        if (it != null && it.tempPath != null && !it.tempPath.isEmpty()) {
+            try {
+                File f = new File(it.tempPath);
+                if (f.exists()) f.delete();
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void startForegroundServiceSafe() {
+        try {
+            Intent svc = new Intent(appCtx, SmartDownloadService.class);
+            svc.setAction(SmartDownloadService.ACTION_START);
+            if (Build.VERSION.SDK_INT >= 26) {
+                appCtx.startForegroundService(svc);
+            } else {
+                appCtx.startService(svc);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void submitWorker(final DownloadItem item) {
+        pool.execute(() -> runDownload(item));
+    }
+
+    private void runDownload(DownloadItem item) {
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        FileOutputStream fos = null;
+        try {
+            File partFile = new File(item.tempPath);
+            File parent = partFile.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+
+            long existingLen = partFile.exists() ? partFile.length() : 0L;
+            String currentUrl = item.url;
+
+            // Follow redirects manually (up to 6 hops) so headers/Range stay intact
+            int code = -1;
+            for (int hop = 0; hop < 6; hop++) {
+                if (item.pauseRequested || item.cancelRequested) break;
+                URL u = new URL(currentUrl);
+                conn = (HttpURLConnection) u.openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(25000);
+                if (item.userAgent != null && !item.userAgent.isEmpty()) {
+                    conn.setRequestProperty("User-Agent", item.userAgent);
+                }
+                if (item.cookies != null && !item.cookies.isEmpty()) {
+                    conn.setRequestProperty("Cookie", item.cookies);
+                }
+                if (existingLen > 0) {
+                    conn.setRequestProperty("Range", "bytes=" + existingLen + "-");
+                }
+                conn.connect();
+                code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_PERM
+                        || code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == HttpURLConnection.HTTP_SEE_OTHER
+                        || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    conn = null;
+                    if (loc == null || loc.isEmpty()) break;
+                    currentUrl = new URL(u, loc).toString();
+                    continue;
+                }
+                break;
+            }
+
+            if (item.cancelRequested) {
+                item.status = STATUS_CANCELLED;
+                item.speedBytesPerSec = 0;
+                deleteTempFile(item);
+                savePersisted();
+                notifyUpdated();
+                SmartDownloadService.notifyProgress(appCtx);
+                return;
+            }
+            if (item.pauseRequested) {
+                item.status = STATUS_PAUSED;
+                item.speedBytesPerSec = 0;
+                savePersisted();
+                notifyUpdated();
+                SmartDownloadService.notifyProgress(appCtx);
+                return;
+            }
+
+            if (conn == null || (code != 200 && code != 206)) {
+                throw new Exception("HTTP " + code);
+            }
+
+            boolean append = (code == 206 && existingLen > 0);
+            long contentLen = conn.getContentLengthLong();
+            if (append) {
+                if (contentLen > 0) item.totalBytes = existingLen + contentLen;
+                item.downloadedBytes = existingLen;
+            } else {
+                existingLen = 0L;
+                item.downloadedBytes = 0L;
+                if (contentLen > 0) item.totalBytes = contentLen;
+            }
+
+            String ct = conn.getContentType();
+            if (ct != null && !ct.isEmpty() && ("*/*".equals(item.mimeType) || "application/octet-stream".equals(item.mimeType))) {
+                int semi = ct.indexOf(';');
+                item.mimeType = semi > 0 ? ct.substring(0, semi).trim() : ct.trim();
+            }
+
+            in = new BufferedInputStream(conn.getInputStream(), 16384);
+            fos = new FileOutputStream(partFile, append);
+
+            byte[] buf = new byte[16384];
+            long lastTickTime = System.currentTimeMillis();
+            long bytesSinceTick = 0L;
+            double emaSpeed = 0.0;
+
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                if (item.cancelRequested || item.pauseRequested) break;
+                fos.write(buf, 0, n);
+                item.downloadedBytes += n;
+                bytesSinceTick += n;
+
+                long now = System.currentTimeMillis();
+                long dt = now - lastTickTime;
+                if (dt >= 400L) {
+                    double instSpeed = (bytesSinceTick * 1000.0) / Math.max(1L, dt);
+                    emaSpeed = (emaSpeed <= 0.0) ? instSpeed : (emaSpeed * 0.55 + instSpeed * 0.45);
+                    item.speedBytesPerSec = (long) emaSpeed;
+                    if (item.totalBytes > item.downloadedBytes && item.speedBytesPerSec > 0) {
+                        item.etaSeconds = Math.max(1L, (item.totalBytes - item.downloadedBytes) / item.speedBytesPerSec);
+                    } else {
+                        item.etaSeconds = -1L;
+                    }
+                    lastTickTime = now;
+                    bytesSinceTick = 0L;
+                    notifyUpdated();
+                    SmartDownloadService.notifyProgress(appCtx);
+                }
+            }
+            fos.flush();
+            fos.close();
+            fos = null;
+            in.close();
+            in = null;
+            conn.disconnect();
+            conn = null;
+
+            if (item.cancelRequested) {
+                item.status = STATUS_CANCELLED;
+                item.speedBytesPerSec = 0;
+                item.etaSeconds = -1;
+                deleteTempFile(item);
+                savePersisted();
+                notifyUpdated();
+                SmartDownloadService.notifyProgress(appCtx);
+                return;
+            }
+            if (item.pauseRequested) {
+                item.status = STATUS_PAUSED;
+                item.speedBytesPerSec = 0;
+                item.etaSeconds = -1;
+                savePersisted();
+                notifyUpdated();
+                SmartDownloadService.notifyProgress(appCtx);
+                return;
+            }
+
+            // Copy finished temp file into public Downloads folder
+            String finalUri = publishToPublicDownloads(partFile, item.fileName, item.mimeType);
+            if (item.totalBytes <= 0) item.totalBytes = item.downloadedBytes;
+            item.savedUri = finalUri;
+            item.speedBytesPerSec = 0;
+            item.etaSeconds = 0;
+            item.completedAt = System.currentTimeMillis();
+            item.status = STATUS_COMPLETED;
+            deleteTempFile(item);
+            savePersisted();
+            notifyUpdated();
+            notifyCompleted(item);
+            SmartDownloadService.notifyCompleted(appCtx, item);
+        } catch (Throwable e) {
+            if (item.cancelRequested) {
+                item.status = STATUS_CANCELLED;
+                deleteTempFile(item);
+            } else if (item.pauseRequested) {
+                item.status = STATUS_PAUSED;
+            } else {
+                item.status = STATUS_FAILED;
+                item.errorMsg = e.getMessage() != null ? e.getMessage() : "Download error";
+                notifyFailed(item, item.errorMsg);
+            }
+            item.speedBytesPerSec = 0;
+            item.etaSeconds = -1;
+            savePersisted();
+            notifyUpdated();
+            SmartDownloadService.notifyProgress(appCtx);
+        } finally {
+            try { if (fos != null) fos.close(); } catch (Throwable ignored) {}
+            try { if (in != null) in.close(); } catch (Throwable ignored) {}
+            try { if (conn != null) conn.disconnect(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private String publishToPublicDownloads(File srcFile, String fileName, String mimeType) throws Exception {
+        String safeMime = (mimeType != null && !mimeType.isEmpty() && !"*/*".equals(mimeType))
+                ? mimeType : "application/octet-stream";
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentResolver cr = appCtx.getContentResolver();
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+            cv.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            cv.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) throw new Exception("Cannot create file in Downloads");
+            try (InputStream is = new FileInputStream(srcFile);
+                 OutputStream os = cr.openOutputStream(uri)) {
+                if (os == null) throw new Exception("Cannot open output stream");
+                byte[] buf = new byte[32768];
+                int n;
+                while ((n = is.read(buf)) != -1) os.write(buf, 0, n);
+                os.flush();
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.Downloads.IS_PENDING, 0);
+            cr.update(uri, done, null, null);
+            return uri.toString();
+        } else {
+            File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (dlDir != null && !dlDir.exists()) dlDir.mkdirs();
+            File dst = new File(dlDir, fileName);
+            try (InputStream is = new FileInputStream(srcFile);
+                 OutputStream os = new FileOutputStream(dst)) {
+                byte[] buf = new byte[32768];
+                int n;
+                while ((n = is.read(buf)) != -1) os.write(buf, 0, n);
+                os.flush();
+            }
+            return dst.getAbsolutePath();
+        }
+    }
+
+    public void openFile(Context ctx, DownloadItem item) {
+        if (item == null || item.savedUri == null || item.savedUri.isEmpty()) {
+            Toast.makeText(ctx, "File not ready yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            Uri uri = item.savedUri.startsWith("content://")
+                    ? Uri.parse(item.savedUri)
+                    : Uri.fromFile(new File(item.savedUri));
+            String mime = (item.mimeType != null && !item.mimeType.isEmpty()) ? item.mimeType : "*/*";
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, mime);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+        } catch (Throwable e) {
+            try {
+                Intent fallback = new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(fallback);
+            } catch (Throwable ignored) {
+                Toast.makeText(ctx, "No app found to open " + item.fileName, Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    public void shareFile(Context ctx, DownloadItem item) {
+        if (item == null || item.savedUri == null || item.savedUri.isEmpty()) return;
+        try {
+            Uri uri = item.savedUri.startsWith("content://")
+                    ? Uri.parse(item.savedUri)
+                    : Uri.fromFile(new File(item.savedUri));
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType((item.mimeType != null && !item.mimeType.isEmpty()) ? item.mimeType : "*/*");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent chooser = Intent.createChooser(send, "Share " + item.fileName);
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(chooser);
+        } catch (Throwable e) {
+            Toast.makeText(ctx, "Unable to share file", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void loadPersisted() {
+        try {
+            SharedPreferences sp = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String raw = sp.getString(KEY_ITEMS, "[]");
+            JSONArray arr = new JSONArray(raw);
+            synchronized (items) {
+                items.clear();
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o != null) items.add(DownloadItem.fromJson(o));
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void savePersisted() {
+        try {
+            JSONArray arr = new JSONArray();
+            synchronized (items) {
+                int lim = Math.min(items.size(), 200);
+                for (int i = 0; i < lim; i++) arr.put(items.get(i).toJson());
+            }
+            SharedPreferences sp = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            sp.edit().putString(KEY_ITEMS, arr.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    private void notifyUpdated() {
+        mainHandler.post(() -> {
+            for (Listener l : listeners) {
+                try { l.onDownloadsUpdated(); } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private void notifyStarted(DownloadItem it) {
+        mainHandler.post(() -> {
+            for (Listener l : listeners) {
+                try { l.onDownloadStarted(it); } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private void notifyCompleted(DownloadItem it) {
+        mainHandler.post(() -> {
+            for (Listener l : listeners) {
+                try { l.onDownloadCompleted(it); } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private void notifyFailed(DownloadItem it, String err) {
+        mainHandler.post(() -> {
+            for (Listener l : listeners) {
+                try { l.onDownloadFailed(it, err); } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private String sanitizeFileName(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "download_" + (System.currentTimeMillis() % 100000) + ".bin";
+        String s = raw.trim().replaceAll("[\\\\/:*?\"<>|]", "_");
+        if (s.length() > 110) {
+            int dot = s.lastIndexOf('.');
+            String ext = (dot > 0 && dot > s.length() - 12) ? s.substring(dot) : "";
+            s = s.substring(0, 100) + ext;
+        }
+        return s;
+    }
+
+    private String makeUniqueFileName(String name) {
+        synchronized (items) {
+            boolean exists = false;
+            for (DownloadItem it : items) {
+                if (name.equalsIgnoreCase(it.fileName)) { exists = true; break; }
+            }
+            if (!exists) return name;
+            int dot = name.lastIndexOf('.');
+            String base = dot > 0 ? name.substring(0, dot) : name;
+            String ext = dot > 0 ? name.substring(dot) : "";
+            for (int i = 1; i < 999; i++) {
+                String cand = base + " (" + i + ")" + ext;
+                boolean clash = false;
+                for (DownloadItem it : items) {
+                    if (cand.equalsIgnoreCase(it.fileName)) { clash = true; break; }
+                }
+                if (!clash) return cand;
+            }
+        }
+        return name;
+    }
+
+    public static String guessMimeFromName(String name) {
+        if (name == null) return "*/*";
+        int dot = name.lastIndexOf('.');
+        if (dot > 0 && dot < name.length() - 1) {
+            String ext = name.substring(dot + 1).toLowerCase(Locale.US);
+            String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (m != null && !m.isEmpty()) return m;
+        }
+        return "*/*";
+    }
+
+    public static String getCategory(DownloadItem it) {
+        if (it == null) return "other";
+        String m = it.mimeType != null ? it.mimeType.toLowerCase(Locale.US) : "";
+        String n = it.fileName != null ? it.fileName.toLowerCase(Locale.US) : "";
+        if (m.startsWith("video/") || n.endsWith(".mp4") || n.endsWith(".mkv") || n.endsWith(".webm") || n.endsWith(".mov")) return "video";
+        if (m.startsWith("audio/") || n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".wav") || n.endsWith(".ogg") || n.endsWith(".flac")) return "audio";
+        if (m.startsWith("image/") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".webp") || n.endsWith(".gif")) return "image";
+        if (n.endsWith(".apk") || n.endsWith(".xapk") || m.contains("android.package-archive")) return "apk";
+        if (m.contains("pdf") || m.contains("document") || m.contains("text") || n.endsWith(".pdf") || n.endsWith(".doc") || n.endsWith(".docx") || n.endsWith(".xls") || n.endsWith(".xlsx") || n.endsWith(".ppt") || n.endsWith(".zip") || n.endsWith(".rar")) return "doc";
+        return "other";
+    }
+
+    public static String formatSize(long bytes) {
+        if (bytes < 0) return "--";
+        if (bytes < 1024L) return bytes + " B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024.0) return String.format(Locale.US, "%.1f KB", kb);
+        double mb = kb / 1024.0;
+        if (mb < 1024.0) return String.format(Locale.US, "%.1f MB", mb);
+        double gb = mb / 1024.0;
+        return String.format(Locale.US, "%.2f GB", gb);
+    }
+
+    public static String formatSpeed(long bps) {
+        if (bps <= 0) return "0 KB/s";
+        double kb = bps / 1024.0;
+        if (kb < 1024.0) return String.format(Locale.US, "%.0f KB/s", kb);
+        double mb = kb / 1024.0;
+        return String.format(Locale.US, "%.1f MB/s", mb);
+    }
+
+    public static String formatEta(long sec) {
+        if (sec < 0) return "--";
+        if (sec < 60) return sec + "s";
+        long mins = sec / 60;
+        long s = sec % 60;
+        if (mins < 60) return mins + "m " + s + "s";
+        long hrs = mins / 60;
+        long m = mins % 60;
+        return hrs + "h " + m + "m";
+    }
+
+    public static String formatRelativeTime(long ts) {
+        if (ts <= 0) return "Just now";
+        long diff = Math.max(0L, (System.currentTimeMillis() - ts) / 1000L);
+        if (diff < 60) return "Just now";
+        if (diff < 3600) return (diff / 60) + "m";
+        if (diff < 86400) return (diff / 3600) + "h";
+        return (diff / 86400) + "d";
+    }
+}
