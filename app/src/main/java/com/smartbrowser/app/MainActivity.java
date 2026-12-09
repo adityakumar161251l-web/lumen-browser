@@ -6161,7 +6161,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v72 · Native Liquid Glass");
+            ver.setText("Smart Browser v73 · Native Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6245,6 +6245,7 @@ public class MainActivity extends Activity {
             int curActCol = getActiveAccentColor(isDark);
             for (int pi = 0; pi < preDefs.length; pi++) {
                 final String pk = preDefs[pi][0];
+                final String pLabel = preDefs[pi][1];
                 boolean sel = pk.equals(curPreset);
                 android.widget.LinearLayout pc = new android.widget.LinearLayout(this);
                 pc.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -6261,7 +6262,7 @@ public class MainActivity extends Activity {
                         .putBoolean("sec_yd", yd).putBoolean("sec_tr", feed)
                         .putBoolean("sec_rd", feed).putBoolean("sec_wt", feed).apply();
                     applyHomeSectionVisibility();
-                    Toast.makeText(MainActivity.this, "Home Preset: " + preDefs[pi][1], Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Home Preset: " + pLabel, Toast.LENGTH_SHORT).show();
                     dlg.dismiss();
                     openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
                 });
