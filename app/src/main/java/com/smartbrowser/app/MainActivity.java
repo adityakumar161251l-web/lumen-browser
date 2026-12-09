@@ -361,6 +361,10 @@ public class MainActivity extends Activity {
     private Runnable chromeDlSnackbarHide = null;
     private SmartDownloadManager.Listener globalDownloadListener = null;
     private static final int REQ_PERM_NOTIF = 1009;
+    private static final int REQ_IMPORT_BOOKMARKS = 1010;
+    private boolean nativeToolbarIncognito = false;
+    private boolean biometricUnlockedThisSession = true;
+    private long lastBackgroundedMs = 0L;
     private TextView nativeTabsCountTv = null;
     private NativeLineIconView nativeDockBackIcon = null;
     private NativeLineIconView nativeDockFwdIcon = null;
@@ -1081,9 +1085,69 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // Auto Picture-in-Picture when a fullscreen video is playing
+        if (customFullscreenView != null && Build.VERSION.SDK_INT >= 26) {
+            enterPipModeNow();
+        }
+    }
+
+    private void enterPipModeNow() {
+        if (Build.VERSION.SDK_INT < 26) {
+            Toast.makeText(this, "PiP requires Android 8+", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            android.app.PictureInPictureParams.Builder b = new android.app.PictureInPictureParams.Builder();
+            b.setAspectRatio(new android.util.Rational(16, 9));
+            enterPictureInPictureMode(b.build());
+        } catch (Throwable e) {
+            Toast.makeText(this, "Picture-in-Picture unavailable", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void triggerBiometricLockIfNeeded() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            boolean bioOn = sp.getBoolean("biometric_lock", false);
+            boolean incLock = sp.getBoolean("lock_incognito_exit", false) && nativeToolbarIncognito;
+            if (!bioOn && !incLock) return;
+            if (biometricUnlockedThisSession) return;
+            if (Build.VERSION.SDK_INT < 28) return;
+
+            biometricUnlockedThisSession = true; // prevent re-entrancy
+            android.hardware.biometrics.BiometricPrompt prompt = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Unlock Smart Browser")
+                .setSubtitle(incLock ? "Verify to continue private browsing" : "Use Fingerprint or Face to unlock")
+                .setNegativeButton("Cancel", getMainExecutor(), (d, w) -> moveTaskToBack(true))
+                .build();
+            prompt.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
+                        biometricUnlockedThisSession = true;
+                    }
+                    @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        biometricUnlockedThisSession = false;
+                        if (errorCode != android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS
+                                && errorCode != android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT) {
+                            moveTaskToBack(true);
+                        } else {
+                            biometricUnlockedThisSession = true;
+                        }
+                    }
+                });
+        } catch (Throwable ignored) {
+            biometricUnlockedThisSession = true;
+        }
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         backgroundedAtMs = System.currentTimeMillis();
+        lastBackgroundedMs = backgroundedAtMs;
+        biometricUnlockedThisSession = false;
         mainHandler.removeCallbacks(gameCoverTicker);
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.removeCallbacks(liveClockTicker);
@@ -1128,14 +1192,12 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         stopBgService();
-        mainHandler.removeCallbacks(gameCoverTicker);
-        mainHandler.postDelayed(gameCoverTicker, 12000L);
-        mainHandler.removeCallbacks(shortsCoverTicker);
-        mainHandler.postDelayed(shortsCoverTicker, 20000L);
+        // v72: Calm Home Screen (no 8s/12s auto-ticker battery drain)
+        if (lastBackgroundedMs > 0 && (System.currentTimeMillis() - lastBackgroundedMs > 2500L)) {
+            triggerBiometricLockIfNeeded();
+        }
         mainHandler.removeCallbacks(liveClockTicker);
         mainHandler.postDelayed(liveClockTicker, 1000L);
-        mainHandler.removeCallbacks(cricketTicker);
-        mainHandler.postDelayed(cricketTicker, 8000L);
         for (WebView wv : tabWebViews.values()) {
             wv.onResume();
         }
@@ -1539,7 +1601,16 @@ public class MainActivity extends Activity {
                 if (request == null || request.getUrl() == null) return false;
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
-                if ("http".equals(scheme) || "https".equals(scheme) || "about".equals(scheme)) {
+                if ("http".equals(scheme)) {
+                    android.content.SharedPreferences hsp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+                    if (hsp.getBoolean("https_only_mode", false)) {
+                        String upgraded = "https://" + uri.toString().substring(7);
+                        view.loadUrl(upgraded);
+                        return true;
+                    }
+                    return false;
+                }
+                if ("https".equals(scheme) || "about".equals(scheme)) {
                     return false;
                 }
                 if ("intent".equals(scheme)) {
@@ -1571,7 +1642,7 @@ public class MainActivity extends Activity {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (adBlockEnabled && request != null && request.getUrl() != null) {
+                if (adBlockEnabled && !isCurrentSiteAdWhitelisted() && request != null && request.getUrl() != null) {
                     String url = request.getUrl().toString();
                     AdBlockEngine.BlockType type = AdBlockEngine.classify(url, true, blockTrackers);
                     if (type != AdBlockEngine.BlockType.NONE) {
@@ -2011,6 +2082,10 @@ public class MainActivity extends Activity {
             } else {
                 notifyDnsStatusChanged(false, "Off", LumenDnsVpnService.getResolvedCount());
                 Toast.makeText(this, "VPN permission needed for App-Only DNS", Toast.LENGTH_SHORT).show();
+            }
+        } else if (requestCode == REQ_IMPORT_BOOKMARKS) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                importBookmarksFromHtmlUri(data.getData());
             }
         } else if (requestCode == REQ_VOICE_SEARCH) {
             if (resultCode == RESULT_OK && data != null) {
@@ -3595,7 +3670,7 @@ public class MainActivity extends Activity {
             final boolean[] adOn  = new boolean[]{ st.optBoolean("ad", true) };
             final int[] zoomVal   = new int[]{ Math.max(50, Math.min(200, st.optInt("zoom", 100))) };
 
-            final int blue        = Color.parseColor("#0A84FF");
+            final int blue        = getActiveAccentColor(isDark);
             final int ink1        = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2        = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
             final int glassFill   = isDark ? Color.argb(18, 255, 255, 255) : Color.argb(158, 255, 255, 255);
@@ -3742,14 +3817,16 @@ public class MainActivity extends Activity {
 
             // ---------- Rows 3-5: 2x3 tools ----------
             Object[][] tools = new Object[][]{
-                {"search",  "Find in Page", "Highlight text",     false, "mFind"},
-                {"book",    "Reader Mode",  "Clean view",         rdrOn, "mReader"},
-                {"monitor", "Desktop Site", "PC layout",          dskOn, "mDesktopSite"},
-                {"moon",    "AMOLED Dark",  "Force dark web",     fdkOn, "mForceDark"},
-                {"bolt",    "Ad Zapper",    "Hide clutter",       zapOn, "mZapper"},
-                {"image",   "Wallpaper",    "Day/Night & themes", false, "mWallpaper"}
+                {"search",   "Find in Page",  "Highlight text",     false, "mFind"},
+                {"book",     "Reader Mode",   "Clean view",         rdrOn, "mReader"},
+                {"monitor",  "Desktop Site",  "PC layout",          dskOn, "mDesktopSite"},
+                {"moon",     "AMOLED Dark",   "Force dark web",     fdkOn, "mForceDark"},
+                {"file_doc", "Save as PDF",   "Print / export PDF", false, "native_pdf"},
+                {"globe",    "Translate",     "1-tap local lang",   false, "native_translate"},
+                {"play_filled", "PiP Video",  "Floating player",    false, "native_pip"},
+                {"sliders",  "Site Settings", "Per-domain rules",   false, "native_persite"}
             };
-            for (int r = 0; r < 3; r++) {
+            for (int r = 0; r < 4; r++) {
                 android.widget.LinearLayout tr = new android.widget.LinearLayout(this);
                 tr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 for (int c = 0; c < 2; c++) {
@@ -3783,7 +3860,14 @@ public class MainActivity extends Activity {
                     txtCol.addView(t2, mLp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 2.5f, 0, 0));
                     tc.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                    tc.setOnClickListener(v -> { dlg.dismiss(); emitMenuAction(act, 0); });
+                    tc.setOnClickListener(v -> {
+                        dlg.dismiss();
+                        if ("native_pdf".equals(act)) saveCurrentPageAsPdf();
+                        else if ("native_translate".equals(act)) translateCurrentPage();
+                        else if ("native_pip".equals(act)) enterPipModeNow();
+                        else if ("native_persite".equals(act)) openPerSiteSettingsDialog();
+                        else emitMenuAction(act, 0);
+                    });
                     tr.addView(tc, mLp(0, ViewGroup.LayoutParams.WRAP_CONTENT, c == 1 ? 8.75f : 0f, 0, 0, 0));
                     ((android.widget.LinearLayout.LayoutParams) tc.getLayoutParams()).weight = 1f;
                 }
@@ -4169,7 +4253,7 @@ public class MainActivity extends Activity {
             final int sheetBorder = isDark ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255);
             final int cardBg      = isDark ? Color.parseColor("#1C2333") : Color.WHITE;
             final int cardStroke  = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(235, 255, 255, 255);
-            final int activeStrk  = Color.parseColor("#0A84FF");
+            final int activeStrk  = getActiveAccentColor(isDark);
             final int ink1        = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2        = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
             final int pillBg      = isDark ? Color.parseColor("#252E42") : Color.parseColor("#E6EAF0");
@@ -4220,6 +4304,18 @@ public class MainActivity extends Activity {
             head.addView(cntBadge, cbLp);
 
             head.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+
+            TextView reopenBtn = new TextView(this);
+            reopenBtn.setText("↺ Reopen");
+            reopenBtn.setTextColor(activeStrk);
+            reopenBtn.setTextSize(12.5f);
+            reopenBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            reopenBtn.setBackground(makeRoundBg(Color.argb(isDark ? 36 : 22, Color.red(activeStrk), Color.green(activeStrk), Color.blue(activeStrk)), 99, 0, 0));
+            reopenBtn.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
+            reopenBtn.setOnClickListener(v -> { dlg.dismiss(); emitToolbarAction("reopenClosedTab", ""); });
+            android.widget.LinearLayout.LayoutParams rbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rbLp.rightMargin = dpToPx(8);
+            head.addView(reopenBtn, rbLp);
 
             TextView closeAllBtn = new TextView(this);
             closeAllBtn.setText("Close All");
@@ -4724,7 +4820,9 @@ public class MainActivity extends Activity {
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
-        FrameLayout ico = makeGradientIconBox(iconKind, c1Hex, c2Hex, 38, 19, 12, Color.argb(60, Color.red(Color.parseColor(c1Hex)), Color.green(Color.parseColor(c1Hex)), Color.blue(Color.parseColor(c1Hex))));
+        int accCol = getActiveAccentColor(isDark);
+        int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
+        FrameLayout ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
         row.addView(ico, ilp);
@@ -4773,7 +4871,9 @@ public class MainActivity extends Activity {
             inLp.gravity = android.view.Gravity.CENTER;
             ico.addView(inner, inLp);
         } else {
-            ico = makeGradientIconBox(iconKind, c1Hex, c2Hex, 38, 19, 12, Color.argb(60, Color.red(Color.parseColor(c1Hex)), Color.green(Color.parseColor(c1Hex)), Color.blue(Color.parseColor(c1Hex))));
+            int accCol = titleColorOverride != 0 ? titleColorOverride : getActiveAccentColor(isDark);
+            int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
+            ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
         }
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
@@ -4867,6 +4967,36 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Bookmarks", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
+
+            // v72: Bookmarks HTML Import & Export bar (Chrome/Brave compatible)
+            android.widget.LinearLayout ioRow = new android.widget.LinearLayout(this);
+            ioRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            int accB = getActiveAccentColor(isDark);
+            TextView impBtn = new TextView(this);
+            impBtn.setText("Import HTML"); impBtn.setTextColor(accB); impBtn.setTextSize(12.5f); impBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            impBtn.setGravity(android.view.Gravity.CENTER);
+            impBtn.setBackground(makeRoundBg(Color.argb(isDark ? 36 : 22, Color.red(accB), Color.green(accB), Color.blue(accB)), 14, 0, 0));
+            impBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
+            impBtn.setOnClickListener(v -> {
+                dlg.dismiss();
+                try {
+                    Intent pi = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    pi.addCategory(Intent.CATEGORY_OPENABLE);
+                    pi.setType("text/html");
+                    startActivityForResult(pi, REQ_IMPORT_BOOKMARKS);
+                } catch (Throwable e) { Toast.makeText(MainActivity.this, "File picker unavailable", Toast.LENGTH_SHORT).show(); }
+            });
+            android.widget.LinearLayout.LayoutParams iLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            iLp.rightMargin = dpToPx(8);
+            ioRow.addView(impBtn, iLp);
+            TextView expBtn = new TextView(this);
+            expBtn.setText("Export HTML"); expBtn.setTextColor(ink1); expBtn.setTextSize(12.5f); expBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            expBtn.setGravity(android.view.Gravity.CENTER);
+            expBtn.setBackground(makeRoundBg(pillBg, 14, 0, 0));
+            expBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
+            expBtn.setOnClickListener(v -> exportBookmarksHtml(items));
+            ioRow.addView(expBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            addSpacedRow(body, ioRow);
 
             int n = items != null ? items.length() : 0;
             if (n == 0) {
@@ -5876,7 +6006,7 @@ public class MainActivity extends Activity {
             grp1.addView(makeGroupedIconNavRow(isDark, "image", "#8B5CF6", "#7C3AED", "Wallpaper", wpSub, 0, false,
                 v -> { dlg.dismiss(); emitSheetAction("openWallpaper", ""); }));
             grp1.addView(makeGroupedDivider(isDark));
-            String custSub = (topBar ? "Compact Top Bar" : "Main Bottom Dock") + " · Search bar & layout";
+            String custSub = getActiveAccentName() + " · " + (topBar ? "Compact Top Bar" : "Main Bottom Dock") + (isAmoledBlackEnabled() ? " · AMOLED" : "");
             grp1.addView(makeGroupedIconNavRow(isDark, "sliders", "#6366F1", "#4F46E5", "Customisation", custSub, 0, false,
                 v -> { dlg.dismiss(); openNativeCustomisationDialog(isDark, topBar, fltOn, showMenuZ); }));
             addSpacedRow(body, grp1);
@@ -5981,9 +6111,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, zoomCard);
 
             android.widget.LinearLayout grp3 = makeGroupedCardContainer(isDark);
-            grp3.addView(makeGroupedIconSwitchRow(isDark, "zoom_in", "#1DA1FF", "#0A7BFF", "Show Zoom in Main Menu", "Quick zoom bar inside Menu", showMenuZ,
-                on -> emitSheetAction("setShowMenuZoom", on ? "1" : "0")));
-            grp3.addView(makeGroupedDivider(isDark));
+
             grp3.addView(makeGroupedIconSwitchRow(isDark, "expand", "#8B5CF6", "#7C3AED", "Force Enable Zoom", "Override site zoom restrictions", fZoom,
                 on -> { forceZoomEnabled = on; if (on && activeContentWebView != null) injectForceZoom(activeContentWebView); emitSheetAction("setForceZoom", on ? "1" : "0"); }));
             grp3.addView(makeGroupedDivider(isDark));
@@ -6004,8 +6132,15 @@ public class MainActivity extends Activity {
                 on -> emitSheetAction("setDontSaveHistory", on ? "1" : "0")));
             grp4.addView(makeGroupedDivider(isDark));
 
-            grp4.addView(makeGroupedIconSwitchRow(isDark, "menu_compass", "#06B6D4", "#0284C7", "Floating Ball Mode", "One-handed floating button on websites", fltOn,
-                on -> emitSheetAction("setFloatBall", on ? "1" : "0")));
+            android.content.SharedPreferences v72Sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            grp4.addView(makeGroupedIconSwitchRow(isDark, "lock", "#10B981", "#059669", "HTTPS-Only Mode", "Auto-upgrade http:// links to secure https://", v72Sp.getBoolean("https_only_mode", false),
+                on -> v72Sp.edit().putBoolean("https_only_mode", on).apply()));
+            grp4.addView(makeGroupedDivider(isDark));
+            grp4.addView(makeGroupedIconSwitchRow(isDark, "shield", "#6366F1", "#4F46E5", "Biometric Lock (Fingerprint / Face)", "Require biometric unlock when returning to app", v72Sp.getBoolean("biometric_lock", false),
+                on -> v72Sp.edit().putBoolean("biometric_lock", on).apply()));
+            grp4.addView(makeGroupedDivider(isDark));
+            grp4.addView(makeGroupedIconSwitchRow(isDark, "incognito_hat", "#A855F7", "#7C3AED", "Lock Incognito on Exit", "Require biometric when reopening private tabs", v72Sp.getBoolean("lock_incognito_exit", false),
+                on -> v72Sp.edit().putBoolean("lock_incognito_exit", on).apply()));
             grp4.addView(makeGroupedDivider(isDark));
             grp4.addView(makeGroupedIconSwitchRow(isDark, "moon", "#6366F1", "#4338CA", "Force Web Dark Mode (AMOLED)", "Darken all web pages manually", fDark,
                 on -> { forceDarkEnabled = on; emitMenuAction("mForceDark", 0); }));
@@ -6013,9 +6148,7 @@ public class MainActivity extends Activity {
             grp4.addView(makeGroupedIconSwitchRow(isDark, "monitor", "#64748B", "#475569", "Desktop Site", "Request PC layout by default", desk,
                 on -> emitSheetAction("setDesktop", on ? "1" : "0")));
             grp4.addView(makeGroupedDivider(isDark));
-            grp4.addView(makeGroupedIconNavRow(isDark, "sun", "#F59E0B", "#D97706", "Customize Your Day", "Toggle your 6 automatic home cards", 0, false,
-                v -> { dlg.dismiss(); emitSheetAction("openYourDay", ""); }));
-            grp4.addView(makeGroupedDivider(isDark));
+
             grp4.addView(makeGroupedIconNavRow(isDark, "lock", "#7C3AED", "#5B21B6", "Privacy PIN Lock", "Protect browser with 4-digit PIN", 0, false,
                 v -> { dlg.dismiss(); emitSheetAction("openPin", ""); }));
             addSpacedRow(body, grp4);
@@ -6028,7 +6161,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v71 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v72 · Native Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6049,6 +6182,94 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Customisation", null, 0, null, "Done", false, 0.72f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
+
+            // 1. Global Accent Theme Picker (Material You + 6 Palettes)
+            body.addView(makeSectionHdr(isDark, "ACCENT COLOUR THEME"));
+            android.widget.HorizontalScrollView accHsv = new android.widget.HorizontalScrollView(this);
+            accHsv.setHorizontalScrollBarEnabled(false);
+            android.widget.LinearLayout accRow = new android.widget.LinearLayout(this);
+            accRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            String[][] accDefs = new String[][]{
+                {"dynamic", "Dynamic", "#3B82F6"},
+                {"ocean",   "Ocean",   "#0A84FF"},
+                {"emerald", "Emerald", "#10B981"},
+                {"coral",   "Coral",   "#F97316"},
+                {"violet",  "Violet",  "#6366F1"},
+                {"rose",    "Rose",    "#EC4899"},
+                {"mono",    "Mono",    "#334155"}
+            };
+            String curAcc = getAccentThemeKey();
+            for (final String[] ad : accDefs) {
+                boolean sel = ad[0].equals(curAcc);
+                int swCol = Color.parseColor(ad[2]);
+                TextView pill = new TextView(this);
+                pill.setText((sel ? "✓ " : "") + ad[1]);
+                pill.setTextSize(12.2f);
+                pill.setTypeface(null, android.graphics.Typeface.BOLD);
+                pill.setTextColor(sel ? Color.WHITE : ink1);
+                pill.setBackground(makeRoundBg(sel ? swCol : cardBg, 99, sel ? 0 : swCol, sel ? 0 : 1));
+                pill.setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8));
+                pill.setOnClickListener(v -> {
+                    setAccentThemeKey(ad[0]);
+                    Toast.makeText(MainActivity.this, "Accent: " + ad[1], Toast.LENGTH_SHORT).show();
+                    dlg.dismiss();
+                    openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
+                });
+                android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                pLp.rightMargin = dpToPx(8);
+                accRow.addView(pill, pLp);
+            }
+            accHsv.addView(accRow);
+            addSpacedRow(body, accHsv);
+
+            // 2. True AMOLED Pure Black UI Switch
+            android.widget.LinearLayout amoGrp = makeGroupedCardContainer(isDark);
+            amoGrp.addView(makeGroupedIconSwitchRow(isDark, "moon", "#000000", "#111827", "True AMOLED Pure Black", "Pure #000000 OLED dark surfaces & glass borders", isAmoledBlackEnabled(),
+                on -> {
+                    setAmoledBlackEnabled(on);
+                    Toast.makeText(MainActivity.this, on ? "True AMOLED Black ON" : "Standard Dark Mode ON", Toast.LENGTH_SHORT).show();
+                }));
+            addSpacedRow(body, amoGrp);
+
+            // 3. Home Screen 3 Layout Presets (Minimal / Balanced / Full Portal)
+            body.addView(makeSectionHdr(isDark, "HOME SCREEN PRESET"));
+            android.content.SharedPreferences pSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            String curPreset = pSp.getString("home_preset", "full");
+            android.widget.LinearLayout preRow = new android.widget.LinearLayout(this);
+            preRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            String[][] preDefs = new String[][]{
+                {"minimal",  "Minimal",  "Clean Focus"},
+                {"balanced", "Balanced", "+ Your Day"},
+                {"full",     "Full",     "All Feeds"}
+            };
+            int curActCol = getActiveAccentColor(isDark);
+            for (int pi = 0; pi < preDefs.length; pi++) {
+                final String pk = preDefs[pi][0];
+                boolean sel = pk.equals(curPreset);
+                android.widget.LinearLayout pc = new android.widget.LinearLayout(this);
+                pc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                pc.setGravity(android.view.Gravity.CENTER);
+                pc.setBackground(makeRoundBg(sel ? Color.argb(isDark ? 42 : 24, Color.red(curActCol), Color.green(curActCol), Color.blue(curActCol)) : cardBg, 16, sel ? curActCol : cardStroke, sel ? 2 : 1));
+                pc.setPadding(dpToPx(8), dpToPx(11), dpToPx(8), dpToPx(11));
+                TextView pt1 = new TextView(this); pt1.setText(preDefs[pi][1]); pt1.setTextColor(sel ? curActCol : ink1); pt1.setTextSize(13f); pt1.setTypeface(null, android.graphics.Typeface.BOLD); pt1.setGravity(android.view.Gravity.CENTER);
+                TextView pt2 = new TextView(this); pt2.setText(preDefs[pi][2]); pt2.setTextColor(ink2); pt2.setTextSize(10.5f); pt2.setGravity(android.view.Gravity.CENTER);
+                pc.addView(pt1); pc.addView(pt2);
+                pc.setOnClickListener(v -> {
+                    boolean yd = !"minimal".equals(pk);
+                    boolean feed = "full".equals(pk);
+                    pSp.edit().putString("home_preset", pk)
+                        .putBoolean("sec_yd", yd).putBoolean("sec_tr", feed)
+                        .putBoolean("sec_rd", feed).putBoolean("sec_wt", feed).apply();
+                    applyHomeSectionVisibility();
+                    Toast.makeText(MainActivity.this, "Home Preset: " + preDefs[pi][1], Toast.LENGTH_SHORT).show();
+                    dlg.dismiss();
+                    openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
+                });
+                android.widget.LinearLayout.LayoutParams pcLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (pi > 0) pcLp.leftMargin = dpToPx(8);
+                preRow.addView(pc, pcLp);
+            }
+            addSpacedRow(body, preRow);
 
             body.addView(makeSectionHdr(isDark, "SEARCH BAR LAYOUT"));
 
@@ -6314,6 +6535,7 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout.LayoutParams pillLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(38), 1f);
         pillLp.rightMargin = dpToPx(6);
         nativeTopBar.addView(nativeTopPill, pillLp);
+        attachAddressBarGestures(nativeTopPill);
 
         nativeTopPlusBtn = makeIconBox("plus", Color.parseColor("#1E293B"), Color.WHITE, 36, 17, 99);
         nativeTopPlusBtn.setOnClickListener(v -> emitToolbarAction("newTab", ""));
@@ -6451,6 +6673,7 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(46));
         omniLp.bottomMargin = dpToPx(5);
         nativeDockCard.addView(nativeOmniHost, omniLp);
+        attachAddressBarGestures(nativeOmniPill);
 
         // 2b. 6-Button Action Row (Back, Forward, Share, Home, Tabs Stack, Menu)
         android.widget.LinearLayout navRow = new android.widget.LinearLayout(this);
@@ -6509,16 +6732,18 @@ public class MainActivity extends Activity {
 
     private void styleNativeToolbar() {
         if (nativeDockWrap == null) return;
-        boolean dark = nativeToolbarDark;
+        boolean dark = nativeToolbarDark || nativeToolbarIncognito;
+        boolean inc = nativeToolbarIncognito;
+        boolean amoled = dark && isAmoledBlackEnabled() && !inc;
         boolean compactTop = !nativeToolbarOnHome && nativeToolbarTopMode;
         boolean effDark = dark || (nativeToolbarOnHome && nativeWpEffectiveDark);
-        int bgCol     = dark ? Color.parseColor("#111827") : Color.parseColor("#F3F4F6");
-        int btnBg     = dark ? Color.parseColor("#1E293B") : Color.WHITE;
-        int pillStroke = dark ? Color.parseColor("#334155") : Color.parseColor("#D1D5DB");
-        int btnStroke = dark ? Color.argb(26, 255, 255, 255) : Color.argb(14, 15, 23, 42);
-        int floatBg   = effDark ? Color.argb(238, 20, 27, 42) : Color.argb(246, 255, 255, 255);
-        int omniBg    = effDark ? Color.parseColor("#222B3E") : Color.parseColor("#E5E7EB");
-        int borderCol = effDark ? Color.argb(42, 255, 255, 255) : Color.argb(245, 255, 255, 255);
+        int bgCol     = inc ? Color.parseColor("#120D1F") : (amoled ? Color.BLACK : (dark ? Color.parseColor("#111827") : Color.parseColor("#F3F4F6")));
+        int btnBg     = inc ? Color.parseColor("#1E1633") : (amoled ? Color.parseColor("#111318") : (dark ? Color.parseColor("#1E293B") : Color.WHITE));
+        int pillStroke = inc ? Color.parseColor("#A855F7") : (dark ? Color.parseColor("#334155") : Color.parseColor("#D1D5DB"));
+        int btnStroke = inc ? Color.argb(90, 168, 85, 247) : (dark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42));
+        int floatBg   = inc ? Color.argb(246, 18, 13, 31) : (amoled ? Color.argb(248, 8, 10, 14) : (effDark ? Color.argb(238, 20, 27, 42) : Color.argb(246, 255, 255, 255)));
+        int omniBg    = inc ? Color.parseColor("#23193C") : (amoled ? Color.parseColor("#151820") : (effDark ? Color.parseColor("#222B3E") : Color.parseColor("#E5E7EB")));
+        int borderCol = inc ? Color.argb(140, 168, 85, 247) : (effDark ? Color.argb(38, 255, 255, 255) : Color.argb(245, 255, 255, 255));
         int ink1      = effDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1E293B");
         int ink2      = effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
 
@@ -6597,7 +6822,8 @@ public class MainActivity extends Activity {
         }
         if (nativeDockInput != null) {
             nativeDockInput.setTextColor(ink1);
-            nativeDockInput.setHintTextColor(ink2);
+            nativeDockInput.setHintTextColor(inc ? Color.parseColor("#C4B5FD") : ink2);
+            nativeDockInput.setHint(inc ? "Private Incognito search…" : "Search Google or enter website");
         }
         if (nativeDockMicBtn != null) {
             nativeDockMicBtn.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
@@ -6677,6 +6903,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             nativeToolbarOnHome  = st.optBoolean("onHome", true);
             nativeToolbarDark    = st.optBoolean("dark", false);
+            nativeToolbarIncognito = st.optBoolean("inc", false);
             boolean prevTopM = nativeToolbarTopMode;
             nativeToolbarTopMode = st.optBoolean("topBar", false);
             topBarHeightDp = (!nativeToolbarOnHome && nativeToolbarTopMode) ? 56 : 0;
@@ -9799,20 +10026,288 @@ public class MainActivity extends Activity {
             Math.max(24, Math.round(Color.blue(color) * factor)));
     }
 
+
+    // =========================================================================
+    // SMART BROWSER v72: ACCENT THEME ENGINE, AMOLED, PER-SITE, PDF, TRANSLATE, BOOKMARKS HTML
+    // =========================================================================
+    private String getAccentThemeKey() {
+        return getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("accent_theme", "ocean");
+    }
+
+    private void setAccentThemeKey(String key) {
+        getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("accent_theme", key).apply();
+        applyNativeWallpaper(nativeActiveWpId, false);
+        styleNativeToolbar();
+    }
+
+    private boolean isAmoledBlackEnabled() {
+        return getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getBoolean("amoled_black", false);
+    }
+
+    private void setAmoledBlackEnabled(boolean on) {
+        getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putBoolean("amoled_black", on).apply();
+        applyNativeWallpaper(nativeActiveWpId, false);
+        styleNativeToolbar();
+    }
+
+    private int getActiveAccentColor(boolean dark) {
+        if (nativeToolbarIncognito) return Color.parseColor("#A855F7");
+        String k = getAccentThemeKey();
+        if ("dynamic".equals(k) && Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(dark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600);
+            } catch (Throwable ignored) {}
+        }
+        switch (k) {
+            case "emerald": return Color.parseColor(dark ? "#34D399" : "#10B981");
+            case "coral":   return Color.parseColor(dark ? "#FB923C" : "#F97316");
+            case "violet":  return Color.parseColor(dark ? "#818CF8" : "#6366F1");
+            case "rose":    return Color.parseColor(dark ? "#F472B6" : "#EC4899");
+            case "mono":    return Color.parseColor(dark ? "#E2E8F0" : "#1F2937");
+            case "ocean":
+            default:        return Color.parseColor(dark ? "#60A5FA" : "#0A84FF");
+        }
+    }
+
+    private String getActiveAccentName() {
+        switch (getAccentThemeKey()) {
+            case "dynamic": return "Material You";
+            case "emerald": return "Emerald";
+            case "coral":   return "Sunset Coral";
+            case "violet":  return "Violet";
+            case "rose":    return "Rose";
+            case "mono":    return "Monochrome";
+            default:        return "Ocean Blue";
+        }
+    }
+
+    private String getCurrentHostKey() {
+        try {
+            if (nativeCurrentPageUrl == null || nativeCurrentPageUrl.isEmpty()) return "";
+            String h = Uri.parse(nativeCurrentPageUrl).getHost();
+            return h != null ? h.toLowerCase(java.util.Locale.US).replaceFirst("^www\\.", "") : "";
+        } catch (Throwable e) { return ""; }
+    }
+
+    private org.json.JSONObject getPerSiteMap() {
+        try {
+            String raw = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("per_site_prefs_json", "{}");
+            return new org.json.JSONObject(raw);
+        } catch (Throwable e) { return new org.json.JSONObject(); }
+    }
+
+    private void savePerSitePref(String host, String key, Object val) {
+        if (host == null || host.isEmpty()) return;
+        try {
+            org.json.JSONObject all = getPerSiteMap();
+            org.json.JSONObject site = all.optJSONObject(host);
+            if (site == null) site = new org.json.JSONObject();
+            site.put(key, val);
+            all.put(host, site);
+            getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("per_site_prefs_json", all.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    private boolean isCurrentSiteAdWhitelisted() {
+        String h = getCurrentHostKey();
+        if (h.isEmpty()) return false;
+        org.json.JSONObject s = getPerSiteMap().optJSONObject(h);
+        return s != null && s.optBoolean("ad_whitelist", false);
+    }
+
+    private void openPerSiteSettingsDialog() {
+        final String host = getCurrentHostKey();
+        if (host.isEmpty() || nativeToolbarOnHome) {
+            Toast.makeText(this, "Open a website first to customize site settings", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            final boolean isDark = nativeToolbarDark;
+            org.json.JSONObject site = getPerSiteMap().optJSONObject(host);
+            if (site == null) site = new org.json.JSONObject();
+            boolean whitelisted = site.optBoolean("ad_whitelist", false);
+            int siteZoom = site.optInt("zoom", pageZoomPercent);
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, host, null, 0, null, "Done", false, 0.58f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            body.addView(makeSectionHdr(isDark, "PER-SITE CONTROLS"));
+            android.widget.LinearLayout grp = makeGroupedCardContainer(isDark);
+            grp.addView(makeGroupedIconSwitchRow(isDark, "shield", "#10B981", "#059669", "Allow Ads on This Site", "Whitelist " + host + " from Ad Shield", whitelisted, on -> {
+                savePerSitePref(host, "ad_whitelist", on);
+                Toast.makeText(this, on ? ("Ad Shield paused for " + host) : ("Ad Shield active for " + host), Toast.LENGTH_SHORT).show();
+                if (activeContentWebView != null) activeContentWebView.reload();
+            }));
+            grp.addView(makeGroupedDivider(isDark));
+            grp.addView(makeGroupedIconNavRow(isDark, "zoom_in", "#0A84FF", "#006EE6", "Site Text Zoom (" + siteZoom + "%)", "Tap to cycle 90% · 100% · 115% · 130%", 0, false, v -> {
+                int nextZ = siteZoom < 100 ? 100 : (siteZoom < 115 ? 115 : (siteZoom < 130 ? 130 : 90));
+                savePerSitePref(host, "zoom", nextZ);
+                if (activeContentWebView != null) {
+                    try { activeContentWebView.getSettings().setTextZoom(nextZ); } catch (Throwable ignored) {}
+                }
+                Toast.makeText(this, host + " zoom: " + nextZ + "%", Toast.LENGTH_SHORT).show();
+                dlg.dismiss();
+            }));
+            addSpacedRow(body, grp);
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void saveCurrentPageAsPdf() {
+        if (nativeToolbarOnHome || activeContentWebView == null) {
+            Toast.makeText(this, "Open a website first to save as PDF", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            android.print.PrintManager pm = (android.print.PrintManager) getSystemService(android.content.Context.PRINT_SERVICE);
+            if (pm == null) return;
+            String title = activeContentWebView.getTitle();
+            if (title == null || title.trim().isEmpty()) title = "SmartBrowser_Page";
+            String jobName = title.replaceAll("[^a-zA-Z0-9._ -]", "_");
+            android.print.PrintDocumentAdapter adapter = activeContentWebView.createPrintDocumentAdapter(jobName);
+            pm.print(jobName, adapter, new android.print.PrintAttributes.Builder().build());
+        } catch (Throwable e) {
+            Toast.makeText(this, "Unable to export PDF", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void translateCurrentPage() {
+        if (nativeToolbarOnHome || nativeCurrentPageUrl == null || !nativeCurrentPageUrl.startsWith("http")) {
+            Toast.makeText(this, "Open a website first to translate", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            String cc = getSelectedCountryCode();
+            String tl = "hi";
+            if ("PK".equals(cc)) tl = "ur";
+            else if ("BD".equals(cc)) tl = "bn";
+            else if ("NP".equals(cc)) tl = "ne";
+            else if ("LK".equals(cc)) tl = "si";
+            else if ("MM".equals(cc)) tl = "my";
+            else if ("AE".equals(cc)) tl = "ar";
+            else if (!"IN".equals(cc)) tl = "en";
+            String trUrl = "https://translate.google.com/translate?sl=auto&tl=" + tl + "&u=" + java.net.URLEncoder.encode(nativeCurrentPageUrl, "UTF-8");
+            emitToolbarAction("navigate", trUrl);
+            Toast.makeText(this, "Translating page…", Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void exportBookmarksHtml(org.json.JSONArray items) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n");
+            sb.append("<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n");
+            sb.append("<TITLE>Smart Browser Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n");
+            int n = items != null ? items.length() : 0;
+            for (int i = 0; i < n; i++) {
+                org.json.JSONObject it = items.optJSONObject(i);
+                if (it == null) continue;
+                String u = it.optString("url", "");
+                String t = it.optString("title", u).replace("<", "&lt;").replace(">", "&gt;");
+                if (!u.isEmpty()) sb.append("    <DT><A HREF=\"").append(u).append("\">").append(t).append("</A>\n");
+            }
+            sb.append("</DL><p>\n");
+            byte[] data = sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            String fname = "SmartBrowser_Bookmarks.html";
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(MediaStore.Downloads.DISPLAY_NAME, fname);
+                cv.put(MediaStore.Downloads.MIME_TYPE, "text/html");
+                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri != null) {
+                    try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                        if (os != null) os.write(data);
+                    }
+                }
+            } else {
+                File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), fname);
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) { fos.write(data); }
+            }
+            Toast.makeText(this, "Exported " + n + " bookmarks to Downloads/" + fname, Toast.LENGTH_LONG).show();
+        } catch (Throwable e) {
+            Toast.makeText(this, "Bookmark export failed", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void importBookmarksFromHtmlUri(Uri uri) {
+        new Thread(() -> {
+            try (java.io.InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) return;
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int r;
+                while ((r = is.read(buf)) != -1) bos.write(buf, 0, r);
+                String html = new String(bos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                    "<a\\s+[^>]*href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>([^<]*)</a>",
+                    java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                org.json.JSONArray arr = new org.json.JSONArray();
+                while (m.find() && arr.length() < 500) {
+                    String u = m.group(1);
+                    String t = m.group(2) != null ? m.group(2).trim() : u;
+                    if (u != null && (u.startsWith("http://") || u.startsWith("https://"))) {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("url", u);
+                        o.put("title", t.isEmpty() ? u : t);
+                        arr.put(o);
+                    }
+                }
+                final String payload = arr.toString();
+                runOnUiThread(() -> emitSheetAction("importBookmarksJson", payload));
+            } catch (Throwable e) {
+                runOnUiThread(() -> Toast.makeText(this, "Could not read HTML bookmarks file", Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+    }
+
+    private void attachAddressBarGestures(View target) {
+        if (target == null) return;
+        final float[] downXY = new float[2];
+        final boolean[] handled = new boolean[1];
+        final int thresh = dpToPx(46);
+        target.setOnTouchListener((v, ev) -> {
+            int act = ev.getActionMasked();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                downXY[0] = ev.getRawX();
+                downXY[1] = ev.getRawY();
+                handled[0] = false;
+            } else if (act == android.view.MotionEvent.ACTION_UP && !handled[0]) {
+                float dx = ev.getRawX() - downXY[0];
+                float dy = ev.getRawY() - downXY[1];
+                if (Math.abs(dx) > thresh && Math.abs(dx) > Math.abs(dy) * 1.4f) {
+                    handled[0] = true;
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                    emitToolbarAction(dx < 0 ? "nextTab" : "prevTab", "");
+                    return true;
+                } else if (dy < -thresh && Math.abs(dy) > Math.abs(dx) * 1.4f) {
+                    handled[0] = true;
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                    emitToolbarAction("tabs", "");
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
     private void configureSystemWpPalette(boolean dark, String accentHex, String tintHex, String backdropHex) {
-        nhDominantColor = Color.parseColor(accentHex);
+        int dynAccent = getActiveAccentColor(dark);
+        nhDominantColor = dynAccent;
+        boolean amoled = dark && isAmoledBlackEnabled();
         if (dark) {
-            nativeWpCardBgColor = Color.argb(216, 17, 23, 39);
-            nativeWpPillBgColor = Color.argb(226, 23, 32, 54);
-            nativeWpBorderColor = Color.TRANSPARENT;
-            nativeWpAccentColor = Color.parseColor("#818CF8");
-            nativeWpBackdropColor = Color.parseColor("#0A0F1E");
+            nativeWpCardBgColor   = amoled ? Color.argb(240, 11, 13, 18) : Color.argb(218, 17, 23, 39);
+            nativeWpPillBgColor   = amoled ? Color.argb(245, 16, 19, 26) : Color.argb(226, 23, 32, 54);
+            // Crisp subtle white-alpha glass highlight border in Dark/AMOLED mode!
+            nativeWpBorderColor   = amoled ? Color.argb(34, 255, 255, 255) : Color.argb(28, 255, 255, 255);
+            nativeWpAccentColor   = dynAccent;
+            nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#0A0F1E");
         } else {
             // Day Mode: ALWAYS pure White Frosted Liquid Glass across EVERY wallpaper!
-            nativeWpCardBgColor = Color.argb(194, 255, 255, 255);
-            nativeWpPillBgColor = Color.argb(186, 255, 255, 255);
-            nativeWpBorderColor = Color.argb(242, 255, 255, 255);
-            nativeWpAccentColor = Color.parseColor("#4C4ACA");
+            nativeWpCardBgColor   = Color.argb(194, 255, 255, 255);
+            nativeWpPillBgColor   = Color.argb(186, 255, 255, 255);
+            nativeWpBorderColor   = Color.argb(242, 255, 255, 255);
+            nativeWpAccentColor   = dynAccent;
             nativeWpBackdropColor = Color.parseColor("#EEF3FC");
         }
     }
@@ -12972,7 +13467,7 @@ public class MainActivity extends Activity {
                 try {
                     Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search in Lumen");
+                    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search in Smart Browser");
                     startActivityForResult(i, REQ_VOICE_SEARCH);
                 } catch (Exception e) {
                     uiWebView.evaluateJavascript(

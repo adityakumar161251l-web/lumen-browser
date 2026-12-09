@@ -5612,6 +5612,14 @@ function getOmniboxDisplayText(entry){
         return;
       }
       if(action === 'closeNorm'){
+        try{
+          const ct = (state.tabs || []).find(x => x.id === arg);
+          if(ct && ct.history && ct.history[ct.index] && ct.history[ct.index].url){
+            window._sbClosedTabs = window._sbClosedTabs || [];
+            window._sbClosedTabs.push({ url: ct.history[ct.index].url, title: ct.history[ct.index].title || '' });
+            if(window._sbClosedTabs.length > 15) window._sbClosedTabs.shift();
+          }
+        }catch(_){}
         const idx = state.tabs.findIndex(t => String(t.id) === String(arg));
         if(idx !== -1){
           const removed = state.tabs.splice(idx, 1)[0];
@@ -5866,6 +5874,24 @@ function getOmniboxDisplayText(entry){
       if(action === 'openDns'){ if(typeof openSheet === 'function') openSheet('dnsSheet'); return; }
       if(action === 'openPin'){ if(typeof openSheet === 'function') openSheet('pinSheet'); return; }
       if(action === 'openClearData'){ if(typeof openClearDataSheet === 'function') openClearDataSheet(); return; }
+      if(action === 'importBookmarksJson' && arg){
+        try{
+          const list = JSON.parse(arg);
+          if(Array.isArray(list)){
+            state.bookmarks = state.bookmarks || [];
+            let added = 0;
+            for(const b of list){
+              if(b && b.url && !state.bookmarks.some(x => x.url === b.url)){
+                state.bookmarks.unshift({ url: b.url, title: b.title || b.url, ts: Date.now() });
+                added++;
+              }
+            }
+            saveState();
+            if(typeof toastMsg === 'function') toastMsg('Imported ' + added + ' bookmarks');
+          }
+        }catch(_){}
+        return;
+      }
     }catch(_){}
   };
 })();
@@ -5890,6 +5916,7 @@ function getOmniboxDisplayText(entry){
       const payload = {
         onHome,
         dark: screenEl.classList.contains('dark'),
+        inc: !!(typeof activeIncognito !== 'undefined' && activeIncognito),
         topBar: !!(state && state.topSearchBar),
         url: entry && entry.url ? entry.url : '',
         tabCount,
@@ -5944,6 +5971,34 @@ function getOmniboxDisplayText(entry){
       }
       if(action === 'newTab'){
         if(typeof openNewTab === 'function') openNewTab(activeIncognito);
+        pushToolbarState();
+        return;
+      }
+      if(action === 'nextTab' || action === 'prevTab'){
+        const arr = (typeof activeIncognito !== 'undefined' && activeIncognito) ? incognitoTabs : (state && state.tabs ? state.tabs : []);
+        if(arr && arr.length > 1){
+          const curId = (typeof activeIncognito !== 'undefined' && activeIncognito) ? activeIncognitoTabId : state.activeTabId;
+          let idx = arr.findIndex(t => t.id === curId);
+          if(idx < 0) idx = 0;
+          const nextIdx = (idx + (action === 'nextTab' ? 1 : -1) + arr.length) % arr.length;
+          const targetId = arr[nextIdx].id;
+          if(typeof activeIncognito !== 'undefined' && activeIncognito) activeIncognitoTabId = targetId;
+          else { state.activeTabId = targetId; saveState(); }
+          if(typeof renderActiveTab === 'function') renderActiveTab();
+          pushToolbarState();
+        }
+        return;
+      }
+      if(action === 'reopenClosedTab'){
+        window._sbClosedTabs = window._sbClosedTabs || [];
+        if(window._sbClosedTabs.length > 0){
+          const last = window._sbClosedTabs.pop();
+          if(typeof openNewTab === 'function') openNewTab(false);
+          if(last && last.url && typeof navigateTo === 'function') navigateTo(last.url);
+          if(typeof toastMsg === 'function') toastMsg('Reopened: ' + (last.title || last.url || 'Tab'));
+        } else {
+          if(typeof toastMsg === 'function') toastMsg('No recently closed tabs');
+        }
         pushToolbarState();
         return;
       }
