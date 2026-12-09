@@ -534,8 +534,7 @@ public class MainActivity extends Activity {
     private void updateContentHostMargins() {
         if (contentHost == null) return;
         FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) contentHost.getLayoutParams();
-        boolean compactTop = (nativeToolbarTopMode || topBarHeightDp > 0) && !floatModeActive;
-        boolean showTopOnWeb = !onHomeScreen && compactTop && !topBarHidden;
+        boolean showTopOnWeb = !onHomeScreen && (nativeToolbarTopMode || topBarHeightDp > 0) && !floatModeActive && !topBarHidden;
         clp.topMargin = showTopOnWeb ? (statusInsetPx + dp(56)) : statusInsetPx;
         if (imeInsetPx > 0) {
             clp.bottomMargin = imeInsetPx;
@@ -544,9 +543,7 @@ public class MainActivity extends Activity {
         }
         contentHost.setLayoutParams(clp);
         if (nativeHomeCol != null) {
-            int homeTop = compactTop ? (statusInsetPx + dpToPx(64)) : (statusInsetPx + dpToPx(12));
-            int homeBot = compactTop ? Math.max(dpToPx(28), navInsetPx + dpToPx(20)) : Math.max(dpToPx(150), navInsetPx + dpToPx(140));
-            nativeHomeCol.setPadding(dpToPx(14), homeTop, dpToPx(14), homeBot);
+            nativeHomeCol.setPadding(dpToPx(14), statusInsetPx + dpToPx(12), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
         }
         styleNativeToolbar();
         updateNativeToolbarLayout();
@@ -608,8 +605,8 @@ public class MainActivity extends Activity {
         if (nativeDockWrap != null && nativeDockWrap.getVisibility() == View.VISIBLE) {
             bringToFrontIfNeeded(nativeDockWrap);
         }
-        if (nativeTopBar != null && nativeTopBar.getVisibility() == View.VISIBLE) {
-            bringToFrontIfNeeded(nativeTopBar);
+        if (nativeTopBarHost != null && nativeTopBarHost.getVisibility() == View.VISIBLE) {
+            bringToFrontIfNeeded(nativeTopBarHost);
         }
         if (customFullscreenView != null && fullscreenHost != null) {
             bringToFrontIfNeeded(fullscreenHost);
@@ -2976,14 +2973,44 @@ public class MainActivity extends Activity {
                     break;
                 case "dots_v":
                     fillP.setColor(p.getColor());
-                    c.drawCircle(s*0.50f, s*0.24f, s*0.075f, fillP);
-                    c.drawCircle(s*0.50f, s*0.50f, s*0.075f, fillP);
-                    c.drawCircle(s*0.50f, s*0.76f, s*0.075f, fillP);
+                    c.drawCircle(12f*s, 5.5f*s, 1.8f*s, fillP);
+                    c.drawCircle(12f*s, 12f*s, 1.8f*s, fillP);
+                    c.drawCircle(12f*s, 18.5f*s, 1.8f*s, fillP);
                     break;
                 case "pause":
                     fillP.setColor(p.getColor());
-                    c.drawRoundRect(new android.graphics.RectF(s*0.30f, s*0.24f, s*0.43f, s*0.76f), s*0.05f, s*0.05f, fillP);
-                    c.drawRoundRect(new android.graphics.RectF(s*0.57f, s*0.24f, s*0.70f, s*0.76f), s*0.05f, s*0.05f, fillP);
+                    c.drawRoundRect(new android.graphics.RectF(6.5f*s, 5f*s, 10.2f*s, 19f*s), 1.3f*s, 1.3f*s, fillP);
+                    c.drawRoundRect(new android.graphics.RectF(13.8f*s, 5f*s, 17.5f*s, 19f*s), 1.3f*s, 1.3f*s, fillP);
+                    break;
+                case "home_filled":
+                    fillP.setColor(p.getColor());
+                    path.moveTo(12f*s, 3.5f*s);
+                    path.lineTo(3.5f*s, 10.8f*s);
+                    path.lineTo(6f*s, 10.8f*s);
+                    path.lineTo(6f*s, 20f*s);
+                    path.lineTo(10.2f*s, 20f*s);
+                    path.lineTo(10.2f*s, 14.5f*s);
+                    path.lineTo(13.8f*s, 14.5f*s);
+                    path.lineTo(13.8f*s, 20f*s);
+                    path.lineTo(18f*s, 20f*s);
+                    path.lineTo(18f*s, 10.8f*s);
+                    path.lineTo(20.5f*s, 10.8f*s);
+                    path.close();
+                    c.drawPath(path, fillP);
+                    break;
+                case "file_doc":
+                    c.drawRoundRect(new android.graphics.RectF(5.5f*s, 3.5f*s, 18.5f*s, 20.5f*s), 2f*s, 2f*s, p);
+                    c.drawLine(8.5f*s, 8.5f*s, 15.5f*s, 8.5f*s, p);
+                    c.drawLine(8.5f*s, 12.2f*s, 15.5f*s, 12.2f*s, p);
+                    c.drawLine(8.5f*s, 15.8f*s, 13f*s, 15.8f*s, p);
+                    break;
+                case "file_apk":
+                    c.drawRoundRect(new android.graphics.RectF(5f*s, 8f*s, 19f*s, 19.5f*s), 2.5f*s, 2.5f*s, p);
+                    c.drawLine(8.5f*s, 4.5f*s, 10.2f*s, 7.5f*s, p);
+                    c.drawLine(15.5f*s, 4.5f*s, 13.8f*s, 7.5f*s, p);
+                    fillP.setColor(p.getColor());
+                    c.drawCircle(9.5f*s, 12.5f*s, 1.1f*s, fillP);
+                    c.drawCircle(14.5f*s, 12.5f*s, 1.1f*s, fillP);
                     break;
                 case "menu":
                     c.drawLine(4.5f*s, 7*s, 19.5f*s, 7*s, p);
@@ -5394,8 +5421,8 @@ public class MainActivity extends Activity {
                                 top.addView(pctTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                             } else {
                                 String cat = SmartDownloadManager.getCategory(it);
-                                String icName = "video".equals(cat) ? "play_filled" : ("audio".equals(cat) ? "music" : ("image".equals(cat) ? "image" : "download"));
-                                int icCol = "video".equals(cat) ? Color.parseColor("#2563EB") : ("audio".equals(cat) ? Color.parseColor("#F59E0B") : ("image".equals(cat) ? Color.parseColor("#8B5CF6") : Color.parseColor("#10B981")));
+                                String icName = "video".equals(cat) ? "play_filled" : ("audio".equals(cat) ? "music" : ("image".equals(cat) ? "image" : ("doc".equals(cat) ? "file_doc" : ("apk".equals(cat) ? "file_apk" : "download"))));
+                                int icCol = "video".equals(cat) ? Color.parseColor("#2563EB") : ("audio".equals(cat) ? Color.parseColor("#F59E0B") : ("image".equals(cat) ? Color.parseColor("#14B8A6") : ("doc".equals(cat) ? Color.parseColor("#EF4444") : ("apk".equals(cat) ? Color.parseColor("#10B981") : Color.parseColor("#2563EB")))));
                                 FrameLayout fic = makeIconBox(icName, icCol, Color.argb(30, Color.red(icCol), Color.green(icCol), Color.blue(icCol)), 34, 17, 10);
                                 top.addView(fic);
                                 View sp = new View(MainActivity.this);
@@ -5445,7 +5472,7 @@ public class MainActivity extends Activity {
                         }
                     }
 
-                    // Filtered vertical list
+                    // Filtered vertical list (15318.png style: File-Type Icon + Progress Bar + Pause/Play + Direct Delete + Menu)
                     listContainer.removeAllViews();
                     String q = searchEt.getText().toString().trim().toLowerCase(java.util.Locale.US);
                     int shown = 0;
@@ -5458,33 +5485,24 @@ public class MainActivity extends Activity {
                         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         row.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
-                        row.setPadding(dpToPx(12), dpToPx(10), dpToPx(8), dpToPx(10));
+                        row.setPadding(dpToPx(12), dpToPx(11), dpToPx(8), dpToPx(11));
 
                         boolean isRun = it.status == SmartDownloadManager.STATUS_RUNNING;
                         boolean isPause = it.status == SmartDownloadManager.STATUS_PAUSED;
-                        if (isRun || isPause) {
-                            FrameLayout rw = new FrameLayout(MainActivity.this);
-                            CircularRingView ring = new CircularRingView(MainActivity.this, isDark, isRun ? Color.parseColor("#22C55E") : Color.parseColor("#F59E0B"));
-                            ring.setProgress(it.getProgressPercent());
-                            rw.addView(ring, new FrameLayout.LayoutParams(dpToPx(38), dpToPx(38)));
-                            NativeLineIconView iv = new NativeLineIconView(MainActivity.this, isRun ? "pause" : "play_filled", ink1, 1.8f);
-                            FrameLayout.LayoutParams il = new FrameLayout.LayoutParams(dpToPx(16), dpToPx(16));
-                            il.gravity = android.view.Gravity.CENTER;
-                            rw.addView(iv, il);
-                            rw.setOnClickListener(v -> {
-                                if (isRun) mgr.pause(it.id);
-                                else mgr.resume(it.id);
-                            });
-                            android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
-                            rlp.rightMargin = dpToPx(11);
-                            row.addView(rw, rlp);
-                        } else {
-                            int icCol = it.status == SmartDownloadManager.STATUS_COMPLETED ? Color.parseColor("#10B981") : Color.parseColor("#EF4444");
-                            FrameLayout ic = makeIconBox("download", icCol, Color.argb(30, Color.red(icCol), Color.green(icCol), Color.blue(icCol)), 38, 19, 11);
-                            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
-                            ilp.rightMargin = dpToPx(11);
-                            row.addView(ic, ilp);
-                        }
+
+                        // File-type icon on the left (15318.png: Audio=Yellow, Video=Blue, Image=Teal, Doc=Red, APK=Green)
+                        String cat = SmartDownloadManager.getCategory(it);
+                        String icKind = "download";
+                        int icCol = Color.parseColor("#2563EB");
+                        if ("video".equals(cat))      { icKind = "play_filled"; icCol = Color.parseColor("#2563EB"); }
+                        else if ("audio".equals(cat)) { icKind = "music";       icCol = Color.parseColor("#F59E0B"); }
+                        else if ("image".equals(cat)) { icKind = "image";       icCol = Color.parseColor("#14B8A6"); }
+                        else if ("doc".equals(cat))   { icKind = "file_doc";    icCol = Color.parseColor("#EF4444"); }
+                        else if ("apk".equals(cat))   { icKind = "file_apk";    icCol = Color.parseColor("#10B981"); }
+                        FrameLayout ic = makeIconBox(icKind, icCol, Color.argb(34, Color.red(icCol), Color.green(icCol), Color.blue(icCol)), 40, 19, 99);
+                        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
+                        ilp.rightMargin = dpToPx(11);
+                        row.addView(ic, ilp);
 
                         android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
                         col.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -5498,10 +5516,10 @@ public class MainActivity extends Activity {
                             meta = (it.totalBytes > 0 ? (it.getProgressPercent() + "% · ") : "")
                                 + SmartDownloadManager.formatSpeed(it.speedBytesPerSec) + " · "
                                 + SmartDownloadManager.formatSize(it.downloadedBytes)
-                                + (it.totalBytes > 0 ? ("/" + SmartDownloadManager.formatSize(it.totalBytes)) : "");
+                                + (it.totalBytes > 0 ? (" / " + SmartDownloadManager.formatSize(it.totalBytes)) : "");
                         } else if (isPause) {
                             meta = "Paused · " + SmartDownloadManager.formatSize(it.downloadedBytes)
-                                + (it.totalBytes > 0 ? ("/" + SmartDownloadManager.formatSize(it.totalBytes)) : "");
+                                + (it.totalBytes > 0 ? (" / " + SmartDownloadManager.formatSize(it.totalBytes)) : "");
                         } else if (it.status == SmartDownloadManager.STATUS_COMPLETED) {
                             meta = SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes))
                                 + " · " + SmartDownloadManager.formatRelativeTime(it.completedAt > 0 ? it.completedAt : it.createdAt);
@@ -5513,9 +5531,46 @@ public class MainActivity extends Activity {
                         TextView t2 = new TextView(MainActivity.this);
                         t2.setText(meta); t2.setTextColor(ink2); t2.setTextSize(11.3f); t2.setSingleLine(true);
                         col.addView(t1); col.addView(t2);
+
+                        // Thin horizontal progress bar under active/paused downloads (exact 15318.png look!)
+                        if (isRun || isPause) {
+                            android.widget.ProgressBar pb = new android.widget.ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                            pb.setMax(100);
+                            pb.setIndeterminate(it.totalBytes <= 0 && isRun);
+                            pb.setProgress(it.getProgressPercent());
+                            if (Build.VERSION.SDK_INT >= 21) {
+                                pb.setProgressTintList(android.content.res.ColorStateList.valueOf(isRun ? Color.parseColor("#22C55E") : Color.parseColor("#F59E0B")));
+                                pb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(isDark ? Color.parseColor("#2A354D") : Color.parseColor("#E2E8F0")));
+                            }
+                            android.widget.LinearLayout.LayoutParams pbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(5));
+                            pbLp.topMargin = dpToPx(5);
+                            col.addView(pb, pbLp);
+                        }
                         row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                        FrameLayout rMore = makeIconBox("dots_v", ink2, Color.TRANSPARENT, 32, 16, 99);
+                        // Crisp Pause/Resume button on active/paused/failed rows
+                        if (isRun || isPause || it.status == SmartDownloadManager.STATUS_FAILED) {
+                            int prCol = isRun ? ink1 : Color.parseColor("#22C55E");
+                            FrameLayout prBtn = makeIconBox(isRun ? "pause" : "play_filled", prCol,
+                                isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42), 34, 16, 99);
+                            prBtn.setOnClickListener(v -> {
+                                if (isRun) mgr.pause(it.id);
+                                else mgr.resume(it.id);
+                            });
+                            android.widget.LinearLayout.LayoutParams prLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
+                            prLp.leftMargin = dpToPx(6);
+                            row.addView(prBtn, prLp);
+                        }
+
+                        // Direct Delete (trash) button right on every download row!
+                        FrameLayout delBtn = makeIconBox("trash", Color.parseColor("#EF4444"),
+                            Color.argb(24, 239, 68, 68), 34, 16, 99);
+                        delBtn.setOnClickListener(v -> mgr.delete(it.id));
+                        android.widget.LinearLayout.LayoutParams dlLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
+                        dlLp.leftMargin = dpToPx(6);
+                        row.addView(delBtn, dlLp);
+
+                        FrameLayout rMore = makeIconBox("dots_v", ink2, Color.TRANSPARENT, 30, 16, 99);
                         rMore.setOnClickListener(v -> showItemMenu.accept(rMore, it));
                         row.addView(rMore);
 
@@ -5973,7 +6028,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v70 · 100% Native iOS Liquid Glass");
+            ver.setText("Smart Browser v71 · 100% Native iOS Liquid Glass");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6216,10 +6271,10 @@ public class MainActivity extends Activity {
         nativeTopBar.setVisibility(View.VISIBLE);
         nativeTopBar.setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6));
 
-        nativeTopHomeBtn = makeIconBox("home", Color.parseColor("#1E293B"), Color.WHITE, 36, 18, 99);
+        nativeTopHomeBtn = makeIconBox("home_filled", Color.parseColor("#1F2937"), Color.WHITE, 36, 18, 99);
         nativeTopHomeBtn.setOnClickListener(v -> emitToolbarAction("home", ""));
         android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
-        thLp.rightMargin = dpToPx(6);
+        thLp.rightMargin = dpToPx(7);
         nativeTopBar.addView(nativeTopHomeBtn, thLp);
 
         nativeTopPill = new android.widget.LinearLayout(this);
@@ -6227,7 +6282,7 @@ public class MainActivity extends Activity {
         nativeTopPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
         nativeTopPill.setPadding(dpToPx(8), 0, dpToPx(6), 0);
 
-        nativeTopSiteBtn = makeIconBox("globe", Color.parseColor("#475569"), Color.TRANSPARENT, 28, 16, 99);
+        nativeTopSiteBtn = makeIconBox("file_doc", Color.parseColor("#374151"), Color.TRANSPARENT, 28, 16, 99);
         nativeTopSiteBtn.setOnClickListener(v -> {
             if (nativeToolbarOnHome) openNativeSearchEngineDialog();
             else openNativeSiteInfoDialog();
@@ -6286,6 +6341,9 @@ public class MainActivity extends Activity {
 
         nativeTopBarHost = new FrameLayout(this);
         nativeTopBarHost.setVisibility(View.GONE);
+        nativeTopBarHost.setClickable(true);
+        nativeTopBarHost.setFocusable(true);
+        if (Build.VERSION.SDK_INT >= 21) nativeTopBarHost.setElevation(dpToPx(6));
         nativeTopBarHost.addView(nativeTopBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         nativeTopProgress = new View(this);
@@ -6452,11 +6510,12 @@ public class MainActivity extends Activity {
     private void styleNativeToolbar() {
         if (nativeDockWrap == null) return;
         boolean dark = nativeToolbarDark;
-        boolean compactTop = nativeToolbarTopMode;
+        boolean compactTop = !nativeToolbarOnHome && nativeToolbarTopMode;
         boolean effDark = dark || (nativeToolbarOnHome && nativeWpEffectiveDark);
-        int bgCol     = effDark ? Color.parseColor("#141926") : Color.parseColor("#F8FAFC");
-        int btnBg     = effDark ? Color.parseColor("#222B3E") : Color.WHITE;
-        int btnStroke = effDark ? Color.argb(38, 255, 255, 255) : Color.argb(24, 15, 23, 42);
+        int bgCol     = dark ? Color.parseColor("#111827") : Color.parseColor("#F3F4F6");
+        int btnBg     = dark ? Color.parseColor("#1E293B") : Color.WHITE;
+        int pillStroke = dark ? Color.parseColor("#334155") : Color.parseColor("#D1D5DB");
+        int btnStroke = dark ? Color.argb(26, 255, 255, 255) : Color.argb(14, 15, 23, 42);
         int floatBg   = effDark ? Color.argb(238, 20, 27, 42) : Color.argb(246, 255, 255, 255);
         int omniBg    = effDark ? Color.parseColor("#222B3E") : Color.parseColor("#E5E7EB");
         int borderCol = effDark ? Color.argb(42, 255, 255, 255) : Color.argb(245, 255, 255, 255);
@@ -6464,35 +6523,39 @@ public class MainActivity extends Activity {
         int ink2      = effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
 
         if (nativeTopBar != null) {
+            int tbInk1 = dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1F2937");
+            int tbInk2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#6B7280");
             android.graphics.drawable.GradientDrawable tbBg = new android.graphics.drawable.GradientDrawable();
             tbBg.setColor(bgCol);
             nativeTopBar.setBackground(tbBg);
             if (nativeTopPill != null) {
-                nativeTopPill.setBackground(makeRoundBg(btnBg, 20, btnStroke, 1));
+                nativeTopPill.setBackground(makeRoundBg(btnBg, 20, pillStroke, 1));
+                if (Build.VERSION.SDK_INT >= 21) nativeTopPill.setElevation(dpToPx(1));
             }
             if (nativeTopInput != null) {
-                nativeTopInput.setTextColor(ink1);
-                nativeTopInput.setHintTextColor(ink2);
+                nativeTopInput.setTextColor(tbInk1);
+                nativeTopInput.setHintTextColor(tbInk2);
             }
             FrameLayout[] topBtns = new FrameLayout[]{ nativeTopHomeBtn, nativeTopPlusBtn, nativeTopMenuBtn };
             for (FrameLayout fb : topBtns) {
                 if (fb == null) continue;
                 fb.setBackground(makeRoundBg(btnBg, 99, btnStroke, 1));
-                if (Build.VERSION.SDK_INT >= 21) fb.setElevation(dpToPx(1));
+                if (Build.VERSION.SDK_INT >= 21) fb.setElevation(dpToPx(2));
                 if (fb.getChildCount() > 0 && fb.getChildAt(0) instanceof NativeLineIconView) {
                     NativeLineIconView iv = (NativeLineIconView) fb.getChildAt(0);
-                    iv.p.setColor(ink1);
-                    iv.fillP.setColor(ink1);
+                    iv.p.setColor(tbInk1);
+                    iv.fillP.setColor(tbInk1);
                     iv.invalidate();
                 }
             }
             if (nativeTopTabsBtn != null) {
-                nativeTopTabsBtn.setBackground(makeRoundBg(btnBg, 99, btnStroke, 1));
-                if (Build.VERSION.SDK_INT >= 21) nativeTopTabsBtn.setElevation(dpToPx(1));
+                nativeTopTabsBtn.setBackground(makeRoundBg(btnBg, 99, dark ? Color.argb(40, 99, 102, 241) : Color.argb(35, 59, 130, 246), 1));
+                if (Build.VERSION.SDK_INT >= 21) nativeTopTabsBtn.setElevation(dpToPx(2));
             }
             if (nativeTopTabsCountTv != null) {
-                nativeTopTabsCountTv.setTextColor(ink1);
-                nativeTopTabsCountTv.setBackground(makeRoundBg(Color.TRANSPARENT, 5, ink1, 2));
+                int tabBoxCol = dark ? Color.parseColor("#93C5FD") : Color.parseColor("#374151");
+                nativeTopTabsCountTv.setTextColor(tbInk1);
+                nativeTopTabsCountTv.setBackground(makeRoundBg(Color.TRANSPARENT, 4, tabBoxCol, 2));
             }
             if (nativeTopSiteBtn != null && nativeTopSiteBtn.getChildCount() > 0 && nativeTopSiteBtn.getChildAt(0) instanceof NativeLineIconView) {
                 NativeLineIconView sv = (NativeLineIconView) nativeTopSiteBtn.getChildAt(0);
@@ -6572,7 +6635,8 @@ public class MainActivity extends Activity {
 
     private void updateNativeToolbarLayout() {
         if (nativeDockWrap == null) return;
-        boolean compactTop = nativeToolbarTopMode;
+        // Compact Top Bar shows ONLY on websites; Home page always keeps Main Bottom Dock!
+        boolean compactTop = !nativeToolbarOnHome && nativeToolbarTopMode;
         boolean hideForFloat = !nativeToolbarOnHome && floatModeActive;
 
         if (nativeTopBarHost != null) {
@@ -6580,12 +6644,13 @@ public class MainActivity extends Activity {
             tlp.topMargin = statusInsetPx;
             nativeTopBarHost.setLayoutParams(tlp);
             nativeTopBarHost.setVisibility((compactTop && !hideForFloat) ? View.VISIBLE : View.GONE);
+            if (compactTop && !hideForFloat) bringToFrontIfNeeded(nativeTopBarHost);
         }
         FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nativeDockWrap.getLayoutParams();
         dlp.bottomMargin = imeInsetPx > 0 ? imeInsetPx : 0;
         nativeDockWrap.setLayoutParams(dlp);
-        // Never show Bottom Dock when Single-Row Compact Top Bar is active!
         nativeDockWrap.setVisibility((!compactTop && !hideForFloat) ? View.VISIBLE : View.GONE);
+        if (!compactTop && !hideForFloat) bringToFrontIfNeeded(nativeDockWrap);
     }
 
     private void setNativeToolbarHidden(boolean hide) {
@@ -6614,7 +6679,7 @@ public class MainActivity extends Activity {
             nativeToolbarDark    = st.optBoolean("dark", false);
             boolean prevTopM = nativeToolbarTopMode;
             nativeToolbarTopMode = st.optBoolean("topBar", false);
-            topBarHeightDp = nativeToolbarTopMode ? 56 : 0;
+            topBarHeightDp = (!nativeToolbarOnHome && nativeToolbarTopMode) ? 56 : 0;
             if (prevTopM != nativeToolbarTopMode) updateContentHostMargins();
             String url           = st.optString("url", "");
             nativeCurrentPageUrl = url;

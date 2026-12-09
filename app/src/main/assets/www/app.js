@@ -4555,7 +4555,7 @@ function getOmniboxDisplayText(entry){
 
   function applyOmniboxPosition(){
     const onWeb = currentEntry().type !== 'home';
-    const isTop = !!state.topSearchBar;
+    const isTop = onWeb && !!state.topSearchBar;
     screenEl.classList.toggle('top-omni', isTop);
     const omni = document.getElementById('dockOmnibox');
     const dock = document.querySelector('.dock');
