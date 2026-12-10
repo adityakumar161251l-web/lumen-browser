@@ -1720,7 +1720,7 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> {
                             if (smartState != null) {
                                 smartState.blockedCount++;
-                                if (nativeHomeBlockedTv != null) nativeHomeBlockedTv.setText(String.valueOf(smartState.blockedCount));
+                                if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(smartState.blockedCount));
                             }
                         });
                         return new WebResourceResponse("text/plain", "utf-8",
@@ -14076,8 +14076,8 @@ public class MainActivity extends Activity {
         if (smartState == null) return;
         boolean dark = isCurrentDark();
         nativeToolbarDark = dark;
-        if (nativeHomeBlockedTv != null) {
-            nativeHomeBlockedTv.setText(String.valueOf(smartState.blockedCount));
+        if (nhShieldCntTv != null) {
+            nhShieldCntTv.setText(String.valueOf(smartState.blockedCount));
         }
         applyNativeToolbarState(smartState.toToolbarJson(dark));
     }
