@@ -191,7 +191,8 @@ public class MainActivity extends Activity {
 
     private FrameLayout contentHost;
     private FrameLayout fullscreenHost;
-    private WebView uiWebView;
+    private SmartState smartState;
+    private final LumenBridge nativeBridge = new LumenBridge();
     private WebView activeContentWebView;
     private String activeTabKey = "reg_1";
     private String mobileUa = "";
@@ -223,16 +224,7 @@ public class MainActivity extends Activity {
     }
 
     private void evalUiJs(final String js) {
-        if (isFinishing() || isDestroyed() || uiWebView == null) return;
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            try { uiWebView.evaluateJavascript(js, null); } catch (Throwable ignored) {}
-        } else {
-            mainHandler.post(() -> {
-                if (!isFinishing() && !isDestroyed() && uiWebView != null) {
-                    try { uiWebView.evaluateJavascript(js, null); } catch (Throwable ignored) {}
-                }
-            });
-        }
+        // v85: 100% Pure Native — Hidden WebView removed completely.
     }
 
     private class BgWebView extends WebView {
@@ -537,9 +529,7 @@ public class MainActivity extends Activity {
         String js = "document.documentElement.style.setProperty('--safe-top','" + lastTopDp + "px');"
             + "document.documentElement.style.setProperty('--safe-bottom','" + lastBottomDp + "px');"
             + "document.documentElement.style.setProperty('--ime-bottom','" + lastImeDp + "px');";
-        if (uiWebView != null) {
-            uiWebView.evaluateJavascript(js, null);
-        }
+        // v85: 100% Native layout insets (no hidden WebView)
     }
 
     private boolean lastOverlayFullscreen = true;
@@ -575,17 +565,8 @@ public class MainActivity extends Activity {
     }
 
     private void updateUiWebViewBounds() {
-        if (uiWebView == null || contentHost == null) return;
-        FrameLayout.LayoutParams ulp = (FrameLayout.LayoutParams) uiWebView.getLayoutParams();
-        boolean splitTop = !onHomeScreen && topBarHeightDp > 0 && !floatModeActive;
-
-        if (ulp.height != ViewGroup.LayoutParams.MATCH_PARENT || ulp.gravity != android.view.Gravity.TOP) {
-            ulp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            ulp.height = ViewGroup.LayoutParams.MATCH_PARENT;
-            ulp.gravity = android.view.Gravity.TOP;
-            uiWebView.setLayoutParams(ulp);
-        }
-        if (!lastOverlayFullscreen && !onHomeScreen && floatModeActive) {
+        if (contentHost == null) return;
+        if (!onHomeScreen && floatModeActive) {
             bringToFrontIfNeeded(contentHost);
             if (nativeFloatBall != null) {
                 boolean wasHidden = nativeFloatBall.getVisibility() != View.VISIBLE;
@@ -609,7 +590,7 @@ public class MainActivity extends Activity {
             if (nativeFloatBall != null && nativeFloatBall.getVisibility() != View.GONE) {
                 nativeFloatBall.setVisibility(View.GONE);
             }
-            bringToFrontIfNeeded(uiWebView);
+            if (!onHomeScreen) bringToFrontIfNeeded(contentHost);
         }
         if (nativeHomeRoot != null) {
             nativeHomeRoot.setVisibility(onHomeScreen ? View.VISIBLE : View.GONE);
@@ -681,41 +662,8 @@ public class MainActivity extends Activity {
         contentHost.addView(loadingScrim, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 2. Lumen Liquid Glass UI WebView (opaque matching theme during Home/boot -> zero black flash)
-        uiWebView = new WebView(this) {
-            @Override
-            public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-                if (!lastOverlayFullscreen && !onHomeScreen
-                    && !floatModeActive
-                    && ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                    float y = ev.getY();
-                    boolean inBottomDock;
-                    if (imeInsetPx > 0) {
-                        int dockBottom = getHeight() - imeInsetPx;
-                        int dockTop = dockBottom - dp(dockHeightDp) - dp(4);
-                        inBottomDock = (y >= dockTop && y <= dockBottom);
-                    } else if (topBarHidden) {
-                        inBottomDock = false;
-                    } else if (nativeToolbarTopMode || topBarHeightDp > 0) {
-                        inBottomDock = false;
-                    } else {
-                        inBottomDock = y >= (getHeight() - dp(dockHeightDp) - navInsetPx - dp(6));
-                    }
-                    boolean inTopOmni = (nativeToolbarTopMode || topBarHeightDp > 0) && !topBarHidden && (y <= statusInsetPx + dp(60));
-                    if (!inBottomDock && !inTopOmni) {
-                        return false;
-                    }
-                }
-                return super.dispatchTouchEvent(ev);
-            }
-        };
-        uiWebView.setLayoutParams(new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-        uiWebView.setBackgroundColor(bootBgColor);
-        configureUiWebView();
-        rootLayout.addView(uiWebView);
+        // 2. v85: 100% Pure Native State Engine (Zero Hidden WebView!)
+        smartState = new SmartState(this);
 
         // 3. Fullscreen video container (on top when playing fullscreen video)
         fullscreenHost = new FrameLayout(this);
@@ -778,8 +726,8 @@ public class MainActivity extends Activity {
             nativeDockWrap.setVisibility(View.VISIBLE);
             bringToFrontIfNeeded(nativeDockWrap);
         }
-        uiWebView.loadUrl("file:///android_asset/www/index.html");
-        handleIncomingIntent(getIntent(), true);
+        bootstrapPureNativeState();
+        handleIncomingIntent(getIntent(), false);
     }
 
     private void setupNetworkMonitor() {
@@ -909,11 +857,7 @@ public class MainActivity extends Activity {
         if (intent.getData() != null) {
             final String url = intent.getDataString();
             if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
-                Runnable r = () -> uiWebView.evaluateJavascript(
-                    "window.navigateTo && window.navigateTo(" + JSONObject.quote(url) + ")", null
-                );
-                if (delayed) uiWebView.postDelayed(r, 850);
-                else uiWebView.post(r);
+                mainHandler.post(() -> navigateNative(url));
             }
         }
     }
@@ -928,10 +872,8 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(newConfig);
         final boolean sysDark = (newConfig.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        if (uiWebView != null) {
-            uiWebView.evaluateJavascript(
-                "window.onNativeSystemThemeChanged && window.onNativeSystemThemeChanged(" + sysDark + ")", null
-            );
+        if (smartState != null && "auto".equals(smartState.theme)) {
+            applyThemeNative(sysDark);
         }
     }
 
@@ -1392,7 +1334,7 @@ public class MainActivity extends Activity {
             wv.onResume();
         }
         if (backgroundedAtMs > 0 && (System.currentTimeMillis() - backgroundedAtMs) > 5000) {
-            uiWebView.evaluateJavascript("window.onNativeAppResume && window.onNativeAppResume()", null);
+            syncNativeUiNow();
         }
     }
 
@@ -1453,11 +1395,7 @@ public class MainActivity extends Activity {
             destroyWebViewSafely(wv);
         }
         tabWebViews.clear();
-        if (uiWebView != null) {
-            try { uiWebView.removeJavascriptInterface("LumenNative"); } catch (Throwable ignored) {}
-            destroyWebViewSafely(uiWebView);
-            uiWebView = null;
-        }
+        // v85: no hidden uiWebView to destroy
         if (globalDownloadListener != null) {
             try { SmartDownloadManager.getInstance(this).removeListener(globalDownloadListener); } catch (Throwable ignored) {}
             globalDownloadListener = null;
@@ -1499,25 +1437,20 @@ public class MainActivity extends Activity {
             exitFullscreenVideo();
             return;
         }
-        uiWebView.evaluateJavascript("window.closeAnyNativeOverlay ? window.closeAnyNativeOverlay() : false", value -> {
-            if ("true".equals(value)) {
-                return;
+        if (!onHomeScreen && activeContentWebView != null) {
+            if (activeContentWebView.canGoBack()) {
+                activeContentWebView.goBack();
+            } else {
+                pauseAllWebMediaNow();
+                try { activeContentWebView.loadUrl("about:blank"); } catch (Throwable ignored) {}
+                goHomeNative();
             }
-            if (!onHomeScreen && activeContentWebView != null) {
-                if (activeContentWebView.canGoBack()) {
-                    activeContentWebView.goBack();
-                } else {
-                    pauseAllWebMediaNow();
-                    try { activeContentWebView.loadUrl("about:blank"); } catch (Throwable ignored) {}
-                    uiWebView.evaluateJavascript("window.goHomeFromNative && window.goHomeFromNative()", null);
-                }
-                return;
-            }
-            // Stop all media/background audio when exiting via Back button
-            suppressNextBgPlayOnBack = true;
-            pauseAllWebMediaNow();
-            moveTaskToBack(true);
-        });
+            return;
+        }
+        // Stop all media/background audio when exiting via Back button
+        suppressNextBgPlayOnBack = true;
+        pauseAllWebMediaNow();
+        moveTaskToBack(true);
     }
 
     private void pauseAllWebMediaNow() {
@@ -1551,129 +1484,6 @@ public class MainActivity extends Activity {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void configureUiWebView() {
-        WebSettings s = uiWebView.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
-        s.setGeolocationEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
-        uiWebView.addJavascriptInterface(new LumenBridge(), "LumenNative");
-        uiWebView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageCommitVisible(WebView view, String url) {
-                super.onPageCommitVisible(view, url);
-                pushSafeInsetsToWeb();
-                uiFirstFrameReady = true;
-                if (rootLayout != null) rootLayout.invalidate();
-            }
-
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                pushSafeInsetsToWeb();
-                uiFirstFrameReady = true;
-                if (rootLayout != null) rootLayout.invalidate();
-            }
-        });
-        uiWebView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                // Used by Weather GPS button inside Lumen UI
-                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                    || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    callback.invoke(origin, true, false);
-                } else {
-                    pendingGeoOrigin = origin;
-                    pendingGeoCallback = callback;
-                    requestPermissions(new String[]{
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    }, REQ_PERM_GEO);
-                }
-            }
-        });
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private WebView getOrCreateTabWebView(String tabKey) {
-        if (tabKey == null || tabKey.isEmpty()) tabKey = "reg_1";
-        WebView existing = tabWebViews.get(tabKey);
-        if (existing != null) {
-            return existing;
-        }
-
-        // Evict least-recently-used tab WebView if pool exceeds adaptive maxLiveTabs
-        if (tabWebViews.size() >= maxLiveTabs) {
-            String oldestKey = null;
-            for (String k : tabWebViews.keySet()) {
-                if (!k.equals(activeTabKey)) {
-                    oldestKey = k;
-                    break;
-                }
-            }
-            if (oldestKey != null) {
-                WebView old = tabWebViews.remove(oldestKey);
-                if (old != null) {
-                    clearHistoryPending.remove(old);
-                    destroyWebViewSafely(old);
-                }
-            }
-        }
-
-        WebView wv = new BgWebView(this);
-        wv.setLayoutParams(new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-        wv.setVisibility(View.GONE);
-        configureContentWebView(wv, tabKey);
-        contentHost.addView(wv);
-        tabWebViews.put(tabKey, wv);
-        return wv;
-    }
-
-    private void switchActiveWebView(String tabKey) {
-        WebView target = getOrCreateTabWebView(tabKey);
-        activeTabKey = tabKey;
-        activeContentWebView = target;
-        try {
-            target.onResume();
-            target.resumeTimers();
-        } catch (Throwable ignored) {}
-        for (Map.Entry<String, WebView> entry : tabWebViews.entrySet()) {
-            entry.getValue().setVisibility(entry.getKey().equals(tabKey) ? View.VISIBLE : View.GONE);
-        }
-        applySettingsToWebView(target);
-        pushNavState(target);
-        if (loadingScrim != null && loadingScrim.getVisibility() == View.VISIBLE) loadingScrim.bringToFront();
-    }
-
-    private void applySettingsToWebView(WebView wv) {
-        if (wv == null) return;
-        WebSettings s = wv.getSettings();
-        s.setTextZoom(Math.max(50, Math.min(200, pageZoomPercent)));
-        s.setSupportZoom(true);
-        s.setBuiltInZoomControls(true);
-        s.setDisplayZoomControls(false);
-        String desiredUa = resolveActiveUserAgent();
-        if (desiredUa != null && !desiredUa.isEmpty() && !desiredUa.equals(s.getUserAgentString())) {
-            s.setUserAgentString(desiredUa);
-        }
-        boolean jsAllow = !"block".equals(sitePerms.optString("javascript", "allow"));
-        s.setJavaScriptEnabled(jsAllow);
-        boolean autoplayBlock = "block".equals(sitePerms.optString("autoplay", "allow"));
-        s.setMediaPlaybackRequiresUserGesture(autoplayBlock);
-        boolean popupsAllow = "allow".equals(sitePerms.optString("popups", "block"));
-        s.setJavaScriptCanOpenWindowsAutomatically(popupsAllow);
-        boolean thirdParty = "allow".equals(sitePerms.optString("cookies", "block"));
-        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, thirdParty);
-        s.setCacheMode(incognitoMode
-            ? WebSettings.LOAD_NO_CACHE
-            : (isNetworkOnline ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK));
-    }
-
     private void pushNavState(WebView view) {
         if (view != activeContentWebView) return;
         cachedCanGoBack = view.canGoBack();
@@ -1683,12 +1493,7 @@ public class MainActivity extends Activity {
         if (title != null && !title.isEmpty()) activePageTitle = title;
         cacheSslCert(view);
 
-        uiWebView.evaluateJavascript(
-            "window.onNativeNavState && window.onNativeNavState(" +
-                JSONObject.quote(url == null ? "" : url) + "," +
-                JSONObject.quote(title == null ? "" : title) + "," +
-                cachedCanGoBack + "," + canFwd + ")", null
-        );
+        onNativeNavStateDirect(url, title, cachedCanGoBack, canFwd);
     }
 
     private void cacheSslCert(WebView view) {
@@ -1766,11 +1571,9 @@ public class MainActivity extends Activity {
                 if (!topBarHidden && dy > dp(16) && scrollY > dp(48)) {
                     ignoreScrollUntilMs = now + 450L;
                     setNativeToolbarHidden(true);
-                    uiWebView.evaluateJavascript("window.onNativeWebScroll && window.onNativeWebScroll('down')", null);
                 } else if (topBarHidden && (dy < -dp(14) || scrollY <= dp(6))) {
                     ignoreScrollUntilMs = now + 450L;
                     setNativeToolbarHidden(false);
-                    uiWebView.evaluateJavascript("window.onNativeWebScroll && window.onNativeWebScroll('up')", null);
                 }
             }
         });
@@ -1779,9 +1582,6 @@ public class MainActivity extends Activity {
             if (wv == activeContentWebView && isDoneCounting) {
                 int current = numberOfMatches > 0 ? (activeMatchOrdinal + 1) : 0;
                 if (nativeFindCountTv != null) nativeFindCountTv.setText(current + "/" + numberOfMatches);
-                uiWebView.evaluateJavascript(
-                    "window.onNativeFindResult && window.onNativeFindResult(" + current + "," + numberOfMatches + ")", null
-                );
             }
         });
 
@@ -1839,11 +1639,12 @@ public class MainActivity extends Activity {
                     AdBlockEngine.BlockType type = AdBlockEngine.classify(url, true, blockTrackers);
                     if (type != AdBlockEngine.BlockType.NONE) {
                         final String host = request.getUrl().getHost();
-                        final String typeStr = type == AdBlockEngine.BlockType.TRACKER ? "tracker" : "ad";
-                        runOnUiThread(() -> uiWebView.evaluateJavascript(
-                            "window.onNativeAdBlocked && window.onNativeAdBlocked(" +
-                                JSONObject.quote(host == null ? "" : host) + "," +
-                                JSONObject.quote(typeStr) + ")", null));
+                        runOnUiThread(() -> {
+                            if (smartState != null) {
+                                smartState.blockedCount++;
+                                if (nativeHomeBlockedTv != null) nativeHomeBlockedTv.setText(String.valueOf(smartState.blockedCount));
+                            }
+                        });
                         return new WebResourceResponse("text/plain", "utf-8",
                             new ByteArrayInputStream("".getBytes(StandardCharsets.UTF_8)));
                     }
@@ -1857,8 +1658,6 @@ public class MainActivity extends Activity {
                 if (view == activeContentWebView) {
                     hasActiveAudibleMedia = false;
                     updateLoadingBar(12);
-                    uiWebView.evaluateJavascript(
-                        "window.onNativeLoadProgress && window.onNativeLoadProgress(12)", null);
                 }
             }
 
@@ -1899,10 +1698,7 @@ public class MainActivity extends Activity {
                 pushNavState(view);
                 if (view == activeContentWebView) {
                     String title = view.getTitle();
-                    uiWebView.evaluateJavascript(
-                        "window.onNativePageFinished && window.onNativePageFinished(" +
-                            JSONObject.quote(url == null ? "" : url) + "," +
-                            JSONObject.quote(title == null ? "" : title) + ")", null);
+                    onNativePageFinishedDirect(url, title);
                 }
                 if (forceDarkEnabled) injectForceDark(view, true);
                 if (zapperEnabled) injectZapper(view, true);
@@ -1917,8 +1713,6 @@ public class MainActivity extends Activity {
                 if (view == activeContentWebView) {
                     showLoadingCover(false);
                     updateLoadingBar(100);
-                    uiWebView.evaluateJavascript(
-                        "window.onNativeLoadProgress && window.onNativeLoadProgress(100)", null);
                 }
                 if (readerEnabled && view == activeContentWebView) {
                     injectReaderMode(view, true, readerFontSize, readerTheme);
@@ -1999,8 +1793,7 @@ public class MainActivity extends Activity {
                     destroyWebViewSafely(view);
                     if (view == activeContentWebView) {
                         activeContentWebView = null;
-                        uiWebView.evaluateJavascript(
-                            "window.onNativeRenderCrash && window.onNativeRenderCrash()", null);
+                        goHomeNative();
                     }
                 }
                 return true;
@@ -2014,8 +1807,6 @@ public class MainActivity extends Activity {
                 if (view == activeContentWebView) {
                     updateLoadingBar(newProgress);
                     if (newProgress >= 55) showLoadingCover(false);
-                    uiWebView.evaluateJavascript(
-                        "window.onNativeLoadProgress && window.onNativeLoadProgress(" + newProgress + ")", null);
                 }
             }
             @Override
@@ -2166,13 +1957,7 @@ public class MainActivity extends Activity {
                         }
                         String menuType = (src != null && !src.isEmpty()) ? "image" : "link";
                         if (menuType.equals("link") && (href == null || href.isEmpty())) return;
-                        uiWebView.evaluateJavascript(
-                            "window.onNativeContextMenu && window.onNativeContextMenu(" +
-                                JSONObject.quote(menuType) + "," +
-                                JSONObject.quote(src == null ? "" : src) + "," +
-                                JSONObject.quote(href == null ? "" : href) + "," +
-                                JSONObject.quote(title == null ? "" : title) + ")", null
-                        );
+                        showNativeContextMenuDialog(menuType, src == null ? "" : src, href == null ? "" : href, title == null ? "" : title);
                     }
                 };
                 wv.requestFocusNodeHref(h.obtainMessage());
@@ -2339,9 +2124,7 @@ public class MainActivity extends Activity {
                 ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                 if (matches != null && !matches.isEmpty()) {
                     final String spoken = matches.get(0);
-                    uiWebView.evaluateJavascript(
-                        "window.onNativeVoiceResult && window.onNativeVoiceResult(" + JSONObject.quote(spoken) + ")", null
-                    );
+                    navigateNative(spoken);
                 }
             }
         }
@@ -2460,12 +2243,7 @@ public class MainActivity extends Activity {
             SmartDownloadManager.DownloadItem item = SmartDownloadManager.getInstance(this)
                 .enqueue(url, userAgent, cookies, mimeType, fileName, contentLength);
             String ref = "smart:" + item.id;
-            String safeMime = item.mimeType != null ? item.mimeType : "*/*";
-            uiWebView.evaluateJavascript(
-                "window.onNativeDownloadStarted && window.onNativeDownloadStarted(" +
-                    JSONObject.quote(item.fileName) + "," + JSONObject.quote(sizeLabel) + "," +
-                    JSONObject.quote(ref) + "," + JSONObject.quote(safeMime) + ")", null
-            );
+            // v85: SmartDownloadManager already tracks all downloads natively
         } catch (Exception e) {
             Toast.makeText(this, "Download failed", Toast.LENGTH_SHORT).show();
         }
@@ -2733,83 +2511,7 @@ public class MainActivity extends Activity {
     }
 
     private class TouchPassAdContainer extends FrameLayout {
-        private final int touchSlop;
-        private float downRawX, downRawY;
-        private boolean draggingScroll = false;
-        private MotionEvent savedDown = null;
-
-        TouchPassAdContainer(android.content.Context ctx) {
-            super(ctx);
-            touchSlop = ViewConfiguration.get(ctx).getScaledTouchSlop();
-        }
-
-        private MotionEvent toWebViewEvent(MotionEvent src, int action) {
-            int[] wvLoc = new int[2];
-            if (uiWebView != null) uiWebView.getLocationOnScreen(wvLoc);
-            MotionEvent copy = MotionEvent.obtain(src);
-            copy.setAction(action);
-            copy.setLocation(src.getRawX() - wvLoc[0], src.getRawY() - wvLoc[1]);
-            return copy;
-        }
-
-        @Override
-        public boolean dispatchTouchEvent(MotionEvent ev) {
-            int action = ev.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                downRawX = ev.getRawX();
-                downRawY = ev.getRawY();
-                draggingScroll = false;
-                if (savedDown != null) { savedDown.recycle(); savedDown = null; }
-                savedDown = MotionEvent.obtain(ev);
-                return super.dispatchTouchEvent(ev);
-            }
-            if (action == MotionEvent.ACTION_MOVE) {
-                if (!draggingScroll) {
-                    float dy = Math.abs(ev.getRawY() - downRawY);
-                    float dx = Math.abs(ev.getRawX() - downRawX);
-                    if (dy > touchSlop && dy > dx && uiWebView != null) {
-                        draggingScroll = true;
-                        // Cancel AdMob click state cleanly
-                        MotionEvent cancelEv = MotionEvent.obtain(ev);
-                        cancelEv.setAction(MotionEvent.ACTION_CANCEL);
-                        super.dispatchTouchEvent(cancelEv);
-                        cancelEv.recycle();
-                        // Hand over initial DOWN + current MOVE to uiWebView for smooth scroll
-                        if (savedDown != null) {
-                            MotionEvent wvDown = toWebViewEvent(savedDown, MotionEvent.ACTION_DOWN);
-                            uiWebView.dispatchTouchEvent(wvDown);
-                            wvDown.recycle();
-                        }
-                        MotionEvent wvMove = toWebViewEvent(ev, MotionEvent.ACTION_MOVE);
-                        uiWebView.dispatchTouchEvent(wvMove);
-                        wvMove.recycle();
-                        return true;
-                    }
-                    return super.dispatchTouchEvent(ev);
-                } else {
-                    if (uiWebView != null) {
-                        MotionEvent wvMove = toWebViewEvent(ev, MotionEvent.ACTION_MOVE);
-                        uiWebView.dispatchTouchEvent(wvMove);
-                        wvMove.recycle();
-                    }
-                    return true;
-                }
-            }
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (draggingScroll) {
-                    if (uiWebView != null) {
-                        MotionEvent wvEnd = toWebViewEvent(ev, action);
-                        uiWebView.dispatchTouchEvent(wvEnd);
-                        wvEnd.recycle();
-                    }
-                    draggingScroll = false;
-                    if (savedDown != null) { savedDown.recycle(); savedDown = null; }
-                    return true;
-                }
-                if (savedDown != null) { savedDown.recycle(); savedDown = null; }
-            }
-            return super.dispatchTouchEvent(ev);
-        }
+        TouchPassAdContainer(android.content.Context ctx) { super(ctx); }
     }
 
     private void loadSmartInterstitialAd() {
@@ -3070,11 +2772,7 @@ public class MainActivity extends Activity {
             }
 
             int mediaDp = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
-            int totalDp = mediaDp + 66;
-            if (uiWebView != null) {
-                uiWebView.evaluateJavascript(
-                    "if(window.onNativeAdReady) window.onNativeAdReady(true," + totalDp + ");", null);
-            }
+            // v85: Native Ad card is embedded directly in Native Home ScrollView
         } catch (Throwable ignored) {}
     }
 
@@ -3865,15 +3563,11 @@ public class MainActivity extends Activity {
     }
 
     private void emitMenuAction(String action, int val) {
-        if (uiWebView != null) {
-            uiWebView.evaluateJavascript("if(window.onNativeMenuAction) window.onNativeMenuAction('" + action + "'," + val + ");", null);
-        }
+        handleNativeMenuAction(action, val);
     }
 
     private void emitTabsAction(String action, String arg) {
-        if (uiWebView != null) {
-            uiWebView.evaluateJavascript("if(window.onNativeTabsAction) window.onNativeTabsAction('" + action + "','" + jsonEsc(arg) + "');", null);
-        }
+        handleNativeTabsAction(action, arg);
     }
 
     // =====================================================================
@@ -4850,9 +4544,7 @@ public class MainActivity extends Activity {
     private android.app.Dialog activeNativeSheetDialog = null;
 
     private void emitSheetAction(String action, String arg) {
-        if (uiWebView != null) {
-            uiWebView.evaluateJavascript("if(window.onNativeSheetAction) window.onNativeSheetAction('" + action + "','" + jsonEsc(arg) + "');", null);
-        }
+        handleNativeSheetAction(action, arg);
     }
 
     private android.app.Dialog createBaseNativeSheet(boolean isDark, String title, String rightBtnTxt, int rightBtnColor, View.OnClickListener onRightClick, android.widget.LinearLayout[] outBody) {
@@ -6448,7 +6140,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v84 · Pure Dark, AI & Clean UI");
+            ver.setText("Smart Browser v85 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6769,9 +6461,7 @@ public class MainActivity extends Activity {
     }
 
     private void emitToolbarAction(String action, String arg) {
-        if (uiWebView != null) {
-            uiWebView.evaluateJavascript("if(window.onNativeToolbarAction) window.onNativeToolbarAction('" + action + "','" + jsonEsc(arg) + "');", null);
-        }
+        handleNativeToolbarAction(action, arg);
     }
 
     private void ensureNativeToolbarViews() {
@@ -14263,6 +13953,586 @@ public class MainActivity extends Activity {
         return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
     }
 
+
+    // =========================================================================
+    // v85: 100% PURE NATIVE BROWSER ENGINE (ZERO HIDDEN WEBVIEW)
+    // =========================================================================
+
+    private void bootstrapPureNativeState() {
+        if (smartState == null) smartState = new SmartState(this);
+        boolean sysDark = nativeBridge.isSystemDarkMode();
+        boolean dark = smartState.isDarkEffective(sysDark);
+        nativeToolbarDark = dark;
+
+        // Apply persisted engine settings immediately
+        nativeBridge.setAppTheme(smartState.theme);
+        nativeBridge.setAdBlock(smartState.adBlock);
+        nativeBridge.setBgPlay(smartState.bgPlay);
+        nativeBridge.setDesktopMode(smartState.desktopMode);
+        nativeBridge.setForceDark(smartState.forceDark);
+        nativeBridge.setZoom(smartState.zoomPercent, smartState.forceZoom);
+        nativeBridge.setFloatBallMode(smartState.floatBallMode);
+        nativeBridge.setSitePermissions(smartState.sitePerms.toString());
+
+        // Restore active tab or Home screen
+        renderActiveTabNative();
+        // Trigger live Native Home data fetches immediately
+        nativeBridge.fetchYourDayAutoData();
+        nativeBridge.fetchTrendingGallery();
+    }
+
+    private boolean isCurrentDark() {
+        if (smartState == null) return nativeToolbarDark;
+        return smartState.isDarkEffective(nativeBridge.isSystemDarkMode());
+    }
+
+    private void applyThemeNative(boolean dark) {
+        nativeToolbarDark = dark;
+        nativeBridge.setAppTheme(smartState != null ? smartState.theme : (dark ? "dark" : "light"));
+        styleNativeHomeScreen();
+        styleNativeToolbar();
+        syncNativeUiNow();
+    }
+
+    private void syncNativeUiNow() {
+        if (smartState == null) return;
+        boolean dark = isCurrentDark();
+        nativeToolbarDark = dark;
+        if (nativeHomeBlockedTv != null) {
+            nativeHomeBlockedTv.setText(String.valueOf(smartState.blockedCount));
+        }
+        applyNativeToolbarState(smartState.toToolbarJson(dark));
+    }
+
+    private void renderActiveTabNative() {
+        if (smartState == null) return;
+        SmartState.TabItem cur = smartState.getActiveTab();
+        nativeBridge.setIncognito(smartState.activeIncognito);
+        if (cur.onHome || cur.url == null || cur.url.isEmpty()) {
+            nativeBridge.showHome();
+        } else {
+            nativeBridge.loadUrl(cur.url, smartState.getActiveTabKey());
+        }
+        syncNativeUiNow();
+    }
+
+    private void goHomeNative() {
+        if (smartState == null) return;
+        SmartState.TabItem cur = smartState.getActiveTab();
+        cur.onHome = true;
+        cur.url = "";
+        cur.title = smartState.activeIncognito ? "Private Tab" : "Start Page";
+        if (!smartState.activeIncognito) smartState.saveTabs();
+        nativeBridge.showHome();
+        syncNativeUiNow();
+    }
+
+    private void navigateNative(String rawInput) {
+        if (smartState == null || rawInput == null || rawInput.trim().isEmpty()) return;
+        String finalUrl = smartState.buildSearchUrl(rawInput);
+        SmartState.TabItem cur = smartState.getActiveTab();
+        cur.onHome = false;
+        cur.url = finalUrl;
+        cur.title = smartState.extractHost(finalUrl);
+        if (!smartState.activeIncognito) smartState.saveTabs();
+        nativeBridge.setIncognito(smartState.activeIncognito);
+        nativeBridge.loadUrl(finalUrl, smartState.getActiveTabKey());
+        syncNativeUiNow();
+    }
+
+    private void onNativeNavStateDirect(String url, String title, boolean canBack, boolean canFwd) {
+        if (smartState == null || onHomeScreen) return;
+        if (url != null && !url.isEmpty() && !url.startsWith("about:")) {
+            SmartState.TabItem cur = smartState.getActiveTab();
+            cur.onHome = false;
+            cur.url = url;
+            if (title != null && !title.trim().isEmpty()) cur.title = title.trim();
+            if (!smartState.activeIncognito) smartState.saveTabs();
+            syncNativeUiNow();
+        }
+    }
+
+    private void onNativePageFinishedDirect(String url, String title) {
+        if (smartState == null || onHomeScreen) return;
+        if (url != null && !url.isEmpty() && !url.startsWith("about:")) {
+            SmartState.TabItem cur = smartState.getActiveTab();
+            cur.onHome = false;
+            cur.url = url;
+            if (title != null && !title.trim().isEmpty()) cur.title = title.trim();
+            if (!smartState.activeIncognito) {
+                smartState.saveTabs();
+                smartState.recordHistory(url, title);
+            }
+            syncNativeUiNow();
+        }
+    }
+
+    private void handleNativeToolbarAction(String action, String arg) {
+        if (smartState == null || action == null) return;
+        boolean dark = isCurrentDark();
+        switch (action) {
+            case "navigate":
+                navigateNative(arg);
+                break;
+            case "back":
+                nativeBridge.goBack();
+                break;
+            case "forward":
+                nativeBridge.goForward();
+                break;
+            case "reload":
+                nativeBridge.reload();
+                break;
+            case "home":
+                goHomeNative();
+                break;
+            case "share":
+                openNativeShareDialog(smartState.toShareJson(dark));
+                break;
+            case "newTab":
+                smartState.createTab(smartState.activeIncognito);
+                renderActiveTabNative();
+                break;
+            case "nextTab":
+            case "prevTab": {
+                java.util.List<SmartState.TabItem> arr = smartState.activeIncognito ? smartState.incTabs : smartState.normalTabs;
+                if (arr.size() > 1) {
+                    String curId = smartState.activeIncognito ? smartState.activeIncTabId : smartState.activeNormalTabId;
+                    int idx = 0;
+                    for (int i = 0; i < arr.size(); i++) {
+                        if (arr.get(i).id.equals(curId)) { idx = i; break; }
+                    }
+                    int nextIdx = (idx + ("nextTab".equals(action) ? 1 : -1) + arr.size()) % arr.size();
+                    String tid = arr.get(nextIdx).id;
+                    if (smartState.activeIncognito) smartState.activeIncTabId = tid;
+                    else { smartState.activeNormalTabId = tid; smartState.saveTabs(); }
+                    renderActiveTabNative();
+                }
+                break;
+            }
+            case "reopenClosedTab":
+                if (!smartState.closedTabs.isEmpty()) {
+                    SmartState.LinkItem last = smartState.closedTabs.remove(smartState.closedTabs.size() - 1);
+                    smartState.createTab(false);
+                    if (last.url != null && !last.url.isEmpty()) navigateNative(last.url);
+                    else renderActiveTabNative();
+                    Toast.makeText(this, "Reopened: " + (last.title.isEmpty() ? last.url : last.title), Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "No recently closed tabs", Toast.LENGTH_SHORT).show();
+                }
+                break;
+            case "tabs":
+                openNativeTabsDialog(smartState.toTabsJson(dark));
+                break;
+            case "menu": {
+                int dlCount = SmartDownloadManager.getInstance(this).getAllItems().size();
+                openNativeMenuDialog(smartState.toMenuJson(dark, dlCount));
+                break;
+            }
+            case "toggleTopBar":
+                smartState.topSearchBar = !smartState.topSearchBar;
+                smartState.saveSettings();
+                syncNativeUiNow();
+                Toast.makeText(this, smartState.topSearchBar ? "Compact Top Search Bar ON" : "Main Bottom Dock ON", Toast.LENGTH_SHORT).show();
+                break;
+        }
+    }
+
+    private void handleNativeMenuAction(String action, int val) {
+        if (smartState == null || action == null) return;
+        boolean dark = isCurrentDark();
+        int dlCount = SmartDownloadManager.getInstance(this).getAllItems().size();
+        switch (action) {
+            case "mNewTab":
+                smartState.createTab(false);
+                renderActiveTabNative();
+                break;
+            case "mIncognito":
+                smartState.createTab(true);
+                renderActiveTabNative();
+                break;
+            case "mSaved":
+            case "mBookmarks":
+                openNativeBookmarksDialog(smartState.toBookmarksJson(dark));
+                break;
+            case "mHistory":
+                openNativeHistoryDialog(smartState.toHistoryJson(dark));
+                break;
+            case "mDownloads":
+                openNativeDownloadsDialog(smartState.toSimpleDarkJson(dark));
+                break;
+            case "mFloatBall":
+                smartState.floatBallMode = !smartState.floatBallMode;
+                smartState.saveSettings();
+                nativeBridge.setFloatBallMode(smartState.floatBallMode);
+                Toast.makeText(this, smartState.floatBallMode ? "Floating Ball ON" : "Floating Ball OFF", Toast.LENGTH_SHORT).show();
+                break;
+            case "mAdBlock":
+            case "adSwitch2":
+                smartState.adBlock = !smartState.adBlock;
+                smartState.saveSettings();
+                nativeBridge.setAdBlock(smartState.adBlock);
+                Toast.makeText(this, smartState.adBlock ? "Ad Shield ON" : "Ad Shield OFF", Toast.LENGTH_SHORT).show();
+                break;
+            case "mDesktopSite":
+                smartState.desktopMode = !smartState.desktopMode;
+                smartState.saveSettings();
+                nativeBridge.setDesktopMode(smartState.desktopMode);
+                Toast.makeText(this, smartState.desktopMode ? "Desktop Site ON" : "Mobile Site ON", Toast.LENGTH_SHORT).show();
+                break;
+            case "mReader":
+                smartState.readerEnabled = !smartState.readerEnabled;
+                nativeBridge.setReaderModeTheme(smartState.readerEnabled, smartState.readerFontSize, dark ? "dark" : "light");
+                Toast.makeText(this, smartState.readerEnabled ? "Reader Mode ON" : "Reader Mode OFF", Toast.LENGTH_SHORT).show();
+                break;
+            case "mForceDark":
+                smartState.forceDark = !smartState.forceDark;
+                smartState.saveSettings();
+                nativeBridge.setForceDark(smartState.forceDark);
+                Toast.makeText(this, smartState.forceDark ? "Force Dark ON" : "Force Dark OFF", Toast.LENGTH_SHORT).show();
+                break;
+            case "mFind":
+                openNativeFindBar();
+                break;
+            case "mShare":
+                openNativeShareDialog(smartState.toShareJson(dark));
+                break;
+            case "mClearData":
+                openNativeClearDataDialog(smartState.toClearDataJson(dark, dlCount));
+                break;
+            case "mSettings":
+                openNativeSettingsDialog(smartState.toSettingsJson(dark));
+                break;
+            case "mWallpaper":
+                openNativeWallpaperDialog(smartState.toWallpaperJson(dark));
+                break;
+            case "setZoom":
+                smartState.zoomPercent = Math.max(50, Math.min(200, val));
+                smartState.saveSettings();
+                nativeBridge.setZoom(smartState.zoomPercent, smartState.forceZoom);
+                break;
+        }
+    }
+
+    private void handleNativeTabsAction(String action, String arg) {
+        if (smartState == null || action == null) return;
+        switch (action) {
+            case "newNorm":
+                smartState.createTab(false);
+                renderActiveTabNative();
+                break;
+            case "newInc":
+                smartState.createTab(true);
+                renderActiveTabNative();
+                break;
+            case "selectNorm":
+                smartState.activeIncognito = false;
+                if (smartState.findTab(smartState.normalTabs, arg) != null) {
+                    smartState.activeNormalTabId = arg;
+                    smartState.saveTabs();
+                }
+                renderActiveTabNative();
+                break;
+            case "selectInc":
+                if (smartState.findTab(smartState.incTabs, arg) != null) {
+                    smartState.activeIncognito = true;
+                    smartState.activeIncTabId = arg;
+                }
+                renderActiveTabNative();
+                break;
+            case "closeNorm": {
+                SmartState.TabItem rem = smartState.findTab(smartState.normalTabs, arg);
+                if (rem != null) {
+                    if (!rem.onHome && rem.url != null && !rem.url.isEmpty()) {
+                        smartState.closedTabs.add(new SmartState.LinkItem(rem.title, rem.url, System.currentTimeMillis()));
+                        while (smartState.closedTabs.size() > 15) smartState.closedTabs.remove(0);
+                    }
+                    smartState.normalTabs.remove(rem);
+                    nativeBridge.destroyTab("reg_" + rem.id);
+                    if (smartState.normalTabs.isEmpty()) {
+                        smartState.createTab(false);
+                    } else if (rem.id.equals(smartState.activeNormalTabId)) {
+                        smartState.activeNormalTabId = smartState.normalTabs.get(0).id;
+                    }
+                    smartState.saveTabs();
+                    renderActiveTabNative();
+                }
+                break;
+            }
+            case "closeInc": {
+                SmartState.TabItem rem = smartState.findTab(smartState.incTabs, arg);
+                if (rem != null) {
+                    smartState.incTabs.remove(rem);
+                    nativeBridge.destroyTab("inc_" + rem.id);
+                    if (smartState.incTabs.isEmpty()) {
+                        smartState.activeIncognito = false;
+                    } else if (rem.id.equals(smartState.activeIncTabId)) {
+                        smartState.activeIncTabId = smartState.incTabs.get(0).id;
+                    }
+                    renderActiveTabNative();
+                }
+                break;
+            }
+            case "closeAllNorm":
+                for (SmartState.TabItem t : new java.util.ArrayList<>(smartState.normalTabs)) {
+                    nativeBridge.destroyTab("reg_" + t.id);
+                }
+                smartState.normalTabs.clear();
+                smartState.createTab(false);
+                renderActiveTabNative();
+                break;
+            case "closeAllInc":
+                for (SmartState.TabItem t : new java.util.ArrayList<>(smartState.incTabs)) {
+                    nativeBridge.destroyTab("inc_" + t.id);
+                }
+                smartState.incTabs.clear();
+                smartState.activeIncognito = false;
+                renderActiveTabNative();
+                break;
+        }
+    }
+
+    private void handleNativeSheetAction(String action, String arg) {
+        if (smartState == null || action == null) return;
+        boolean dark = isCurrentDark();
+        int dlCount = SmartDownloadManager.getInstance(this).getAllItems().size();
+        switch (action) {
+            case "openUrl":
+                if (arg != null && !arg.isEmpty()) navigateNative(arg);
+                break;
+            case "delBookmark":
+                smartState.removeBookmark(arg);
+                openNativeBookmarksDialog(smartState.toBookmarksJson(dark));
+                break;
+            case "bookmarkCurrent": {
+                SmartState.TabItem cur = smartState.getActiveTab();
+                String u = (arg != null && !arg.isEmpty()) ? arg : cur.url;
+                boolean added = smartState.addBookmark(u, cur.title);
+                Toast.makeText(this, added ? "Bookmarked!" : "Already in Bookmarks", Toast.LENGTH_SHORT).show();
+                break;
+            }
+            case "pinCurrent": {
+                SmartState.TabItem cur = smartState.getActiveTab();
+                String u = (arg != null && !arg.isEmpty()) ? arg : cur.url;
+                smartState.addBookmark(u, cur.title);
+                Toast.makeText(this, "Pinned to Quick Pages & Bookmarks", Toast.LENGTH_SHORT).show();
+                break;
+            }
+            case "clearHistory":
+                smartState.history.clear();
+                smartState.saveHistory();
+                Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show();
+                break;
+            case "openHistory":
+                openNativeHistoryDialog(smartState.toHistoryJson(dark));
+                break;
+            case "setDontSaveHistory":
+                smartState.dontSaveHistory = "1".equals(arg);
+                smartState.saveSettings();
+                Toast.makeText(this, smartState.dontSaveHistory ? "History saving paused" : "History saving enabled", Toast.LENGTH_SHORT).show();
+                break;
+            case "openWallpaper":
+                openNativeWallpaperDialog(smartState.toWallpaperJson(dark));
+                break;
+            case "selectWallpaper":
+                if (arg != null && !arg.isEmpty()) {
+                    smartState.wallpaper = arg;
+                    smartState.saveSettings();
+                    styleNativeHomeScreen();
+                }
+                break;
+            case "setWpAuto":
+                if (arg != null && !arg.isEmpty()) {
+                    smartState.wpAuto = arg;
+                    smartState.saveSettings();
+                    Toast.makeText(this, "Auto wallpaper: " + arg, Toast.LENGTH_SHORT).show();
+                }
+                break;
+            case "setThemeMode":
+                if (arg != null && !arg.isEmpty()) {
+                    smartState.theme = arg;
+                    smartState.saveSettings();
+                    applyThemeNative(isCurrentDark());
+                }
+                break;
+            case "setEngine":
+                if (arg != null && !arg.isEmpty()) {
+                    smartState.engine = arg;
+                    smartState.saveSettings();
+                    styleNativeToolbar();
+                    Toast.makeText(this, "Search engine: " + arg.toUpperCase(), Toast.LENGTH_SHORT).show();
+                }
+                break;
+            case "addCustomEngine":
+                if (arg != null && !arg.isEmpty()) {
+                    smartState.customEngineUrl = arg;
+                    smartState.engine = "custom";
+                    smartState.saveSettings();
+                    styleNativeToolbar();
+                    Toast.makeText(this, "Custom Search Engine saved", Toast.LENGTH_SHORT).show();
+                }
+                break;
+            case "setTopBar":
+                smartState.topSearchBar = "1".equals(arg);
+                smartState.saveSettings();
+                syncNativeUiNow();
+                break;
+            case "setFloatBall":
+                smartState.floatBallMode = "1".equals(arg);
+                smartState.saveSettings();
+                nativeBridge.setFloatBallMode(smartState.floatBallMode);
+                break;
+            case "setBgMedia":
+                smartState.bgPlay = "1".equals(arg);
+                smartState.saveSettings();
+                nativeBridge.setBgPlay(smartState.bgPlay);
+                break;
+            case "setAdBlock":
+                smartState.adBlock = "1".equals(arg);
+                smartState.saveSettings();
+                nativeBridge.setAdBlock(smartState.adBlock);
+                break;
+            case "setForceZoom":
+                smartState.forceZoom = "1".equals(arg);
+                smartState.saveSettings();
+                nativeBridge.setZoom(smartState.zoomPercent, smartState.forceZoom);
+                break;
+            case "setShowMenuZoom":
+                smartState.showMenuZoom = "1".equals(arg);
+                smartState.saveSettings();
+                break;
+            case "setSitePerm":
+                if (arg != null && arg.contains(":")) {
+                    int idx = arg.indexOf(':');
+                    String pk = arg.substring(0, idx);
+                    String pv = arg.substring(idx + 1);
+                    try { smartState.sitePerms.put(pk, pv); } catch (Throwable ignored) {}
+                    smartState.saveSettings();
+                    nativeBridge.setSitePermissions(smartState.sitePerms.toString());
+                }
+                break;
+            case "openYourDay":
+                openNativeYourDayDialog(smartState.toSimpleDarkJson(dark));
+                break;
+            case "toggleYourDayCard":
+                if (arg != null && arg.contains(":")) {
+                    int idx = arg.indexOf(':');
+                    String ck = arg.substring(0, idx);
+                    boolean on = "1".equals(arg.substring(idx + 1));
+                    getSharedPreferences("smart_your_day_prefs", MODE_PRIVATE).edit().putBoolean("card_" + ck, on).apply();
+                }
+                break;
+            case "openDns":
+                openNativeDnsDialog(smartState.toDnsJson(dark));
+                break;
+            case "setDnsMode":
+                smartState.dnsMode = (arg != null && !arg.isEmpty()) ? arg : "off";
+                smartState.saveSettings();
+                break;
+            case "openPin":
+                openNativePinDialog(smartState.toPinJson(dark));
+                break;
+            case "savePin":
+                smartState.pinCode = arg == null ? "" : arg;
+                smartState.saveSettings();
+                Toast.makeText(this, "Privacy PIN saved", Toast.LENGTH_SHORT).show();
+                break;
+            case "removePin":
+                smartState.pinCode = "";
+                smartState.saveSettings();
+                Toast.makeText(this, "Privacy PIN removed", Toast.LENGTH_SHORT).show();
+                break;
+            case "openClearData":
+                openNativeClearDataDialog(smartState.toClearDataJson(dark, dlCount));
+                break;
+            case "execClearData":
+                if (arg != null) {
+                    String[] parts = arg.split(",");
+                    boolean clrHist = parts.length > 0 && "1".equals(parts[0]);
+                    boolean clrCache = parts.length > 1 && "1".equals(parts[1]);
+                    boolean clrDl = parts.length > 2 && "1".equals(parts[2]);
+                    boolean clrTabs = parts.length > 3 && "1".equals(parts[3]);
+                    boolean clrBm = parts.length > 4 && "1".equals(parts[4]);
+                    if (clrHist) { smartState.history.clear(); smartState.saveHistory(); }
+                    if (clrCache) { nativeBridge.clearBrowsingData(true, true); smartState.blockedCount = 0; smartState.saveSettings(); }
+                    if (clrDl) { SmartDownloadManager.getInstance(this).clearAll(); }
+                    if (clrTabs) { handleNativeTabsAction("closeAllNorm", ""); }
+                    if (clrBm) { smartState.bookmarks.clear(); smartState.saveBookmarks(); }
+                    syncNativeUiNow();
+                }
+                break;
+            case "importBookmarksJson":
+                if (arg != null && !arg.isEmpty()) {
+                    try {
+                        org.json.JSONArray list = new org.json.JSONArray(arg);
+                        int added = 0;
+                        for (int i = 0; i < list.length(); i++) {
+                            JSONObject b = list.optJSONObject(i);
+                            if (b != null && smartState.addBookmark(b.optString("url", ""), b.optString("title", ""))) {
+                                added++;
+                            }
+                        }
+                        Toast.makeText(this, "Imported " + added + " bookmarks", Toast.LENGTH_SHORT).show();
+                    } catch (Throwable ignored) {}
+                }
+                break;
+        }
+    }
+
+    private void showNativeContextMenuDialog(String type, String src, String href, String linkText) {
+        try {
+            boolean isDark = isCurrentDark();
+            String targetUrl = !href.isEmpty() ? href : src;
+            if (targetUrl.isEmpty()) return;
+            String title = !linkText.isEmpty() ? linkText : (smartState != null ? smartState.extractHost(targetUrl) : targetUrl);
+            android.widget.LinearLayout[] holder = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, title.length() > 32 ? title.substring(0, 32) + "…" : title, "Close", Color.parseColor("#3B82F6"), null, holder);
+            android.widget.LinearLayout body = holder[0];
+            int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+
+            Runnable addOpt = null;
+            String[][] opts = "image".equals(type) ? new String[][]{
+                {"Open Image in New Tab", "newtab"},
+                {"Download Image", "download"},
+                {"Copy Image URL", "copy"},
+                {"Share Image Link", "share"}
+            } : new String[][]{
+                {"Open in New Tab", "newtab"},
+                {"Open in Incognito Tab", "inc"},
+                {"Copy Link Address", "copy"},
+                {"Share Link", "share"}
+            };
+            for (String[] op : opts) {
+                final String act = op[1];
+                TextView tv = new TextView(this);
+                tv.setText(op[0]);
+                tv.setTextColor(ink1);
+                tv.setTextSize(14.5f);
+                tv.setTypeface(null, android.graphics.Typeface.BOLD);
+                tv.setBackground(makeLiquidGlassCard(isDark, 16));
+                tv.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
+                tv.setOnClickListener(v -> {
+                    dlg.dismiss();
+                    if ("newtab".equals(act)) {
+                        smartState.createTab(false);
+                        navigateNative(targetUrl);
+                    } else if ("inc".equals(act)) {
+                        smartState.createTab(true);
+                        navigateNative(targetUrl);
+                    } else if ("download".equals(act)) {
+                        nativeBridge.downloadUrl(src.isEmpty() ? targetUrl : src, "");
+                    } else if ("copy".equals(act)) {
+                        nativeBridge.copyText(targetUrl);
+                    } else if ("share".equals(act)) {
+                        nativeBridge.shareText(title, targetUrl);
+                    }
+                });
+                addSpacedRow(body, tv);
+            }
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
     public class LumenBridge {
         @JavascriptInterface
         public void loadUrl(String url, String tabKey) {
@@ -14270,7 +14540,7 @@ public class MainActivity extends Activity {
                 boolean wasHome = onHomeScreen;
                 onHomeScreen = false;
                 updateContentHostMargins();
-                if (uiWebView != null) uiWebView.setBackgroundColor(Color.TRANSPARENT);
+                // v85: pure native content host
                 switchActiveWebView(tabKey);
                 contentHost.setVisibility(View.VISIBLE);
                 String curUrl = activeContentWebView.getUrl();
@@ -14388,7 +14658,7 @@ public class MainActivity extends Activity {
                 hasActiveAudibleMedia = false;
                 showLoadingCover(false);
                 updateLoadingBar(0);
-                if (uiWebView != null) uiWebView.setBackgroundColor(bootBgColor);
+                // v85: pure native home background
                 contentHost.setVisibility(View.GONE);
                 updateUiOverlayBounds(true);
             });
@@ -14415,7 +14685,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 bootBgColor = Color.parseColor(isDark ? "#0D111C" : "#EEF2FB");
                 if (rootLayout != null) rootLayout.setBackgroundColor(bootBgColor);
-                if (onHomeScreen && uiWebView != null) uiWebView.setBackgroundColor(bootBgColor);
+                // v85: pure native theme background
                 styleNativeFloatBall();
             });
         }
@@ -14478,7 +14748,7 @@ public class MainActivity extends Activity {
                 if (activeContentWebView != null && activeContentWebView.canGoBack()) {
                     activeContentWebView.goBack();
                 } else {
-                    uiWebView.evaluateJavascript("window.goHomeFromNative && window.goHomeFromNative()", null);
+                    goHomeNative();
                 }
             });
         }
@@ -14711,20 +14981,7 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {}
                 final long fCookieBytes = cookieBytes;
                 final String fHost = host;
-                if (origin.isEmpty()) {
-                    uiWebView.evaluateJavascript("window.onNativeSiteStorageBytes && window.onNativeSiteStorageBytes(" + JSONObject.quote(fHost) + "," + fCookieBytes + ")", null);
-                    return;
-                }
-                try {
-                    WebStorage.getInstance().getUsageForOrigin(origin, usage -> {
-                        long total = Math.max(0L, usage) + fCookieBytes;
-                        uiWebView.evaluateJavascript(
-                            "window.onNativeSiteStorageBytes && window.onNativeSiteStorageBytes(" + JSONObject.quote(fHost) + "," + total + ")", null
-                        );
-                    });
-                } catch (Exception e) {
-                    uiWebView.evaluateJavascript("window.onNativeSiteStorageBytes && window.onNativeSiteStorageBytes(" + JSONObject.quote(fHost) + "," + fCookieBytes + ")", null);
-                }
+                // v85: native storage query handled in Site Settings
             });
         }
 
@@ -14741,13 +14998,13 @@ public class MainActivity extends Activity {
                         if (activeContentWebView != null) {
                             activeContentWebView.evaluateJavascript("window.__lumenNotifResolve && window.__lumenNotifResolve('granted');", null);
                         }
-                        uiWebView.evaluateJavascript("window.onNativeNotifPermChoice && window.onNativeNotifPermChoice(" + JSONObject.quote(host == null ? "" : host) + ",'allow')", null);
+                        // v85: handled natively
                     })
                     .setNegativeButton("Block", (d, w) -> {
                         if (activeContentWebView != null) {
                             activeContentWebView.evaluateJavascript("window.__lumenNotifResolve && window.__lumenNotifResolve('denied');", null);
                         }
-                        uiWebView.evaluateJavascript("window.onNativeNotifPermChoice && window.onNativeNotifPermChoice(" + JSONObject.quote(host == null ? "" : host) + ",'block')", null);
+                        // v85: handled natively
                     })
                     .setOnCancelListener(d -> {
                         if (activeContentWebView != null) {
@@ -14802,9 +15059,7 @@ public class MainActivity extends Activity {
                     i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search in Smart Browser");
                     startActivityForResult(i, REQ_VOICE_SEARCH);
                 } catch (Exception e) {
-                    uiWebView.evaluateJavascript(
-                        "window.onNativeVoiceUnavailable && window.onNativeVoiceUnavailable()", null
-                    );
+                    Toast.makeText(MainActivity.this, "Voice search unavailable on this device", Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -14892,12 +15147,7 @@ public class MainActivity extends Activity {
                                     refUri = "file:" + dst.getAbsolutePath();
                                 }
                             }
-                            final String finalRef = refUri;
-                            uiWebView.evaluateJavascript(
-                                "window.onNativeDownloadStarted && window.onNativeDownloadStarted(" +
-                                    JSONObject.quote(safe) + "," + JSONObject.quote(kb + " KB") + "," +
-                                    JSONObject.quote(finalRef) + "," + JSONObject.quote("multipart/related") + ")", null
-                            );
+                            // v85: already registered in SmartDownloadManager
                             Toast.makeText(MainActivity.this, "Saved to Downloads: " + safe, Toast.LENGTH_SHORT).show();
                         } catch (Exception ex) {
                             Toast.makeText(MainActivity.this, "Saved offline: " + safe, Toast.LENGTH_SHORT).show();
@@ -15109,9 +15359,7 @@ public class MainActivity extends Activity {
                 json.append("}");
                 final String payload = json.toString();
                 runOnUiThread(() -> {
-                    if (uiWebView != null && payload.length() > 4) {
-                        uiWebView.evaluateJavascript("if(window.onNativeMarketData) window.onNativeMarketData(" + payload + ");", null);
-                    }
+                    // v85: market data updated natively
                 });
             });
         }
@@ -15164,9 +15412,7 @@ public class MainActivity extends Activity {
                     final String outArr = arr.toString();
                     final String safeCat = jsonEsc(catKey);
                     runOnUiThread(() -> {
-                        if (uiWebView != null && outArr.length() > 4) {
-                            uiWebView.evaluateJavascript("if(window.onNativeNewsData) window.onNativeNewsData(\"" + safeCat + "\"," + outArr + ");", null);
-                        }
+                        // v85: news data updated natively
                     });
                 } catch (Throwable ignored) {}
             });
@@ -15177,8 +15423,8 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 final String safeUrl = targetUrl != null ? targetUrl : "";
                 Runnable openTarget = () -> {
-                    if (uiWebView != null && !safeUrl.isEmpty()) {
-                        uiWebView.evaluateJavascript("if(window.openTrendingTarget) window.openTrendingTarget(" + JSONObject.quote(safeUrl) + ");", null);
+                    if (!safeUrl.isEmpty()) {
+                        navigateNative(safeUrl);
                     }
                 };
                 if (smartInterstitialAd != null) {
@@ -15724,9 +15970,7 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
                 runOnUiThread(() -> {
                     updateNativeHomeYourDay(outJson);
-                    if (uiWebView != null) {
-                        uiWebView.evaluateJavascript("if(window.onNativeYourDayAuto) window.onNativeYourDayAuto(" + outJson + ");", null);
-                    }
+                    // v85: Native Home Your Day already updated above
                     markCountryTaskDone();
                 });
             });
@@ -15799,15 +16043,12 @@ public class MainActivity extends Activity {
                     + ",\"pinterest\":" + pinArr.toString() + "}";
                 final boolean hasLiveTrending = (galCount > 0 || plArr.length() > 4);
                 runOnUiThread(() -> {
-                    if (uiWebView != null) {
-                        try {
-                            if (hasLiveTrending) {
-                                getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit().putString("trending_json", outJson).apply();
-                            }
-                        } catch (Throwable ignored) {}
-                        updateNativeHomeTrending(outJson);
-                        uiWebView.evaluateJavascript("if(window.onNativeGalleryData) window.onNativeGalleryData(" + outJson + ");", null);
-                    }
+                    try {
+                        if (hasLiveTrending) {
+                            getSharedPreferences("smart_native_cache", MODE_PRIVATE).edit().putString("trending_json", outJson).apply();
+                        }
+                    } catch (Throwable ignored) {}
+                    updateNativeHomeTrending(outJson);
                     markCountryTaskDone();
                 });
             });

@@ -1,0 +1,568 @@
+package com.smartbrowser.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 100% Pure Native Android State Manager for Smart Browser (v85).
+ * Replaces the legacy 8,007-line hidden WebView (assets/www/) completely.
+ * Backed by SharedPreferences + lightweight JSON for instant cold launch and low RAM.
+ */
+public class SmartState {
+
+    public static class TabItem {
+        public String id;
+        public boolean onHome = true;
+        public String url = "";
+        public String title = "Start Page";
+
+        public TabItem(String id) {
+            this.id = id;
+        }
+    }
+
+    public static class LinkItem {
+        public String title;
+        public String url;
+        public long ts;
+
+        public LinkItem(String title, String url, long ts) {
+            this.title = title == null ? "" : title;
+            this.url = url == null ? "" : url;
+            this.ts = ts;
+        }
+    }
+
+    private static final String PREF_NAME = "smart_native_state_v1";
+    private final SharedPreferences prefs;
+
+    public final List<TabItem> normalTabs = new ArrayList<>();
+    public final List<TabItem> incTabs = new ArrayList<>();
+    public final List<LinkItem> closedTabs = new ArrayList<>();
+    public final List<LinkItem> bookmarks = new ArrayList<>();
+    public final List<LinkItem> history = new ArrayList<>();
+
+    public String activeNormalTabId = "1";
+    public String activeIncTabId = "";
+    public boolean activeIncognito = false;
+    private int nextTabSeq = 2;
+
+    // Persistent settings
+    public String theme = "auto";
+    public String wallpaper = "art_html_glass";
+    public String wpAuto = "off";
+    public String engine = "google";
+    public String customEngineUrl = "";
+    public boolean topSearchBar = false;
+    public boolean floatBallMode = false;
+    public boolean bgPlay = true;
+    public boolean desktopMode = false;
+    public boolean adBlock = true;
+    public boolean forceDark = false;
+    public boolean dontSaveHistory = true;
+    public int zoomPercent = 100;
+    public boolean forceZoom = false;
+    public boolean showMenuZoom = true;
+    public boolean readerEnabled = false;
+    public int readerFontSize = 17;
+    public String readerTheme = "light";
+    public boolean zapperEnabled = false;
+    public String dnsMode = "off";
+    public String pinCode = "";
+    public int blockedCount = 0;
+
+    public final JSONObject sitePerms = new JSONObject();
+
+    public SmartState(Context ctx) {
+        prefs = ctx.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        load();
+    }
+
+    private void load() {
+        theme = prefs.getString("theme", "auto");
+        wallpaper = prefs.getString("wallpaper", "art_html_glass");
+        wpAuto = prefs.getString("wpAuto", "off");
+        engine = prefs.getString("engine", "google");
+        customEngineUrl = prefs.getString("customEngineUrl", "");
+        topSearchBar = prefs.getBoolean("topSearchBar", false);
+        floatBallMode = prefs.getBoolean("floatBallMode", false);
+        bgPlay = prefs.getBoolean("bgPlay", true);
+        desktopMode = prefs.getBoolean("desktopMode", false);
+        adBlock = prefs.getBoolean("adBlock", true);
+        forceDark = prefs.getBoolean("forceDark", false);
+        dontSaveHistory = prefs.getBoolean("dontSaveHistory", true);
+        zoomPercent = prefs.getInt("zoomPercent", 100);
+        forceZoom = prefs.getBoolean("forceZoom", false);
+        showMenuZoom = prefs.getBoolean("showMenuZoom", true);
+        dnsMode = prefs.getString("dnsMode", "off");
+        pinCode = prefs.getString("pinCode", "");
+        blockedCount = prefs.getInt("blockedCount", 0);
+        nextTabSeq = prefs.getInt("nextTabSeq", 2);
+        activeNormalTabId = prefs.getString("activeNormalTabId", "1");
+
+        // Load site permissions
+        try {
+            String sp = prefs.getString("sitePerms", "");
+            if (!sp.isEmpty()) {
+                JSONObject o = new JSONObject(sp);
+                java.util.Iterator<String> it = o.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    sitePerms.put(k, o.optString(k));
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        // Load normal tabs
+        normalTabs.clear();
+        try {
+            String tj = prefs.getString("normalTabs", "");
+            if (!tj.isEmpty()) {
+                JSONArray arr = new JSONArray(tj);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    TabItem t = new TabItem(o.optString("id", String.valueOf(i + 1)));
+                    t.onHome = o.optBoolean("onHome", true);
+                    t.url = o.optString("url", "");
+                    t.title = o.optString("title", "Start Page");
+                    normalTabs.add(t);
+                }
+            }
+        } catch (Throwable ignored) {}
+        if (normalTabs.isEmpty()) {
+            TabItem first = new TabItem("1");
+            normalTabs.add(first);
+            activeNormalTabId = first.id;
+        }
+        if (findTab(normalTabs, activeNormalTabId) == null) {
+            activeNormalTabId = normalTabs.get(0).id;
+        }
+
+        // Load bookmarks (seed 4 defaults on very first run)
+        bookmarks.clear();
+        boolean seeded = prefs.getBoolean("bmSeeded", false);
+        try {
+            String bj = prefs.getString("bookmarks", "");
+            if (!bj.isEmpty()) {
+                JSONArray arr = new JSONArray(bj);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o != null && !o.optString("url", "").isEmpty()) {
+                        bookmarks.add(new LinkItem(o.optString("title", ""), o.optString("url", ""), o.optLong("ts", 0L)));
+                    }
+                }
+            } else if (!seeded) {
+                long now = System.currentTimeMillis();
+                bookmarks.add(new LinkItem("Google", "https://www.google.com", now));
+                bookmarks.add(new LinkItem("Wikipedia", "https://en.m.wikipedia.org", now - 1));
+                bookmarks.add(new LinkItem("YouTube", "https://m.youtube.com", now - 2));
+                bookmarks.add(new LinkItem("GitHub", "https://github.com", now - 3));
+                prefs.edit().putBoolean("bmSeeded", true).apply();
+                saveBookmarks();
+            }
+        } catch (Throwable ignored) {}
+
+        // Load history
+        history.clear();
+        try {
+            String hj = prefs.getString("history", "");
+            if (!hj.isEmpty()) {
+                JSONArray arr = new JSONArray(hj);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o != null && !o.optString("url", "").isEmpty()) {
+                        history.add(new LinkItem(o.optString("title", ""), o.optString("url", ""), o.optLong("ts", 0L)));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public void saveSettings() {
+        prefs.edit()
+            .putString("theme", theme)
+            .putString("wallpaper", wallpaper)
+            .putString("wpAuto", wpAuto)
+            .putString("engine", engine)
+            .putString("customEngineUrl", customEngineUrl)
+            .putBoolean("topSearchBar", topSearchBar)
+            .putBoolean("floatBallMode", floatBallMode)
+            .putBoolean("bgPlay", bgPlay)
+            .putBoolean("desktopMode", desktopMode)
+            .putBoolean("adBlock", adBlock)
+            .putBoolean("forceDark", forceDark)
+            .putBoolean("dontSaveHistory", dontSaveHistory)
+            .putInt("zoomPercent", zoomPercent)
+            .putBoolean("forceZoom", forceZoom)
+            .putBoolean("showMenuZoom", showMenuZoom)
+            .putString("dnsMode", dnsMode)
+            .putString("pinCode", pinCode)
+            .putInt("blockedCount", blockedCount)
+            .putString("sitePerms", sitePerms.toString())
+            .apply();
+    }
+
+    public void saveTabs() {
+        try {
+            JSONArray arr = new JSONArray();
+            for (TabItem t : normalTabs) {
+                JSONObject o = new JSONObject();
+                o.put("id", t.id);
+                o.put("onHome", t.onHome);
+                o.put("url", t.url);
+                o.put("title", t.title);
+                arr.put(o);
+            }
+            prefs.edit()
+                .putString("normalTabs", arr.toString())
+                .putString("activeNormalTabId", activeNormalTabId)
+                .putInt("nextTabSeq", nextTabSeq)
+                .apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public void saveBookmarks() {
+        try {
+            JSONArray arr = new JSONArray();
+            for (LinkItem b : bookmarks) {
+                JSONObject o = new JSONObject();
+                o.put("title", b.title);
+                o.put("url", b.url);
+                o.put("ts", b.ts);
+                arr.put(o);
+            }
+            prefs.edit().putString("bookmarks", arr.toString()).putBoolean("bmSeeded", true).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public void saveHistory() {
+        try {
+            JSONArray arr = new JSONArray();
+            int limit = Math.min(history.size(), 250);
+            for (int i = 0; i < limit; i++) {
+                LinkItem h = history.get(i);
+                JSONObject o = new JSONObject();
+                o.put("title", h.title);
+                o.put("url", h.url);
+                o.put("ts", h.ts);
+                arr.put(o);
+            }
+            prefs.edit().putString("history", arr.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public TabItem findTab(List<TabItem> list, String id) {
+        if (id == null) return null;
+        for (TabItem t : list) {
+            if (id.equals(t.id)) return t;
+        }
+        return null;
+    }
+
+    public TabItem getActiveTab() {
+        if (activeIncognito) {
+            if (incTabs.isEmpty()) {
+                TabItem t = createTab(true);
+                return t;
+            }
+            TabItem t = findTab(incTabs, activeIncTabId);
+            if (t == null) {
+                t = incTabs.get(0);
+                activeIncTabId = t.id;
+            }
+            return t;
+        } else {
+            if (normalTabs.isEmpty()) {
+                TabItem t = createTab(false);
+                return t;
+            }
+            TabItem t = findTab(normalTabs, activeNormalTabId);
+            if (t == null) {
+                t = normalTabs.get(0);
+                activeNormalTabId = t.id;
+            }
+            return t;
+        }
+    }
+
+    public String getActiveTabKey() {
+        TabItem t = getActiveTab();
+        return (activeIncognito ? "inc_" : "reg_") + t.id;
+    }
+
+    public TabItem createTab(boolean inc) {
+        String id = String.valueOf(nextTabSeq++);
+        TabItem t = new TabItem(id);
+        if (inc) {
+            incTabs.add(t);
+            activeIncognito = true;
+            activeIncTabId = id;
+        } else {
+            normalTabs.add(t);
+            activeIncognito = false;
+            activeNormalTabId = id;
+            saveTabs();
+        }
+        return t;
+    }
+
+    public void recordHistory(String url, String title) {
+        if (activeIncognito || dontSaveHistory || url == null || url.isEmpty() || url.startsWith("about:")) return;
+        for (int i = history.size() - 1; i >= 0; i--) {
+            if (url.equals(history.get(i).url)) {
+                history.remove(i);
+            }
+        }
+        String cleanTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : extractHost(url);
+        history.add(0, new LinkItem(cleanTitle, url, System.currentTimeMillis()));
+        while (history.size() > 250) history.remove(history.size() - 1);
+        saveHistory();
+    }
+
+    public boolean addBookmark(String url, String title) {
+        if (url == null || url.isEmpty()) return false;
+        for (LinkItem b : bookmarks) {
+            if (url.equals(b.url)) return false;
+        }
+        String cleanTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : extractHost(url);
+        bookmarks.add(0, new LinkItem(cleanTitle, url, System.currentTimeMillis()));
+        saveBookmarks();
+        return true;
+    }
+
+    public void removeBookmark(String url) {
+        if (url == null) return;
+        for (int i = bookmarks.size() - 1; i >= 0; i--) {
+            if (url.equals(bookmarks.get(i).url)) bookmarks.remove(i);
+        }
+        saveBookmarks();
+    }
+
+    public String extractHost(String url) {
+        if (url == null || url.isEmpty()) return "Start Page";
+        try {
+            String h = Uri.parse(url).getHost();
+            if (h != null && !h.isEmpty()) {
+                return h.startsWith("www.") ? h.substring(4) : h;
+            }
+        } catch (Throwable ignored) {}
+        return url.length() > 30 ? url.substring(0, 30) : url;
+    }
+
+    public String buildSearchUrl(String raw) {
+        if (raw == null) return "https://www.google.com";
+        String q = raw.trim();
+        if (q.isEmpty()) return "https://www.google.com";
+        if (q.startsWith("http://") || q.startsWith("https://") || q.startsWith("file://") || q.startsWith("content://")) {
+            return q;
+        }
+        if (!q.contains(" ") && q.contains(".") && !q.startsWith(".") && !q.endsWith(".")) {
+            return "https://" + q;
+        }
+        String enc;
+        try { enc = URLEncoder.encode(q, "UTF-8"); } catch (Throwable e) { enc = Uri.encode(q); }
+        String eng = engine == null ? "google" : engine.toLowerCase();
+        if ("custom".equals(eng) && customEngineUrl != null && !customEngineUrl.isEmpty()) {
+            if (customEngineUrl.contains("%s")) return customEngineUrl.replace("%s", enc);
+            return customEngineUrl + enc;
+        }
+        if ("bing".equals(eng)) return "https://www.bing.com/search?q=" + enc;
+        if ("ddg".equals(eng) || "duckduckgo".equals(eng)) return "https://duckduckgo.com/?q=" + enc;
+        if ("yahoo".equals(eng)) return "https://search.yahoo.com/search?p=" + enc;
+        if ("brave".equals(eng)) return "https://search.brave.com/search?q=" + enc;
+        if ("ecosia".equals(eng)) return "https://www.ecosia.org/search?q=" + enc;
+        return "https://www.google.com/search?q=" + enc;
+    }
+
+    public boolean isDarkEffective(boolean systemDark) {
+        if ("dark".equals(theme)) return true;
+        if ("light".equals(theme)) return false;
+        return systemDark;
+    }
+
+    public String toMenuJson(boolean dark, int dlCount) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("inc", activeIncognito);
+            o.put("ad", adBlock);
+            o.put("desk", desktopMode);
+            o.put("fdark", forceDark);
+            o.put("reader", readerEnabled);
+            o.put("zap", zapperEnabled);
+            o.put("flt", floatBallMode);
+            o.put("zoom", zoomPercent);
+            o.put("bm", String.valueOf(bookmarks.size()));
+            o.put("hist", String.valueOf(history.size()));
+            o.put("dl", String.valueOf(dlCount));
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toTabsJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("incognito", activeIncognito);
+            JSONArray norm = new JSONArray();
+            for (TabItem t : normalTabs) {
+                JSONObject it = new JSONObject();
+                it.put("id", t.id);
+                it.put("title", t.onHome ? "Start Page" : (t.title.isEmpty() ? extractHost(t.url) : t.title));
+                it.put("host", t.onHome ? "Start Page" : extractHost(t.url));
+                it.put("active", !activeIncognito && t.id.equals(activeNormalTabId));
+                norm.put(it);
+            }
+            JSONArray inc = new JSONArray();
+            for (TabItem t : incTabs) {
+                JSONObject it = new JSONObject();
+                it.put("id", t.id);
+                it.put("title", t.onHome ? "Private Tab" : (t.title.isEmpty() ? extractHost(t.url) : t.title));
+                it.put("host", t.onHome ? "Private Tab" : extractHost(t.url));
+                it.put("active", activeIncognito && t.id.equals(activeIncTabId));
+                inc.put(it);
+            }
+            o.put("normal", norm);
+            o.put("inc", inc);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toBookmarksJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            JSONArray arr = new JSONArray();
+            for (LinkItem b : bookmarks) {
+                JSONObject it = new JSONObject();
+                it.put("title", b.title.isEmpty() ? extractHost(b.url) : b.title);
+                it.put("url", b.url);
+                it.put("host", extractHost(b.url));
+                arr.put(it);
+            }
+            o.put("items", arr);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toHistoryJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("dontSave", dontSaveHistory);
+            JSONArray arr = new JSONArray();
+            for (LinkItem h : history) {
+                JSONObject it = new JSONObject();
+                it.put("title", h.title.isEmpty() ? extractHost(h.url) : h.title);
+                it.put("url", h.url);
+                it.put("host", extractHost(h.url));
+                arr.put(it);
+            }
+            o.put("items", arr);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toSimpleDarkJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toWallpaperJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("theme", theme);
+            o.put("wallpaper", wallpaper);
+            o.put("wpAuto", wpAuto);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toSettingsJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("theme", theme);
+            o.put("engine", engine);
+            o.put("topBar", topSearchBar);
+            o.put("flt", floatBallMode);
+            o.put("bgMedia", bgPlay);
+            o.put("desk", desktopMode);
+            o.put("ad", adBlock);
+            o.put("fdark", forceDark);
+            o.put("dontSave", dontSaveHistory);
+            o.put("zoom", zoomPercent);
+            o.put("fzoom", forceZoom);
+            o.put("showMenuZoom", showMenuZoom);
+            o.put("dns", dnsMode);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toToolbarJson(boolean dark) {
+        try {
+            TabItem cur = getActiveTab();
+            JSONObject o = new JSONObject();
+            o.put("onHome", cur.onHome);
+            o.put("dark", dark);
+            o.put("inc", activeIncognito);
+            o.put("topBar", topSearchBar);
+            o.put("url", cur.onHome ? "" : cur.url);
+            o.put("tabCount", activeIncognito ? Math.max(1, incTabs.size()) : Math.max(1, normalTabs.size()));
+            o.put("blocked", blockedCount);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toDnsJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("dns", dnsMode);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toPinJson(boolean dark) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("hasPin", pinCode != null && pinCode.length() == 4);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toClearDataJson(boolean dark, int dlCount) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("hist", history.size() + " items");
+            o.put("dl", dlCount + " items");
+            o.put("tabs", normalTabs.size() + " tabs");
+            o.put("bm", bookmarks.size() + " saved");
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+
+    public String toShareJson(boolean dark) {
+        try {
+            TabItem cur = getActiveTab();
+            JSONObject o = new JSONObject();
+            o.put("dark", dark);
+            o.put("title", cur.onHome ? "Smart Browser" : cur.title);
+            o.put("url", cur.onHome ? "https://www.google.com" : cur.url);
+            return o.toString();
+        } catch (Throwable e) { return "{}"; }
+    }
+}
