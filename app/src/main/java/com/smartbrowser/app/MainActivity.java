@@ -1484,6 +1484,84 @@ public class MainActivity extends Activity {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView getOrCreateTabWebView(String tabKey) {
+        if (tabKey == null || tabKey.isEmpty()) tabKey = "reg_1";
+        WebView existing = tabWebViews.get(tabKey);
+        if (existing != null) {
+            return existing;
+        }
+
+        // Evict least-recently-used tab WebView if pool exceeds adaptive maxLiveTabs
+        if (tabWebViews.size() >= maxLiveTabs) {
+            String oldestKey = null;
+            for (String k : tabWebViews.keySet()) {
+                if (!k.equals(activeTabKey)) {
+                    oldestKey = k;
+                    break;
+                }
+            }
+            if (oldestKey != null) {
+                WebView old = tabWebViews.remove(oldestKey);
+                if (old != null) {
+                    clearHistoryPending.remove(old);
+                    destroyWebViewSafely(old);
+                }
+            }
+        }
+
+        WebView wv = new BgWebView(this);
+        wv.setLayoutParams(new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        wv.setVisibility(View.GONE);
+        configureContentWebView(wv, tabKey);
+        contentHost.addView(wv);
+        tabWebViews.put(tabKey, wv);
+        return wv;
+    }
+
+    private void switchActiveWebView(String tabKey) {
+        WebView target = getOrCreateTabWebView(tabKey);
+        activeTabKey = tabKey;
+        activeContentWebView = target;
+        try {
+            target.onResume();
+            target.resumeTimers();
+        } catch (Throwable ignored) {}
+        for (Map.Entry<String, WebView> entry : tabWebViews.entrySet()) {
+            entry.getValue().setVisibility(entry.getKey().equals(tabKey) ? View.VISIBLE : View.GONE);
+        }
+        applySettingsToWebView(target);
+        pushNavState(target);
+        if (loadingScrim != null && loadingScrim.getVisibility() == View.VISIBLE) loadingScrim.bringToFront();
+    }
+
+    private void applySettingsToWebView(WebView wv) {
+        if (wv == null) return;
+        WebSettings s = wv.getSettings();
+        s.setTextZoom(Math.max(50, Math.min(200, pageZoomPercent)));
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        String desiredUa = resolveActiveUserAgent();
+        if (desiredUa != null && !desiredUa.isEmpty() && !desiredUa.equals(s.getUserAgentString())) {
+            s.setUserAgentString(desiredUa);
+        }
+        boolean jsAllow = !"block".equals(sitePerms.optString("javascript", "allow"));
+        s.setJavaScriptEnabled(jsAllow);
+        boolean autoplayBlock = "block".equals(sitePerms.optString("autoplay", "allow"));
+        s.setMediaPlaybackRequiresUserGesture(autoplayBlock);
+        boolean popupsAllow = "allow".equals(sitePerms.optString("popups", "block"));
+        s.setJavaScriptCanOpenWindowsAutomatically(popupsAllow);
+        boolean thirdParty = "allow".equals(sitePerms.optString("cookies", "block"));
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, thirdParty);
+        s.setCacheMode(incognitoMode
+            ? WebSettings.LOAD_NO_CACHE
+            : (isNetworkOnline ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK));
+    }
+
     private void pushNavState(WebView view) {
         if (view != activeContentWebView) return;
         cachedCanGoBack = view.canGoBack();
