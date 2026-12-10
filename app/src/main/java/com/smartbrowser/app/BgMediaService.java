@@ -34,7 +34,7 @@ public class BgMediaService extends Service {
 
     private PowerManager.WakeLock wakeLock;
     private MediaSession mediaSession;
-    private String currentTitle = "Lumen Browser";
+    private String currentTitle = "Smart Browser";
     private boolean isPlaying = true;
     private boolean foregroundActive = false;
 
@@ -64,7 +64,7 @@ public class BgMediaService extends Service {
 
     private void initMediaSession() {
         try {
-            mediaSession = new MediaSession(this, "LumenBgMedia");
+            mediaSession = new MediaSession(this, "SmartBrowserBgMedia");
             mediaSession.setCallback(new MediaSession.Callback() {
                 @Override
                 public void onPlay() {
@@ -105,7 +105,7 @@ public class BgMediaService extends Service {
         try {
             mediaSession.setMetadata(new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Lumen Browser · Background Play")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Smart Browser · Background Play")
                 .build());
             long actions = PlaybackState.ACTION_PLAY
                 | PlaybackState.ACTION_PAUSE
@@ -247,7 +247,7 @@ public class BgMediaService extends Service {
             if (wakeLock == null) {
                 PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
                 if (pm != null) {
-                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LumenBrowser::BgMedia");
+                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SmartBrowser::BgMedia");
                     wakeLock.setReferenceCounted(false);
                 }
             }

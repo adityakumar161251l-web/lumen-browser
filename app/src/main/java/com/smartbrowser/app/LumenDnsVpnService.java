@@ -113,7 +113,7 @@ public class LumenDnsVpnService extends VpnService {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
                 NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "Lumen Secure DNS", NotificationManager.IMPORTANCE_MIN
+                    CHANNEL_ID, "Smart Browser Secure DNS", NotificationManager.IMPORTANCE_MIN
                 );
                 ch.setShowBadge(false);
                 nm.createNotificationChannel(ch);
@@ -131,7 +131,7 @@ public class LumenDnsVpnService extends VpnService {
         Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
-        return nb.setContentTitle("Lumen Secure DNS: " + activeName)
+        return nb.setContentTitle("Smart Browser Secure DNS: " + activeName)
             .setContentText("App-only DoH active (other apps unaffected)")
             .setSmallIcon(R.drawable.ic_lumen_launcher)
             .setContentIntent(pi)
@@ -149,7 +149,7 @@ public class LumenDnsVpnService extends VpnService {
     private void startVpn() {
         try {
             Builder b = new Builder();
-            b.setSession("Lumen Secure DNS");
+            b.setSession("Smart Browser Secure DNS");
             b.setMtu(1500);
             b.allowFamily(OsConstants.AF_INET);
             b.addAddress("10.120.0.1", 32);

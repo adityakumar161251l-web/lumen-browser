@@ -136,7 +136,8 @@ public class MainActivity extends Activity {
     private InterstitialAd smartInterstitialAd = null;
     private String lastShortsUrl = "";
     private int shortsSwipeCount = 0;
-    private int nextShortsAdTarget = 7;
+    private int nextShortsAdTarget = 15;
+    private long lastShortsAdShownAtMs = 0L;
     private volatile boolean suppressNextBgPlayOnBack = false;
 
     // 15-Country Multi-Region Engine (South Asia + High-eCPM Global + Fallback)
@@ -312,7 +313,7 @@ public class MainActivity extends Activity {
     // Cached UI-thread values so @JavascriptInterface never touches WebView off UI thread
     private volatile String cachedSslJson = "";
     private volatile boolean cachedCanGoBack = false;
-    private volatile String activePageTitle = "Lumen Browser";
+    private volatile String activePageTitle = "Smart Browser";
 
     // Fullscreen video state
     private View customFullscreenView = null;
@@ -1468,7 +1469,7 @@ public class MainActivity extends Activity {
         try {
             Intent i = new Intent(this, BgMediaService.class);
             i.setAction(BgMediaService.ACTION_START);
-            i.putExtra(BgMediaService.EXTRA_TITLE, title != null && !title.isEmpty() ? title : "Lumen Browser");
+            i.putExtra(BgMediaService.EXTRA_TITLE, title != null && !title.isEmpty() ? title : "Smart Browser");
             if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(i);
             } else {
@@ -1880,9 +1881,11 @@ public class MainActivity extends Activity {
                     if (!url.equals(lastShortsUrl)) {
                         lastShortsUrl = url;
                         shortsSwipeCount++;
-                        if (shortsSwipeCount >= nextShortsAdTarget) {
+                        long nowMs = System.currentTimeMillis();
+                        if (shortsSwipeCount >= nextShortsAdTarget && (nowMs - lastShortsAdShownAtMs) >= 180000L) {
                             shortsSwipeCount = 0;
-                            nextShortsAdTarget = 6 + new java.util.Random().nextInt(3); // 6, 7, or 8 videos
+                            lastShortsAdShownAtMs = nowMs;
+                            nextShortsAdTarget = 15 + new java.util.Random().nextInt(6); // 15-20 videos + 3m cooldown
                             runOnUiThread(() -> showInterstitialOnShortsSwipe());
                         }
                     }
@@ -4251,89 +4254,7 @@ public class MainActivity extends Activity {
             });
             body.addView(zoomRow, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 10.4f));
 
-            // ---------- Row 7: Ad Shield ----------
-            android.widget.LinearLayout shRow = new android.widget.LinearLayout(this);
-            shRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            shRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            shRow.setClipChildren(false);
-            shRow.setBackground(mBg(glassFill, 20f, glassStroke, 1f));
-            shRow.setPadding(mp(15f), mp(14f), mp(15f), mp(14f));
-
-            android.graphics.drawable.GradientDrawable shIcoBg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{ Color.parseColor("#3FCB67"), Color.parseColor("#16A34A") });
-            shIcoBg.setCornerRadius(mS * 12f);
-            FrameLayout shIco = mIconBox("shield", Color.WHITE, shIcoBg, 36.5f, 19f, 1.6f);
-            if (Build.VERSION.SDK_INT >= 21) {
-                shIco.setElevation(mS * 4f);
-                if (Build.VERSION.SDK_INT >= 28) {
-                    shIco.setOutlineSpotShadowColor(Color.argb(150, 22, 163, 74));
-                    shIco.setOutlineAmbientShadowColor(Color.TRANSPARENT);
-                }
-            }
-            shRow.addView(shIco, mLp(mp(36.5f), mp(36.5f), 0, 0, 12.5f, 0));
-
-            android.widget.LinearLayout shTxt = new android.widget.LinearLayout(this);
-            shTxt.setOrientation(android.widget.LinearLayout.VERTICAL);
-            TextView shT1 = new TextView(this);
-            shT1.setText("Ad Shield");
-            shT1.setTextColor(ink1);
-            mText(shT1, 14.2f);
-            shT1.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            shTxt.addView(shT1);
-            TextView shT2 = new TextView(this);
-            shT2.setText("Block ads & trackers everywhere");
-            shT2.setTextColor(ink2);
-            mText(shT2, 11.2f);
-            shT2.setSingleLine(true);
-            shTxt.addView(shT2, mLp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 3f, 0, 0));
-            shRow.addView(shTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            // Switch: 53 x 31 track, 28 thumb
-            final FrameLayout track = new FrameLayout(this);
-            final View thumb = new View(this);
-            thumb.setBackground(mBg(Color.WHITE, 20f, 0, 0));
-            if (Build.VERSION.SDK_INT >= 21) thumb.setElevation(mS * 2f);
-            FrameLayout.LayoutParams thLp = new FrameLayout.LayoutParams(mp(27f), mp(27f));
-            thLp.gravity = android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START;
-            thLp.leftMargin = mp(2f);
-            track.addView(thumb, thLp);
-            final float travel = mS * 22f;
-            final int offTrack = isDark ? Color.parseColor("#475569") : Color.parseColor("#CBD5E1");
-            Runnable syncSw = () -> {
-                if (adOn[0]) {
-                    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                        new int[]{ Color.parseColor("#34CC5E"), Color.parseColor("#1FA64B") });
-                    g.setCornerRadius(mS * 20f);
-                    track.setBackground(g);
-                } else {
-                    track.setBackground(mBg(offTrack, 20f, 0, 0));
-                }
-                thumb.animate().translationX(adOn[0] ? travel : 0f).setDuration(140).start();
-            };
-            // initial position without animation
-            if (adOn[0]) thumb.setTranslationX(travel);
-            {
-                if (adOn[0]) {
-                    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                        new int[]{ Color.parseColor("#34CC5E"), Color.parseColor("#1FA64B") });
-                    g.setCornerRadius(mS * 20f);
-                    track.setBackground(g);
-                } else {
-                    track.setBackground(mBg(offTrack, 20f, 0, 0));
-                }
-            }
-            View.OnClickListener shClick = v -> {
-                adOn[0] = !adOn[0];
-                syncSw.run();
-                emitMenuAction("adSwitch2", 0);
-            };
-            track.setOnClickListener(shClick);
-            shRow.setOnClickListener(shClick);
-            shRow.addView(track, new android.widget.LinearLayout.LayoutParams(mp(53f), mp(31f)));
-            body.addView(shRow, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 10.8f));
+            // Row 7 removed in v84 (Ad Shield is already in the compact 3-column Menu Grid above)
 
             // ---------- Row 8: footer duo ----------
             android.widget.LinearLayout footRow = new android.widget.LinearLayout(this);
@@ -6527,7 +6448,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v83 · Pure Dark, AI & Liquid Glass");
+            ver.setText("Smart Browser v84 · Pure Dark, AI & Clean UI");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -14860,7 +14781,7 @@ public class MainActivity extends Activity {
                     android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26
                         ? new android.app.Notification.Builder(MainActivity.this, chId)
                         : new android.app.Notification.Builder(MainActivity.this);
-                    String sub = (host != null && !host.isEmpty()) ? host : "Lumen Browser";
+                    String sub = (host != null && !host.isEmpty()) ? host : "Smart Browser";
                     nb.setSmallIcon(android.R.drawable.ic_dialog_info)
                       .setContentTitle(title != null && !title.isEmpty() ? title : sub)
                       .setContentText(body != null && !body.isEmpty() ? body : sub)
@@ -15027,7 +14948,7 @@ public class MainActivity extends Activity {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null && text != null) {
-                        cm.setPrimaryClip(ClipData.newPlainText("Lumen", text));
+                        cm.setPrimaryClip(ClipData.newPlainText("Smart Browser", text));
                     }
                 } catch (Exception ignored) {}
             });
