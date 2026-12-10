@@ -1484,7 +1484,6 @@ public class MainActivity extends Activity {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    @SuppressLint("SetJavaScriptEnabled")
     private WebView getOrCreateTabWebView(String tabKey) {
         if (tabKey == null || tabKey.isEmpty()) tabKey = "reg_1";
         WebView existing = tabWebViews.get(tabKey);
