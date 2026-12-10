@@ -3,16 +3,19 @@ package com.smartbrowser.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.util.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 100% Pure Native Android State Manager for Smart Browser (v85).
- * Replaces the legacy 8,007-line hidden WebView (assets/www/) completely.
+ * 100% Pure Native Android State Manager for Smart Browser (v86).
  * Backed by SharedPreferences + lightweight JSON for instant cold launch and low RAM.
+ * Includes Native Password Manager, UI Style (Android/iOS), Home Layout (Chrome/Smart),
+ * Home Card Style (Solid/Transparent), and Chrome-style Auto Dark Mode preferences.
  */
 public class SmartState {
 
@@ -39,6 +42,22 @@ public class SmartState {
         }
     }
 
+    public static class PasswordItem {
+        public String id;
+        public String host;
+        public String username;
+        public String password;
+        public long ts;
+
+        public PasswordItem(String id, String host, String username, String password, long ts) {
+            this.id = id == null ? String.valueOf(ts) : id;
+            this.host = host == null ? "" : host;
+            this.username = username == null ? "" : username;
+            this.password = password == null ? "" : password;
+            this.ts = ts;
+        }
+    }
+
     private static final String PREF_NAME = "smart_native_state_v1";
     private final SharedPreferences prefs;
 
@@ -47,6 +66,7 @@ public class SmartState {
     public final List<LinkItem> closedTabs = new ArrayList<>();
     public final List<LinkItem> bookmarks = new ArrayList<>();
     public final List<LinkItem> history = new ArrayList<>();
+    public final List<PasswordItem> passwords = new ArrayList<>();
 
     public String activeNormalTabId = "1";
     public String activeIncTabId = "";
@@ -54,7 +74,10 @@ public class SmartState {
     private int nextTabSeq = 2;
 
     // Persistent settings
-    public String theme = "auto";
+    public String theme = "auto";           // "auto" (System Default), "light", "dark"
+    public String uiStyle = "ios";          // "android" (Eye-Comfort Material), "ios" (Liquid Glass)
+    public String homeLayout = "smart";     // "chrome" (Chrome Home), "smart" (Smart Home)
+    public String homeCardStyle = "transparent"; // "solid", "transparent"
     public String wallpaper = "art_html_glass";
     public String wpAuto = "off";
     public String engine = "google";
@@ -86,6 +109,9 @@ public class SmartState {
 
     private void load() {
         theme = prefs.getString("theme", "auto");
+        uiStyle = prefs.getString("uiStyle", "ios");
+        homeLayout = prefs.getString("homeLayout", "smart");
+        homeCardStyle = prefs.getString("homeCardStyle", "transparent");
         wallpaper = prefs.getString("wallpaper", "art_html_glass");
         wpAuto = prefs.getString("wpAuto", "off");
         engine = prefs.getString("engine", "google");
@@ -183,11 +209,37 @@ public class SmartState {
                 }
             }
         } catch (Throwable ignored) {}
+
+        // Load saved passwords (Base64 encoded JSON)
+        passwords.clear();
+        try {
+            String enc = prefs.getString("pw_vault_b64", "");
+            if (!enc.isEmpty()) {
+                byte[] raw = Base64.decode(enc, Base64.NO_WRAP);
+                String pj = new String(raw, StandardCharsets.UTF_8);
+                JSONArray arr = new JSONArray(pj);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o != null && !o.optString("host", "").isEmpty()) {
+                        passwords.add(new PasswordItem(
+                            o.optString("id", String.valueOf(i + 1)),
+                            o.optString("host", ""),
+                            o.optString("user", ""),
+                            o.optString("pass", ""),
+                            o.optLong("ts", 0L)
+                        ));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     public void saveSettings() {
         prefs.edit()
             .putString("theme", theme)
+            .putString("uiStyle", uiStyle)
+            .putString("homeLayout", homeLayout)
+            .putString("homeCardStyle", homeCardStyle)
             .putString("wallpaper", wallpaper)
             .putString("wpAuto", wpAuto)
             .putString("engine", engine)
@@ -207,6 +259,73 @@ public class SmartState {
             .putInt("blockedCount", blockedCount)
             .putString("sitePerms", sitePerms.toString())
             .apply();
+    }
+
+    public void savePasswords() {
+        try {
+            JSONArray arr = new JSONArray();
+            for (PasswordItem p : passwords) {
+                JSONObject o = new JSONObject();
+                o.put("id", p.id);
+                o.put("host", p.host);
+                o.put("user", p.username);
+                o.put("pass", p.password);
+                o.put("ts", p.ts);
+                arr.put(o);
+            }
+            String enc = Base64.encodeToString(arr.toString().getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+            prefs.edit().putString("pw_vault_b64", enc).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public String normalizeHost(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim().toLowerCase();
+        if (s.startsWith("http://") || s.startsWith("https://")) {
+            s = extractHost(s).toLowerCase();
+        }
+        if (s.startsWith("www.")) s = s.substring(4);
+        return s;
+    }
+
+    public boolean saveOrUpdatePassword(String rawHost, String username, String password) {
+        String host = normalizeHost(rawHost);
+        String user = username == null ? "" : username.trim();
+        String pass = password == null ? "" : password;
+        if (host.isEmpty() || pass.isEmpty()) return false;
+        long now = System.currentTimeMillis();
+        for (PasswordItem p : passwords) {
+            if (host.equalsIgnoreCase(p.host) && user.equalsIgnoreCase(p.username)) {
+                p.password = pass;
+                p.ts = now;
+                savePasswords();
+                return true;
+            }
+        }
+        passwords.add(0, new PasswordItem("pw_" + now + "_" + passwords.size(), host, user, pass, now));
+        savePasswords();
+        return true;
+    }
+
+    public void deletePassword(String id) {
+        if (id == null) return;
+        for (int i = passwords.size() - 1; i >= 0; i--) {
+            if (id.equals(passwords.get(i).id)) passwords.remove(i);
+        }
+        savePasswords();
+    }
+
+    public List<PasswordItem> getPasswordsForHost(String rawHost) {
+        List<PasswordItem> out = new ArrayList<>();
+        String h = normalizeHost(rawHost);
+        if (h.isEmpty()) return out;
+        for (PasswordItem p : passwords) {
+            String ph = normalizeHost(p.host);
+            if (ph.equals(h) || h.endsWith("." + ph) || ph.endsWith("." + h)) {
+                out.add(p);
+            }
+        }
+        return out;
     }
 
     public void saveTabs() {
@@ -269,8 +388,7 @@ public class SmartState {
     public TabItem getActiveTab() {
         if (activeIncognito) {
             if (incTabs.isEmpty()) {
-                TabItem t = createTab(true);
-                return t;
+                return createTab(true);
             }
             TabItem t = findTab(incTabs, activeIncTabId);
             if (t == null) {
@@ -280,8 +398,7 @@ public class SmartState {
             return t;
         } else {
             if (normalTabs.isEmpty()) {
-                TabItem t = createTab(false);
-                return t;
+                return createTab(false);
             }
             TabItem t = findTab(normalTabs, activeNormalTabId);
             if (t == null) {
@@ -393,6 +510,7 @@ public class SmartState {
             o.put("dark", dark);
             o.put("inc", activeIncognito);
             o.put("ad", adBlock);
+            o.put("blocked", blockedCount);
             o.put("desk", desktopMode);
             o.put("fdark", forceDark);
             o.put("reader", readerEnabled);
@@ -402,6 +520,7 @@ public class SmartState {
             o.put("bm", String.valueOf(bookmarks.size()));
             o.put("hist", String.valueOf(history.size()));
             o.put("dl", String.valueOf(dlCount));
+            o.put("pw", String.valueOf(passwords.size()));
             return o.toString();
         } catch (Throwable e) { return "{}"; }
     }
@@ -494,6 +613,10 @@ public class SmartState {
             JSONObject o = new JSONObject();
             o.put("dark", dark);
             o.put("theme", theme);
+            o.put("uiStyle", uiStyle);
+            o.put("homeLayout", homeLayout);
+            o.put("homeCardStyle", homeCardStyle);
+            o.put("pwCount", passwords.size());
             o.put("engine", engine);
             o.put("topBar", topSearchBar);
             o.put("flt", floatBallMode);
