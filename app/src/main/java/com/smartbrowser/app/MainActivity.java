@@ -1440,7 +1440,31 @@ public class MainActivity extends Activity {
         handleBackAction();
     }
 
+    private void clearSearchBarFocus() {
+        try {
+            if (rootLayout != null) {
+                rootLayout.setFocusable(true);
+                rootLayout.setFocusableInTouchMode(true);
+                rootLayout.requestFocus();
+            }
+            if (nativeTopInput != null) {
+                nativeTopInput.setCursorVisible(false);
+                nativeTopInput.clearFocus();
+                hideSoftKeyboard(nativeTopInput);
+            }
+            if (nativeDockInput != null) {
+                nativeDockInput.setCursorVisible(false);
+                nativeDockInput.clearFocus();
+                hideSoftKeyboard(nativeDockInput);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void handleBackAction() {
+        if ((nativeTopInput != null && nativeTopInput.hasFocus()) || (nativeDockInput != null && nativeDockInput.hasFocus())) {
+            clearSearchBarFocus();
+            return;
+        }
         if (customFullscreenView != null) {
             exitFullscreenVideo();
             return;
@@ -6367,7 +6391,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v86 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v87 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6819,18 +6843,30 @@ public class MainActivity extends Activity {
         });
         nativeTopPill.addView(nativeTopSiteBtn);
 
-        nativeTopInput = new android.widget.EditText(this);
+        nativeTopInput = new android.widget.EditText(this) {
+            @Override public boolean onKeyPreIme(int keyCode, android.view.KeyEvent event) {
+                if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event != null && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    clearSearchBarFocus();
+                    return false;
+                }
+                return super.onKeyPreIme(keyCode, event);
+            }
+        };
         nativeTopInput.setHint("Search or enter website");
         nativeTopInput.setSingleLine(true);
         nativeTopInput.setBackground(null);
         nativeTopInput.setTextSize(13.8f);
+        nativeTopInput.setCursorVisible(false);
+        nativeTopInput.setOnFocusChangeListener((v, hasFocus) -> {
+            ((android.widget.EditText) v).setCursorVisible(hasFocus);
+            if (!hasFocus) hideSoftKeyboard(v);
+        });
         nativeTopInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         nativeTopInput.setPadding(dpToPx(4), dpToPx(7), dpToPx(4), dpToPx(7));
         nativeTopInput.setOnEditorActionListener((tv, actId, ev) -> {
             String q = tv.getText().toString().trim();
             if (!q.isEmpty()) {
-                tv.clearFocus();
-                hideSoftKeyboard(tv);
+                clearSearchBarFocus();
                 emitToolbarAction("navigate", q);
             }
             return true;
@@ -6930,18 +6966,30 @@ public class MainActivity extends Activity {
         gPodLp.rightMargin = dpToPx(8);
         nativeOmniPill.addView(gPod, gPodLp);
 
-        nativeDockInput = new android.widget.EditText(this);
+        nativeDockInput = new android.widget.EditText(this) {
+            @Override public boolean onKeyPreIme(int keyCode, android.view.KeyEvent event) {
+                if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event != null && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    clearSearchBarFocus();
+                    return false;
+                }
+                return super.onKeyPreIme(keyCode, event);
+            }
+        };
         nativeDockInput.setHint("Search Google or enter website");
         nativeDockInput.setSingleLine(true);
         nativeDockInput.setBackground(null);
         nativeDockInput.setTextSize(14f);
+        nativeDockInput.setCursorVisible(false);
+        nativeDockInput.setOnFocusChangeListener((v, hasFocus) -> {
+            ((android.widget.EditText) v).setCursorVisible(hasFocus);
+            if (!hasFocus) hideSoftKeyboard(v);
+        });
         nativeDockInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         nativeDockInput.setPadding(dpToPx(4), dpToPx(8), dpToPx(6), dpToPx(8));
         nativeDockInput.setOnEditorActionListener((tv, actId, ev) -> {
             String q = tv.getText().toString().trim();
             if (!q.isEmpty()) {
-                tv.clearFocus();
-                hideSoftKeyboard(tv);
+                clearSearchBarFocus();
                 emitToolbarAction("navigate", q);
             }
             return true;
@@ -7051,70 +7099,122 @@ public class MainActivity extends Activity {
         boolean dark = nativeToolbarDark || nativeToolbarIncognito;
         boolean inc = nativeToolbarIncognito;
         boolean amoled = dark && isAmoledBlackEnabled() && !inc;
+        boolean androidUi = isAndroidUiStyle() && !inc;
         boolean compactTop = !nativeToolbarOnHome && nativeToolbarTopMode;
         boolean effDark = dark || (nativeToolbarOnHome && nativeWpEffectiveDark);
-        int ink1      = effDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#111827");
-        int ink2      = effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472");
+        int ink1      = androidUi
+            ? (effDark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"))
+            : (effDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#111827"));
+        int ink2      = androidUi
+            ? (effDark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"))
+            : (effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472"));
 
-        // 1. Compact Top Search Bar — Liquid Glass Style (matches Screenshot 2: frosted top glass bar,
-        //    elevated circular white glass Home / + / [Tabs] / ⋮ orbs & luminous glass URL capsule)
+        // 1. Compact Top Search Bar — Android Eye-Comfort Matte OR iOS Liquid Glass
         if (nativeTopBar != null) {
-            int tbInk1 = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#1E2430");
-            int tbInk2 = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472");
+            int tbInk1 = androidUi
+                ? (dark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"))
+                : (dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#1E2430"));
+            int tbInk2 = androidUi
+                ? (dark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"))
+                : (dark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472"));
             int topAcc = getActiveAccentColor(dark);
             int ar = Color.red(topAcc), ag = Color.green(topAcc), ab = Color.blue(topAcc);
-            int topShellA = inc ? Color.argb(242, 22, 16, 40)
-                : (amoled ? Color.argb(252, Math.min(255, 4 + ar / 16), Math.min(255, 4 + ag / 16), Math.min(255, 5 + ab / 16))
-                : (dark   ? Color.argb(244, Math.min(255, 18 + ar / 10), Math.min(255, 18 + ag / 10), Math.min(255, 21 + ab / 10))
-                          : Color.argb(246, (255 * 86 + ar * 14) / 100, (255 * 86 + ag * 14) / 100, (255 * 86 + ab * 14) / 100)));
-            int topShellB = inc ? Color.argb(245, 16, 11, 30)
-                : (amoled ? Color.argb(255, 0, 0, 0)
-                : (dark   ? Color.argb(248, Math.min(255, 12 + ar / 14), Math.min(255, 12 + ag / 14), Math.min(255, 14 + ab / 14))
-                          : Color.argb(248, (255 * 82 + ar * 18) / 100, (255 * 82 + ag * 18) / 100, (255 * 82 + ab * 18) / 100)));
-            android.graphics.drawable.GradientDrawable tbGrad = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{ topShellA, topShellB });
-            android.graphics.drawable.GradientDrawable tbRim = new android.graphics.drawable.GradientDrawable();
-            tbRim.setColor(Color.TRANSPARENT);
-            tbRim.setStroke(Math.max(1, dpToPx(1)), inc ? Color.argb(90, 168, 85, 247) : Color.argb(dark ? 52 : 70, ar, ag, ab));
-            nativeTopBar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ tbGrad, tbRim }));
 
-            int orbTop   = inc ? Color.argb(242, 42, 31, 72)  : (amoled ? Color.argb(248, 18, 18, 20) : (dark ? Color.argb(240, 34, 34, 38)  : Color.argb(252, 255, 255, 255)));
-            int orbBot   = inc ? Color.argb(245, 30, 22, 54)  : (amoled ? Color.argb(250, 10, 10, 12) : (dark ? Color.argb(244, 24, 24, 28)  : Color.argb(246, (255 * 94 + ar * 6) / 100, (255 * 94 + ag * 6) / 100, (255 * 94 + ab * 6) / 100)));
-            int orbStrk  = inc ? Color.argb(120, 168, 85, 247): Color.argb(dark ? 68 : 95, ar, ag, ab);
-            int orbSpec  = dark ? Color.argb(46, 255, 255, 255) : Color.argb(185, 255, 255, 255);
-            int orbShad  = dark ? Color.argb(110, 0, 0, 0) : Color.argb(38, ar, ag, ab);
+            if (androidUi) {
+                int barBg = dark ? (amoled ? Color.BLACK : Color.parseColor("#1F1F1F")) : Color.parseColor("#FFFFFF");
+                int barLine = dark ? Color.parseColor("#3C4043") : Color.parseColor("#E2E5E9");
+                int pillBg = dark ? (amoled ? Color.parseColor("#141417") : Color.parseColor("#28292A")) : Color.parseColor("#F1F3F4");
+                int pillRim = dark ? Color.parseColor("#3C4043") : Color.parseColor("#E2E5E9");
 
-            if (nativeTopPill != null) {
-                int pillStrk = inc ? Color.argb(145, 168, 85, 247) : Color.argb(dark ? 95 : 135, ar, ag, ab);
-                nativeTopPill.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 20, pillStrk, 1, orbSpec));
-                applyLiquidElevation(nativeTopPill, 3, orbShad);
-            }
-            if (nativeTopInput != null) {
-                nativeTopInput.setTextColor(tbInk1);
-                nativeTopInput.setHintTextColor(tbInk2);
-            }
-            FrameLayout[] topBtns = new FrameLayout[]{ nativeTopHomeBtn, nativeTopPlusBtn, nativeTopMenuBtn };
-            for (FrameLayout fb : topBtns) {
-                if (fb == null) continue;
-                fb.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 99, orbStrk, 1, orbSpec));
-                applyLiquidElevation(fb, 4, orbShad);
-                if (fb.getChildCount() > 0 && fb.getChildAt(0) instanceof NativeLineIconView) {
-                    NativeLineIconView iv = (NativeLineIconView) fb.getChildAt(0);
-                    iv.p.setColor(tbInk1);
-                    iv.fillP.setColor(tbInk1);
-                    iv.invalidate();
+                android.graphics.drawable.GradientDrawable solidBar = new android.graphics.drawable.GradientDrawable();
+                solidBar.setColor(barBg);
+                android.graphics.drawable.GradientDrawable bottomLine = new android.graphics.drawable.GradientDrawable();
+                bottomLine.setColor(Color.TRANSPARENT);
+                bottomLine.setStroke(Math.max(1, dpToPx(1)), barLine);
+                nativeTopBar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ solidBar, bottomLine }));
+
+                if (nativeTopPill != null) {
+                    nativeTopPill.setBackground(makeRoundBg(pillBg, 99, pillRim, 1));
+                    if (Build.VERSION.SDK_INT >= 21) nativeTopPill.setElevation(0f);
                 }
-            }
-            if (nativeTopTabsBtn != null) {
-                int tabRing = inc ? Color.argb(150, 192, 132, 252) : Color.argb(dark ? 140 : 145, ar, ag, ab);
-                nativeTopTabsBtn.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 99, tabRing, 1, orbSpec));
-                applyLiquidElevation(nativeTopTabsBtn, 4, dark ? Color.argb(110, 0, 0, 0) : Color.argb(52, ar, ag, ab));
-            }
-            if (nativeTopTabsCountTv != null) {
-                int tabBoxCol = inc ? Color.parseColor("#C4B5FD") : topAcc;
-                nativeTopTabsCountTv.setTextColor(tbInk1);
-                nativeTopTabsCountTv.setBackground(makeRoundBg(Color.TRANSPARENT, 5, tabBoxCol, 2));
+                if (nativeTopInput != null) {
+                    nativeTopInput.setTextColor(tbInk1);
+                    nativeTopInput.setHintTextColor(tbInk2);
+                }
+                FrameLayout[] topBtns = new FrameLayout[]{ nativeTopHomeBtn, nativeTopPlusBtn, nativeTopMenuBtn };
+                for (FrameLayout fb : topBtns) {
+                    if (fb == null) continue;
+                    fb.setBackground(makeRoundBg(pillBg, 99, pillRim, 1));
+                    if (Build.VERSION.SDK_INT >= 21) fb.setElevation(0f);
+                    if (fb.getChildCount() > 0 && fb.getChildAt(0) instanceof NativeLineIconView) {
+                        NativeLineIconView iv = (NativeLineIconView) fb.getChildAt(0);
+                        iv.p.setColor(tbInk1);
+                        iv.fillP.setColor(tbInk1);
+                        iv.invalidate();
+                    }
+                }
+                if (nativeTopTabsBtn != null) {
+                    nativeTopTabsBtn.setBackground(makeRoundBg(pillBg, 99, pillRim, 1));
+                    if (Build.VERSION.SDK_INT >= 21) nativeTopTabsBtn.setElevation(0f);
+                }
+                if (nativeTopTabsCountTv != null) {
+                    nativeTopTabsCountTv.setTextColor(tbInk1);
+                    nativeTopTabsCountTv.setBackground(makeRoundBg(Color.TRANSPARENT, 5, tbInk1, 2));
+                }
+            } else {
+                int topShellA = inc ? Color.argb(242, 22, 16, 40)
+                    : (amoled ? Color.argb(252, Math.min(255, 4 + ar / 16), Math.min(255, 4 + ag / 16), Math.min(255, 5 + ab / 16))
+                    : (dark   ? Color.argb(244, Math.min(255, 18 + ar / 10), Math.min(255, 18 + ag / 10), Math.min(255, 21 + ab / 10))
+                              : Color.argb(246, (255 * 86 + ar * 14) / 100, (255 * 86 + ag * 14) / 100, (255 * 86 + ab * 14) / 100)));
+                int topShellB = inc ? Color.argb(245, 16, 11, 30)
+                    : (amoled ? Color.argb(255, 0, 0, 0)
+                    : (dark   ? Color.argb(248, Math.min(255, 12 + ar / 14), Math.min(255, 12 + ag / 14), Math.min(255, 14 + ab / 14))
+                              : Color.argb(248, (255 * 82 + ar * 18) / 100, (255 * 82 + ag * 18) / 100, (255 * 82 + ab * 18) / 100)));
+                android.graphics.drawable.GradientDrawable tbGrad = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{ topShellA, topShellB });
+                android.graphics.drawable.GradientDrawable tbRim = new android.graphics.drawable.GradientDrawable();
+                tbRim.setColor(Color.TRANSPARENT);
+                tbRim.setStroke(Math.max(1, dpToPx(1)), inc ? Color.argb(90, 168, 85, 247) : Color.argb(dark ? 52 : 70, ar, ag, ab));
+                nativeTopBar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ tbGrad, tbRim }));
+
+                int orbTop   = inc ? Color.argb(242, 42, 31, 72)  : (amoled ? Color.argb(248, 18, 18, 20) : (dark ? Color.argb(240, 34, 34, 38)  : Color.argb(252, 255, 255, 255)));
+                int orbBot   = inc ? Color.argb(245, 30, 22, 54)  : (amoled ? Color.argb(250, 10, 10, 12) : (dark ? Color.argb(244, 24, 24, 28)  : Color.argb(246, (255 * 94 + ar * 6) / 100, (255 * 94 + ag * 6) / 100, (255 * 94 + ab * 6) / 100)));
+                int orbStrk  = inc ? Color.argb(120, 168, 85, 247): Color.argb(dark ? 68 : 95, ar, ag, ab);
+                int orbSpec  = dark ? Color.argb(46, 255, 255, 255) : Color.argb(185, 255, 255, 255);
+                int orbShad  = dark ? Color.argb(110, 0, 0, 0) : Color.argb(38, ar, ag, ab);
+
+                if (nativeTopPill != null) {
+                    int pillStrk = inc ? Color.argb(145, 168, 85, 247) : Color.argb(dark ? 95 : 135, ar, ag, ab);
+                    nativeTopPill.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 20, pillStrk, 1, orbSpec));
+                    applyLiquidElevation(nativeTopPill, 3, orbShad);
+                }
+                if (nativeTopInput != null) {
+                    nativeTopInput.setTextColor(tbInk1);
+                    nativeTopInput.setHintTextColor(tbInk2);
+                }
+                FrameLayout[] topBtns = new FrameLayout[]{ nativeTopHomeBtn, nativeTopPlusBtn, nativeTopMenuBtn };
+                for (FrameLayout fb : topBtns) {
+                    if (fb == null) continue;
+                    fb.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 99, orbStrk, 1, orbSpec));
+                    applyLiquidElevation(fb, 4, orbShad);
+                    if (fb.getChildCount() > 0 && fb.getChildAt(0) instanceof NativeLineIconView) {
+                        NativeLineIconView iv = (NativeLineIconView) fb.getChildAt(0);
+                        iv.p.setColor(tbInk1);
+                        iv.fillP.setColor(tbInk1);
+                        iv.invalidate();
+                    }
+                }
+                if (nativeTopTabsBtn != null) {
+                    int tabRing = inc ? Color.argb(150, 192, 132, 252) : Color.argb(dark ? 140 : 145, ar, ag, ab);
+                    nativeTopTabsBtn.setBackground(makeLiquidGlassSurface(orbTop, orbBot, 99, tabRing, 1, orbSpec));
+                    applyLiquidElevation(nativeTopTabsBtn, 4, dark ? Color.argb(110, 0, 0, 0) : Color.argb(52, ar, ag, ab));
+                }
+                if (nativeTopTabsCountTv != null) {
+                    int tabBoxCol = inc ? Color.parseColor("#C4B5FD") : topAcc;
+                    nativeTopTabsCountTv.setTextColor(tbInk1);
+                    nativeTopTabsCountTv.setBackground(makeRoundBg(Color.TRANSPARENT, 5, tabBoxCol, 2));
+                }
             }
             if (nativeTopSiteBtn != null && nativeTopSiteBtn.getChildCount() > 0 && nativeTopSiteBtn.getChildAt(0) instanceof NativeLineIconView) {
                 NativeLineIconView sv = (NativeLineIconView) nativeTopSiteBtn.getChildAt(0);
@@ -7142,20 +7242,34 @@ public class MainActivity extends Activity {
             nativeDockWrap.setBackground(dockVeil);
             nativeDockWrap.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
 
-            int dockTop  = inc ? Color.argb(246, 30, 21, 52)  : (amoled ? Color.argb(252, 8, 8, 10)   : (effDark ? Color.argb(240, 24, 24, 27) : Color.argb(248, 255, 255, 255)));
-            int dockBot  = inc ? Color.argb(248, 19, 13, 34)  : (amoled ? Color.argb(255, 0, 0, 0)    : (effDark ? Color.argb(246, 16, 16, 19) : Color.argb(242, 245, 248, 254)));
-            int dockRim  = inc ? Color.argb(150, 168, 85, 247): (effDark ? Color.argb(46, 255, 255, 255) : Color.argb(252, 255, 255, 255));
-            int dockSpec = effDark ? Color.argb(32, 255, 255, 255) : Color.argb(210, 255, 255, 255);
-            nativeDockCard.setBackground(makeLiquidGlassSurface(dockTop, dockBot, 28, dockRim, 1, dockSpec));
-            nativeDockCard.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(8));
-            applyLiquidElevation(nativeDockCard, 10, effDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
+            if (androidUi) {
+                int dBg = effDark ? (amoled ? Color.BLACK : Color.parseColor("#1F1F1F")) : Color.parseColor("#FFFFFF");
+                int dRim = effDark ? Color.parseColor("#3C4043") : Color.parseColor("#E2E5E9");
+                nativeDockCard.setBackground(makeRoundBg(dBg, 28, dRim, 1));
+                nativeDockCard.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(8));
+                applyLiquidElevation(nativeDockCard, 6, effDark ? Color.argb(90, 0, 0, 0) : Color.argb(28, 15, 23, 42));
+            } else {
+                int dockTop  = inc ? Color.argb(246, 30, 21, 52)  : (amoled ? Color.argb(252, 8, 8, 10)   : (effDark ? Color.argb(240, 24, 24, 27) : Color.argb(248, 255, 255, 255)));
+                int dockBot  = inc ? Color.argb(248, 19, 13, 34)  : (amoled ? Color.argb(255, 0, 0, 0)    : (effDark ? Color.argb(246, 16, 16, 19) : Color.argb(242, 245, 248, 254)));
+                int dockRim  = inc ? Color.argb(150, 168, 85, 247): (effDark ? Color.argb(46, 255, 255, 255) : Color.argb(252, 255, 255, 255));
+                int dockSpec = effDark ? Color.argb(32, 255, 255, 255) : Color.argb(210, 255, 255, 255);
+                nativeDockCard.setBackground(makeLiquidGlassSurface(dockTop, dockBot, 28, dockRim, 1, dockSpec));
+                nativeDockCard.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(8));
+                applyLiquidElevation(nativeDockCard, 10, effDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
+            }
         }
         if (nativeOmniPill != null) {
-            int omniTop  = inc ? Color.argb(242, 43, 30, 74)  : (amoled ? Color.argb(250, 18, 18, 20) : (effDark ? Color.argb(242, 34, 34, 38) : Color.argb(235, 226, 231, 239)));
-            int omniBot  = inc ? Color.argb(246, 33, 22, 58)  : (amoled ? Color.argb(252, 12, 12, 14) : (effDark ? Color.argb(246, 26, 26, 30) : Color.argb(240, 219, 225, 235)));
-            int omniRim  = inc ? Color.argb(115, 192, 132, 252) : (effDark ? Color.argb(42, 255, 255, 255) : Color.argb(175, 255, 255, 255));
-            int omniSpec = effDark ? Color.argb(28, 255, 255, 255) : Color.argb(115, 255, 255, 255);
-            nativeOmniPill.setBackground(makeLiquidGlassSurface(omniTop, omniBot, 24, omniRim, 1, omniSpec));
+            if (androidUi) {
+                int oBg = effDark ? (amoled ? Color.parseColor("#141417") : Color.parseColor("#28292A")) : Color.parseColor("#F1F3F4");
+                int oRim = effDark ? Color.parseColor("#3C4043") : Color.parseColor("#E2E5E9");
+                nativeOmniPill.setBackground(makeRoundBg(oBg, 24, oRim, 1));
+            } else {
+                int omniTop  = inc ? Color.argb(242, 43, 30, 74)  : (amoled ? Color.argb(250, 18, 18, 20) : (effDark ? Color.argb(242, 34, 34, 38) : Color.argb(235, 226, 231, 239)));
+                int omniBot  = inc ? Color.argb(246, 33, 22, 58)  : (amoled ? Color.argb(252, 12, 12, 14) : (effDark ? Color.argb(246, 26, 26, 30) : Color.argb(240, 219, 225, 235)));
+                int omniRim  = inc ? Color.argb(115, 192, 132, 252) : (effDark ? Color.argb(42, 255, 255, 255) : Color.argb(175, 255, 255, 255));
+                int omniSpec = effDark ? Color.argb(28, 255, 255, 255) : Color.argb(115, 255, 255, 255);
+                nativeOmniPill.setBackground(makeLiquidGlassSurface(omniTop, omniBot, 24, omniRim, 1, omniSpec));
+            }
             nativeOmniPill.setVisibility(View.VISIBLE);
             if (nativeOmniHost != null) nativeOmniHost.setVisibility(View.VISIBLE);
             if (nativeOmniPill.getChildCount() > 0 && nativeOmniPill.getChildAt(0) instanceof FrameLayout) {
@@ -11334,7 +11448,17 @@ public class MainActivity extends Activity {
             valBtn.setGravity(android.view.Gravity.CENTER);
             valBtn.setBackground(makeRoundBg(Color.argb(isDark ? 36 : 22, Color.red(acc), Color.green(acc), Color.blue(acc)), 99, acc, 1));
             valBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            final Runnable commitPendingModel = () -> {
+                String nm = modEt.getText().toString().trim();
+                if (!nm.isEmpty()) {
+                    if (!models.contains(nm)) models.add(0, nm);
+                    activeModel[0] = nm;
+                    modEt.setText("");
+                    renderModelsRef[0].run();
+                }
+            };
             valBtn.setOnClickListener(v -> {
+                commitPendingModel.run();
                 final String bu = urlEt.getText().toString().trim().replaceAll("/+$", "");
                 final String ak = keyEt.getText().toString().trim();
                 if (bu.isEmpty() || ak.isEmpty()) {
@@ -11367,6 +11491,7 @@ public class MainActivity extends Activity {
             saveBtn.setBackground(makeLiquidAccentPill(acc, acc, 99));
             saveBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             saveBtn.setOnClickListener(v -> {
+                commitPendingModel.run();
                 StringBuilder csv = new StringBuilder();
                 for (int i = 0; i < models.size(); i++) {
                     if (i > 0) csv.append(",");
@@ -14390,6 +14515,7 @@ public class MainActivity extends Activity {
 
     private void goHomeNative() {
         if (smartState == null) return;
+        clearSearchBarFocus();
         SmartState.TabItem cur = smartState.getActiveTab();
         cur.onHome = true;
         cur.url = "";
