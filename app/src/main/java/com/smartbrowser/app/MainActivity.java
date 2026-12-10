@@ -3020,8 +3020,8 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable makeLiquidGlassCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         if (isAndroidUiStyle()) {
-            int bg = isDark ? (amoled ? Color.parseColor("#0A0A0C") : Color.parseColor("#28292A")) : Color.parseColor("#FFFFFF");
-            int rim = isDark ? (amoled ? Color.parseColor("#242428") : Color.parseColor("#3C4043")) : Color.parseColor("#E2E5E9");
+            int bg = isDark ? (amoled ? Color.parseColor("#0E0E11") : Color.parseColor("#242629")) : Color.parseColor("#FFFFFF");
+            int rim = isDark ? (amoled ? Color.parseColor("#2E3036") : Color.parseColor("#3F434A")) : Color.parseColor("#C9D1DC");
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
         return makeLiquidGlassSurface(
@@ -3053,13 +3053,13 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable makeLiquidSheetSurface(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         if (isAndroidUiStyle()) {
-            int bg = isDark ? (amoled ? Color.parseColor("#000000") : Color.parseColor("#1F1F1F")) : Color.parseColor("#F8F9FA");
-            int rim = isDark ? Color.parseColor("#3C4043") : Color.parseColor("#DADCE0");
+            int bg = isDark ? (amoled ? Color.parseColor("#000000") : Color.parseColor("#141517")) : Color.parseColor("#E6EAEF");
+            int rim = isDark ? Color.parseColor("#3C4043") : Color.parseColor("#C5CCD6");
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
         return makeLiquidGlassSurface(
-            isDark ? (amoled ? Color.argb(252, 8, 8, 10)  : Color.argb(248, 24, 24, 27)) : Color.argb(250, 248, 250, 254),
-            isDark ? (amoled ? Color.argb(254, 0, 0, 0)   : Color.argb(250, 16, 16, 19)) : Color.argb(248, 234, 240, 249),
+            isDark ? (amoled ? Color.argb(252, 8, 8, 10)  : Color.argb(248, 20, 21, 24)) : Color.argb(252, 234, 239, 246),
+            isDark ? (amoled ? Color.argb(254, 0, 0, 0)   : Color.argb(250, 13, 14, 17)) : Color.argb(250, 222, 229, 240),
             radiusDp,
             isDark ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(46, 255, 255, 255)) : Color.argb(252, 255, 255, 255),
             1,
@@ -3887,11 +3887,11 @@ public class MainActivity extends Activity {
                 ? (isDark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"))
                 : (isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
             final int glassFill   = androidUi
-                ? (isDark ? Color.parseColor("#28292A") : Color.parseColor("#FFFFFF"))
-                : (isDark ? Color.argb(18, 255, 255, 255) : Color.argb(158, 255, 255, 255));
+                ? (isDark ? Color.parseColor("#242629") : Color.parseColor("#FFFFFF"))
+                : (isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255));
             final int glassStroke = androidUi
-                ? (isDark ? Color.parseColor("#3C4043") : Color.parseColor("#E2E5E9"))
-                : (isDark ? Color.argb(31, 255, 255, 255) : Color.argb(219, 255, 255, 255));
+                ? (isDark ? Color.parseColor("#3F434A") : Color.parseColor("#C7CFD9"))
+                : (isDark ? Color.argb(46, 255, 255, 255) : Color.argb(190, 198, 208, 222));
             final int activeFill  = Color.argb(31, 10, 132, 255);
             final int podFill     = isDark ? Color.argb(23, 255, 255, 255) : Color.argb(14, 15, 23, 42);
             final int podStroke   = isDark ? Color.argb(31, 255, 255, 255) : Color.argb(184, 255, 255, 255);
@@ -4137,64 +4137,40 @@ public class MainActivity extends Activity {
             });
             body.addView(zoomRow, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 10.4f));
 
-            // ---------- Row 7 (v86): Wide Ad Blocker Capsule Banner ----------
-            final android.widget.LinearLayout adCapRow = new android.widget.LinearLayout(this);
+            // ---------- Row 7 (v88): Classic Ad Shield Card (15543.png exact match!) ----------
+            android.widget.LinearLayout adCapRow = new android.widget.LinearLayout(this);
             adCapRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             adCapRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            final int adGreen = Color.parseColor("#16A34A");
-            adCapRow.setBackground(mBg(
-                adOn[0] ? Color.argb(isDark ? 36 : 22, 22, 163, 74) : glassFill,
-                99f,
-                adOn[0] ? Color.argb(isDark ? 120 : 95, 22, 163, 74) : glassStroke,
-                1.2f));
-            adCapRow.setPadding(mp(12f), mp(9f), mp(12f), mp(9f));
+            adCapRow.setBackground(mBg(glassFill, 18f, glassStroke, 1.1f));
+            adCapRow.setPadding(mp(12f), mp(10f), mp(12f), mp(10f));
 
-            final FrameLayout adIcoBox = mIconBox("shield_check", adOn[0] ? adGreen : ink2,
-                mBg(adOn[0] ? Color.argb(isDark ? 55 : 34, 22, 163, 74) : podFill, 99f, 0, 0),
-                34f, 17f, 1.6f);
+            FrameLayout adIcoBox = mIconBox("shield", Color.WHITE,
+                mBg(Color.parseColor("#22C55E"), 12f, 0, 0),
+                36f, 18f, 1.8f);
             adCapRow.addView(adIcoBox);
 
             android.widget.LinearLayout adTxtCol = new android.widget.LinearLayout(this);
             adTxtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
             TextView adT1 = new TextView(this);
-            adT1.setText("Ad Blocker");
+            adT1.setText("Ad Shield");
             adT1.setTextColor(ink1);
-            mText(adT1, 13.2f);
+            mText(adT1, 13.6f);
             adT1.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            final TextView adT2 = new TextView(this);
-            adT2.setText(adOn[0] ? ("Protected · " + blockedCnt + " ads blocked") : "Paused · Tap capsule to turn ON");
-            adT2.setTextColor(adOn[0] ? adGreen : ink2);
-            mText(adT2, 10.6f);
+            TextView adT2 = new TextView(this);
+            adT2.setText("Block ads & trackers everywhere");
+            adT2.setTextColor(ink2);
+            mText(adT2, 10.8f);
             adTxtCol.addView(adT1);
             adTxtCol.addView(adT2);
-            adCapRow.addView(adTxtCol, mLp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 10f, 0, 8f, 0));
+            adCapRow.addView(adTxtCol, mLp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 11f, 0, 8f, 0));
             ((android.widget.LinearLayout.LayoutParams) adTxtCol.getLayoutParams()).weight = 1f;
 
-            // Elongated Capsule Switch Pill
-            final TextView adCapPill = new TextView(this);
-            adCapPill.setText(adOn[0] ? "ON" : "OFF");
-            adCapPill.setTextColor(adOn[0] ? Color.WHITE : ink2);
-            mText(adCapPill, 11.2f);
-            adCapPill.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            adCapPill.setGravity(android.view.Gravity.CENTER);
-            adCapPill.setBackground(mBg(adOn[0] ? adGreen : (isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#DDE2EA")), 99f, 0, 0));
-            adCapPill.setPadding(mp(18f), mp(6f), mp(18f), mp(6f));
-            adCapRow.addView(adCapPill, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-            adCapRow.setOnClickListener(v -> {
-                adOn[0] = !adOn[0];
+            FrameLayout adSw = makeIosLiquidSwitch(isDark, adOn[0], on -> {
+                adOn[0] = on;
                 emitMenuAction("mAdBlock", 0);
-                adCapRow.setBackground(mBg(
-                    adOn[0] ? Color.argb(isDark ? 36 : 22, 22, 163, 74) : glassFill,
-                    99f,
-                    adOn[0] ? Color.argb(isDark ? 120 : 95, 22, 163, 74) : glassStroke,
-                    1.2f));
-                adT2.setText(adOn[0] ? ("Protected · " + blockedCnt + " ads blocked") : "Paused · Tap capsule to turn ON");
-                adT2.setTextColor(adOn[0] ? adGreen : ink2);
-                adCapPill.setText(adOn[0] ? "ON" : "OFF");
-                adCapPill.setTextColor(adOn[0] ? Color.WHITE : ink2);
-                adCapPill.setBackground(mBg(adOn[0] ? adGreen : (isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#DDE2EA")), 99f, 0, 0));
             });
+            adCapRow.addView(adSw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
+            adCapRow.setOnClickListener(v -> adSw.performClick());
             body.addView(adCapRow, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 10.4f));
 
             // ---------- Row 8: footer duo ----------
@@ -6391,7 +6367,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v87 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v88 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -10473,9 +10449,9 @@ public class MainActivity extends Activity {
             boolean dark = nativeToolbarDark;
             boolean amoled = dark && isAmoledBlackEnabled();
             nativeWpEffectiveDark = dark;
-            int bgCol = dark ? (amoled ? Color.BLACK : Color.parseColor("#1F1F1F")) : Color.parseColor("#F8F9FA");
+            int bgCol = dark ? (amoled ? Color.BLACK : Color.parseColor("#141517")) : Color.parseColor("#E6EAEF");
             nativeHomeRoot.setBackgroundColor(bgCol);
-            configureSystemWpPalette(dark, "#0A84FF", dark ? "#28292A" : "#FFFFFF", dark ? "#1F1F1F" : "#F8F9FA");
+            configureSystemWpPalette(dark, "#0A84FF", dark ? "#242629" : "#FFFFFF", dark ? "#141517" : "#E6EAEF");
             applyHomeLayoutVisibility();
             applyCurrentHomeGlassPalette();
             styleNativeToolbar();
@@ -11779,28 +11755,28 @@ public class MainActivity extends Activity {
         boolean androidUi = isAndroidUiStyle();
         if (dark) {
             if (solid) {
-                nativeWpCardBgColor   = amoled ? Color.parseColor("#0A0A0C") : (androidUi ? Color.parseColor("#28292A") : Color.parseColor("#1C1C1F"));
-                nativeWpPillBgColor   = amoled ? Color.parseColor("#141417") : (androidUi ? Color.parseColor("#303134") : Color.parseColor("#26262A"));
-                nativeWpBorderColor   = amoled ? Color.parseColor("#27272A") : Color.parseColor("#3C4043");
+                nativeWpCardBgColor   = amoled ? Color.parseColor("#0E0E11") : (androidUi ? Color.parseColor("#242629") : Color.parseColor("#1E1F23"));
+                nativeWpPillBgColor   = amoled ? Color.parseColor("#18181C") : (androidUi ? Color.parseColor("#2E3136") : Color.parseColor("#282A30"));
+                nativeWpBorderColor   = amoled ? Color.parseColor("#2E3036") : Color.parseColor("#3F434A");
             } else {
-                nativeWpCardBgColor   = amoled ? Color.argb(195, 8, 8, 10)   : (androidUi ? Color.argb(190, 40, 41, 42) : Color.argb(182, 20, 20, 23));
-                nativeWpPillBgColor   = amoled ? Color.argb(200, 16, 16, 18) : (androidUi ? Color.argb(196, 48, 49, 52) : Color.argb(190, 30, 30, 34));
-                nativeWpBorderColor   = amoled ? Color.argb(38, 255, 255, 255) : Color.argb(28, 255, 255, 255);
+                nativeWpCardBgColor   = amoled ? Color.argb(195, 10, 10, 13) : (androidUi ? Color.argb(200, 36, 38, 41) : Color.argb(188, 22, 23, 27));
+                nativeWpPillBgColor   = amoled ? Color.argb(205, 18, 18, 22) : (androidUi ? Color.argb(208, 46, 49, 54) : Color.argb(196, 32, 34, 40));
+                nativeWpBorderColor   = amoled ? Color.argb(52, 255, 255, 255) : Color.argb(46, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
-            nativeWpBackdropColor = amoled ? Color.BLACK : (androidUi ? Color.parseColor("#1F1F1F") : Color.parseColor("#0D0D0F"));
+            nativeWpBackdropColor = amoled ? Color.BLACK : (androidUi ? Color.parseColor("#141517") : Color.parseColor("#0D0D0F"));
         } else {
             if (solid) {
                 nativeWpCardBgColor   = Color.parseColor("#FFFFFF");
-                nativeWpPillBgColor   = androidUi ? Color.parseColor("#FFFFFF") : Color.parseColor("#F8FAFC");
-                nativeWpBorderColor   = Color.parseColor("#E2E5E9");
+                nativeWpPillBgColor   = Color.parseColor("#FFFFFF");
+                nativeWpBorderColor   = Color.parseColor("#C9D1DC");
             } else {
-                nativeWpCardBgColor   = Color.argb(176, 255, 255, 255);
-                nativeWpPillBgColor   = Color.argb(168, 255, 255, 255);
-                nativeWpBorderColor   = Color.argb(228, 255, 255, 255);
+                nativeWpCardBgColor   = Color.argb(186, 255, 255, 255);
+                nativeWpPillBgColor   = Color.argb(182, 255, 255, 255);
+                nativeWpBorderColor   = Color.argb(190, 198, 208, 222);
             }
             nativeWpAccentColor   = dynAccent;
-            nativeWpBackdropColor = androidUi ? Color.parseColor("#F8F9FA") : Color.parseColor("#EEF3FC");
+            nativeWpBackdropColor = androidUi ? Color.parseColor("#E6EAEF") : Color.parseColor("#E5ECF7");
         }
     }
 
