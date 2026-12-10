@@ -2438,7 +2438,7 @@ public class MainActivity extends Activity {
             String scheme = appDark ? "dark" : "light";
             String js = "(function(){try{" +
                 "document.documentElement.style.colorScheme='" + scheme + "';" +
-                "var m=document.querySelector('meta[name="color-scheme"]');" +
+                "var m=document.querySelector('meta[name=\"color-scheme\"]');" +
                 "if(!m){m=document.createElement('meta');m.name='color-scheme';(document.head||document.documentElement).appendChild(m);}" +
                 "m.content='" + scheme + "';" +
                 "}catch(e){}})();";
@@ -2475,7 +2475,7 @@ public class MainActivity extends Activity {
         String js = on
             ? "(function(){try{" +
               "var bg=getComputedStyle(document.body||document.documentElement).backgroundColor||'';" +
-              "var m=bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);" +
+              "var m=bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);" +
               "if(m){var a=m[4]!==undefined?parseFloat(m[4]):1;var lum=(0.299*+m[1]+0.587*+m[2]+0.114*+m[3]);if(a>0.5&&lum<85){var ex=document.getElementById('lumen_dark');if(ex)ex.remove();return;}}" +
               "var s=document.getElementById('lumen_dark');if(!s){s=document.createElement('style');s.id='lumen_dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#121212!important}img,video,picture,svg,iframe,canvas{filter:invert(1) hue-rotate(180deg)!important}';(document.head||document.documentElement).appendChild(s);}" +
               "}catch(e){}})();"
@@ -16987,9 +16987,9 @@ public class MainActivity extends Activity {
             "if(window.__smartPwHooked)return;window.__smartPwHooked=1;" +
             "function capture(form){" +
             "  var root=form||document;" +
-            "  var pw=root.querySelector('input[type="password"]');" +
+            "  var pw=root.querySelector('input[type=\"password\"]');" +
             "  if(!pw||!pw.value||pw.value.length<2)return;" +
-            "  var u=root.querySelector('input[type="email"],input[name*="user" i],input[name*="mail" i],input[name*="login" i],input[type="text"]');" +
+            "  var u=root.querySelector('input[type=\"email\"],input[name*=\"user\" i],input[name*=\"mail\" i],input[name*=\"login\" i],input[type=\"text\"]');" +
             "  var uv=u&&u.value?u.value.trim():'';" +
             "  if(window.SmartErr&&window.SmartErr.onCredentialsCaptured){" +
             "    window.SmartErr.onCredentialsCaptured(location.hostname||'',uv,pw.value);" +
@@ -16997,7 +16997,7 @@ public class MainActivity extends Activity {
             "}" +
             "document.addEventListener('submit',function(e){capture(e.target);},true);" +
             "document.addEventListener('click',function(e){" +
-            "  var b=e.target&&e.target.closest?e.target.closest('button,[type="submit"]'):null;" +
+            "  var b=e.target&&e.target.closest?e.target.closest('button,[type=\"submit\"]'):null;" +
             "  if(b)capture(b.form||document);" +
             "},true);" +
             "}catch(e){}})();";
@@ -17037,8 +17037,8 @@ public class MainActivity extends Activity {
         String js =
             "(function(){try{" +
             "function setVal(el,v){if(!el)return;var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(s)s.call(el,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}" +
-            "var pw=document.querySelector('input[type="password"]');" +
-            "var u=document.querySelector('input[type="email"],input[name*="user" i],input[name*="mail" i],input[name*="login" i],input[type="text"]');" +
+            "var pw=document.querySelector('input[type=\"password\"]');" +
+            "var u=document.querySelector('input[type=\"email\"],input[name*=\"user\" i],input[name*=\"mail\" i],input[name*=\"login\" i],input[type=\"text\"]');" +
             "if(u&&'" + uEsc + "')setVal(u,'" + uEsc + "');" +
             "if(pw)setVal(pw,'" + pEsc + "');" +
             "}catch(e){}})();";
