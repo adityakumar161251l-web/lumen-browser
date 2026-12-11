@@ -24,9 +24,11 @@ public class SmartState {
         public boolean onHome = true;
         public String url = "";
         public String title = "Start Page";
+        public long lastActiveAt = System.currentTimeMillis();
 
         public TabItem(String id) {
             this.id = id;
+            this.lastActiveAt = System.currentTimeMillis();
         }
     }
 
@@ -145,8 +147,11 @@ public class SmartState {
             }
         } catch (Throwable ignored) {}
 
-        // Load normal tabs
+        // Load normal tabs & auto-close tabs inactive for 7+ days (v94)
         normalTabs.clear();
+        boolean prunedExpired = false;
+        long nowMs = System.currentTimeMillis();
+        long sevenDaysMs = 7L * 24L * 60L * 60L * 1000L;
         try {
             String tj = prefs.getString("normalTabs", "");
             if (!tj.isEmpty()) {
@@ -158,10 +163,16 @@ public class SmartState {
                     t.onHome = o.optBoolean("onHome", true);
                     t.url = o.optString("url", "");
                     t.title = o.optString("title", "Start Page");
+                    t.lastActiveAt = o.optLong("lastActiveAt", nowMs);
+                    if (!t.onHome && t.lastActiveAt > 0 && (nowMs - t.lastActiveAt) > sevenDaysMs) {
+                        prunedExpired = true;
+                        continue;
+                    }
                     normalTabs.add(t);
                 }
             }
         } catch (Throwable ignored) {}
+        if (prunedExpired) saveTabs();
         if (normalTabs.isEmpty()) {
             TabItem first = new TabItem("1");
             normalTabs.add(first);
@@ -337,6 +348,7 @@ public class SmartState {
                 o.put("onHome", t.onHome);
                 o.put("url", t.url);
                 o.put("title", t.title);
+                o.put("lastActiveAt", t.lastActiveAt > 0 ? t.lastActiveAt : System.currentTimeMillis());
                 arr.put(o);
             }
             prefs.edit()

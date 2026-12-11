@@ -220,9 +220,13 @@ public class MainActivity extends Activity {
     private boolean wasIncognito = false;
     private boolean zapperEnabled = false;
     private boolean readerEnabled = false;
-    private int readerFontSize = 15;
+    private int readerFontSize = 16;
     private boolean readerSepia = false;
     private String readerTheme = "light";
+    private android.speech.tts.TextToSpeech readerTts = null;
+    private boolean readerTtsSpeaking = false;
+    private android.widget.LinearLayout tabUndoBar = null;
+    private Runnable tabUndoHideRunnable = null;
     private static WeakReference<MainActivity> currentInstanceRef = null;
     private boolean bgPlayEnabled = true;
 
@@ -1039,9 +1043,7 @@ public class MainActivity extends Activity {
                             .putInt("float_y", endLp.topMargin)
                             .apply();
                         if (!moved) {
-                            lastOverlayFullscreen = false;
-                            updateUiWebViewBounds();
-                            emitToolbarAction("menu", "");
+                            showFloatingBallQuickActions();
                         }
                         return true;
                 }
@@ -1060,6 +1062,52 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showFloatingBallQuickActions() {
+        try {
+            final boolean isDark = isCurrentDark();
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Quick Ball Actions", null, 0, null, "Close", false, 0f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+            String[][] acts = new String[][]{
+                {"←  Back", "back"},
+                {"→  Forward", "forward"},
+                {"⌂  Home", "home"},
+                {"＋  New Tab", "newTab"},
+                {"⧉  Tabs", "tabs"},
+                {"↗  Share Page", "share"},
+                {"↑  Scroll to Top", "scrollTop"},
+                {"☰  Open Menu", "menu"}
+            };
+            android.widget.LinearLayout grp = makeGroupedCardContainer(isDark);
+            for (int i = 0; i < acts.length; i++) {
+                final String key = acts[i][1];
+                TextView row = new TextView(this);
+                row.setText(acts[i][0]);
+                row.setTextColor(ink1);
+                row.setTextSize(14.5f);
+                row.setTypeface(null, android.graphics.Typeface.BOLD);
+                row.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
+                row.setOnClickListener(v -> {
+                    dlg.dismiss();
+                    if ("scrollTop".equals(key)) {
+                        if (activeContentWebView != null) {
+                            activeContentWebView.evaluateJavascript("window.scrollTo({top:0,behavior:'smooth'});", null);
+                        }
+                    } else {
+                        emitToolbarAction(key, "");
+                    }
+                });
+                grp.addView(row);
+                if (i < acts.length - 1) grp.addView(makeGroupedDivider(isDark));
+            }
+            addSpacedRow(body, grp);
+            dlg.show();
+        } catch (Throwable e) {
+            emitToolbarAction("menu", "");
+        }
+    }
+
     private void enterPipModeNow() {
         if (Build.VERSION.SDK_INT < 26) {
             Toast.makeText(this, "PiP requires Android 8+", Toast.LENGTH_SHORT).show();
@@ -1072,6 +1120,24 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             Toast.makeText(this, "Picture-in-Picture unavailable", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        try {
+            if (isInPictureInPictureMode) {
+                if (nativeTopBarHost != null) nativeTopBarHost.setVisibility(View.GONE);
+                if (nativeDockWrap != null) nativeDockWrap.setVisibility(View.GONE);
+                if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
+                if (tabUndoBar != null) tabUndoBar.setVisibility(View.GONE);
+            } else {
+                updateNativeToolbarLayout();
+                if (smartState != null && smartState.floatBallMode && nativeFloatBall != null) {
+                    nativeFloatBall.setVisibility(View.VISIBLE);
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void showNativeLockCurtain(boolean show) {
@@ -1374,6 +1440,11 @@ public class MainActivity extends Activity {
         if (nativeFloatBall != null) {
             nativeFloatBall.removeCallbacks(floatFadeRunnable);
             nativeFloatBall.animate().cancel();
+        }
+        stopReaderTtsNow();
+        if (readerTts != null) {
+            try { readerTts.shutdown(); } catch (Throwable ignored) {}
+            readerTts = null;
         }
         if (loadingScrim != null) {
             if (loadingScrimTimeout != null) {
@@ -2637,26 +2708,69 @@ public class MainActivity extends Activity {
         wv.evaluateJavascript(js, null);
     }
 
+    private void stopReaderTtsNow() {
+        readerTtsSpeaking = false;
+        if (readerTts != null) {
+            try { readerTts.stop(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void toggleReaderTts(final String text) {
+        if (readerTtsSpeaking) {
+            stopReaderTtsNow();
+            Toast.makeText(this, "Stopped reading aloud", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String clean = text != null ? text.replaceAll("\\s+", " ").trim() : "";
+        if (clean.isEmpty()) {
+            Toast.makeText(this, "No article text to read", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String speakText = clean.length() > 3800 ? clean.substring(0, 3800) : clean;
+        if (readerTts == null) {
+            readerTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS && readerTts != null) {
+                    try {
+                        readerTts.setLanguage(java.util.Locale.getDefault());
+                        readerTts.setSpeechRate(1.0f);
+                        readerTtsSpeaking = true;
+                        readerTts.speak(speakText, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "sb_reader_tts");
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Reading article aloud…", Toast.LENGTH_SHORT).show());
+                    } catch (Throwable ignored) {}
+                } else {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Text-to-Speech unavailable", Toast.LENGTH_SHORT).show());
+                }
+            });
+        } else {
+            try {
+                readerTtsSpeaking = true;
+                readerTts.speak(speakText, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "sb_reader_tts");
+                Toast.makeText(this, "Reading article aloud…", Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) {}
+        }
+    }
+
     private void injectReaderMode(WebView wv, boolean on, int fontSize, String themeMode) {
         if (wv == null) return;
         if (!on) {
+            stopReaderTtsNow();
             wv.evaluateJavascript(
-                "(function(){var r=document.getElementById('lumen_reader_overlay');if(r)r.remove();document.body.style.overflow='';document.documentElement.style.overflow='';})();",
+                "(function(){var r=document.getElementById('lumen_reader_overlay');if(r)r.remove();var b=document.getElementById('lumen_rdr_bar');if(b)b.remove();var p=document.getElementById('lumen_rdr_prog');if(p)p.remove();document.body.style.overflow='';document.documentElement.style.overflow='';})();",
                 null
             );
             return;
         }
         String mode = themeMode != null ? themeMode : (readerSepia ? "sepia" : "light");
-        String bg = "dark".equals(mode) ? "#11151D" : ("sepia".equals(mode) ? "#F4ECD8" : "#FAFBFD");
-        String fg = "dark".equals(mode) ? "#E2E8F0" : ("sepia".equals(mode) ? "#3B2F23" : "#181D27");
-        String muted = "dark".equals(mode) ? "#94A3B8" : ("sepia".equals(mode) ? "#7A644B" : "#64748B");
-        String border = "dark".equals(mode) ? "rgba(255,255,255,0.12)" : ("sepia".equals(mode) ? "rgba(92,68,42,0.18)" : "rgba(15,23,42,0.10)");
-        int safeFont = Math.max(12, Math.min(24, fontSize));
+        String bg = "amoled".equals(mode) ? "#000000" : ("dark".equals(mode) ? "#11151D" : ("sepia".equals(mode) ? "#F4ECD8" : "#FAFBFD"));
+        String fg = ("dark".equals(mode) || "amoled".equals(mode)) ? "#E2E8F0" : ("sepia".equals(mode) ? "#3B2F23" : "#181D27");
+        String muted = ("dark".equals(mode) || "amoled".equals(mode)) ? "#94A3B8" : ("sepia".equals(mode) ? "#7A644B" : "#64748B");
+        String border = ("dark".equals(mode) || "amoled".equals(mode)) ? "rgba(255,255,255,0.12)" : ("sepia".equals(mode) ? "rgba(92,68,42,0.18)" : "rgba(15,23,42,0.10)");
+        int safeFont = Math.max(13, Math.min(28, fontSize));
         String js =
             "(function(){" +
             "var curUrl=location.href;" +
             "var ov=document.getElementById('lumen_reader_overlay');" +
-            "if(ov && ov.getAttribute('data-url')!==curUrl){ov.remove();ov=null;}" +
+            "if(ov && ov.getAttribute('data-url')!==curUrl){ov.remove();ov=null;var ob=document.getElementById('lumen_rdr_bar');if(ob)ob.remove();var op=document.getElementById('lumen_rdr_prog');if(op)op.remove();}" +
             "if(!ov){" +
             "  var esc=function(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};" +
             "  var badSel='nav,header,footer,aside,script,style,noscript,form,iframe,button,.nav,.menu,.sidebar,.comments,.ad,.ads,[role=\"navigation\"],[aria-hidden=\"true\"]';" +
@@ -2672,12 +2786,12 @@ public class MainActivity extends Activity {
             "  var root=best||document.querySelector('article,main,[role=\"main\"]')||document.body;" +
             "  var nodes=Array.from(root.querySelectorAll('h1,h2,h3,h4,p,blockquote,li,pre,img'));" +
             "  var seen=new Set(),blocks=[],words=0;" +
-            "  for(var k=0;k<nodes.length&&blocks.length<180;k++){" +
+            "  for(var k=0;k<nodes.length&&blocks.length<200;k++){" +
             "    var el=nodes[k];if(el.closest(badSel))continue;" +
             "    var tag=el.tagName.toLowerCase();" +
             "    if(tag==='img'){" +
             "      var src=el.currentSrc||el.src||'';var nw=el.naturalWidth||el.width||0;" +
-            "      if(src&&src.indexOf('http')===0&&nw>=220&&!seen.has(src)){" +
+            "      if(src&&src.indexOf('http')===0&&nw>=200&&!seen.has(src)){" +
             "        seen.add(src);blocks.push('<figure style=\"margin:18px 0\"><img src=\"'+esc(src)+'\" style=\"max-width:100%;height:auto;border-radius:12px;display:block;margin:0 auto\"></figure>');" +
             "      }continue;" +
             "    }" +
@@ -2698,12 +2812,35 @@ public class MainActivity extends Activity {
             "  var titleTxt=esc((h1El&&h1El.innerText.trim())||document.title||'Reader View');" +
             "  var bodyHtml=blocks.length?blocks.join(''):'<p style=\"opacity:.75\">No readable article text detected on this page.</p>';" +
             "  ov=document.createElement('div');ov.id='lumen_reader_overlay';ov.setAttribute('data-url',curUrl);" +
-            "  ov.style.cssText='position:fixed;inset:0;z-index:2147483647;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(24px,env(safe-area-inset-top)) 20px 88px;font-family:Georgia,\"Iowan Old Style\",serif;line-height:1.78;box-sizing:border-box;transition:background .22s ease,color .22s ease;';" +
-            "  ov.innerHTML='<article style=\"max-width:660px;margin:0 auto\">'" +
-            "    +'<div id=\"lumen_rdr_meta\" style=\"font-family:-apple-system,system-ui,sans-serif;font-size:12px;font-weight:600;margin-bottom:8px;letter-spacing:.2px\">'+host+' · '+mins+' min read</div>'" +
+            "  ov.style.cssText='position:fixed;inset:0;z-index:2147483646;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(26px,env(safe-area-inset-top)) 20px 128px;font-family:Georgia,\"Iowan Old Style\",serif;line-height:1.78;box-sizing:border-box;transition:background .22s ease,color .22s ease;';" +
+            "  ov.innerHTML='<article id=\"lumen_rdr_art\" style=\"max-width:660px;margin:0 auto\">'" +
+            "    +'<div id=\"lumen_rdr_meta\" style=\"font-family:-apple-system,system-ui,sans-serif;font-size:12px;font-weight:600;margin-bottom:8px;letter-spacing:.2px\">'+host+' · '+mins+' min read · '+words+' words</div>'" +
             "    +'<h1 style=\"font-size:1.55em;line-height:1.25;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid '+'" + border + "'+';font-weight:700\">'+titleTxt+'</h1>'" +
             "    +bodyHtml+'</article>';" +
             "  document.body.appendChild(ov);document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden';" +
+            "  var prog=document.createElement('div');prog.id='lumen_rdr_prog';prog.style.cssText='position:fixed;top:0;left:0;height:3px;width:0%;background:#0A84FF;z-index:2147483647;transition:width .1s linear;';document.body.appendChild(prog);" +
+            "  ov.addEventListener('scroll',function(){var mh=Math.max(1,ov.scrollHeight-ov.clientHeight);prog.style.width=Math.min(100,Math.round((ov.scrollTop/mh)*100))+'%';});" +
+            "  var bar=document.createElement('div');bar.id='lumen_rdr_bar';" +
+            "  bar.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:2147483647;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 10px;border-radius:999px;background:rgba(15,23,42,0.92);color:#F8FAFC;font-family:-apple-system,system-ui,sans-serif;font-size:12px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.32);backdrop-filter:blur(12px);overflow-x:auto;';" +
+            "  var bCss='border:0;background:rgba(255,255,255,0.12);color:#F8FAFC;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;white-space:nowrap;';" +
+            "  bar.innerHTML=" +
+            "    '<button id=\"lr_fm\" style=\"'+bCss+'\">A-</button>'" +
+            "    +'<button id=\"lr_fp\" style=\"'+bCss+'\">A+</button>'" +
+            "    +'<button id=\"lr_th\" style=\"'+bCss+'\">Theme</button>'" +
+            "    +'<button id=\"lr_ff\" style=\"'+bCss+'\">Serif</button>'" +
+            "    +'<button id=\"lr_lh\" style=\"'+bCss+'\">Spacing</button>'" +
+            "    +'<button id=\"lr_tts\" style=\"'+bCss+'background:#0A84FF;\">Listen</button>'" +
+            "    +'<button id=\"lr_ex\" style=\"'+bCss+'background:#EF4444;\">✕</button>';" +
+            "  document.body.appendChild(bar);" +
+            "  var curFs=" + safeFont + ",thIdx=0,themes=[{k:'light',bg:'#FAFBFD',fg:'#181D27',mu:'#64748B'},{k:'sepia',bg:'#F4ECD8',fg:'#3B2F23',mu:'#7A644B'},{k:'dark',bg:'#11151D',fg:'#E2E8F0',mu:'#94A3B8'},{k:'amoled',bg:'#000000',fg:'#E2E8F0',mu:'#94A3B8'}];" +
+            "  var isSerif=true,lhIdx=1,lhs=['1.52','1.78','2.12'];" +
+            "  document.getElementById('lr_fm').onclick=function(){curFs=Math.max(13,curFs-2);ov.style.fontSize=curFs+'px';};" +
+            "  document.getElementById('lr_fp').onclick=function(){curFs=Math.min(28,curFs+2);ov.style.fontSize=curFs+'px';};" +
+            "  document.getElementById('lr_th').onclick=function(){thIdx=(thIdx+1)%themes.length;var t=themes[thIdx];ov.style.background=t.bg;ov.style.color=t.fg;var m=document.getElementById('lumen_rdr_meta');if(m)m.style.color=t.mu;};" +
+            "  document.getElementById('lr_ff').onclick=function(){isSerif=!isSerif;ov.style.fontFamily=isSerif?'Georgia,\"Iowan Old Style\",serif':'-apple-system,BlinkMacSystemFont,Roboto,sans-serif';this.textContent=isSerif?'Serif':'Sans';};" +
+            "  document.getElementById('lr_lh').onclick=function(){lhIdx=(lhIdx+1)%lhs.length;ov.style.lineHeight=lhs[lhIdx];};" +
+            "  document.getElementById('lr_tts').onclick=function(){var a=document.getElementById('lumen_rdr_art');if(window.LumenBridge&&LumenBridge.toggleReaderTts){LumenBridge.toggleReaderTts(a?a.innerText:'');}};" +
+            "  document.getElementById('lr_ex').onclick=function(){if(window.LumenBridge&&LumenBridge.exitReaderMode){LumenBridge.exitReaderMode();}else{ov.remove();bar.remove();prog.remove();document.body.style.overflow='';document.documentElement.style.overflow='';}};" +
             "}" +
             "ov.style.background='" + bg + "';ov.style.color='" + fg + "';ov.style.fontSize='" + safeFont + "px';" +
             "var meta=document.getElementById('lumen_rdr_meta');if(meta)meta.style.color='" + muted + "';" +
@@ -6502,12 +6639,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.3.0 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.4.0 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v93 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v94 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6533,7 +6670,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 9.3.0 (Build 93)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 9.4.0 (Build 94)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -7021,10 +7158,7 @@ public class MainActivity extends Activity {
         nativeTopInput.setBackground(null);
         nativeTopInput.setTextSize(14.5f);
         nativeTopInput.setCursorVisible(false);
-        nativeTopInput.setOnFocusChangeListener((v, hasFocus) -> {
-            ((android.widget.EditText) v).setCursorVisible(hasFocus);
-            if (!hasFocus) hideSoftKeyboard(v);
-        });
+        applyVisibleSearchCursor(nativeTopInput);
         nativeTopInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         nativeTopInput.setPadding(dpToPx(5), dpToPx(7), dpToPx(5), dpToPx(7));
         nativeTopInput.setOnEditorActionListener((tv, actId, ev) -> {
@@ -7047,8 +7181,8 @@ public class MainActivity extends Activity {
         nativeTopBar.addView(nativeTopPill, pillLp);
         attachAddressBarGestures(nativeTopPill);
 
-        nativeTopPlusBtn = makeIconBox("plus", Color.parseColor("#1E293B"), Color.TRANSPARENT, 34, 18, 99);
-        nativeTopPlusBtn.setOnClickListener(v -> emitToolbarAction("newTab", ""));
+        nativeTopPlusBtn = makeIconBox("share", Color.parseColor("#1E293B"), Color.TRANSPARENT, 34, 18, 99);
+        nativeTopPlusBtn.setOnClickListener(v -> emitToolbarAction("share", ""));
         android.widget.LinearLayout.LayoutParams tpBtnLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(38));
         tpBtnLp.rightMargin = dpToPx(2);
         nativeTopBar.addView(nativeTopPlusBtn, tpBtnLp);
@@ -7144,10 +7278,7 @@ public class MainActivity extends Activity {
         nativeDockInput.setBackground(null);
         nativeDockInput.setTextSize(14f);
         nativeDockInput.setCursorVisible(false);
-        nativeDockInput.setOnFocusChangeListener((v, hasFocus) -> {
-            ((android.widget.EditText) v).setCursorVisible(hasFocus);
-            if (!hasFocus) hideSoftKeyboard(v);
-        });
+        applyVisibleSearchCursor(nativeDockInput);
         nativeDockInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         nativeDockInput.setPadding(dpToPx(4), dpToPx(8), dpToPx(6), dpToPx(8));
         nativeDockInput.setOnEditorActionListener((tv, actId, ev) -> {
@@ -10813,8 +10944,19 @@ public class MainActivity extends Activity {
             String title = activeContentWebView.getTitle();
             if (title == null || title.trim().isEmpty()) title = "SmartBrowser_Page";
             String jobName = title.replaceAll("[^a-zA-Z0-9._ -]", "_");
+            try {
+                activeContentWebView.evaluateJavascript(
+                    "(function(){var s=document.getElementById('__sb_pdf_fix');if(!s){s=document.createElement('style');s.id='__sb_pdf_fix';s.textContent='@media print{html,body,main,#app,#root,.container{height:auto!important;max-height:none!important;overflow:visible!important;position:static!important;}}';document.head.appendChild(s);}})();",
+                    null
+                );
+            } catch (Throwable ignored) {}
             android.print.PrintDocumentAdapter adapter = activeContentWebView.createPrintDocumentAdapter(jobName);
-            pm.print(jobName, adapter, new android.print.PrintAttributes.Builder().build());
+            android.print.PrintAttributes attrs = new android.print.PrintAttributes.Builder()
+                .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+                .setColorMode(android.print.PrintAttributes.COLOR_MODE_COLOR)
+                .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS)
+                .build();
+            pm.print(jobName, adapter, attrs);
         } catch (Throwable e) {
             Toast.makeText(this, "Unable to export PDF", Toast.LENGTH_SHORT).show();
         }
@@ -10854,6 +10996,23 @@ public class MainActivity extends Activity {
                 }
             });
             addSpacedRow(body, origBtn);
+
+            TextView webTrBtn = new TextView(this);
+            webTrBtn.setText("🌐  Open in Google Translate (Full Page)");
+            webTrBtn.setTextColor(ink1);
+            webTrBtn.setTextSize(13f);
+            webTrBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            webTrBtn.setGravity(android.view.Gravity.CENTER);
+            webTrBtn.setBackground(makeLiquidGlassCard(isDark, 16));
+            webTrBtn.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+            webTrBtn.setOnClickListener(v -> {
+                dlg.dismiss();
+                try {
+                    String u = "https://translate.google.com/translate?sl=auto&tl=hi&u=" + java.net.URLEncoder.encode(nativeCurrentPageUrl, "UTF-8");
+                    navigateNative(u);
+                } catch (Throwable ignored) {}
+            });
+            addSpacedRow(body, webTrBtn);
 
             final String[][] langs = new String[][]{
                 {"hi", "हिन्दी (Hindi)"},
@@ -10918,37 +11077,51 @@ public class MainActivity extends Activity {
             + "if(window.__sbOrigNodes){for(var k=0;k<window.__sbOrigNodes.length;k++){try{window.__sbOrigNodes[k].n.nodeValue=window.__sbOrigNodes[k].t;}catch(e){}}}"
             + "var out=[],nodes=[];"
             + "var w=document.createTreeWalker(document.body||document.documentElement,NodeFilter.SHOW_TEXT,null,false);"
-            + "var nd;while((nd=w.nextNode())&&nodes.length<180){"
+            + "var nd;while((nd=w.nextNode())&&nodes.length<260){"
             + "var p=nd.parentNode;if(!p)continue;var tag=p.nodeName;"
-            + "if(tag==='SCRIPT'||tag==='STYLE'||tag==='NOSCRIPT'||tag==='TEXTAREA'||tag==='CODE'||tag==='PRE')continue;"
-            + "var s=(nd.nodeValue||'').trim();if(s.length<2||s.length>450)continue;"
+            + "if(tag==='SCRIPT'||tag==='STYLE'||tag==='NOSCRIPT'||tag==='TEXTAREA'||tag==='CODE'||tag==='PRE'||tag==='SVG')continue;"
+            + "if(p.offsetParent===null&&tag!=='H1'&&tag!=='H2'&&tag!=='P')continue;"
+            + "var s=(nd.nodeValue||'').replace(/\\s+/g,' ').trim();if(s.length<2||s.length>500)continue;"
             + "nodes.push({n:nd,t:nd.nodeValue});out.push(s);"
             + "}window.__sbOrigNodes=nodes;return JSON.stringify(out);})();";
         wv.evaluateJavascript(extractJs, rawJson -> {
             if (rawJson == null || "null".equals(rawJson)) return;
             new Thread(() -> {
+                int appliedAny = 0;
                 try {
                     String unquoted = new org.json.JSONTokener(rawJson).nextValue().toString();
                     org.json.JSONArray arr = new org.json.JSONArray(unquoted);
                     int n = arr.length();
-                    if (n == 0) return;
-                    final String[] translated = new String[n];
+                    if (n == 0) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "No translatable text found", Toast.LENGTH_SHORT).show());
+                        return;
+                    }
                     int idx = 0;
                     while (idx < n) {
                         StringBuilder batch = new StringBuilder();
-                        int start = idx;
-                        while (idx < n && (batch.length() + arr.optString(idx, "").length()) < 1400 && (idx - start) < 18) {
-                            if (idx > start) batch.append("\n||SB_SEP||\n");
-                            batch.append(arr.optString(idx, "").replace("\n", " "));
+                        final int start = idx;
+                        while (idx < n && (batch.length() + arr.optString(idx, "").length()) < 1050 && (idx - start) < 12) {
+                            if (idx > start) batch.append("\n@@@\n");
+                            batch.append(arr.optString(idx, "").replace("\n", " ").replace("@@@", " "));
                             idx++;
                         }
-                        String urlStr = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="
-                            + java.net.URLEncoder.encode(targetLang, "UTF-8")
-                            + "&dt=t&q=" + java.net.URLEncoder.encode(batch.toString(), "UTF-8");
-                        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
-                        conn.setConnectTimeout(7000);
-                        conn.setReadTimeout(7000);
-                        conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+                        if (idx == start) { idx++; continue; }
+                        String endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="
+                            + java.net.URLEncoder.encode(targetLang, "UTF-8") + "&dt=t";
+                        String postBody = "q=" + java.net.URLEncoder.encode(batch.toString(), "UTF-8");
+                        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(endpoint).openConnection();
+                        conn.setRequestMethod("POST");
+                        conn.setDoOutput(true);
+                        conn.setConnectTimeout(9000);
+                        conn.setReadTimeout(9000);
+                        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36");
+                        try (java.io.OutputStream os = conn.getOutputStream()) {
+                            os.write(postBody.getBytes("UTF-8"));
+                            os.flush();
+                        }
+                        int code = conn.getResponseCode();
+                        if (code < 200 || code >= 300) { conn.disconnect(); continue; }
                         java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
                         StringBuilder resp = new StringBuilder();
                         String line;
@@ -10964,24 +11137,30 @@ public class MainActivity extends Activity {
                                 if (seg != null && !seg.isNull(0)) joined.append(seg.optString(0, ""));
                             }
                         }
-                        String[] parts = joined.toString().split("\\s*\\|\\|SB_SEP\\|\\|\\s*", -1);
+                        String[] parts = joined.toString().split("\\s*@\\s*@\\s*@\\s*", -1);
+                        org.json.JSONArray batchOut = new org.json.JSONArray();
                         for (int j = start; j < idx; j++) {
                             int pi = j - start;
-                            translated[j] = (pi < parts.length && !parts[pi].trim().isEmpty()) ? parts[pi].trim() : arr.optString(j, "");
+                            String tr = (pi < parts.length && !parts[pi].trim().isEmpty()) ? parts[pi].trim() : arr.optString(j, "");
+                            batchOut.put(tr);
                         }
+                        appliedAny++;
+                        final String batchPayload = batchOut.toString();
+                        runOnUiThread(() -> {
+                            if (wv != null) {
+                                wv.evaluateJavascript(
+                                    "(function(st,arr){if(!window.__sbOrigNodes)return;for(var i=0;i<arr.length&&(st+i)<window.__sbOrigNodes.length;i++){try{if(arr[i])window.__sbOrigNodes[st+i].n.nodeValue=arr[i];}catch(e){}}})(" + start + "," + batchPayload + ");",
+                                    null);
+                            }
+                        });
                     }
-                    org.json.JSONArray outArr = new org.json.JSONArray();
-                    for (String t : translated) outArr.put(t != null ? t : "");
-                    final String applyPayload = outArr.toString();
-                    runOnUiThread(() -> {
-                        if (wv != null) {
-                            wv.evaluateJavascript(
-                                "(function(arr){if(!window.__sbOrigNodes)return;for(var i=0;i<arr.length&&i<window.__sbOrigNodes.length;i++){try{if(arr[i])window.__sbOrigNodes[i].n.nodeValue=arr[i];}catch(e){}}})(" + applyPayload + ");",
-                                null);
-                        }
-                    });
+                    if (appliedAny > 0) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Translated to " + langLabel, Toast.LENGTH_SHORT).show());
+                    } else {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Translation failed — try Open in Google Translate", Toast.LENGTH_LONG).show());
+                    }
                 } catch (Throwable e) {
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Translation failed — check connection", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Translation failed — try Open in Google Translate", Toast.LENGTH_LONG).show());
                 }
             }).start();
         });
@@ -11046,10 +11225,29 @@ public class MainActivity extends Activity {
         return name != null ? name : "download.bin";
     }
 
+    private void applyVisibleSearchCursor(final android.widget.EditText et) {
+        if (et == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.graphics.drawable.GradientDrawable cur = new android.graphics.drawable.GradientDrawable();
+                cur.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                cur.setSize(dpToPx(2), dpToPx(20));
+                cur.setColor(Color.parseColor("#2563EB"));
+                et.setTextCursorDrawable(cur);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void attachSearchSuggestionsWatcher(final android.widget.EditText et, final boolean isTopBar) {
         if (et == null) return;
         et.setOnFocusChangeListener((v, hasFocus) -> {
-            if (!hasFocus) mainHandler.postDelayed(this::hideSearchSuggestionsOverlay, 160);
+            ((android.widget.EditText) v).setCursorVisible(hasFocus);
+            if (hasFocus) {
+                applyVisibleSearchCursor(et);
+            } else {
+                hideSoftKeyboard(v);
+                mainHandler.postDelayed(this::hideSearchSuggestionsOverlay, 160);
+            }
         });
         et.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -11231,13 +11429,53 @@ public class MainActivity extends Activity {
         String fn = item.fileName != null ? item.fileName.toLowerCase(java.util.Locale.US) : "";
         if (fn.endsWith(".mht") || fn.endsWith(".mhtml")) {
             try {
-                if (activeContentWebView != null) {
-                    activeContentWebView.getSettings().setAllowContentAccess(true);
-                    activeContentWebView.getSettings().setAllowFileAccess(true);
-                    String targetUri = item.savedUri.startsWith("content://") ? item.savedUri : ("file://" + item.savedUri);
-                    activeContentWebView.loadUrl(targetUri);
+                File outMht = new File(getCacheDir(), "offline_view_" + System.currentTimeMillis() + ".mht");
+                boolean copied = false;
+                if (item.savedUri.startsWith("content://")) {
+                    try (java.io.InputStream is = getContentResolver().openInputStream(Uri.parse(item.savedUri));
+                         java.io.FileOutputStream fos = new java.io.FileOutputStream(outMht)) {
+                        if (is != null) {
+                            byte[] buf = new byte[16384]; int r;
+                            while ((r = is.read(buf)) != -1) fos.write(buf, 0, r);
+                            copied = outMht.length() > 0;
+                        }
+                    }
+                } else {
+                    File srcFile = new File(item.savedUri.replaceFirst("^file://", ""));
+                    if (srcFile.exists() && srcFile.length() > 0) {
+                        try (java.io.FileInputStream fis = new java.io.FileInputStream(srcFile);
+                             java.io.FileOutputStream fos = new java.io.FileOutputStream(outMht)) {
+                            byte[] buf = new byte[16384]; int r;
+                            while ((r = fis.read(buf)) != -1) fos.write(buf, 0, r);
+                            copied = outMht.length() > 0;
+                        }
+                    }
+                }
+                if (copied) {
+                    String fileUri = Uri.fromFile(outMht).toString();
+                    if (smartState != null) {
+                        SmartState.TabItem cur = smartState.getActiveTab();
+                        cur.onHome = false;
+                        cur.url = fileUri;
+                        cur.title = item.fileName != null ? item.fileName : "Offline Page";
+                        cur.lastActiveAt = System.currentTimeMillis();
+                        if (!smartState.activeIncognito) smartState.saveTabs();
+                    }
+                    onHomeScreen = false;
                     nativeToolbarOnHome = false;
+                    nativeCurrentPageUrl = fileUri;
                     if (nativeHomeRoot != null) nativeHomeRoot.setVisibility(View.GONE);
+                    if (contentHost != null) {
+                        contentHost.setVisibility(View.VISIBLE);
+                        bringToFrontIfNeeded(contentHost);
+                    }
+                    nativeBridge.loadUrl(fileUri, smartState != null ? smartState.getActiveTabKey() : "reg_1");
+                    if (activeContentWebView != null) {
+                        activeContentWebView.getSettings().setAllowFileAccess(true);
+                        activeContentWebView.getSettings().setAllowContentAccess(true);
+                        activeContentWebView.setVisibility(View.VISIBLE);
+                    }
+                    syncNativeUiNow();
                     styleNativeToolbar();
                     updateNativeToolbarLayout();
                     Toast.makeText(this, "Opened offline page: " + item.fileName, Toast.LENGTH_SHORT).show();
@@ -11635,7 +11873,7 @@ public class MainActivity extends Activity {
         try {
             String esc = md.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
             // Headings ### / ## / #
-            esc = esc.replaceAll("(?m)^#{1,3}\\s+(.+)$", "<b>$1</b>");
+            esc = esc.replaceAll("(?m)^#{1,3}\\s+(.+)$", "<big><b>$1</b></big>");
             // Bullet lines (* or -)
             esc = esc.replaceAll("(?m)^\\s*[\\*\\-]\\s+", "&bull;&nbsp;");
             // Bold **text**
@@ -11683,20 +11921,30 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout body = bodyRef[0];
 
             final TextView outTv = new TextView(this);
-            outTv.setText("Ask anything or tap 'Summarize Page' below.");
-            outTv.setTextColor(ink1); outTv.setTextSize(13.5f); outTv.setLineSpacing(dpToPx(3), 1f);
+            outTv.setText("Ask anything about this website or tap 'Summarize Page' below.");
+            outTv.setTextColor(ink1); outTv.setTextSize(18f); outTv.setLineSpacing(dpToPx(4), 1.18f);
             outTv.setBackground(makeLiquidGlassCard(isDark, 16));
-            outTv.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
+            outTv.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
             outTv.setTextIsSelectable(true);
             addSpacedRow(body, outTv);
 
-            final java.util.function.Consumer<String> sendPrompt = (promptText) -> {
+            final boolean onWebPageNow = (!nativeToolbarOnHome && activeContentWebView != null);
+            final boolean[] includePageCtx = new boolean[]{ onWebPageNow };
+
+            final java.util.function.BiConsumer<String, String> sendPromptWithCtx = (promptText, pageCtx) -> {
                 outTv.setText("Thinking…");
                 new Thread(() -> {
                     try {
                         org.json.JSONObject req = new org.json.JSONObject();
                         req.put("model", model);
                         org.json.JSONArray msgs = new org.json.JSONArray();
+                        if (pageCtx != null && !pageCtx.trim().isEmpty()) {
+                            org.json.JSONObject sysM = new org.json.JSONObject();
+                            sysM.put("role", "system");
+                            sysM.put("content", "The user is currently viewing this webpage:\n" + pageCtx
+                                + "\n\nIf the user asks about this website or page, answer accurately using the webpage content above. If they ask a general question unrelated to this webpage, answer normally as a helpful assistant.");
+                            msgs.put(sysM);
+                        }
                         org.json.JSONObject m1 = new org.json.JSONObject();
                         m1.put("role", "user");
                         m1.put("content", promptText);
@@ -11746,35 +11994,62 @@ public class MainActivity extends Activity {
                 sumBtn.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
                 sumBtn.setOnClickListener(v -> {
                     outTv.setText("Reading page…");
-                    activeContentWebView.evaluateJavascript("(function(){return (document.body?document.body.innerText:'').slice(0,5000);})()", raw -> {
+                    activeContentWebView.evaluateJavascript("(function(){return 'Title: '+(document.title||'')+'\nURL: '+location.href+'\n\n'+(document.body?document.body.innerText:'').slice(0,5000);})()", raw -> {
                         try {
                             String txt = new org.json.JSONTokener(raw).nextValue().toString();
-                            sendPrompt.accept("Summarize this webpage clearly in concise bullet points:\n\n" + txt);
+                            sendPromptWithCtx.accept("Summarize this webpage clearly in concise bullet points.", txt);
                         } catch (Throwable ignored) { outTv.setText("Could not read page text."); }
                     });
                 });
                 addSpacedRow(body, sumBtn);
+
+                final TextView ctxToggle = new TextView(this);
+                Runnable syncCtxToggle = () -> {
+                    ctxToggle.setText(includePageCtx[0] ? "🌐 Current Page Context: ON (tap to turn off)" : "🌐 Current Page Context: OFF (tap to include page)");
+                    ctxToggle.setTextColor(includePageCtx[0] ? acc : ink2);
+                    ctxToggle.setBackground(makeRoundBg(
+                        includePageCtx[0] ? Color.argb(isDark ? 32 : 18, Color.red(acc), Color.green(acc), Color.blue(acc)) : Color.TRANSPARENT,
+                        99, includePageCtx[0] ? acc : Color.argb(isDark ? 45 : 35, 100, 116, 139), 1));
+                };
+                ctxToggle.setTextSize(12.2f);
+                ctxToggle.setTypeface(null, android.graphics.Typeface.BOLD);
+                ctxToggle.setGravity(android.view.Gravity.CENTER);
+                ctxToggle.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8));
+                syncCtxToggle.run();
+                ctxToggle.setOnClickListener(v -> { includePageCtx[0] = !includePageCtx[0]; syncCtxToggle.run(); });
+                addSpacedRow(body, ctxToggle);
             }
 
             final android.widget.EditText qEt = new android.widget.EditText(this);
-            qEt.setHint("Ask " + prov + "…");
-            qEt.setTextColor(ink1); qEt.setHintTextColor(ink2); qEt.setTextSize(14f);
+            qEt.setHint(onWebPageNow ? ("Ask " + prov + " about this page or anything…") : ("Ask " + prov + "…"));
+            qEt.setTextColor(ink1); qEt.setHintTextColor(ink2); qEt.setTextSize(15.5f);
             qEt.setBackground(makeLiquidGlassCard(isDark, 16));
             qEt.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             addSpacedRow(body, qEt);
 
             TextView sendBtn = new TextView(this);
             sendBtn.setText("Send");
-            sendBtn.setTextColor(Color.WHITE); sendBtn.setTextSize(14f); sendBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            sendBtn.setTextColor(Color.WHITE); sendBtn.setTextSize(14.5f); sendBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             sendBtn.setGravity(android.view.Gravity.CENTER);
             sendBtn.setBackground(makeLiquidAccentPill(acc, acc, 99));
             sendBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             sendBtn.setOnClickListener(v -> {
-                String q = qEt.getText().toString().trim();
+                final String q = qEt.getText().toString().trim();
                 if (!q.isEmpty()) {
                     hideSoftKeyboard(qEt);
                     qEt.setText("");
-                    sendPrompt.accept(q);
+                    if (includePageCtx[0] && activeContentWebView != null && !nativeToolbarOnHome) {
+                        outTv.setText("Reading page…");
+                        activeContentWebView.evaluateJavascript(
+                            "(function(){return 'Title: '+(document.title||'')+'\nURL: '+location.href+'\n\n'+(document.body?document.body.innerText:'').slice(0,5000);})()",
+                            raw -> {
+                                String pageTxt = "";
+                                try { pageTxt = new org.json.JSONTokener(raw).nextValue().toString(); } catch (Throwable ignored) {}
+                                sendPromptWithCtx.accept(q, pageTxt);
+                            });
+                    } else {
+                        sendPromptWithCtx.accept(q, "");
+                    }
                 }
             });
             addSpacedRow(body, sendBtn);
@@ -12350,7 +12625,8 @@ public class MainActivity extends Activity {
                 }
             }
         } catch (Throwable ignored) {}
-        if (list.isEmpty()) {
+        boolean customized = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getBoolean("user_quick_pages_customized", false);
+        if (list.isEmpty() && !customized) {
             list.add(new String[]{"wikipedia", "Wikipedia", "https://en.m.wikipedia.org/"});
             list.add(new String[]{"amazon",    "Amazon",    "https://www.amazon.in/"});
             list.add(new String[]{"instagram", "Instagram", "https://www.instagram.com/"});
@@ -12370,7 +12646,10 @@ public class MainActivity extends Activity {
                 o.put("brand", it[0]); o.put("name", it[1]); o.put("url", it[2]);
                 arr.put(o);
             }
-            getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("user_quick_pages", arr.toString()).apply();
+            getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+                .putString("user_quick_pages", arr.toString())
+                .putBoolean("user_quick_pages_customized", true)
+                .apply();
         } catch (Throwable ignored) {}
     }
 
@@ -14239,10 +14518,10 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject st = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark = st.optBoolean("dark", nativeToolbarDark);
-            final String histCnt = st.optString("hist", "0") + " items";
-            final String dlCnt   = st.optString("dl", "0") + " items";
-            final String tabCnt  = st.optString("tabs", "2") + " tabs";
-            final String bmCnt   = st.optString("bm", "4") + " saved";
+            final String histCnt = st.optString("hist", "0 items");
+            final String dlCnt   = st.optString("dl", "0 items");
+            final String tabCnt  = st.optString("tabs", "1 tabs");
+            final String bmCnt   = st.optString("bm", "0 saved");
             final boolean[] opts = new boolean[]{ true, true, true, false, false };
 
             final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
@@ -14842,6 +15121,79 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showTabUndoSnackbar(final SmartState.TabItem closedTab, final boolean wasIncognito, final int oldIdx) {
+        try {
+            if (rootLayout == null || closedTab == null) return;
+            if (tabUndoHideRunnable != null) mainHandler.removeCallbacks(tabUndoHideRunnable);
+            if (tabUndoBar != null && tabUndoBar.getParent() != null) {
+                ((ViewGroup) tabUndoBar.getParent()).removeView(tabUndoBar);
+            }
+            boolean isDark = isCurrentDark();
+            android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
+            bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            bar.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E293B") : Color.parseColor("#0F172A"), 16, Color.argb(40, 255, 255, 255), 1));
+            bar.setPadding(dpToPx(16), dpToPx(12), dpToPx(12), dpToPx(12));
+            if (Build.VERSION.SDK_INT >= 21) bar.setElevation(dpToPx(12));
+
+            TextView msg = new TextView(this);
+            String tTitle = (closedTab.title != null && !closedTab.title.trim().isEmpty()) ? closedTab.title.trim() : "Tab";
+            if (tTitle.length() > 26) tTitle = tTitle.substring(0, 26) + "…";
+            msg.setText("Closed: " + tTitle);
+            msg.setTextColor(Color.WHITE);
+            msg.setTextSize(13.5f);
+            msg.setSingleLine(true);
+            bar.addView(msg, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView undoBtn = new TextView(this);
+            undoBtn.setText("UNDO");
+            undoBtn.setTextColor(Color.parseColor("#38BDF8"));
+            undoBtn.setTextSize(13.5f);
+            undoBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            undoBtn.setPadding(dpToPx(12), dpToPx(6), dpToPx(8), dpToPx(6));
+            undoBtn.setOnClickListener(v -> {
+                if (tabUndoHideRunnable != null) mainHandler.removeCallbacks(tabUndoHideRunnable);
+                if (tabUndoBar != null && tabUndoBar.getParent() != null) {
+                    ((ViewGroup) tabUndoBar.getParent()).removeView(tabUndoBar);
+                }
+                tabUndoBar = null;
+                if (smartState != null) {
+                    java.util.List<SmartState.TabItem> targetList = wasIncognito ? smartState.incTabs : smartState.normalTabs;
+                    int pos = Math.max(0, Math.min(oldIdx, targetList.size()));
+                    targetList.add(pos, closedTab);
+                    if (wasIncognito) {
+                        smartState.activeIncognito = true;
+                        smartState.activeIncTabId = closedTab.id;
+                    } else {
+                        smartState.activeIncognito = false;
+                        smartState.activeNormalTabId = closedTab.id;
+                        smartState.saveTabs();
+                    }
+                    renderActiveTabNative();
+                    Toast.makeText(MainActivity.this, "Tab restored", Toast.LENGTH_SHORT).show();
+                }
+            });
+            bar.addView(undoBtn);
+
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = android.view.Gravity.BOTTOM;
+            lp.leftMargin = dpToPx(14);
+            lp.rightMargin = dpToPx(14);
+            lp.bottomMargin = navInsetPx + dpToPx(92);
+            tabUndoBar = bar;
+            rootLayout.addView(bar, lp);
+            bringToFrontIfNeeded(bar);
+
+            tabUndoHideRunnable = () -> {
+                if (tabUndoBar != null && tabUndoBar.getParent() != null) {
+                    ((ViewGroup) tabUndoBar.getParent()).removeView(tabUndoBar);
+                }
+                tabUndoBar = null;
+            };
+            mainHandler.postDelayed(tabUndoHideRunnable, 5000);
+        } catch (Throwable ignored) {}
+    }
+
     private void handleNativeTabsAction(String action, String arg) {
         if (smartState == null || action == null) return;
         switch (action) {
@@ -14853,24 +15205,33 @@ public class MainActivity extends Activity {
                 smartState.createTab(true);
                 renderActiveTabNative();
                 break;
-            case "selectNorm":
+            case "selectNorm": {
                 smartState.activeIncognito = false;
-                if (smartState.findTab(smartState.normalTabs, arg) != null) {
+                SmartState.TabItem sel = smartState.findTab(smartState.normalTabs, arg);
+                if (sel != null) {
+                    sel.lastActiveAt = System.currentTimeMillis();
                     smartState.activeNormalTabId = arg;
                     smartState.saveTabs();
                 }
                 renderActiveTabNative();
                 break;
-            case "selectInc":
-                if (smartState.findTab(smartState.incTabs, arg) != null) {
+            }
+            case "selectInc": {
+                SmartState.TabItem selInc = smartState.findTab(smartState.incTabs, arg);
+                if (selInc != null) {
+                    selInc.lastActiveAt = System.currentTimeMillis();
                     smartState.activeIncognito = true;
                     smartState.activeIncTabId = arg;
                 }
                 renderActiveTabNative();
                 break;
+            }
             case "closeNorm": {
                 SmartState.TabItem rem = smartState.findTab(smartState.normalTabs, arg);
                 if (rem != null) {
+                    final int remIdx = smartState.normalTabs.indexOf(rem);
+                    final SmartState.TabItem snap = new SmartState.TabItem(rem.id);
+                    snap.onHome = rem.onHome; snap.url = rem.url; snap.title = rem.title; snap.lastActiveAt = System.currentTimeMillis();
                     if (!rem.onHome && rem.url != null && !rem.url.isEmpty()) {
                         smartState.closedTabs.add(new SmartState.LinkItem(rem.title, rem.url, System.currentTimeMillis()));
                         while (smartState.closedTabs.size() > 15) smartState.closedTabs.remove(0);
@@ -14884,12 +15245,16 @@ public class MainActivity extends Activity {
                     }
                     smartState.saveTabs();
                     renderActiveTabNative();
+                    showTabUndoSnackbar(snap, false, remIdx);
                 }
                 break;
             }
             case "closeInc": {
                 SmartState.TabItem rem = smartState.findTab(smartState.incTabs, arg);
                 if (rem != null) {
+                    final int remIdx = smartState.incTabs.indexOf(rem);
+                    final SmartState.TabItem snap = new SmartState.TabItem(rem.id);
+                    snap.onHome = rem.onHome; snap.url = rem.url; snap.title = rem.title; snap.lastActiveAt = System.currentTimeMillis();
                     smartState.incTabs.remove(rem);
                     nativeBridge.destroyTab("inc_" + rem.id);
                     if (smartState.incTabs.isEmpty()) {
@@ -14898,6 +15263,7 @@ public class MainActivity extends Activity {
                         smartState.activeIncTabId = smartState.incTabs.get(0).id;
                     }
                     renderActiveTabNative();
+                    showTabUndoSnackbar(snap, true, remIdx);
                 }
                 break;
             }
@@ -15704,6 +16070,20 @@ public class MainActivity extends Activity {
             readerSepia = sepia;
             readerTheme = sepia ? "sepia" : "light";
             runOnUiThread(() -> injectReaderMode(activeContentWebView, enabled, fontSize, readerTheme));
+        }
+
+        @JavascriptInterface
+        public void toggleReaderTts(String text) {
+            runOnUiThread(() -> MainActivity.this.toggleReaderTts(text));
+        }
+
+        @JavascriptInterface
+        public void exitReaderMode() {
+            runOnUiThread(() -> {
+                readerEnabled = false;
+                if (smartState != null) smartState.readerEnabled = false;
+                injectReaderMode(activeContentWebView, false, readerFontSize, readerTheme);
+            });
         }
 
         @JavascriptInterface
@@ -17314,10 +17694,10 @@ public class MainActivity extends Activity {
         nhChromeQpRow.addView(addItem, aLp);
     }
 
-    /** Press & Hold popup for Home Quick Shortcuts */
+    /** Press & Hold popup for Home Quick Shortcuts (Edit & Delete ANY icon!) */
     private void showQuickPageLongPressMenu(final String label, final String url) {
         try {
-            String[] opts = new String[]{ "Open in New Tab", "Open in Incognito Tab", "Copy URL", "Add New Shortcut" };
+            String[] opts = new String[]{ "Open in New Tab", "Open in Incognito Tab", "Edit Shortcut", "Delete Shortcut", "Copy URL", "Add New Shortcut" };
             new android.app.AlertDialog.Builder(this)
                 .setTitle(label != null && !label.isEmpty() ? label : url)
                 .setItems(opts, (d, which) -> {
@@ -17328,14 +17708,84 @@ public class MainActivity extends Activity {
                         smartState.createTab(true);
                         navigateNative(url);
                     } else if (which == 2) {
+                        openEditQuickPageDialog(label, url);
+                    } else if (which == 3) {
+                        java.util.ArrayList<String[]> list = getUserQuickPages();
+                        for (int i = 0; i < list.size(); i++) {
+                            if (list.get(i)[2].equalsIgnoreCase(url) && list.get(i)[1].equalsIgnoreCase(label)) {
+                                list.remove(i);
+                                break;
+                            }
+                        }
+                        saveUserQuickPages(list);
+                        rebuildNativeQuickPagesRow();
+                        Toast.makeText(this, "Deleted " + label, Toast.LENGTH_SHORT).show();
+                    } else if (which == 4) {
                         android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                         if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("url", url));
                         Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
-                    } else if (which == 3) {
+                    } else if (which == 5) {
                         openAddQuickPageDialog(null);
                     }
                 })
                 .show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void openEditQuickPageDialog(final String oldLabel, final String oldUrl) {
+        try {
+            final boolean isDark = nativeToolbarDark;
+            final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
+            final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.parseColor("#CBD5E1");
+            final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int ink2       = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Edit Quick Page", null, 0, null, "Cancel", false, 0f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            final android.widget.EditText nameEt = new android.widget.EditText(this);
+            nameEt.setHint("Site Name");
+            nameEt.setText(oldLabel != null ? oldLabel : "");
+            nameEt.setTextColor(ink1); nameEt.setHintTextColor(ink2); nameEt.setTextSize(14f); nameEt.setSingleLine(true);
+            nameEt.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
+            nameEt.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            addSpacedRow(body, nameEt);
+
+            final android.widget.EditText urlEt = new android.widget.EditText(this);
+            urlEt.setHint("https://example.com");
+            urlEt.setText(oldUrl != null ? oldUrl : "");
+            urlEt.setTextColor(ink1); urlEt.setHintTextColor(ink2); urlEt.setTextSize(14f); urlEt.setSingleLine(true);
+            urlEt.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
+            urlEt.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            addSpacedRow(body, urlEt);
+
+            TextView saveBtn = new TextView(this);
+            saveBtn.setText("Save Changes"); saveBtn.setTextColor(Color.WHITE); saveBtn.setTextSize(14f); saveBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            saveBtn.setGravity(android.view.Gravity.CENTER);
+            saveBtn.setBackground(makeRoundBg(Color.parseColor("#0A84FF"), 99, 0, 0));
+            saveBtn.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+            saveBtn.setOnClickListener(v -> {
+                String n = nameEt.getText().toString().trim();
+                String u = urlEt.getText().toString().trim();
+                if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+                if (n.isEmpty()) n = u.replaceFirst("^https?://(www\\.)?", "").split("/")[0];
+                hideSoftKeyboard(urlEt);
+                java.util.ArrayList<String[]> list = getUserQuickPages();
+                for (int i = 0; i < list.size(); i++) {
+                    if (list.get(i)[2].equalsIgnoreCase(oldUrl) && list.get(i)[1].equalsIgnoreCase(oldLabel)) {
+                        String keepBrand = list.get(i)[2].equalsIgnoreCase(u) ? list.get(i)[0] : "";
+                        list.set(i, new String[]{ keepBrand, n, u });
+                        break;
+                    }
+                }
+                saveUserQuickPages(list);
+                rebuildNativeQuickPagesRow();
+                dlg.dismiss();
+                Toast.makeText(this, "Updated " + n, Toast.LENGTH_SHORT).show();
+            });
+            addSpacedRow(body, saveBtn);
+            dlg.show();
         } catch (Throwable ignored) {}
     }
 
