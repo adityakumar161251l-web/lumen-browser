@@ -35,28 +35,27 @@ jobs:
           name: SmartBrowser-v93-Debug
           path: SmartBrowser-v93-Debug.apk
 
-      - name: Decode Release Keystore (if configured)
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+      - name: Build Signed Release APK (if Secrets configured)
+        id: release_build
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > app/smartbrowser-release.jks
-
-      - name: Build Signed Release APK
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
-        env:
           RELEASE_STORE_FILE: smartbrowser-release.jks
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
-
-      - name: Prepare Signed Release APK artifact
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
-        run: cp app/build/outputs/apk/release/app-release.apk SmartBrowser-v93-Release-Signed.apk
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > app/smartbrowser-release.jks
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk SmartBrowser-v93-Release-Signed.apk
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release secrets not configured yet; skipping Release APK."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload Signed Release APK
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        if: steps.release_build.outputs.built == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: SmartBrowser-v93-Release-Signed
