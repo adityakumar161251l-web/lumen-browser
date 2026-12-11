@@ -51,6 +51,10 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import android.graphics.SweepGradient;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -1193,7 +1197,7 @@ public class MainActivity extends Activity {
             Object[][] nodes = new Object[][]{
                 {"AI Assistant", "sparkle", "#38BDF8", "#2563EB", "ai",   android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL,    0, dpToPx(12), 0, 0},
                 {"Home",         "home",    "#2DD4BF", "#0EA5E9", "home", android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL,      dpToPx(10), 0, 0, 0},
-                {"Tab Switcher", "tabs",    "#818CF8", "#6366F1", "tabs", android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL,        0, 0, dpToPx(8), 0},
+                {"Tab Switcher", "tabs_stack", "#818CF8", "#6366F1", "tabs", android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL,        0, 0, dpToPx(8), 0},
                 {"Back",         "back",    "#C084FC", "#7C3AED", "back", android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL,   0, 0, 0, dpToPx(10)}
             };
             int lblCol = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
