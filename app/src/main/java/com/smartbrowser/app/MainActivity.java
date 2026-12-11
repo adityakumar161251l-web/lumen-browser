@@ -198,6 +198,7 @@ public class MainActivity extends Activity {
     private String mobileUa = "";
 
     private final LinkedHashMap<String, WebView> tabWebViews = new LinkedHashMap<>(8, 0.75f, true);
+    private final java.util.HashMap<String, android.graphics.Bitmap> tabThumbnails = new java.util.HashMap<>();
     private final Set<String> sessionMediaAllowedOrigins = new HashSet<>();
 
     private boolean adBlockEnabled = true;
@@ -421,7 +422,7 @@ public class MainActivity extends Activity {
                     nhCricCard.animate().alpha(1f).setDuration(200).start();
                 }).start();
             }
-            mainHandler.postDelayed(this, 8000L);
+            mainHandler.postDelayed(this, 6000L);
         }
     };
     private View nhCricCard = null;
@@ -1338,6 +1339,10 @@ public class MainActivity extends Activity {
         }
         mainHandler.removeCallbacks(liveClockTicker);
         mainHandler.postDelayed(liveClockTicker, 1000L);
+        mainHandler.removeCallbacks(cricketTicker);
+        if (nhCricketMatches.size() > 1) {
+            mainHandler.postDelayed(cricketTicker, 5000L);
+        }
         for (WebView wv : tabWebViews.values()) {
             wv.onResume();
         }
@@ -1553,7 +1558,42 @@ public class MainActivity extends Activity {
         return wv;
     }
 
+    private void captureTabThumbnail(String key, View sourceView) {
+        try {
+            if (key == null || key.isEmpty() || sourceView == null) return;
+            int vw = sourceView.getWidth();
+            int vh = sourceView.getHeight();
+            if (vw < 40 || vh < 40) return;
+            int targetW = 360;
+            int targetH = Math.max(220, Math.min(480, Math.round(targetW * (float) vh / (float) vw)));
+            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(targetW, targetH, android.graphics.Bitmap.Config.RGB_565);
+            android.graphics.Canvas c = new android.graphics.Canvas(bmp);
+            c.drawColor(isCurrentDark() ? Color.parseColor("#18191C") : Color.WHITE);
+            float scale = (float) targetW / (float) vw;
+            c.scale(scale, scale);
+            if (sourceView instanceof WebView) {
+                c.translate(-sourceView.getScrollX(), -sourceView.getScrollY());
+            }
+            sourceView.draw(c);
+            tabThumbnails.put(key, bmp);
+        } catch (Throwable ignored) {}
+    }
+
+    private void captureCurrentTabThumbnail() {
+        try {
+            if (activeTabKey == null || activeTabKey.isEmpty()) return;
+            if (onHomeScreen && nativeHomeRoot != null && nativeHomeRoot.getVisibility() == View.VISIBLE) {
+                captureTabThumbnail(activeTabKey, nativeHomeRoot);
+            } else if (activeContentWebView != null && activeContentWebView.getVisibility() == View.VISIBLE) {
+                captureTabThumbnail(activeTabKey, activeContentWebView);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void switchActiveWebView(String tabKey) {
+        if (activeTabKey != null && !activeTabKey.equals(tabKey)) {
+            captureCurrentTabThumbnail();
+        }
         WebView target = getOrCreateTabWebView(tabKey);
         activeTabKey = tabKey;
         activeContentWebView = target;
@@ -4428,6 +4468,7 @@ public class MainActivity extends Activity {
             dlg.setCanceledOnTouchOutside(true);
 
             android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
+            captureCurrentTabThumbnail();
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
             sheet.setClipChildren(false);
             sheet.setClipToPadding(false);
@@ -4657,29 +4698,54 @@ public class MainActivity extends Activity {
                         card.setBackground(makeRoundBg(cardBg, 22, act ? activeStrk : cardStroke, act ? 2 : 1));
                         applyLiquidElevation(card, act ? 5 : 3, act ? Color.argb(72, 10, 132, 255) : softShadow);
 
-                        // Upper soft preview surface with centered white rounded icon card
+                        // Upper live page preview surface (real webpage thumbnail when available, clean badge fallback)
                         FrameLayout previewArea = new FrameLayout(this);
                         previewArea.setBackground(makeRoundBg(isDark ? Color.parseColor("#232C42") : Color.parseColor("#EEF2FB"), 18, 0, 0));
-                        FrameLayout centerBadge = new FrameLayout(this);
-                        centerBadge.setBackground(makeRoundBg(isDark ? Color.parseColor("#182032") : Color.WHITE, 14, 0, 0));
-                        applyLiquidElevation(centerBadge, 2, softShadow);
-                        if (isHome) {
-                            NativeLineIconView cIv = new NativeLineIconView(this, "menu_compass", activeStrk, 2f);
-                            FrameLayout.LayoutParams cIvLp = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
-                            cIvLp.gravity = android.view.Gravity.CENTER;
-                            centerBadge.addView(cIv, cIvLp);
-                        } else {
-                            TextView mono = new TextView(this);
-                            String ch = host.length() > 0 ? host.substring(0, 1).toUpperCase(java.util.Locale.US) : "W";
-                            mono.setText(ch); mono.setTextColor(ink1); mono.setTextSize(18f);
-                            mono.setTypeface(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD);
-                            mono.setGravity(android.view.Gravity.CENTER);
-                            centerBadge.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                        if (Build.VERSION.SDK_INT >= 21) {
+                            previewArea.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                                @Override
+                                public void getOutline(View view, android.graphics.Outline outline) {
+                                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(16));
+                                }
+                            });
+                            previewArea.setClipToOutline(true);
                         }
-                        FrameLayout.LayoutParams cbCenterLp = new FrameLayout.LayoutParams(dpToPx(46), dpToPx(46));
-                        cbCenterLp.gravity = android.view.Gravity.CENTER;
-                        previewArea.addView(centerBadge, cbCenterLp);
-                        android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(112));
+                        String fullTabKey = (incMode ? "inc_" : "reg_") + tid;
+                        android.graphics.Bitmap tabThumb = tabThumbnails.get(fullTabKey);
+                        if (tabThumb == null && !isHome) {
+                            WebView tabWv = tabWebViews.get(fullTabKey);
+                            if (tabWv != null && tabWv.getWidth() > 40 && tabWv.getHeight() > 40) {
+                                captureTabThumbnail(fullTabKey, tabWv);
+                                tabThumb = tabThumbnails.get(fullTabKey);
+                            }
+                        }
+                        if (tabThumb != null && !tabThumb.isRecycled()) {
+                            android.widget.ImageView thumbIv = new android.widget.ImageView(this);
+                            thumbIv.setImageBitmap(tabThumb);
+                            thumbIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                            previewArea.addView(thumbIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                        } else {
+                            FrameLayout centerBadge = new FrameLayout(this);
+                            centerBadge.setBackground(makeRoundBg(isDark ? Color.parseColor("#182032") : Color.WHITE, 14, 0, 0));
+                            applyLiquidElevation(centerBadge, 2, softShadow);
+                            if (isHome) {
+                                NativeLineIconView cIv = new NativeLineIconView(this, "menu_compass", activeStrk, 2f);
+                                FrameLayout.LayoutParams cIvLp = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
+                                cIvLp.gravity = android.view.Gravity.CENTER;
+                                centerBadge.addView(cIv, cIvLp);
+                            } else {
+                                TextView mono = new TextView(this);
+                                String ch = host.length() > 0 ? host.substring(0, 1).toUpperCase(java.util.Locale.US) : "W";
+                                mono.setText(ch); mono.setTextColor(ink1); mono.setTextSize(18f);
+                                mono.setTypeface(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD);
+                                mono.setGravity(android.view.Gravity.CENTER);
+                                centerBadge.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                            }
+                            FrameLayout.LayoutParams cbCenterLp = new FrameLayout.LayoutParams(dpToPx(46), dpToPx(46));
+                            cbCenterLp.gravity = android.view.Gravity.CENTER;
+                            previewArea.addView(centerBadge, cbCenterLp);
+                        }
+                        android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(138));
                         pLp.setMargins(dpToPx(4), dpToPx(4), dpToPx(4), 0);
                         card.addView(previewArea, pLp);
 
@@ -6367,7 +6433,7 @@ public class MainActivity extends Activity {
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v89 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v91 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -8620,7 +8686,7 @@ public class MainActivity extends Activity {
         // m = {t1, s1, t2, s2, bottomInfo, url, header, statePill, logo1, logo2}
         boolean dark = nativeWpEffectiveDark;
         int inkPrimary = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-        int inkMuted   = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+        int inkMuted   = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
 
         String hdrRaw = (m.length > 6 && !m[6].isEmpty()) ? m[6] : "Cricket · Featured";
         if (nhCricHdrTv != null) {
@@ -11763,6 +11829,9 @@ public class MainActivity extends Activity {
             : (dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"));
         updateChromeHomeLogoText();
         restyleTree(nativeHomeCol, nativeWpCardBgColor, nativeWpBorderColor, nativeWpPillBgColor, ink1, ink2);
+        if (!nhCricketMatches.isEmpty()) {
+            bindCricketMatchAt(Math.max(0, nhCricketIdx % nhCricketMatches.size()));
+        }
         applyAdaptiveYourDayCards();
         applyNativeWallpaperBlur();
         if (nhSyncCats != null) nhSyncCats.run();
@@ -11786,7 +11855,10 @@ public class MainActivity extends Activity {
         } else if ("nhHubCard".equals(tag)) {
             v.setBackground(makeRoundBg(cardBg, 16, dark ? darkRim : cardStrk, 1));
         } else if ("nhQpTile".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 13, dark ? darkRim : cardStrk, 1));
+            v.setBackground(null);
+            if (Build.VERSION.SDK_INT >= 21) v.setElevation(0f);
+        } else if ("nhQpAddTile".equals(tag)) {
+            v.setBackground(makeRoundBg(pillBg, 14, dark ? darkRim : cardStrk, 1));
         } else if ("nhChromeSearchBar".equals(tag)) {
             v.setBackground(makeRoundBg(cardBg, 99, dark ? darkRim : cardStrk, 1));
         } else if ("nhChromeCircle".equals(tag)) {
@@ -12210,26 +12282,25 @@ public class MainActivity extends Activity {
 
             FrameLayout tile = new FrameLayout(this);
             tile.setTag("nhQpTile");
-            tile.setBackground(makeRoundBg(dark ? Color.argb(200, 30, 41, 59) : Color.argb(218, 255, 255, 255), 12,
-                dark ? Color.argb(48, 255, 255, 255) : Color.argb(242, 255, 255, 255), 1));
-            if (Build.VERSION.SDK_INT >= 21) tile.setElevation(dpToPx(2));
+            tile.setBackground(null);
+            if (Build.VERSION.SDK_INT >= 21) tile.setElevation(0f);
 
             if (brandKey != null && !brandKey.isEmpty()) {
                 NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey);
-                FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(dpToPx(28), dpToPx(28));
+                FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(dpToPx(46), dpToPx(46));
                 llp.gravity = android.view.Gravity.CENTER;
                 tile.addView(logo, llp);
             } else {
                 TextView mono = new TextView(this);
                 mono.setText(label.length() > 0 ? label.substring(0, 1).toUpperCase(java.util.Locale.US) : "W");
-                mono.setTextColor(nativeWpAccentColor); mono.setTextSize(17f); mono.setTypeface(null, android.graphics.Typeface.BOLD);
+                mono.setTextColor(nativeWpAccentColor); mono.setTextSize(22f); mono.setTypeface(null, android.graphics.Typeface.BOLD);
                 mono.setGravity(android.view.Gravity.CENTER);
                 tile.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
                 android.widget.ImageView favIv = new android.widget.ImageView(this);
                 favIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                 favIv.setVisibility(View.GONE);
-                FrameLayout.LayoutParams fLp = new FrameLayout.LayoutParams(dpToPx(28), dpToPx(28));
+                FrameLayout.LayoutParams fLp = new FrameLayout.LayoutParams(dpToPx(44), dpToPx(44));
                 fLp.gravity = android.view.Gravity.CENTER;
                 tile.addView(favIv, fLp);
                 try {
@@ -12239,7 +12310,7 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable ignored) {}
             }
-            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)));
+            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(50), dpToPx(50)));
 
             TextView lbl = new TextView(this);
             lbl.setText(label);
@@ -12263,18 +12334,18 @@ public class MainActivity extends Activity {
         addCol.setOrientation(android.widget.LinearLayout.VERTICAL);
         addCol.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         FrameLayout addTile = new FrameLayout(this);
-        addTile.setTag("nhQpTile");
-        addTile.setBackground(makeRoundBg(dark ? Color.argb(200, 30, 41, 59) : Color.argb(218, 255, 255, 255), 12,
-            dark ? Color.argb(48, 255, 255, 255) : Color.argb(242, 255, 255, 255), 1));
-        if (Build.VERSION.SDK_INT >= 21) addTile.setElevation(dpToPx(2));
+        addTile.setTag("nhQpAddTile");
+        addTile.setBackground(makeRoundBg(dark ? Color.argb(180, 30, 41, 59) : Color.argb(165, 241, 245, 249), 14,
+            dark ? Color.argb(48, 255, 255, 255) : Color.argb(180, 203, 213, 225), 1));
+        if (Build.VERSION.SDK_INT >= 21) addTile.setElevation(0f);
         TextView plusTv = new TextView(this);
         plusTv.setText("+");
         plusTv.setTextColor(nativeWpAccentColor);
-        plusTv.setTextSize(22f);
+        plusTv.setTextSize(24f);
         plusTv.setTypeface(null, android.graphics.Typeface.BOLD);
         plusTv.setGravity(android.view.Gravity.CENTER);
         addTile.addView(plusTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)));
+        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(50), dpToPx(50)));
         TextView addLbl = new TextView(this);
         addLbl.setText("Add");
         addLbl.setTextSize(11.5f);
@@ -14936,55 +15007,261 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showNativeImagePreviewDialog(final String imageUrl, final String title) {
+        try {
+            if (imageUrl == null || imageUrl.isEmpty()) return;
+            final android.app.Dialog pvDlg = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+            FrameLayout root = new FrameLayout(this);
+            root.setBackgroundColor(Color.argb(242, 12, 13, 16));
+
+            android.widget.ImageView fullIv = new android.widget.ImageView(this);
+            fullIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            fullIv.setPadding(dpToPx(12), dpToPx(64), dpToPx(12), dpToPx(84));
+            root.addView(fullIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            loadImageAsync(imageUrl, fullIv);
+
+            android.widget.LinearLayout topBar = new android.widget.LinearLayout(this);
+            topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            topBar.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+            TextView tTv = new TextView(this);
+            tTv.setText(title != null && !title.isEmpty() ? title : "Image Preview");
+            tTv.setTextColor(Color.WHITE);
+            tTv.setTextSize(14.5f);
+            tTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            tTv.setSingleLine(true);
+            tTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            topBar.addView(tTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView closeBtn = new TextView(this);
+            closeBtn.setText("Close");
+            closeBtn.setTextColor(Color.WHITE);
+            closeBtn.setTextSize(13.5f);
+            closeBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            closeBtn.setBackground(makeRoundBg(Color.argb(65, 255, 255, 255), 99, 0, 0));
+            closeBtn.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
+            closeBtn.setOnClickListener(v -> pvDlg.dismiss());
+            topBar.addView(closeBtn);
+            FrameLayout.LayoutParams tbLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tbLp.gravity = android.view.Gravity.TOP;
+            root.addView(topBar, tbLp);
+
+            android.widget.LinearLayout botBar = new android.widget.LinearLayout(this);
+            botBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            botBar.setGravity(android.view.Gravity.CENTER);
+            botBar.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(24));
+
+            TextView dlBtn = new TextView(this);
+            dlBtn.setText("Download Image");
+            dlBtn.setTextColor(Color.WHITE);
+            dlBtn.setTextSize(14f);
+            dlBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            dlBtn.setBackground(makeRoundBg(Color.parseColor("#2563EB"), 99, 0, 0));
+            dlBtn.setPadding(dpToPx(22), dpToPx(11), dpToPx(22), dpToPx(11));
+            dlBtn.setOnClickListener(v -> {
+                nativeBridge.downloadUrl(imageUrl, "");
+                pvDlg.dismiss();
+            });
+            botBar.addView(dlBtn);
+
+            TextView shBtn = new TextView(this);
+            shBtn.setText("Share");
+            shBtn.setTextColor(Color.WHITE);
+            shBtn.setTextSize(14f);
+            shBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            shBtn.setBackground(makeRoundBg(Color.argb(55, 255, 255, 255), 99, 0, 0));
+            shBtn.setPadding(dpToPx(22), dpToPx(11), dpToPx(22), dpToPx(11));
+            shBtn.setOnClickListener(v -> {
+                nativeBridge.shareText(title, imageUrl);
+                pvDlg.dismiss();
+            });
+            android.widget.LinearLayout.LayoutParams shLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            shLp.leftMargin = dpToPx(12);
+            botBar.addView(shBtn, shLp);
+
+            FrameLayout.LayoutParams bbLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bbLp.gravity = android.view.Gravity.BOTTOM;
+            root.addView(botBar, bbLp);
+
+            root.setOnClickListener(v -> pvDlg.dismiss());
+            pvDlg.setContentView(root);
+            pvDlg.show();
+        } catch (Throwable ignored) {}
+    }
+
     private void showNativeContextMenuDialog(String type, String src, String href, String linkText) {
         try {
             boolean isDark = isCurrentDark();
-            String targetUrl = !href.isEmpty() ? href : src;
+            final String imgUrl = src != null ? src.trim() : "";
+            final String linkUrl = href != null ? href.trim() : "";
+            final String targetUrl = !linkUrl.isEmpty() ? linkUrl : imgUrl;
             if (targetUrl.isEmpty()) return;
-            String title = !linkText.isEmpty() ? linkText : (smartState != null ? smartState.extractHost(targetUrl) : targetUrl);
-            android.widget.LinearLayout[] holder = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createBaseNativeSheet(isDark, title.length() > 32 ? title.substring(0, 32) + "…" : title, "Close", Color.parseColor("#3B82F6"), null, holder);
-            android.widget.LinearLayout body = holder[0];
-            int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final boolean hasImg = "image".equals(type) && !imgUrl.isEmpty();
+            final boolean hasLink = !linkUrl.isEmpty();
+            final String title = (linkText != null && !linkText.trim().isEmpty())
+                ? linkText.trim()
+                : (smartState != null ? smartState.extractHost(targetUrl) : targetUrl);
 
-            Runnable addOpt = null;
-            String[][] opts = "image".equals(type) ? new String[][]{
-                {"Open Image in New Tab", "newtab"},
-                {"Download Image", "download"},
-                {"Copy Image URL", "copy"},
-                {"Share Image Link", "share"}
-            } : new String[][]{
-                {"Open in New Tab", "newtab"},
-                {"Open in Incognito Tab", "inc"},
-                {"Copy Link Address", "copy"},
-                {"Share Link", "share"}
-            };
+            final android.app.Dialog dlg = new android.app.Dialog(this);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            dlg.setCanceledOnTouchOutside(true);
+
+            int cardBg = isDark ? Color.parseColor("#2B2D30") : Color.parseColor("#FFFFFF");
+            int cardStrk = isDark ? Color.parseColor("#3F4248") : Color.parseColor("#DCE2EA");
+            int divCol = isDark ? Color.parseColor("#3E4147") : Color.parseColor("#E5E9F0");
+            int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#111827");
+            int ink2 = isDark ? Color.parseColor("#A1A8B3") : Color.parseColor("#5F6368");
+
+            android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+            card.setOrientation(android.widget.LinearLayout.VERTICAL);
+            card.setBackground(makeRoundBg(cardBg, 20, cardStrk, 1));
+            if (Build.VERSION.SDK_INT >= 21) card.setElevation(dpToPx(14));
+
+            // Header with thumbnail preview + title/URL (Chrome-style)
+            android.widget.LinearLayout hdr = new android.widget.LinearLayout(this);
+            hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            hdr.setPadding(dpToPx(16), dpToPx(15), dpToPx(16), dpToPx(14));
+
+            if (hasImg) {
+                FrameLayout thumbWrap = new FrameLayout(this);
+                thumbWrap.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E2024") : Color.parseColor("#F1F5F9"), 10, 0, 0));
+                if (Build.VERSION.SDK_INT >= 21) {
+                    thumbWrap.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                        @Override public void getOutline(View view, android.graphics.Outline outline) {
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(10));
+                        }
+                    });
+                    thumbWrap.setClipToOutline(true);
+                }
+                android.widget.ImageView thumbIv = new android.widget.ImageView(this);
+                thumbIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                thumbWrap.addView(thumbIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                loadImageAsync(imgUrl, thumbIv);
+                android.widget.LinearLayout.LayoutParams twLp = new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(48));
+                twLp.rightMargin = dpToPx(14);
+                hdr.addView(thumbWrap, twLp);
+            } else {
+                FrameLayout icoBox = makeIconBox("globe", isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#2563EB"),
+                    isDark ? Color.parseColor("#1E293B") : Color.parseColor("#EFF6FF"), 40, 20, 12);
+                android.widget.LinearLayout.LayoutParams ibLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
+                ibLp.rightMargin = dpToPx(12);
+                hdr.addView(icoBox, ibLp);
+            }
+
+            android.widget.LinearLayout hdrTxt = new android.widget.LinearLayout(this);
+            hdrTxt.setOrientation(android.widget.LinearLayout.VERTICAL);
+            TextView hTitle = new TextView(this);
+            hTitle.setText(title);
+            hTitle.setTextColor(ink1);
+            hTitle.setTextSize(14f);
+            hTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            hTitle.setMaxLines(2);
+            hTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            hdrTxt.addView(hTitle);
+
+            TextView hSub = new TextView(this);
+            hSub.setText(targetUrl);
+            hSub.setTextColor(ink2);
+            hSub.setTextSize(11.5f);
+            hSub.setSingleLine(true);
+            hSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            hSub.setPadding(0, dpToPx(2), 0, 0);
+            hdrTxt.addView(hSub);
+
+            hdr.addView(hdrTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            card.addView(hdr);
+
+            View divider = new View(this);
+            divider.setBackgroundColor(divCol);
+            card.addView(divider, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dpToPx(1))));
+
+            // Build rich Chrome-style option list
+            java.util.ArrayList<String[]> opts = new java.util.ArrayList<>();
+            if (hasImg) {
+                opts.add(new String[]{"Open image in new tab", "open_img_tab"});
+                opts.add(new String[]{"Preview image", "preview_img"});
+                opts.add(new String[]{"Copy image", "copy_img"});
+                opts.add(new String[]{"Download image", "download_img"});
+                opts.add(new String[]{"Search image with Google Lens", "lens_img"});
+                opts.add(new String[]{"Share image", "share_img"});
+                if (hasLink && !linkUrl.equals(imgUrl)) {
+                    opts.add(new String[]{"Open link in new tab", "open_link_tab"});
+                    opts.add(new String[]{"Open link in Incognito", "open_link_inc"});
+                    opts.add(new String[]{"Copy link address", "copy_link"});
+                }
+            } else {
+                opts.add(new String[]{"Open in new tab", "open_link_tab"});
+                opts.add(new String[]{"Open in Incognito tab", "open_link_inc"});
+                opts.add(new String[]{"Copy link address", "copy_link"});
+                if (linkText != null && !linkText.trim().isEmpty()) {
+                    opts.add(new String[]{"Copy link text", "copy_text"});
+                }
+                opts.add(new String[]{"Download link", "download_link"});
+                opts.add(new String[]{"Share link", "share_link"});
+            }
+
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            android.widget.LinearLayout list = new android.widget.LinearLayout(this);
+            list.setOrientation(android.widget.LinearLayout.VERTICAL);
+            list.setPadding(0, dpToPx(6), 0, dpToPx(8));
+
             for (String[] op : opts) {
                 final String act = op[1];
-                TextView tv = new TextView(this);
-                tv.setText(op[0]);
-                tv.setTextColor(ink1);
-                tv.setTextSize(14.5f);
-                tv.setTypeface(null, android.graphics.Typeface.BOLD);
-                tv.setBackground(makeLiquidGlassCard(isDark, 16));
-                tv.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
-                tv.setOnClickListener(v -> {
+                TextView row = new TextView(this);
+                row.setText(op[0]);
+                row.setTextColor(ink1);
+                row.setTextSize(15f);
+                row.setPadding(dpToPx(20), dpToPx(13), dpToPx(20), dpToPx(13));
+                android.util.TypedValue outVal = new android.util.TypedValue();
+                getTheme().resolveAttribute(android.R.attr.selectableItemBackground, outVal, true);
+                row.setBackgroundResource(outVal.resourceId);
+                row.setOnClickListener(v -> {
                     dlg.dismiss();
-                    if ("newtab".equals(act)) {
+                    if ("open_img_tab".equals(act)) {
                         smartState.createTab(false);
-                        navigateNative(targetUrl);
-                    } else if ("inc".equals(act)) {
+                        navigateNative(imgUrl);
+                    } else if ("preview_img".equals(act)) {
+                        showNativeImagePreviewDialog(imgUrl, title);
+                    } else if ("copy_img".equals(act)) {
+                        nativeBridge.copyText(imgUrl);
+                    } else if ("download_img".equals(act)) {
+                        nativeBridge.downloadUrl(imgUrl, "");
+                    } else if ("lens_img".equals(act)) {
+                        try {
+                            String lensUrl = "https://lens.google.com/uploadbyurl?url=" + java.net.URLEncoder.encode(imgUrl, "UTF-8");
+                            smartState.createTab(false);
+                            navigateNative(lensUrl);
+                        } catch (Throwable ignored) {}
+                    } else if ("share_img".equals(act)) {
+                        nativeBridge.shareText(title, imgUrl);
+                    } else if ("open_link_tab".equals(act)) {
+                        smartState.createTab(false);
+                        navigateNative(linkUrl);
+                    } else if ("open_link_inc".equals(act)) {
                         smartState.createTab(true);
-                        navigateNative(targetUrl);
-                    } else if ("download".equals(act)) {
-                        nativeBridge.downloadUrl(src.isEmpty() ? targetUrl : src, "");
-                    } else if ("copy".equals(act)) {
-                        nativeBridge.copyText(targetUrl);
-                    } else if ("share".equals(act)) {
-                        nativeBridge.shareText(title, targetUrl);
+                        navigateNative(linkUrl);
+                    } else if ("copy_link".equals(act)) {
+                        nativeBridge.copyText(linkUrl);
+                    } else if ("copy_text".equals(act)) {
+                        nativeBridge.copyText(linkText.trim());
+                    } else if ("download_link".equals(act)) {
+                        nativeBridge.downloadUrl(linkUrl, "");
+                    } else if ("share_link".equals(act)) {
+                        nativeBridge.shareText(title, linkUrl);
                     }
                 });
-                addSpacedRow(body, tv);
+                list.addView(row, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            sv.addView(list);
+            card.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            dlg.setContentView(card);
+            if (dlg.getWindow() != null) {
+                dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                int w = Math.min(dpToPx(320), (int) (getResources().getDisplayMetrics().widthPixels * 0.84f));
+                dlg.getWindow().setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+                dlg.getWindow().setGravity(android.view.Gravity.CENTER);
             }
             dlg.show();
         } catch (Throwable ignored) {}
@@ -15028,6 +15305,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void destroyTab(String tabKey) {
             runOnUiThread(() -> {
+                tabThumbnails.remove(tabKey);
                 WebView removed = tabWebViews.remove(tabKey);
                 if (removed != null) {
                     clearHistoryPending.remove(removed);
