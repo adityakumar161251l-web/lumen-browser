@@ -1,6 +1,10 @@
 package com.smartbrowser.app;
 
 import com.google.firebase.analytics.FirebaseAnalytics;
+import com.google.firebase.crashlytics.FirebaseCrashlytics;
+import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings;
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.FullScreenContentCallback;
@@ -135,6 +139,8 @@ public class MainActivity extends Activity {
     private static final String ADMOB_NATIVE_TEST_UNIT_ID = "ca-app-pub-5893817975557872/5182633666";
     private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = "ca-app-pub-5893817975557872/3510459342";
     private FirebaseAnalytics firebaseAnalytics = null;
+    private FirebaseRemoteConfig firebaseRemoteConfig = null;
+    private volatile boolean remoteAdsEnabled = true;
     private InterstitialAd smartInterstitialAd = null;
     private String lastShortsUrl = "";
     private int shortsSwipeCount = 0;
@@ -2758,12 +2764,73 @@ public class MainActivity extends Activity {
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
-    private void initSmartNativeAd() {
+    private void initFirebaseSuite() {
         try {
             firebaseAnalytics = FirebaseAnalytics.getInstance(this);
         } catch (Throwable ignored) {}
         try {
-            MobileAds.initialize(this, status -> { loadSmartNativeAd(); loadSmartInterstitialAd(); });
+            FirebaseCrashlytics cr = FirebaseCrashlytics.getInstance();
+            cr.setCrashlyticsCollectionEnabled(true);
+            cr.setCustomKey("app_version", "9.3.0");
+        } catch (Throwable ignored) {}
+        try {
+            FirebaseMessaging.getInstance().subscribeToTopic("all_users");
+        } catch (Throwable ignored) {}
+        try {
+            firebaseRemoteConfig = FirebaseRemoteConfig.getInstance();
+            FirebaseRemoteConfigSettings cfgSettings = new FirebaseRemoteConfigSettings.Builder()
+                .setMinimumFetchIntervalInSeconds(3600L)
+                .build();
+            firebaseRemoteConfig.setConfigSettingsAsync(cfgSettings);
+            java.util.HashMap<String, Object> defaults = new java.util.HashMap<>();
+            defaults.put("ads_enabled", true);
+            defaults.put("min_version_code", 0L);
+            defaults.put("update_title", "Update Available");
+            defaults.put("update_message", "");
+            defaults.put("update_url", "");
+            firebaseRemoteConfig.setDefaultsAsync(defaults);
+            firebaseRemoteConfig.fetchAndActivate().addOnCompleteListener(this, task -> {
+                try {
+                    boolean adsOn = firebaseRemoteConfig.getBoolean("ads_enabled");
+                    remoteAdsEnabled = adsOn;
+                    if (!adsOn && nativeHomeAdSlot != null) {
+                        runOnUiThread(() -> nativeHomeAdSlot.setVisibility(View.GONE));
+                    }
+                    long minVer = firebaseRemoteConfig.getLong("min_version_code");
+                    String updMsg = firebaseRemoteConfig.getString("update_message");
+                    String updUrl = firebaseRemoteConfig.getString("update_url");
+                    String updTitle = firebaseRemoteConfig.getString("update_title");
+                    if (minVer > 93L && updMsg != null && !updMsg.trim().isEmpty()) {
+                        final String ft = (updTitle != null && !updTitle.trim().isEmpty()) ? updTitle.trim() : "Update Available";
+                        final String fm = updMsg.trim();
+                        final String fu = updUrl != null ? updUrl.trim() : "";
+                        runOnUiThread(() -> {
+                            try {
+                                AlertDialog.Builder ab = new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle(ft)
+                                    .setMessage(fm)
+                                    .setNegativeButton("Later", null);
+                                if (!fu.isEmpty()) {
+                                    ab.setPositiveButton("Update Now", (d, w) -> emitToolbarAction("navigate", fu));
+                                }
+                                ab.show();
+                            } catch (Throwable ignored) {}
+                        });
+                    }
+                } catch (Throwable ignored) {}
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private void initSmartNativeAd() {
+        initFirebaseSuite();
+        try {
+            MobileAds.initialize(this, status -> {
+                if (remoteAdsEnabled) {
+                    loadSmartNativeAd();
+                    loadSmartInterstitialAd();
+                }
+            });
         } catch (Throwable ignored) {}
     }
 
@@ -6435,12 +6502,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.2.0 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.3.0 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v92 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v93 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6466,7 +6533,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 9.2.0 (Build 92)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 9.3.0 (Build 93)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
