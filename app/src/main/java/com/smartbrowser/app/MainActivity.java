@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
     // {code, name, emoji, flagCode, city, lat, lon, mkt1Name, mkt1Sym, mkt2Name, mkt2Sym, newsRss, newsSrc, googleGl, ytPlCh, ytMvCh, shortsPl1, shortsPl2}
     private static final String[][] COUNTRY_PROFILES = new String[][]{
         {"IN", "India",          "\uD83C\uDDEE\uD83C\uDDF3", "in", "New Delhi", "28.6139", "77.2090", "NIFTY 50", "%5ENSEI",   "SENSEX",  "%5EBSESN",  "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",                 "Times of India",  "IN", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHbFfulMFypw9oJ4PqAH2USw", "UUSHOQmJtNxOWUMQ5f8U8NOAyA"},
-        {"PK", "Pakistan",       "\uD83C\uDDF5\uD83C\uDDF0", "pk", "Islamabad", "33.6844", "73.0479", "KSE 100",  "%5EKSE",    "S&P 500", "%5EGSPC",   "https://www.dawn.com/feeds/home",                                            "Dawn News",       "PK", "UC4JCksJF76g_MdzPVBJoC3Q", "UC25Ntv5hqL-B4V3C9e2d8Tw", "UUSH4JCksJF76g_MdzPVBJoC3Q", "UUSHFFbwnve3yF62-tVXkTyHqg"},
+        {"PK", "Pakistan",       "\uD83C\uDDF5\uD83C\uDDF0", "pk", "Islamabad", "33.6844", "73.0479", "KSE 100",  "%5EKSE",    "S&P 500", "%5EGSPC",   "https://www.dawn.com/feeds/home",                                            "Dawn News",       "PK", "UC4JCksJF76g_MdzPVBJoC3Q", "UC25Ntv5hqL-B4V3C9e2d8Tw", "UUSH4JCksJF76g_MdzPVBJoC3Q", "UUSH25Ntv5hqL-B4V3C9e2d8Tw"},
         {"BD", "Bangladesh",     "\uD83C\uDDE7\uD83C\uDDE9", "bd", "Dhaka",     "23.8103", "90.4125", "S&P 500",  "%5EGSPC",   "NIFTY 50","%5ENSEI",   "https://www.thedailystar.net/frontpage/rss.xml",                             "The Daily Star",  "BD", "UC-OoFRlDgrTF44uqlwA3Bow", "UC-MxP5JHqHDhIYzryBdPkUA", "UUSH-OoFRlDgrTF44uqlwA3Bow", "UUSH-MxP5JHqHDhIYzryBdPkUA"},
         {"NP", "Nepal",          "\uD83C\uDDF3\uD83C\uDDF5", "np", "Kathmandu", "27.7172", "85.3240", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://english.onlinekhabar.com/feed",                                      "OnlineKhabar",    "NP", "UC-lT46Gby6oNMUg1vJjLHoQ", "UC-3msQNYt3DmveEbg4aq2Bg", "UUSH-lT46Gby6oNMUg1vJjLHoQ", "UUSH-3msQNYt3DmveEbg4aq2Bg"},
         {"LK", "Sri Lanka",      "\uD83C\uDDF1\uD83C\uDDF0", "lk", "Colombo",   "6.9271",  "79.8612", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "http://www.adaderana.lk/rss.php",                                            "Ada Derana",      "LK", "UC-cqi9m6zes4rf1JfDxZA3w", "UC-MpAMwH35bXW-u241F5T5Q", "UUSH-cqi9m6zes4rf1JfDxZA3w", "UUSH-MpAMwH35bXW-u241F5T5Q"},
@@ -167,7 +167,7 @@ public class MainActivity extends Activity {
         {"GB", "United Kingdom", "\uD83C\uDDEC\uD83C\uDDE7", "gb", "London",    "51.5074", "-0.1278", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/uk/rss.xml",                                   "BBC UK",          "GB", "UC16niRr50-MSBwiO3YDb3RA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"AU", "Australia",      "\uD83C\uDDE6\uD83C\uDDFA", "au", "Sydney",    "-33.8688","151.2093","ASX 200",  "%5EAXJO",   "S&P 500", "%5EGSPC",   "https://www.abc.net.au/news/feed/2942460/rss.xml",                           "ABC Australia",   "AU", "UCVgO39Bk5sMo66-6o6Spn6Q", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHVgO39Bk5sMo66-6o6Spn6Q", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"CA", "Canada",         "\uD83C\uDDE8\uD83C\uDDE6", "ca", "Toronto",   "43.6532", "-79.3832","TSX",      "%5EGSPTSE", "S&P 500", "%5EGSPC",   "https://www.cbc.ca/webfeed/rss/rss-topstories",                              "CBC News",        "CA", "UCuFFtHWoLl5fauMMD5Ww2jA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHuFFtHWoLl5fauMMD5Ww2jA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
-        {"AE", "UAE",            "\uD83C\uDDE6\uD83C\uDDEA", "ae", "Dubai",     "25.2048", "55.2708", "S&P 500",  "%5EGSPC",   "GOLD",    "GC%3DF",    "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml",                    "BBC Middle East", "AE", "UCq-Fj5jknLsUf-MWSy4_brA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSHOQmJtNxOWUMQ5f8U8NOAyA"},
+        {"AE", "UAE",            "\uD83C\uDDE6\uD83C\uDDEA", "ae", "Dubai",     "25.2048", "55.2708", "S&P 500",  "%5EGSPC",   "GOLD",    "GC%3DF",    "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml",                    "BBC Middle East", "AE", "UCfiwzLy-8yKzIbsmZTzxDgw", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHfiwzLy-8yKzIbsmZTzxDgw", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"SG", "Singapore",      "\uD83C\uDDF8\uD83C\uDDEC", "sg", "Singapore", "1.3521",  "103.8198","STI",      "%5ESTI",    "S&P 500", "%5EGSPC",   "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",       "CNA Singapore",   "SG", "UC83jt4dlz1Gjl5_njQvsFVw", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH83jt4dlz1Gjl5_njQvsFVw", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"GLOBAL", "Global",     "\uD83C\uDF0D",             "",   "London",    "51.5074", "-0.1278", "S&P 500",  "%5EGSPC",   "FTSE 100","%5EFTSE",   "https://feeds.bbci.co.uk/news/world/rss.xml",                                "BBC World",       "US", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UC16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA"}
     };
@@ -591,7 +591,7 @@ public class MainActivity extends Activity {
 
     private void updateUiWebViewBounds() {
         if (contentHost == null) return;
-        if (!onHomeScreen && floatModeActive) {
+        if (floatModeActive && !lastOverlayFullscreen) {
             bringToFrontIfNeeded(contentHost);
             if (nativeFloatBall != null) {
                 boolean wasHidden = nativeFloatBall.getVisibility() != View.VISIBLE;
@@ -1019,9 +1019,9 @@ public class MainActivity extends Activity {
                 new float[]{ 0f, 1f }, Shader.TileMode.CLAMP));
             c.drawCircle(cx - r * 0.22f, cy - r * 0.24f, r * 0.52f, pSpec);
 
-            // 5. Crisp pearl glass rim
-            pRim.setStrokeWidth(Math.max(1.5f, r * 0.07f));
-            pRim.setColor(darkOrb ? 0xAAFFFFFF : 0xCCFFFFFF);
+            // 5. Subtle translucent depth rim (no harsh white ring)
+            pRim.setStrokeWidth(Math.max(1f, r * 0.03f));
+            pRim.setColor(darkOrb ? 0x2260A5FA : 0x2238BDF8);
             c.drawCircle(cx, cy, r - pRim.getStrokeWidth() * 0.5f, pRim);
         }
     }
@@ -1216,7 +1216,6 @@ public class MainActivity extends Activity {
                 android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
                 gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                gd.setStroke(dpToPx(2), isDark ? 0xCCFFFFFF : 0xEEFFFFFF);
                 orb.setBackground(gd);
                 if (Build.VERSION.SDK_INT >= 21) orb.setElevation(dpToPx(8));
 
@@ -1250,26 +1249,57 @@ public class MainActivity extends Activity {
             }
             centerCol.addView(wheelHost, new android.widget.LinearLayout.LayoutParams(wheelPx, wheelPx));
 
-            // Compact bottom quick-action strip for Menu, New Tab & Share
+            // 3 Matching Glowing Circular Orbs below wheel (New Tab, Share, Menu — no white ring)
             android.widget.LinearLayout extraRow = new android.widget.LinearLayout(this);
             extraRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             extraRow.setGravity(android.view.Gravity.CENTER);
-            extraRow.setBackground(makeRoundBg(isDark ? 0xCC0F172A : 0xE6FFFFFF, 99, isDark ? 0x44FFFFFF : 0x330F172A, 1));
-            extraRow.setPadding(dpToPx(10), dpToPx(6), dpToPx(10), dpToPx(6));
-            String[][] extras = new String[][]{ {"＋ New Tab", "newTab"}, {"↗ Share", "share"}, {"☰ Menu", "menu"} };
+            extraRow.setClipChildren(false);
+            extraRow.setClipToPadding(false);
+            String[][] extras = new String[][]{
+                {"New Tab", "plus",  "#34D399", "#059669", "newTab"},
+                {"Share",   "share", "#60A5FA", "#2563EB", "share"},
+                {"Menu",    "menu",  "#F472B6", "#DB2777", "menu"}
+            };
             for (int i = 0; i < extras.length; i++) {
-                final String ek = extras[i][1];
-                TextView eb = new TextView(this);
-                eb.setText(extras[i][0]);
-                eb.setTextColor(lblCol);
-                eb.setTextSize(12.2f);
-                eb.setTypeface(null, android.graphics.Typeface.BOLD);
-                eb.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
-                eb.setOnClickListener(v -> { dlg.dismiss(); emitToolbarAction(ek, ""); });
-                extraRow.addView(eb);
+                final String eTitle = extras[i][0];
+                final String eIco   = extras[i][1];
+                final int ec1       = Color.parseColor(extras[i][2]);
+                final int ec2       = Color.parseColor(extras[i][3]);
+                final String ek     = extras[i][4];
+
+                android.widget.LinearLayout eCell = new android.widget.LinearLayout(this);
+                eCell.setOrientation(android.widget.LinearLayout.VERTICAL);
+                eCell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+
+                FrameLayout eOrb = new FrameLayout(this);
+                android.graphics.drawable.GradientDrawable egd = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ ec1, ec2 });
+                egd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                eOrb.setBackground(egd);
+                if (Build.VERSION.SDK_INT >= 21) eOrb.setElevation(dpToPx(8));
+
+                NativeLineIconView eIv = new NativeLineIconView(this, eIco, Color.WHITE, 2.2f);
+                eOrb.addView(eIv, new FrameLayout.LayoutParams(dpToPx(23), dpToPx(23), android.view.Gravity.CENTER));
+                eCell.addView(eOrb, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54)));
+
+                TextView eTv = new TextView(this);
+                eTv.setText(eTitle);
+                eTv.setTextColor(lblCol);
+                eTv.setTextSize(11.5f);
+                eTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                eTv.setGravity(android.view.Gravity.CENTER);
+                eTv.setShadowLayer(4f, 0f, 1f, isDark ? 0xAA000000 : 0x66FFFFFF);
+                eTv.setPadding(0, dpToPx(5), 0, 0);
+                eCell.addView(eTv);
+
+                eCell.setOnClickListener(v -> { dlg.dismiss(); emitToolbarAction(ek, ""); });
+                android.widget.LinearLayout.LayoutParams ecLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ecLp.leftMargin = dpToPx(14);
+                ecLp.rightMargin = dpToPx(14);
+                extraRow.addView(eCell, ecLp);
             }
             android.widget.LinearLayout.LayoutParams erLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            erLp.topMargin = dpToPx(18);
+            erLp.topMargin = dpToPx(20);
             centerCol.addView(extraRow, erLp);
 
             scrim.addView(centerCol, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
@@ -6820,12 +6850,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.5.0 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.6.0 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v95 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v96 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6851,7 +6881,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 9.5.0 (Build 95)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 9.6.0 (Build 96)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -9748,6 +9778,7 @@ public class MainActivity extends Activity {
             String g0Img = (gals != null && gals.length() > 0) ? gals.optJSONObject(0).optString("img", "") : "";
             String g0Url = (gals != null && gals.length() > 0) ? gals.optJSONObject(0).optString("url", "https://www.movietalkies.com/photo-gallery") : "https://www.movietalkies.com/photo-gallery";
             String g1Img = (gals != null && gals.length() > 1) ? gals.optJSONObject(1).optString("img", g0Img) : g0Img;
+            String g1Url = (gals != null && gals.length() > 1) ? gals.optJSONObject(1).optString("url", g0Url) : g0Url;
             nhShortsPool.clear();
             if (shs != null) {
                 for (int si = 0; si < shs.length(); si++) {
@@ -9759,7 +9790,7 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-            if (nhShortsPool.isEmpty()) {
+            if (nhShortsPool.isEmpty() && "IN".equals(getActiveCountryProfile()[0])) {
                 String[] fbIds = new String[]{ "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4", "n403JXX7RXQ" };
                 for (String fid : fbIds) {
                     nhShortsPool.add(new String[]{ "https://i.ytimg.com/vi/" + fid + "/oardefault.jpg", "https://m.youtube.com/shorts/" + fid });
@@ -9788,7 +9819,7 @@ public class MainActivity extends Activity {
                 {"", "Free Games",    "#3B82F6", getOfflineGameCoverAsset(), "GAMES_INTERSTITIAL"},
                 {"", "Shorts",        "#F43F5E", s0Img, s0Url},
                 {"", "Pinterest",     "#E60023", p0Img, "https://in.pinterest.com/ideas/"},
-                {"", "Celeb Pics",    "#8B5CF6", g1Img, "https://www.movietalkies.com/photo-gallery"},
+                {"", "Celeb Pics",    "#8B5CF6", g1Img, g1Url},
                 {"", "Free Movie",    "#F59E0B", m0Img, m0Url},
                 {"", "Playlist",      "#10B981", l0Img, l0Url}
             };
@@ -12119,16 +12150,19 @@ public class MainActivity extends Activity {
                         org.json.JSONObject req = new org.json.JSONObject();
                         req.put("model", model);
                         org.json.JSONArray msgs = new org.json.JSONArray();
-                        if (pageCtx != null && !pageCtx.trim().isEmpty()) {
+                        String cleanCtx = (pageCtx != null) ? pageCtx.trim() : "";
+                        if (!cleanCtx.isEmpty() && !"null".equalsIgnoreCase(cleanCtx)) {
                             org.json.JSONObject sysM = new org.json.JSONObject();
                             sysM.put("role", "system");
-                            sysM.put("content", "The user is currently viewing this webpage:\n" + pageCtx
-                                + "\n\nIf the user asks about this website or page, answer accurately using the webpage content above. If they ask a general question unrelated to this webpage, answer normally as a helpful assistant.");
+                            sysM.put("content", "You are Smart Browser AI Assistant. You have direct access to the webpage currently open in the user's browser. Always use the provided webpage title, URL, and text when answering questions about the current page.");
                             msgs.put(sysM);
                         }
                         org.json.JSONObject m1 = new org.json.JSONObject();
                         m1.put("role", "user");
-                        m1.put("content", promptText);
+                        String finalUserContent = (!cleanCtx.isEmpty() && !"null".equalsIgnoreCase(cleanCtx))
+                            ? ("[Current Open Webpage]\n" + cleanCtx + "\n\n[User Request]\n" + promptText)
+                            : promptText;
+                        m1.put("content", finalUserContent);
                         msgs.put(m1);
                         req.put("messages", msgs);
 
@@ -12175,12 +12209,19 @@ public class MainActivity extends Activity {
                 sumBtn.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
                 sumBtn.setOnClickListener(v -> {
                     outTv.setText("Reading page…");
-                    activeContentWebView.evaluateJavascript("(function(){return 'Title: '+(document.title||'')+'\nURL: '+location.href+'\n\n'+(document.body?document.body.innerText:'').slice(0,5000);})()", raw -> {
-                        try {
-                            String txt = new org.json.JSONTokener(raw).nextValue().toString();
+                    final String fbTitle = activeContentWebView.getTitle() != null ? activeContentWebView.getTitle() : "";
+                    final String fbUrl = activeContentWebView.getUrl() != null ? activeContentWebView.getUrl() : "";
+                    activeContentWebView.evaluateJavascript(
+                        "(function(){try{var d=document.querySelector('meta[name=description]');var desc=d?d.content:'';var b=(document.body&&document.body.innerText)?document.body.innerText:(document.documentElement?document.documentElement.textContent:'');return 'Title: '+(document.title||'')+'\\nURL: '+location.href+(desc?'\\nDescription: '+desc:'')+'\\n\\n'+String(b||'').replace(/\\s+/g,' ').trim().slice(0,6000);}catch(e){return 'Title: '+(document.title||'')+'\\nURL: '+location.href;}})()",
+                        raw -> {
+                            String txt = "";
+                            try {
+                                Object val = new org.json.JSONTokener(raw).nextValue();
+                                if (val != null && !"null".equals(val.toString())) txt = val.toString();
+                            } catch (Throwable ignored) {}
+                            if (txt.trim().isEmpty()) txt = "Title: " + fbTitle + "\nURL: " + fbUrl;
                             sendPromptWithCtx.accept("Summarize this webpage clearly in concise bullet points.", txt);
-                        } catch (Throwable ignored) { outTv.setText("Could not read page text."); }
-                    });
+                        });
                 });
                 addSpacedRow(body, sumBtn);
 
@@ -12221,11 +12262,17 @@ public class MainActivity extends Activity {
                     qEt.setText("");
                     if (includePageCtx[0] && activeContentWebView != null && !nativeToolbarOnHome) {
                         outTv.setText("Reading page…");
+                        final String fbTitle = activeContentWebView.getTitle() != null ? activeContentWebView.getTitle() : "";
+                        final String fbUrl = activeContentWebView.getUrl() != null ? activeContentWebView.getUrl() : "";
                         activeContentWebView.evaluateJavascript(
-                            "(function(){return 'Title: '+(document.title||'')+'\nURL: '+location.href+'\n\n'+(document.body?document.body.innerText:'').slice(0,5000);})()",
+                            "(function(){try{var d=document.querySelector('meta[name=description]');var desc=d?d.content:'';var b=(document.body&&document.body.innerText)?document.body.innerText:(document.documentElement?document.documentElement.textContent:'');return 'Title: '+(document.title||'')+'\\nURL: '+location.href+(desc?'\\nDescription: '+desc:'')+'\\n\\n'+String(b||'').replace(/\\s+/g,' ').trim().slice(0,6000);}catch(e){return 'Title: '+(document.title||'')+'\\nURL: '+location.href;}})()",
                             raw -> {
                                 String pageTxt = "";
-                                try { pageTxt = new org.json.JSONTokener(raw).nextValue().toString(); } catch (Throwable ignored) {}
+                                try {
+                                    Object val = new org.json.JSONTokener(raw).nextValue();
+                                    if (val != null && !"null".equals(val.toString())) pageTxt = val.toString();
+                                } catch (Throwable ignored) {}
+                                if (pageTxt.trim().isEmpty()) pageTxt = "Title: " + fbTitle + "\nURL: " + fbUrl;
                                 sendPromptWithCtx.accept(q, pageTxt);
                             });
                     } else {
@@ -16108,7 +16155,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 floatModeActive = active;
                 updateUiWebViewBounds();
-                if (active && nativeFloatBall != null && !lastOverlayFullscreen && !onHomeScreen) {
+                if (active && nativeFloatBall != null && !lastOverlayFullscreen) {
                     resetNativeFloatFade();
                 }
             });
@@ -17429,26 +17476,70 @@ public class MainActivity extends Activity {
                         }
                     } else {
                         String entFeed = "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml";
-                        if ("BD".equals(ccGal)) entFeed = "https://www.thedailystar.net/entertainment/rss.xml";
-                        else if ("PK".equals(ccGal)) entFeed = "https://www.dawn.com/feeds/images";
-                        else if ("NP".equals(ccGal)) entFeed = "https://english.onlinekhabar.com/category/entertainment/feed";
-                        else if ("US".equals(ccGal)) entFeed = "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml";
-                        else if ("AU".equals(ccGal)) entFeed = "https://www.abc.net.au/news/feed/51120/rss.xml";
-                        else if ("CA".equals(ccGal)) entFeed = "https://www.cbc.ca/webfeed/rss/rss-arts";
-                        else if ("SG".equals(ccGal)) entFeed = "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511";
-                        java.util.ArrayList<String[]> entItems = parseRssWithPhotos(entFeed, "Entertainment", 6);
-                        if (entItems.size() < 2 && cProfGal[11] != null && !cProfGal[11].isEmpty()) {
-                            entItems = parseRssWithPhotos(cProfGal[11], cProfGal[12], 6);
+                        String entFeed2 = (cProfGal[11] != null ? cProfGal[11] : "");
+                        if ("BD".equals(ccGal)) {
+                            entFeed = "https://www.thedailystar.net/entertainment/rss.xml";
+                            entFeed2 = "https://www.thedailystar.net/life-living/rss.xml";
+                        } else if ("PK".equals(ccGal)) {
+                            entFeed = "https://www.dawn.com/feeds/images";
+                            entFeed2 = "https://www.dawn.com/feeds/home";
+                        } else if ("NP".equals(ccGal)) {
+                            entFeed = "https://english.onlinekhabar.com/category/entertainment/feed";
+                            entFeed2 = "https://english.onlinekhabar.com/category/lifestyle/feed";
+                        } else if ("LK".equals(ccGal)) {
+                            entFeed = "http://www.adaderana.lk/rss.php";
+                            entFeed2 = "https://feeds.bbci.co.uk/news/world/asia/rss.xml";
+                        } else if ("BT".equals(ccGal)) {
+                            entFeed = "https://feeds.bbci.co.uk/news/world/asia/rss.xml";
+                            entFeed2 = "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml";
+                        } else if ("MV".equals(ccGal)) {
+                            entFeed = "https://edition.mv/rss";
+                            entFeed2 = "https://feeds.bbci.co.uk/news/world/asia/rss.xml";
+                        } else if ("MM".equals(ccGal)) {
+                            entFeed = "https://feeds.bbci.co.uk/burmese/rss.xml";
+                            entFeed2 = "https://feeds.bbci.co.uk/news/world/asia/rss.xml";
+                        } else if ("US".equals(ccGal)) {
+                            entFeed = "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml";
+                            entFeed2 = "https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml";
+                        } else if ("GB".equals(ccGal)) {
+                            entFeed = "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml";
+                            entFeed2 = "https://feeds.bbci.co.uk/news/uk/rss.xml";
+                        } else if ("AU".equals(ccGal)) {
+                            entFeed = "https://www.abc.net.au/news/feed/51120/rss.xml";
+                            entFeed2 = "https://www.abc.net.au/news/feed/2942460/rss.xml";
+                        } else if ("CA".equals(ccGal)) {
+                            entFeed = "https://www.cbc.ca/webfeed/rss/rss-arts";
+                            entFeed2 = "https://www.cbc.ca/webfeed/rss/rss-topstories";
+                        } else if ("AE".equals(ccGal)) {
+                            entFeed = "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml";
+                            entFeed2 = "https://feeds.bbci.co.uk/arabic/rss.xml";
+                        } else if ("SG".equals(ccGal)) {
+                            entFeed = "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511";
+                            entFeed2 = "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml";
                         }
-                        if (entItems.size() < 2) {
-                            entItems = parseRssWithPhotos("https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", "Entertainment", 6);
-                        }
-                        for (String[] ei : entItems) {
-                            if (ei.length > 3 && !ei[3].isEmpty()) {
-                                if (galCount > 0) galArr.append(",");
-                                galArr.append("{\"url\":\"").append(jsonEsc(ei[2])).append("\",\"img\":\"").append(jsonEsc(ei[3])).append("\"}");
-                                galCount++;
+                        java.util.ArrayList<String[]> photoItems = new java.util.ArrayList<>();
+                        java.util.HashSet<String> seenPhotoImgs = new java.util.HashSet<>();
+                        String[] tryFeeds = new String[]{
+                            entFeed,
+                            entFeed2,
+                            (cProfGal[11] != null ? cProfGal[11] : ""),
+                            "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"
+                        };
+                        for (String tf : tryFeeds) {
+                            if (tf == null || tf.isEmpty()) continue;
+                            java.util.ArrayList<String[]> raw = parseRssWithPhotos(tf, "Entertainment", 10);
+                            for (String[] ei : raw) {
+                                if (ei.length > 3 && ei[3] != null && ei[3].startsWith("http") && seenPhotoImgs.add(ei[3])) {
+                                    photoItems.add(ei);
+                                }
                             }
+                            if (photoItems.size() >= 4) break;
+                        }
+                        for (String[] ei : photoItems) {
+                            if (galCount > 0) galArr.append(",");
+                            galArr.append("{\"url\":\"").append(jsonEsc(ei[2])).append("\",\"img\":\"").append(jsonEsc(ei[3])).append("\"}");
+                            galCount++;
+                            if (galCount >= 6) break;
                         }
                     }
                 } catch (Throwable ignored) {}
@@ -17540,7 +17631,8 @@ public class MainActivity extends Activity {
                 try {
                     String xml = httpGetText(feed, 4500);
                     Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
-                    while (vm.find() && list.size() < 3) {
+                    int perFeedCap = "IN".equals(cProf[0]) ? 3 : 6;
+                    while (vm.find() && list.size() < perFeedCap) {
                         String vid = vm.group(1).trim();
                         if (!vid.isEmpty() && !list.contains(vid)) list.add(vid);
                     }
@@ -17561,7 +17653,8 @@ public class MainActivity extends Activity {
                     String xml = httpGetText(feed, 4000);
                     Matcher vm = Pattern.compile("<yt:videoId>([^<]+)</yt:videoId>", Pattern.CASE_INSENSITIVE).matcher(xml);
                     int got = 0;
-                    while (vm.find() && got < 2) {
+                    int exCap = "IN".equals(cProf[0]) ? 2 : 5;
+                    while (vm.find() && got < exCap) {
                         String vid = vm.group(1).trim();
                         if (!vid.isEmpty() && !extraVids.contains(vid)) { extraVids.add(vid); got++; }
                     }
@@ -17575,10 +17668,10 @@ public class MainActivity extends Activity {
                     if (r < b.size() && vids.size() < 16) vids.add(b.get(r));
                 }
             }
-            // Curated fallback IDs if network is offline
-            String[] curatedGlam = new String[]{ "cJ5RycDGAJY", "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4" };
-            for (String cid : curatedGlam) {
-                if (vids.size() < 16) vids.add(cid);
+            // Curated fallback IDs ONLY when offline (vids is completely empty) AND active country is India
+            if (vids.isEmpty() && "IN".equals(cProf[0])) {
+                String[] curatedGlam = new String[]{ "cJ5RycDGAJY", "5X60xmwKCRs", "scnX6ha3sVU", "YYm1RWm7mPg", "jYXZPpvEaa4" };
+                for (String cid : curatedGlam) vids.add(cid);
             }
             StringBuilder arr = new StringBuilder("[");
             int cnt = 0;
