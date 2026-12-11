@@ -1026,11 +1026,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Translucent Frosted Radial Wheel Backdrop (inspired by Flow AI Agent Orb menu) */
+    /** Translucent Colorful 7-Petal Frosted Radial Liquid-Glass Wheel Backdrop */
     private class RadialGlassWheelView extends View {
-        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pRing = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pHole = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pFill  = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pSweep = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pRing  = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pHole  = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final boolean darkWheel;
 
         RadialGlassWheelView(Context ctx, boolean dark) {
@@ -1043,22 +1044,32 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             float cx = w * 0.5f, cy = h * 0.5f;
-            float outerR = Math.min(w, h) * 0.48f;
-            float innerR = outerR * 0.34f;
-            // Frosted outer glass disc
+            float outerR = Math.min(w, h) * 0.485f;
+            float innerR = outerR * 0.27f;
+
+            // 1. Frosted liquid-glass base disc
             pFill.setShader(new RadialGradient(cx, cy, outerR,
                 darkWheel
-                    ? new int[]{ 0x551E293B, 0xB80F172A, 0xD01E1B4B }
-                    : new int[]{ 0x55FFFFFF, 0xB8F1F5F9, 0xCCE0F2FE },
-                new float[]{ 0.25f, 0.72f, 1f }, Shader.TileMode.CLAMP));
+                    ? new int[]{ 0x661E293B, 0xCC0F172A, 0xD81E1B4B }
+                    : new int[]{ 0x77FFFFFF, 0xCCF1F5F9, 0xDDE0F2FE },
+                new float[]{ 0.22f, 0.72f, 1f }, Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, outerR, pFill);
 
-            // Delicate outer & inner glass rings + 4 diagonal petal dividers
+            // 2. Iridescent colorful glass aura sweep around the 7 petals
+            pSweep.setShader(new SweepGradient(cx, cy,
+                darkWheel
+                    ? new int[]{ 0x4438BDF8, 0x44818CF8, 0x44C084FC, 0x44F472B6, 0x4434D399, 0x442DD4BF, 0x4460A5FA, 0x4438BDF8 }
+                    : new int[]{ 0x3838BDF8, 0x38818CF8, 0x38C084FC, 0x38F472B6, 0x3834D399, 0x382DD4BF, 0x3860A5FA, 0x3838BDF8 },
+                null));
+            c.drawCircle(cx, cy, outerR - dpToPx(1), pSweep);
+
+            // 3. Delicate glass rim + 7 radial petal dividers
             pRing.setStrokeWidth(dpToPx(1));
-            pRing.setColor(darkWheel ? 0x44FFFFFF : 0x88FFFFFF);
+            pRing.setColor(darkWheel ? 0x38FFFFFF : 0x66FFFFFF);
             c.drawCircle(cx, cy, outerR - dpToPx(1), pRing);
             c.drawCircle(cx, cy, innerR, pRing);
-            for (int deg : new int[]{45, 135, 225, 315}) {
+            for (int i = 0; i < 7; i++) {
+                double deg = -90.0 + (i + 0.5) * (360.0 / 7.0);
                 double rad = Math.toRadians(deg);
                 float x1 = cx + (float) (Math.cos(rad) * innerR);
                 float y1 = cy + (float) (Math.sin(rad) * innerR);
@@ -1067,8 +1078,8 @@ public class MainActivity extends Activity {
                 c.drawLine(x1, y1, x2, y2, pRing);
             }
 
-            // Soft smoked center circle
-            pHole.setColor(darkWheel ? 0xAA0B1120 : 0x88CBD5E1);
+            // 4. Soft smoked glass center well
+            pHole.setColor(darkWheel ? 0xBB090E1C : 0x99E2E8F0);
             c.drawCircle(cx, cy, innerR - dpToPx(1), pHole);
         }
     }
@@ -1171,46 +1182,49 @@ public class MainActivity extends Activity {
             dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
 
             FrameLayout scrim = new FrameLayout(this);
-            scrim.setBackgroundColor(isDark ? Color.argb(175, 4, 8, 18) : Color.argb(120, 15, 23, 42));
+            scrim.setBackgroundColor(isDark ? Color.argb(180, 4, 8, 18) : Color.argb(120, 15, 23, 42));
             scrim.setOnClickListener(v -> dlg.dismiss());
 
-            android.widget.LinearLayout centerCol = new android.widget.LinearLayout(this);
-            centerCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-            centerCol.setGravity(android.view.Gravity.CENTER);
-            centerCol.setClipChildren(false);
-            centerCol.setClipToPadding(false);
-
-            int wheelPx = dpToPx(292);
+            int wheelPx = dpToPx(326);
             FrameLayout wheelHost = new FrameLayout(this);
             wheelHost.setClipChildren(false);
             wheelHost.setClipToPadding(false);
             wheelHost.addView(new RadialGlassWheelView(this, isDark), new FrameLayout.LayoutParams(wheelPx, wheelPx));
 
-            // Center mini orb to dismiss
+            // Center 3D Liquid-Glass Orb to dismiss
             NativeAiOrbView centerOrb = new NativeAiOrbView(this);
             centerOrb.setDarkMode(isDark);
             FrameLayout.LayoutParams coLp = new FrameLayout.LayoutParams(dpToPx(56), dpToPx(56), android.view.Gravity.CENTER);
             centerOrb.setOnClickListener(v -> dlg.dismiss());
             wheelHost.addView(centerOrb, coLp);
 
-            // 4 Glowing Radial Orbs: Top=AI Assistant, Left=Home, Right=Tab Switcher, Bottom=Back
-            Object[][] nodes = new Object[][]{
-                {"AI Assistant", "sparkle", "#38BDF8", "#2563EB", "ai",   android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL,    0, dpToPx(12), 0, 0},
-                {"Home",         "home",    "#2DD4BF", "#0EA5E9", "home", android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL,      dpToPx(10), 0, 0, 0},
-                {"Tab Switcher", "tabs_stack", "#818CF8", "#6366F1", "tabs", android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL,        0, 0, dpToPx(8), 0},
-                {"Back",         "back",    "#C084FC", "#7C3AED", "back", android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL,   0, 0, 0, dpToPx(10)}
+            // ALL 7 Icons unified in ONE Colorful Liquid-Glass Radial Wheel (no separate bottom bar!)
+            String[][] nodes = new String[][]{
+                {"AI",      "sparkle",    "#38BDF8", "#2563EB", "ai"},
+                {"Tabs",    "tabs_stack", "#818CF8", "#6366F1", "tabs"},
+                {"New Tab", "plus",       "#34D399", "#059669", "newTab"},
+                {"Share",   "share",      "#60A5FA", "#3B82F6", "share"},
+                {"Back",    "back",       "#C084FC", "#7C3AED", "back"},
+                {"Menu",    "menu",       "#F472B6", "#DB2777", "menu"},
+                {"Home",    "home",       "#2DD4BF", "#0EA5E9", "home"}
             };
             int lblCol = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-            for (Object[] nd : nodes) {
-                final String title = (String) nd[0];
-                final String ico   = (String) nd[1];
-                final int c1       = Color.parseColor((String) nd[2]);
-                final int c2       = Color.parseColor((String) nd[3]);
-                final String act   = (String) nd[4];
+            float centerPx = wheelPx * 0.5f;
+            float ringRadius = dpToPx(108);
+            int cellW = dpToPx(64);
+            int cellH = dpToPx(68);
+            int orbSize = dpToPx(48);
+
+            for (int i = 0; i < nodes.length; i++) {
+                final String title = nodes[i][0];
+                final String ico   = nodes[i][1];
+                final int c1       = Color.parseColor(nodes[i][2]);
+                final int c2       = Color.parseColor(nodes[i][3]);
+                final String act   = nodes[i][4];
 
                 android.widget.LinearLayout cell = new android.widget.LinearLayout(this);
                 cell.setOrientation(android.widget.LinearLayout.VERTICAL);
-                cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+                cell.setGravity(android.view.Gravity.CENTER);
 
                 FrameLayout orb = new FrameLayout(this);
                 android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
@@ -1220,18 +1234,18 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 21) orb.setElevation(dpToPx(8));
 
                 NativeLineIconView iv = new NativeLineIconView(this, ico, Color.WHITE, 2.2f);
-                FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24), android.view.Gravity.CENTER);
-                orb.addView(iv, ivLp);
-                cell.addView(orb, new android.widget.LinearLayout.LayoutParams(dpToPx(58), dpToPx(58)));
+                orb.addView(iv, new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22), android.view.Gravity.CENTER));
+                cell.addView(orb, new android.widget.LinearLayout.LayoutParams(orbSize, orbSize));
 
                 TextView tv = new TextView(this);
                 tv.setText(title);
                 tv.setTextColor(lblCol);
-                tv.setTextSize(11.8f);
+                tv.setTextSize(10.8f);
                 tv.setTypeface(null, android.graphics.Typeface.BOLD);
                 tv.setGravity(android.view.Gravity.CENTER);
-                tv.setShadowLayer(4f, 0f, 1f, isDark ? 0xAA000000 : 0x66FFFFFF);
-                tv.setPadding(0, dpToPx(4), 0, 0);
+                tv.setSingleLine(true);
+                tv.setShadowLayer(4f, 0f, 1f, isDark ? 0xBB000000 : 0x77FFFFFF);
+                tv.setPadding(0, dpToPx(3), 0, 0);
                 cell.addView(tv);
 
                 cell.setOnClickListener(v -> {
@@ -1240,78 +1254,26 @@ public class MainActivity extends Activity {
                     else emitToolbarAction(act, "");
                 });
 
-                FrameLayout.LayoutParams nLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, (Integer) nd[5]);
-                nLp.leftMargin   = (Integer) nd[6];
-                nLp.topMargin    = (Integer) nd[7];
-                nLp.rightMargin  = (Integer) nd[8];
-                nLp.bottomMargin = (Integer) nd[9];
+                double angleRad = Math.toRadians(-90.0 + i * (360.0 / nodes.length));
+                int cxNode = Math.round(centerPx + (float) (Math.cos(angleRad) * ringRadius));
+                int cyNode = Math.round(centerPx + (float) (Math.sin(angleRad) * ringRadius));
+                FrameLayout.LayoutParams nLp = new FrameLayout.LayoutParams(cellW, cellH);
+                nLp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+                nLp.leftMargin = cxNode - cellW / 2;
+                nLp.topMargin  = cyNode - cellH / 2 + dpToPx(4);
                 wheelHost.addView(cell, nLp);
             }
-            centerCol.addView(wheelHost, new android.widget.LinearLayout.LayoutParams(wheelPx, wheelPx));
 
-            // 3 Matching Glowing Circular Orbs below wheel (New Tab, Share, Menu — no white ring)
-            android.widget.LinearLayout extraRow = new android.widget.LinearLayout(this);
-            extraRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            extraRow.setGravity(android.view.Gravity.CENTER);
-            extraRow.setClipChildren(false);
-            extraRow.setClipToPadding(false);
-            String[][] extras = new String[][]{
-                {"New Tab", "plus",  "#34D399", "#059669", "newTab"},
-                {"Share",   "share", "#60A5FA", "#2563EB", "share"},
-                {"Menu",    "menu",  "#F472B6", "#DB2777", "menu"}
-            };
-            for (int i = 0; i < extras.length; i++) {
-                final String eTitle = extras[i][0];
-                final String eIco   = extras[i][1];
-                final int ec1       = Color.parseColor(extras[i][2]);
-                final int ec2       = Color.parseColor(extras[i][3]);
-                final String ek     = extras[i][4];
-
-                android.widget.LinearLayout eCell = new android.widget.LinearLayout(this);
-                eCell.setOrientation(android.widget.LinearLayout.VERTICAL);
-                eCell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-
-                FrameLayout eOrb = new FrameLayout(this);
-                android.graphics.drawable.GradientDrawable egd = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ ec1, ec2 });
-                egd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                eOrb.setBackground(egd);
-                if (Build.VERSION.SDK_INT >= 21) eOrb.setElevation(dpToPx(8));
-
-                NativeLineIconView eIv = new NativeLineIconView(this, eIco, Color.WHITE, 2.2f);
-                eOrb.addView(eIv, new FrameLayout.LayoutParams(dpToPx(23), dpToPx(23), android.view.Gravity.CENTER));
-                eCell.addView(eOrb, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54)));
-
-                TextView eTv = new TextView(this);
-                eTv.setText(eTitle);
-                eTv.setTextColor(lblCol);
-                eTv.setTextSize(11.5f);
-                eTv.setTypeface(null, android.graphics.Typeface.BOLD);
-                eTv.setGravity(android.view.Gravity.CENTER);
-                eTv.setShadowLayer(4f, 0f, 1f, isDark ? 0xAA000000 : 0x66FFFFFF);
-                eTv.setPadding(0, dpToPx(5), 0, 0);
-                eCell.addView(eTv);
-
-                eCell.setOnClickListener(v -> { dlg.dismiss(); emitToolbarAction(ek, ""); });
-                android.widget.LinearLayout.LayoutParams ecLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                ecLp.leftMargin = dpToPx(14);
-                ecLp.rightMargin = dpToPx(14);
-                extraRow.addView(eCell, ecLp);
-            }
-            android.widget.LinearLayout.LayoutParams erLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            erLp.topMargin = dpToPx(20);
-            centerCol.addView(extraRow, erLp);
-
-            scrim.addView(centerCol, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+            scrim.addView(wheelHost, new FrameLayout.LayoutParams(wheelPx, wheelPx, android.view.Gravity.CENTER));
             dlg.setContentView(scrim);
             android.view.Window w = dlg.getWindow();
             if (w != null) {
                 w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
                 w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             }
-            centerCol.setScaleX(0.76f); centerCol.setScaleY(0.76f); centerCol.setAlpha(0f);
+            wheelHost.setScaleX(0.75f); wheelHost.setScaleY(0.75f); wheelHost.setAlpha(0f);
             dlg.show();
-            centerCol.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(new android.view.animation.OvershootInterpolator(1.05f)).start();
+            wheelHost.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(210).setInterpolator(new android.view.animation.OvershootInterpolator(1.06f)).start();
         } catch (Throwable e) {
             emitToolbarAction("menu", "");
         }
@@ -2779,24 +2741,15 @@ public class MainActivity extends Activity {
         if (wv == null) return;
         try {
             boolean appDark = isCurrentDark();
-            boolean wantDark = appDark || forceDarkEnabled;
             WebSettings s = wv.getSettings();
             if (Build.VERSION.SDK_INT >= 33) {
-                // Auto-sync websites that support native dark/light mode when browser switches Day <-> Dark
-                s.setAlgorithmicDarkeningAllowed(wantDark);
+                // Only enable algorithmic darkening when Force Dark is explicitly ON;
+                // native dark-mode sites follow system/app night mode cleanly without breaking light-only sites like BBC.
+                s.setAlgorithmicDarkeningAllowed(forceDarkEnabled);
             } else if (Build.VERSION.SDK_INT >= 29) {
-                s.setForceDark(wantDark ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+                s.setForceDark(forceDarkEnabled ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
             }
-            wv.setBackgroundColor(wantDark ? Color.parseColor("#121316") : Color.WHITE);
-            String scheme = wantDark ? "dark" : "light";
-            String js = "(function(){try{" +
-                "document.documentElement.style.colorScheme='" + scheme + "';" +
-                "document.documentElement.setAttribute('data-theme','" + scheme + "');" +
-                "var m=document.querySelector('meta[name=\"color-scheme\"]');" +
-                "if(!m){m=document.createElement('meta');m.name='color-scheme';(document.head||document.documentElement).appendChild(m);}" +
-                "m.content='" + scheme + "';" +
-                "}catch(e){}})();";
-            wv.evaluateJavascript(js, null);
+            wv.setBackgroundColor((appDark && forceDarkEnabled) ? Color.parseColor("#121316") : Color.WHITE);
         } catch (Throwable ignored) {}
     }
 
@@ -6850,12 +6803,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.6.0 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.7.0 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v96 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v97 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6881,7 +6834,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 9.6.0 (Build 96)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 9.7.0 (Build 97)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -10328,7 +10281,7 @@ public class MainActivity extends Activity {
             final int softShadow = dk ? Color.argb(95, 0, 0, 0) : Color.argb(30, 15, 23, 42);
             final int activeShadow = Color.argb(dk ? 120 : 72, Color.red(accentCol), Color.green(accentCol), Color.blue(accentCol));
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createBaseNativeSheet(false, "Select Country / Region", null, 0, null, bodyRef);
+            final android.app.Dialog dlg = createBaseNativeSheet(dk, "Select Country / Region", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
             body.addView(makeSectionHdr(dk, "SOUTH ASIA & NEIGHBORS"));
@@ -12113,38 +12066,187 @@ public class MainActivity extends Activity {
             final String model = sp.getString("ai_active_model", "").trim();
             final String provRaw = sp.getString("ai_provider_name", "").trim();
             final String prov = provRaw.isEmpty() ? "AI" : provRaw;
-            final boolean isDark = nativeToolbarDark || nativeToolbarIncognito;
+            final boolean isDark = isCurrentDark();
             if (apiKey.isEmpty() || baseUrl.isEmpty() || model.isEmpty()) {
                 Toast.makeText(this, "Configure Base URL, API Key & Model ID first", Toast.LENGTH_SHORT).show();
                 openNativeAiSettingsDialog(isDark);
                 return;
             }
             final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-            final int ink2 = isDark ? Color.parseColor("#A1A1AA") : Color.parseColor("#475569");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
             final int acc  = getActiveAccentColor(isDark);
-
-            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog[] dlgHolder = new android.app.Dialog[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, prov + " · " + model, "Setup", acc, v -> {
-                if (dlgHolder[0] != null) dlgHolder[0].dismiss();
-                openNativeAiSettingsDialog(isDark);
-            }, "Close", false, 0f, bodyRef);
-            dlgHolder[0] = dlg;
-            android.widget.LinearLayout body = bodyRef[0];
-
-            final TextView outTv = new TextView(this);
-            outTv.setText("Ask anything about this website or tap 'Summarize Page' below.");
-            outTv.setTextColor(ink1); outTv.setTextSize(18f); outTv.setLineSpacing(dpToPx(4), 1.18f);
-            outTv.setBackground(makeLiquidGlassCard(isDark, 16));
-            outTv.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
-            outTv.setTextIsSelectable(true);
-            addSpacedRow(body, outTv);
-
             final boolean onWebPageNow = (!nativeToolbarOnHome && activeContentWebView != null);
             final boolean[] includePageCtx = new boolean[]{ onWebPageNow };
+            final java.util.ArrayList<String[]> chatHistory = new java.util.ArrayList<>();
+
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+            FrameLayout scrim = new FrameLayout(this);
+            scrim.setBackgroundColor(isDark ? Color.argb(175, 4, 8, 18) : Color.argb(115, 15, 23, 42));
+            scrim.setOnClickListener(v -> dlg.dismiss());
+
+            int screenH = getResources().getDisplayMetrics().heightPixels;
+            int sheetH = Math.round(screenH * 0.86f);
+
+            android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
+            sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sheet.setClickable(true);
+            android.graphics.drawable.GradientDrawable sheetBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                isDark
+                    ? new int[]{ Color.parseColor("#EE101729"), Color.parseColor("#F50B1120") }
+                    : new int[]{ Color.parseColor("#F5F8FAFC"), Color.parseColor("#F8EEF2FF") });
+            sheetBg.setCornerRadii(new float[]{ dpToPx(26), dpToPx(26), dpToPx(26), dpToPx(26), 0, 0, 0, 0 });
+            sheetBg.setStroke(dpToPx(1), isDark ? Color.argb(46, 139, 92, 246) : Color.argb(70, 99, 102, 241));
+            sheet.setBackground(sheetBg);
+
+            // Drag handle
+            View handle = new View(this);
+            handle.setBackground(makeRoundBg(isDark ? Color.argb(75, 255, 255, 255) : Color.argb(55, 15, 23, 42), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(4));
+            hLp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            hLp.topMargin = dpToPx(10); hLp.bottomMargin = dpToPx(8);
+            sheet.addView(handle, hLp);
+
+            // 1. PINNED COLORFUL TOP HEADER
+            android.widget.LinearLayout header = new android.widget.LinearLayout(this);
+            header.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            header.setPadding(dpToPx(16), dpToPx(4), dpToPx(14), dpToPx(10));
+
+            FrameLayout aiBadge = new FrameLayout(this);
+            android.graphics.drawable.GradientDrawable bGd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ Color.parseColor("#38BDF8"), Color.parseColor("#8B5CF6"), Color.parseColor("#EC4899") });
+            bGd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            aiBadge.setBackground(bGd);
+            aiBadge.addView(new NativeLineIconView(this, "sparkle", Color.WHITE, 2.2f),
+                new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), android.view.Gravity.CENTER));
+            android.widget.LinearLayout.LayoutParams badgeLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
+            badgeLp.rightMargin = dpToPx(10);
+            header.addView(aiBadge, badgeLp);
+
+            android.widget.LinearLayout titleCol = new android.widget.LinearLayout(this);
+            titleCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            TextView tMain = new TextView(this);
+            tMain.setText(prov + " AI");
+            tMain.setTextColor(ink1); tMain.setTextSize(16.5f); tMain.setTypeface(null, android.graphics.Typeface.BOLD);
+            tMain.setSingleLine(true);
+            titleCol.addView(tMain);
+            TextView tSub = new TextView(this);
+            tSub.setText(model);
+            tSub.setTextColor(isDark ? Color.parseColor("#A5B4FC") : Color.parseColor("#4F46E5"));
+            tSub.setTextSize(11.5f); tSub.setSingleLine(true);
+            titleCol.addView(tSub);
+            header.addView(titleCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView setupBtn = new TextView(this);
+            setupBtn.setText("Setup");
+            setupBtn.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#2563EB"));
+            setupBtn.setTextSize(12f); setupBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            setupBtn.setBackground(makeRoundBg(isDark ? Color.argb(42, 56, 189, 248) : Color.argb(26, 37, 99, 235), 99, 0, 0));
+            setupBtn.setPadding(dpToPx(11), dpToPx(6), dpToPx(11), dpToPx(6));
+            setupBtn.setOnClickListener(v -> { dlg.dismiss(); openNativeAiSettingsDialog(isDark); });
+            header.addView(setupBtn);
+
+            TextView closeBtn = new TextView(this);
+            closeBtn.setText("✕");
+            closeBtn.setTextColor(ink1); closeBtn.setTextSize(14f); closeBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            closeBtn.setGravity(android.view.Gravity.CENTER);
+            closeBtn.setBackground(makeRoundBg(isDark ? Color.argb(38, 255, 255, 255) : Color.argb(24, 15, 23, 42), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams clLp = new android.widget.LinearLayout.LayoutParams(dpToPx(32), dpToPx(32));
+            clLp.leftMargin = dpToPx(8);
+            closeBtn.setOnClickListener(v -> dlg.dismiss());
+            header.addView(closeBtn, clLp);
+            sheet.addView(header);
+
+            View topDiv = new View(this);
+            topDiv.setBackgroundColor(isDark ? Color.argb(30, 255, 255, 255) : Color.argb(24, 15, 23, 42));
+            sheet.addView(topDiv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(1)));
+
+            // 2. SCROLLABLE MIDDLE CHAT BUBBLES (layout_weight = 1 -> input bar NEVER disappears!)
+            final android.widget.ScrollView chatScroll = new android.widget.ScrollView(this);
+            chatScroll.setFillViewport(true);
+            final android.widget.LinearLayout chatList = new android.widget.LinearLayout(this);
+            chatList.setOrientation(android.widget.LinearLayout.VERTICAL);
+            chatList.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            chatScroll.addView(chatList, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            sheet.addView(chatScroll, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            final Runnable scrollToEnd = () -> chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
+
+            final java.util.function.Function<String, TextView> addAiBubble = (initialText) -> {
+                android.widget.LinearLayout wrap = new android.widget.LinearLayout(this);
+                wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    isDark
+                        ? new int[]{ Color.parseColor("#CC1E1B4B"), Color.parseColor("#CC172554") }
+                        : new int[]{ Color.parseColor("#FFFFFFFF"), Color.parseColor("#FFF0F9FF") });
+                g.setCornerRadii(new float[]{ dpToPx(6), dpToPx(6), dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(20) });
+                g.setStroke(dpToPx(1), isDark ? Color.argb(72, 139, 92, 246) : Color.argb(55, 99, 102, 241));
+                wrap.setBackground(g);
+                wrap.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(10));
+
+                TextView tv = new TextView(this);
+                tv.setText(initialText);
+                tv.setTextColor(ink1);
+                tv.setTextSize(17.5f);
+                tv.setLineSpacing(dpToPx(4), 1.18f);
+                tv.setTextIsSelectable(true);
+                wrap.addView(tv);
+
+                TextView copyPill = new TextView(this);
+                copyPill.setText("Copy");
+                copyPill.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#2563EB"));
+                copyPill.setTextSize(11f); copyPill.setTypeface(null, android.graphics.Typeface.BOLD);
+                copyPill.setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4));
+                copyPill.setOnClickListener(v -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("ai_reply", tv.getText().toString()));
+                    Toast.makeText(this, "Copied!", Toast.LENGTH_SHORT).show();
+                });
+                android.widget.LinearLayout.LayoutParams cpLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cpLp.gravity = android.view.Gravity.END;
+                cpLp.topMargin = dpToPx(4);
+                wrap.addView(copyPill, cpLp);
+
+                android.widget.LinearLayout.LayoutParams wLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                wLp.rightMargin = dpToPx(20);
+                wLp.bottomMargin = dpToPx(10);
+                chatList.addView(wrap, wLp);
+                scrollToEnd.run();
+                return tv;
+            };
+
+            final java.util.function.Consumer<String> addUserBubble = (msgText) -> {
+                TextView uv = new TextView(this);
+                uv.setText(msgText);
+                uv.setTextColor(Color.WHITE);
+                uv.setTextSize(15.5f);
+                uv.setLineSpacing(dpToPx(2), 1.12f);
+                android.graphics.drawable.GradientDrawable ug = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    new int[]{ Color.parseColor("#0EA5E9"), Color.parseColor("#6366F1"), Color.parseColor("#9333EA") });
+                ug.setCornerRadii(new float[]{ dpToPx(20), dpToPx(20), dpToPx(6), dpToPx(6), dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(20) });
+                uv.setBackground(ug);
+                uv.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+                android.widget.LinearLayout.LayoutParams uLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                uLp.gravity = android.view.Gravity.END;
+                uLp.leftMargin = dpToPx(42);
+                uLp.bottomMargin = dpToPx(10);
+                chatList.addView(uv, uLp);
+                scrollToEnd.run();
+            };
+
+            addAiBubble.apply(onWebPageNow
+                ? "Hi! Ask me anything about this webpage or tap ✨ Summarize Page below."
+                : "Hi! Ask me anything—I'm ready to help.");
 
             final java.util.function.BiConsumer<String, String> sendPromptWithCtx = (promptText, pageCtx) -> {
-                outTv.setText("Thinking…");
+                addUserBubble.accept(promptText);
+                final TextView replyTv = addAiBubble.apply("Thinking…");
                 new Thread(() -> {
                     try {
                         org.json.JSONObject req = new org.json.JSONObject();
@@ -12156,6 +12258,13 @@ public class MainActivity extends Activity {
                             sysM.put("role", "system");
                             sysM.put("content", "You are Smart Browser AI Assistant. You have direct access to the webpage currently open in the user's browser. Always use the provided webpage title, URL, and text when answering questions about the current page.");
                             msgs.put(sysM);
+                        }
+                        int startIdx = Math.max(0, chatHistory.size() - 6);
+                        for (int hi = startIdx; hi < chatHistory.size(); hi++) {
+                            org.json.JSONObject hm = new org.json.JSONObject();
+                            hm.put("role", chatHistory.get(hi)[0]);
+                            hm.put("content", chatHistory.get(hi)[1]);
+                            msgs.put(hm);
                         }
                         org.json.JSONObject m1 = new org.json.JSONObject();
                         m1.put("role", "user");
@@ -12188,27 +12297,44 @@ public class MainActivity extends Activity {
                         if (rc >= 200 && rc < 300) {
                             org.json.JSONObject jo = new org.json.JSONObject(resp.toString());
                             ans = jo.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "No reply");
+                            chatHistory.add(new String[]{ "user", promptText });
+                            chatHistory.add(new String[]{ "assistant", ans });
                         } else {
                             ans = "API Error (" + rc + "): " + resp.toString();
                         }
                         final String finalAns = ans;
-                        runOnUiThread(() -> outTv.setText(renderAiMarkdown(finalAns)));
+                        runOnUiThread(() -> {
+                            replyTv.setText(renderAiMarkdown(finalAns));
+                            scrollToEnd.run();
+                        });
                     } catch (Throwable e) {
                         final String err = "Request failed: " + e.getMessage();
-                        runOnUiThread(() -> outTv.setText(err));
+                        runOnUiThread(() -> { replyTv.setText(err); scrollToEnd.run(); });
                     }
                 }).start();
             };
 
-            if (!nativeToolbarOnHome && activeContentWebView != null) {
-                TextView sumBtn = new TextView(this);
-                sumBtn.setText("✨ Summarize Current Page");
-                sumBtn.setTextColor(acc); sumBtn.setTextSize(13.5f); sumBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                sumBtn.setGravity(android.view.Gravity.CENTER);
-                sumBtn.setBackground(makeRoundBg(Color.argb(isDark ? 36 : 22, Color.red(acc), Color.green(acc), Color.blue(acc)), 99, acc, 1));
-                sumBtn.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
-                sumBtn.setOnClickListener(v -> {
-                    outTv.setText("Reading page…");
+            // 3. PINNED BOTTOM COMPOSER BAR (Always visible!)
+            android.widget.LinearLayout composerWrap = new android.widget.LinearLayout(this);
+            composerWrap.setOrientation(android.widget.LinearLayout.VERTICAL);
+            composerWrap.setBackgroundColor(isDark ? Color.parseColor("#F00B1120") : Color.parseColor("#F5FFFFFF"));
+            composerWrap.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(12));
+
+            if (onWebPageNow) {
+                android.widget.LinearLayout chipsRow = new android.widget.LinearLayout(this);
+                chipsRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                chipsRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+                TextView sumChip = new TextView(this);
+                sumChip.setText("✨ Summarize Page");
+                sumChip.setTextColor(Color.WHITE); sumChip.setTextSize(12f); sumChip.setTypeface(null, android.graphics.Typeface.BOLD);
+                android.graphics.drawable.GradientDrawable scGd = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{ Color.parseColor("#6366F1"), Color.parseColor("#EC4899") });
+                scGd.setCornerRadius(dpToPx(99));
+                sumChip.setBackground(scGd);
+                sumChip.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
+                sumChip.setOnClickListener(v -> {
                     final String fbTitle = activeContentWebView.getTitle() != null ? activeContentWebView.getTitle() : "";
                     final String fbUrl = activeContentWebView.getUrl() != null ? activeContentWebView.getUrl() : "";
                     activeContentWebView.evaluateJavascript(
@@ -12223,45 +12349,58 @@ public class MainActivity extends Activity {
                             sendPromptWithCtx.accept("Summarize this webpage clearly in concise bullet points.", txt);
                         });
                 });
-                addSpacedRow(body, sumBtn);
+                chipsRow.addView(sumChip);
 
-                final TextView ctxToggle = new TextView(this);
-                Runnable syncCtxToggle = () -> {
-                    ctxToggle.setText(includePageCtx[0] ? "🌐 Current Page Context: ON (tap to turn off)" : "🌐 Current Page Context: OFF (tap to include page)");
-                    ctxToggle.setTextColor(includePageCtx[0] ? acc : ink2);
-                    ctxToggle.setBackground(makeRoundBg(
-                        includePageCtx[0] ? Color.argb(isDark ? 32 : 18, Color.red(acc), Color.green(acc), Color.blue(acc)) : Color.TRANSPARENT,
-                        99, includePageCtx[0] ? acc : Color.argb(isDark ? 45 : 35, 100, 116, 139), 1));
+                final TextView ctxChip = new TextView(this);
+                Runnable syncCtxChip = () -> {
+                    ctxChip.setText(includePageCtx[0] ? "🌐 Page Context: ON" : "🌐 Page Context: OFF");
+                    ctxChip.setTextColor(includePageCtx[0] ? (isDark ? Color.parseColor("#67E8F9") : Color.parseColor("#0284C7")) : ink2);
+                    ctxChip.setBackground(makeRoundBg(
+                        includePageCtx[0] ? Color.argb(isDark ? 42 : 24, 56, 189, 248) : Color.TRANSPARENT,
+                        99, includePageCtx[0] ? Color.parseColor("#38BDF8") : Color.argb(60, 148, 163, 184), 1));
                 };
-                ctxToggle.setTextSize(12.2f);
-                ctxToggle.setTypeface(null, android.graphics.Typeface.BOLD);
-                ctxToggle.setGravity(android.view.Gravity.CENTER);
-                ctxToggle.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8));
-                syncCtxToggle.run();
-                ctxToggle.setOnClickListener(v -> { includePageCtx[0] = !includePageCtx[0]; syncCtxToggle.run(); });
-                addSpacedRow(body, ctxToggle);
+                ctxChip.setTextSize(11.8f); ctxChip.setTypeface(null, android.graphics.Typeface.BOLD);
+                ctxChip.setPadding(dpToPx(11), dpToPx(6), dpToPx(11), dpToPx(6));
+                syncCtxChip.run();
+                ctxChip.setOnClickListener(v -> { includePageCtx[0] = !includePageCtx[0]; syncCtxChip.run(); });
+                android.widget.LinearLayout.LayoutParams ccLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ccLp.leftMargin = dpToPx(8);
+                chipsRow.addView(ctxChip, ccLp);
+
+                android.widget.LinearLayout.LayoutParams crLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                crLp.bottomMargin = dpToPx(8);
+                composerWrap.addView(chipsRow, crLp);
             }
 
+            android.widget.LinearLayout inputRow = new android.widget.LinearLayout(this);
+            inputRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            inputRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
             final android.widget.EditText qEt = new android.widget.EditText(this);
-            qEt.setHint(onWebPageNow ? ("Ask " + prov + " about this page or anything…") : ("Ask " + prov + "…"));
-            qEt.setTextColor(ink1); qEt.setHintTextColor(ink2); qEt.setTextSize(15.5f);
-            qEt.setBackground(makeLiquidGlassCard(isDark, 16));
-            qEt.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            addSpacedRow(body, qEt);
+            qEt.setHint(onWebPageNow ? ("Ask " + prov + " about this page…") : ("Message " + prov + "…"));
+            qEt.setTextColor(ink1); qEt.setHintTextColor(ink2); qEt.setTextSize(15f);
+            qEt.setMaxLines(3);
+            qEt.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E293B") : Color.parseColor("#EEF2FF"), 22,
+                isDark ? Color.argb(65, 139, 92, 246) : Color.argb(65, 99, 102, 241), 1));
+            qEt.setPadding(dpToPx(15), dpToPx(11), dpToPx(15), dpToPx(11));
+            inputRow.addView(qEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView sendBtn = new TextView(this);
-            sendBtn.setText("Send");
-            sendBtn.setTextColor(Color.WHITE); sendBtn.setTextSize(14.5f); sendBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            sendBtn.setText("➤");
+            sendBtn.setTextColor(Color.WHITE); sendBtn.setTextSize(18f);
             sendBtn.setGravity(android.view.Gravity.CENTER);
-            sendBtn.setBackground(makeLiquidAccentPill(acc, acc, 99));
-            sendBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            android.graphics.drawable.GradientDrawable sendGd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ Color.parseColor("#38BDF8"), Color.parseColor("#6366F1"), Color.parseColor("#EC4899") });
+            sendGd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            sendBtn.setBackground(sendGd);
+            if (Build.VERSION.SDK_INT >= 21) sendBtn.setElevation(dpToPx(5));
             sendBtn.setOnClickListener(v -> {
                 final String q = qEt.getText().toString().trim();
                 if (!q.isEmpty()) {
                     hideSoftKeyboard(qEt);
                     qEt.setText("");
                     if (includePageCtx[0] && activeContentWebView != null && !nativeToolbarOnHome) {
-                        outTv.setText("Reading page…");
                         final String fbTitle = activeContentWebView.getTitle() != null ? activeContentWebView.getTitle() : "";
                         final String fbUrl = activeContentWebView.getUrl() != null ? activeContentWebView.getUrl() : "";
                         activeContentWebView.evaluateJavascript(
@@ -12280,7 +12419,22 @@ public class MainActivity extends Activity {
                     }
                 }
             });
-            addSpacedRow(body, sendBtn);
+            android.widget.LinearLayout.LayoutParams sbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(46), dpToPx(46));
+            sbLp.leftMargin = dpToPx(8);
+            inputRow.addView(sendBtn, sbLp);
+
+            composerWrap.addView(inputRow);
+            sheet.addView(composerWrap);
+
+            FrameLayout.LayoutParams shLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sheetH, android.view.Gravity.BOTTOM);
+            scrim.addView(sheet, shLp);
+            dlg.setContentView(scrim);
+            android.view.Window w = dlg.getWindow();
+            if (w != null) {
+                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            }
             dlg.show();
         } catch (Throwable ignored) {}
     }
@@ -17644,10 +17798,7 @@ public class MainActivity extends Activity {
             String[] extraFeeds = "IN".equals(cProf[0]) ? new String[]{
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg",
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg"
-            } : new String[]{
-                "https://www.youtube.com/feeds/videos.xml?channel_id=" + cProf[14],
-                "https://www.youtube.com/feeds/videos.xml?channel_id=" + cProf[15]
-            };
+            } : new String[]{};
             for (String feed : extraFeeds) {
                 try {
                     String xml = httpGetText(feed, 4000);
@@ -17985,41 +18136,49 @@ public class MainActivity extends Activity {
         nhChromeQpRow.addView(addItem, aLp);
     }
 
-    /** Press & Hold popup for Home Quick Shortcuts (Edit & Delete ANY icon!) */
+    /** Press & Hold Liquid-Glass Bottom Sheet for Home Quick Shortcuts (Edit & Delete ANY icon!) */
     private void showQuickPageLongPressMenu(final String label, final String url) {
         try {
-            String[] opts = new String[]{ "Open in New Tab", "Open in Incognito Tab", "Edit Shortcut", "Delete Shortcut", "Copy URL", "Add New Shortcut" };
-            new android.app.AlertDialog.Builder(this)
-                .setTitle(label != null && !label.isEmpty() ? label : url)
-                .setItems(opts, (d, which) -> {
-                    if (which == 0) {
-                        smartState.createTab(false);
-                        navigateNative(url);
-                    } else if (which == 1) {
-                        smartState.createTab(true);
-                        navigateNative(url);
-                    } else if (which == 2) {
-                        openEditQuickPageDialog(label, url);
-                    } else if (which == 3) {
-                        java.util.ArrayList<String[]> list = getUserQuickPages();
-                        for (int i = 0; i < list.size(); i++) {
-                            if (list.get(i)[2].equalsIgnoreCase(url) && list.get(i)[1].equalsIgnoreCase(label)) {
-                                list.remove(i);
-                                break;
-                            }
-                        }
-                        saveUserQuickPages(list);
-                        rebuildNativeQuickPagesRow();
-                        Toast.makeText(this, "Deleted " + label, Toast.LENGTH_SHORT).show();
-                    } else if (which == 4) {
-                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("url", url));
-                        Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
-                    } else if (which == 5) {
-                        openAddQuickPageDialog(null);
+            final boolean isDark = isCurrentDark();
+            final String title = (label != null && !label.isEmpty()) ? label : url;
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, title, null, 0, null, "Close", false, 0f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            android.widget.LinearLayout grp = makeGroupedCardContainer(isDark);
+            grp.addView(makeGroupedIconNavRow(isDark, "plus", "#38BDF8", "#2563EB", "Open in New Tab", "Open in a fresh normal tab", 0, true, v -> {
+                dlg.dismiss(); smartState.createTab(false); navigateNative(url);
+            }));
+            grp.addView(makeGroupedIconNavRow(isDark, "incognito_hat", "#8B5CF6", "#6D28D9", "Open in Incognito Tab", "Private session without history", 0, true, v -> {
+                dlg.dismiss(); smartState.createTab(true); navigateNative(url);
+            }));
+            grp.addView(makeGroupedIconNavRow(isDark, "sliders", "#F59E0B", "#D97706", "Edit Shortcut", "Change name or website address", 0, true, v -> {
+                dlg.dismiss(); openEditQuickPageDialog(label, url);
+            }));
+            grp.addView(makeGroupedIconNavRow(isDark, "copy", "#10B981", "#059669", "Copy URL", url, 0, true, v -> {
+                dlg.dismiss();
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("url", url));
+                Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
+            }));
+            grp.addView(makeGroupedIconNavRow(isDark, "sparkle", "#EC4899", "#DB2777", "Add New Shortcut", "Pin another favorite site", 0, true, v -> {
+                dlg.dismiss(); openAddQuickPageDialog(null);
+            }));
+            grp.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Shortcut", "Remove from Quick Pages", Color.parseColor("#EF4444"), false, v -> {
+                dlg.dismiss();
+                java.util.ArrayList<String[]> list = getUserQuickPages();
+                for (int i = 0; i < list.size(); i++) {
+                    if (list.get(i)[2].equalsIgnoreCase(url) && list.get(i)[1].equalsIgnoreCase(label)) {
+                        list.remove(i);
+                        break;
                     }
-                })
-                .show();
+                }
+                saveUserQuickPages(list);
+                rebuildNativeQuickPagesRow();
+                Toast.makeText(this, "Deleted " + label, Toast.LENGTH_SHORT).show();
+            }));
+            addSpacedRow(body, grp);
+            dlg.show();
         } catch (Throwable ignored) {}
     }
 
@@ -18411,44 +18570,108 @@ public class MainActivity extends Activity {
 
     private void showAddPasswordDialog(final boolean isDark, final String prefillHost) {
         try {
-            android.widget.LinearLayout box = new android.widget.LinearLayout(this);
-            box.setOrientation(android.widget.LinearLayout.VERTICAL);
-            box.setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(4));
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+            final int acc  = getActiveAccentColor(isDark);
 
+            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Add Saved Password", null, 0, null, "Cancel", false, 0f, bodyRef);
+            android.widget.LinearLayout body = bodyRef[0];
+
+            body.addView(makeSectionHdr(isDark, "WEBSITE"));
             final android.widget.EditText hostEt = new android.widget.EditText(this);
-            hostEt.setHint("Website (e.g. github.com)");
+            hostEt.setHint("e.g. github.com");
             if (prefillHost != null && !prefillHost.isEmpty()) hostEt.setText(prefillHost);
-            hostEt.setSingleLine(true);
+            hostEt.setTextColor(ink1); hostEt.setHintTextColor(ink2); hostEt.setTextSize(14.5f); hostEt.setSingleLine(true);
+            hostEt.setBackground(makeLiquidGlassCard(isDark, 16));
+            hostEt.setPadding(dpToPx(15), dpToPx(13), dpToPx(15), dpToPx(13));
+            addSpacedRow(body, hostEt);
 
+            body.addView(makeSectionHdr(isDark, "USERNAME OR EMAIL"));
             final android.widget.EditText userEt = new android.widget.EditText(this);
-            userEt.setHint("Username or Email");
-            userEt.setSingleLine(true);
+            userEt.setHint("name@example.com");
+            userEt.setTextColor(ink1); userEt.setHintTextColor(ink2); userEt.setTextSize(14.5f); userEt.setSingleLine(true);
+            userEt.setBackground(makeLiquidGlassCard(isDark, 16));
+            userEt.setPadding(dpToPx(15), dpToPx(13), dpToPx(15), dpToPx(13));
+            addSpacedRow(body, userEt);
+
+            body.addView(makeSectionHdr(isDark, "PASSWORD"));
+            android.widget.LinearLayout pwBox = new android.widget.LinearLayout(this);
+            pwBox.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            pwBox.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            pwBox.setBackground(makeLiquidGlassCard(isDark, 16));
+            pwBox.setPadding(dpToPx(14), dpToPx(4), dpToPx(8), dpToPx(4));
 
             final android.widget.EditText passEt = new android.widget.EditText(this);
-            passEt.setHint("Password");
-            passEt.setSingleLine(true);
+            passEt.setHint("Enter password");
+            passEt.setTextColor(ink1); passEt.setHintTextColor(ink2); passEt.setTextSize(14.5f); passEt.setSingleLine(true);
+            passEt.setBackground(null);
+            passEt.setPadding(dpToPx(2), dpToPx(10), dpToPx(8), dpToPx(10));
             passEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            pwBox.addView(passEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            box.addView(hostEt);
-            box.addView(userEt);
-            box.addView(passEt);
+            final boolean[] pwVisible = new boolean[]{ false };
+            final TextView eyeToggle = new TextView(this);
+            eyeToggle.setText("Show");
+            eyeToggle.setTextColor(acc); eyeToggle.setTextSize(12f); eyeToggle.setTypeface(null, android.graphics.Typeface.BOLD);
+            eyeToggle.setBackground(makeRoundBg(Color.argb(isDark ? 38 : 22, Color.red(acc), Color.green(acc), Color.blue(acc)), 99, 0, 0));
+            eyeToggle.setPadding(dpToPx(10), dpToPx(6), dpToPx(10), dpToPx(6));
+            eyeToggle.setOnClickListener(v -> {
+                pwVisible[0] = !pwVisible[0];
+                passEt.setInputType(pwVisible[0]
+                    ? (android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                    : (android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD));
+                passEt.setSelection(passEt.getText().length());
+                eyeToggle.setText(pwVisible[0] ? "Hide" : "Show");
+            });
+            pwBox.addView(eyeToggle);
 
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Add Saved Password")
-                .setView(box)
-                .setPositiveButton("Save", (d, w) -> {
-                    String h = hostEt.getText().toString().trim();
-                    String u = userEt.getText().toString().trim();
-                    String p = passEt.getText().toString();
-                    if (smartState != null && smartState.saveOrUpdatePassword(h, u, p)) {
-                        Toast.makeText(this, "Password saved!", Toast.LENGTH_SHORT).show();
-                        openNativePasswordManagerDialog(isDark);
-                    } else {
-                        Toast.makeText(this, "Enter website and password", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+            TextView genBtn = new TextView(this);
+            genBtn.setText("⚡ Strong");
+            genBtn.setTextColor(Color.WHITE); genBtn.setTextSize(11.8f); genBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            genBtn.setBackground(makeRoundBg(Color.parseColor("#10B981"), 99, 0, 0));
+            genBtn.setPadding(dpToPx(10), dpToPx(6), dpToPx(10), dpToPx(6));
+            genBtn.setOnClickListener(v -> {
+                String chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*";
+                java.security.SecureRandom sr = new java.security.SecureRandom();
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < 14; i++) sb.append(chars.charAt(sr.nextInt(chars.length())));
+                passEt.setText(sb.toString());
+                pwVisible[0] = true;
+                passEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+                passEt.setSelection(passEt.getText().length());
+                eyeToggle.setText("Hide");
+            });
+            android.widget.LinearLayout.LayoutParams gLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            gLp.leftMargin = dpToPx(6);
+            pwBox.addView(genBtn, gLp);
+            addSpacedRow(body, pwBox);
+
+            TextView saveBtn = new TextView(this);
+            saveBtn.setText("🔒 Save Password");
+            saveBtn.setTextColor(Color.WHITE); saveBtn.setTextSize(15f); saveBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            saveBtn.setGravity(android.view.Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable svGd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{ Color.parseColor("#0EA5E9"), Color.parseColor("#6366F1") });
+            svGd.setCornerRadius(dpToPx(99));
+            saveBtn.setBackground(svGd);
+            saveBtn.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+            saveBtn.setOnClickListener(v -> {
+                String h = hostEt.getText().toString().trim();
+                String u = userEt.getText().toString().trim();
+                String p = passEt.getText().toString();
+                if (smartState != null && smartState.saveOrUpdatePassword(h, u, p)) {
+                    hideSoftKeyboard(passEt);
+                    dlg.dismiss();
+                    Toast.makeText(this, "Password saved!", Toast.LENGTH_SHORT).show();
+                    openNativePasswordManagerDialog(isDark);
+                } else {
+                    Toast.makeText(this, "Enter website and password", Toast.LENGTH_SHORT).show();
+                }
+            });
+            addSpacedRow(body, saveBtn);
+            dlg.show();
         } catch (Throwable ignored) {}
     }
 
