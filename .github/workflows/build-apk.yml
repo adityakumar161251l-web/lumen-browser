@@ -27,13 +27,13 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Prepare Debug APK artifact
-        run: cp app/build/outputs/apk/debug/app-debug.apk SmartBrowser-v94-Debug.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk SmartBrowser-v95-Debug.apk
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: SmartBrowser-v94-Debug
-          path: SmartBrowser-v94-Debug.apk
+          name: SmartBrowser-v95-Debug
+          path: SmartBrowser-v95-Debug.apk
 
       - name: Build Signed Release APK (if Secrets configured)
         id: release_build
@@ -47,7 +47,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > app/smartbrowser-release.jks
             gradle assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk SmartBrowser-v94-Release-Signed.apk
+            cp app/build/outputs/apk/release/app-release.apk SmartBrowser-v95-Release-Signed.apk
             echo "built=true" >> "$GITHUB_OUTPUT"
           else
             echo "Release secrets not configured yet; skipping Release APK."
@@ -58,5 +58,5 @@ jobs:
         if: steps.release_build.outputs.built == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: SmartBrowser-v94-Release-Signed
-          path: SmartBrowser-v94-Release-Signed.apk
+          name: SmartBrowser-v95-Release-Signed
+          path: SmartBrowser-v95-Release-Signed.apk

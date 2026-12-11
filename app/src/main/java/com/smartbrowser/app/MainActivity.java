@@ -153,12 +153,12 @@ public class MainActivity extends Activity {
     private static final String[][] COUNTRY_PROFILES = new String[][]{
         {"IN", "India",          "\uD83C\uDDEE\uD83C\uDDF3", "in", "New Delhi", "28.6139", "77.2090", "NIFTY 50", "%5ENSEI",   "SENSEX",  "%5EBSESN",  "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",                 "Times of India",  "IN", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHbFfulMFypw9oJ4PqAH2USw", "UUSHOQmJtNxOWUMQ5f8U8NOAyA"},
         {"PK", "Pakistan",       "\uD83C\uDDF5\uD83C\uDDF0", "pk", "Islamabad", "33.6844", "73.0479", "KSE 100",  "%5EKSE",    "S&P 500", "%5EGSPC",   "https://www.dawn.com/feeds/home",                                            "Dawn News",       "PK", "UC4JCksJF76g_MdzPVBJoC3Q", "UC25Ntv5hqL-B4V3C9e2d8Tw", "UUSH4JCksJF76g_MdzPVBJoC3Q", "UUSHFFbwnve3yF62-tVXkTyHqg"},
-        {"BD", "Bangladesh",     "\uD83C\uDDE7\uD83C\uDDE9", "bd", "Dhaka",     "23.8103", "90.4125", "S&P 500",  "%5EGSPC",   "NIFTY 50","%5ENSEI",   "https://www.thedailystar.net/frontpage/rss.xml",                             "The Daily Star",  "BD", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSHq-Fj5jknLsUf-MWSy4_brA"},
-        {"NP", "Nepal",          "\uD83C\uDDF3\uD83C\uDDF5", "np", "Kathmandu", "27.7172", "85.3240", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://english.onlinekhabar.com/feed",                                      "OnlineKhabar",    "NP", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHbFfulMFypw9oJ4PqAH2USw", "UUSHq-Fj5jknLsUf-MWSy4_brA"},
-        {"LK", "Sri Lanka",      "\uD83C\uDDF1\uD83C\uDDF0", "lk", "Colombo",   "6.9271",  "79.8612", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "http://www.adaderana.lk/rss.php",                                            "Ada Derana",      "LK", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
-        {"BT", "Bhutan",         "\uD83C\uDDE7\uD83C\uDDF9", "bt", "Thimphu",   "27.4728", "89.6393", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "BT", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
-        {"MV", "Maldives",       "\uD83C\uDDF2\uD83C\uDDFB", "mv", "Male",      "4.1755",  "73.5093", "S&P 500",  "%5EGSPC",   "FTSE 100","%5EFTSE",   "https://edition.mv/rss",                                                     "The Edition MV",  "MV", "UCq-Fj5jknLsUf-MWSy4_brA", "UC07J2Vs5OYLgLIQVPB2vwhQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
-        {"MM", "Myanmar",        "\uD83C\uDDF2\uD83C\uDDF2", "mm", "Yangon",    "16.8661", "96.1951", "STI",      "%5ESTI",    "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "MM", "UCq-Fj5jknLsUf-MWSy4_brA", "UC-9-kyTW8ZkZNDHQJ6FgpwQ", "UUSHFFbwnve3yF62-tVXkTyHqg", "UUSH-HEBjd4vEvhDfPMzvt76Eg"},
+        {"BD", "Bangladesh",     "\uD83C\uDDE7\uD83C\uDDE9", "bd", "Dhaka",     "23.8103", "90.4125", "S&P 500",  "%5EGSPC",   "NIFTY 50","%5ENSEI",   "https://www.thedailystar.net/frontpage/rss.xml",                             "The Daily Star",  "BD", "UC-OoFRlDgrTF44uqlwA3Bow", "UC-MxP5JHqHDhIYzryBdPkUA", "UUSH-OoFRlDgrTF44uqlwA3Bow", "UUSH-MxP5JHqHDhIYzryBdPkUA"},
+        {"NP", "Nepal",          "\uD83C\uDDF3\uD83C\uDDF5", "np", "Kathmandu", "27.7172", "85.3240", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://english.onlinekhabar.com/feed",                                      "OnlineKhabar",    "NP", "UC-lT46Gby6oNMUg1vJjLHoQ", "UC-3msQNYt3DmveEbg4aq2Bg", "UUSH-lT46Gby6oNMUg1vJjLHoQ", "UUSH-3msQNYt3DmveEbg4aq2Bg"},
+        {"LK", "Sri Lanka",      "\uD83C\uDDF1\uD83C\uDDF0", "lk", "Colombo",   "6.9271",  "79.8612", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "http://www.adaderana.lk/rss.php",                                            "Ada Derana",      "LK", "UC-cqi9m6zes4rf1JfDxZA3w", "UC-MpAMwH35bXW-u241F5T5Q", "UUSH-cqi9m6zes4rf1JfDxZA3w", "UUSH-MpAMwH35bXW-u241F5T5Q"},
+        {"BT", "Bhutan",         "\uD83C\uDDE7\uD83C\uDDF9", "bt", "Thimphu",   "27.4728", "89.6393", "NIFTY 50", "%5ENSEI",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "BT", "UC-lT46Gby6oNMUg1vJjLHoQ", "UC16niRr50-MSBwiO3YDb3RA", "UUSH-lT46Gby6oNMUg1vJjLHoQ", "UUSH16niRr50-MSBwiO3YDb3RA"},
+        {"MV", "Maldives",       "\uD83C\uDDF2\uD83C\uDDFB", "mv", "Male",      "4.1755",  "73.5093", "S&P 500",  "%5EGSPC",   "FTSE 100","%5EFTSE",   "https://edition.mv/rss",                                                     "The Edition MV",  "MV", "UC16niRr50-MSBwiO3YDb3RA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
+        {"MM", "Myanmar",        "\uD83C\uDDF2\uD83C\uDDF2", "mm", "Yangon",    "16.8661", "96.1951", "STI",      "%5ESTI",    "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/world/asia/rss.xml",                           "BBC Asia",        "MM", "UC83jt4dlz1Gjl5_njQvsFVw", "UC16niRr50-MSBwiO3YDb3RA", "UUSH83jt4dlz1Gjl5_njQvsFVw", "UUSH16niRr50-MSBwiO3YDb3RA"},
         {"US", "United States",  "\uD83C\uDDFA\uD83C\uDDF8", "us", "New York",  "40.7128", "-74.0060","S&P 500",  "%5EGSPC",   "NASDAQ",  "%5EIXIC",   "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",                  "NY Times",        "US", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UCRijo3ddMTht_IHyNSNXpNQ", "UUSHX6OQ3DkcsbYNE6H8uQQuVA", "UUSHRijo3ddMTht_IHyNSNXpNQ"},
         {"GB", "United Kingdom", "\uD83C\uDDEC\uD83C\uDDE7", "gb", "London",    "51.5074", "-0.1278", "FTSE 100", "%5EFTSE",   "S&P 500", "%5EGSPC",   "https://feeds.bbci.co.uk/news/uk/rss.xml",                                   "BBC UK",          "GB", "UC16niRr50-MSBwiO3YDb3RA", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSH16niRr50-MSBwiO3YDb3RA", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
         {"AU", "Australia",      "\uD83C\uDDE6\uD83C\uDDFA", "au", "Sydney",    "-33.8688","151.2093","ASX 200",  "%5EAXJO",   "S&P 500", "%5EGSPC",   "https://www.abc.net.au/news/feed/2942460/rss.xml",                           "ABC Australia",   "AU", "UCVgO39Bk5sMo66-6o6Spn6Q", "UCX6OQ3DkcsbYNE6H8uQQuVA", "UUSHVgO39Bk5sMo66-6o6Spn6Q", "UUSHX6OQ3DkcsbYNE6H8uQQuVA"},
@@ -961,20 +961,121 @@ public class MainActivity extends Activity {
         if (Looper.myLooper() == Looper.getMainLooper()) applyBar.run();
         else mainHandler.post(applyBar);
     }
+    /** 3D Iridescent Liquid-Glass AI Orb View (Day & Dark adaptive, inspired by Flow AI Orb) */
+    private class NativeAiOrbView extends View {
+        private final Paint pOuter = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pCore  = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pSwirl = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pRim   = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pSpec  = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean darkOrb = false;
+
+        NativeAiOrbView(Context ctx) {
+            super(ctx);
+            pRim.setStyle(Paint.Style.STROKE);
+        }
+
+        void setDarkMode(boolean dark) {
+            darkOrb = dark;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            float cx = w * 0.5f, cy = h * 0.5f;
+            float r = Math.min(w, h) * 0.44f;
+            if (r <= 1f) return;
+
+            // 1. Soft iridescent outer halo
+            pOuter.setShader(new RadialGradient(cx, cy, r * 1.15f,
+                new int[]{ darkOrb ? 0x8838BDF8 : 0x6638BDF8, darkOrb ? 0x55A78BFA : 0x44C084FC, 0x00000000 },
+                new float[]{ 0.55f, 0.82f, 1f }, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r * 1.15f, pOuter);
+
+            // 2. Translucent liquid-glass sphere base
+            pCore.setShader(new RadialGradient(cx - r * 0.18f, cy - r * 0.22f, r * 1.15f,
+                darkOrb
+                    ? new int[]{ 0xF57DD3FC, 0xE838BDF8, 0xE08B5CF6, 0xEC1E1B4B }
+                    : new int[]{ 0xF5E0F7FA, 0xE867E8F9, 0xE0A78BFA, 0xE5F472B6 },
+                new float[]{ 0f, 0.36f, 0.72f, 1f }, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r, pCore);
+
+            // 3. Swirling pastel cyan/violet/pink inner ribbon
+            pSwirl.setShader(new SweepGradient(cx, cy,
+                darkOrb
+                    ? new int[]{ 0x6622D3EE, 0x77A855F7, 0x66EC4899, 0x5538BDF8, 0x6622D3EE }
+                    : new int[]{ 0x6667E8F9, 0x66C084FC, 0x66F9A8D4, 0x5593C5FD, 0x6667E8F9 },
+                null));
+            c.drawCircle(cx, cy, r * 0.88f, pSwirl);
+
+            // 4. Inner soft luminous core glow
+            pSpec.setShader(new RadialGradient(cx - r * 0.28f, cy - r * 0.30f, r * 0.65f,
+                new int[]{ darkOrb ? 0xCCFFFFFF : 0xEEFFFFFF, 0x00FFFFFF },
+                new float[]{ 0f, 1f }, Shader.TileMode.CLAMP));
+            c.drawCircle(cx - r * 0.22f, cy - r * 0.24f, r * 0.52f, pSpec);
+
+            // 5. Crisp pearl glass rim
+            pRim.setStrokeWidth(Math.max(1.5f, r * 0.07f));
+            pRim.setColor(darkOrb ? 0xAAFFFFFF : 0xCCFFFFFF);
+            c.drawCircle(cx, cy, r - pRim.getStrokeWidth() * 0.5f, pRim);
+        }
+    }
+
+    /** Translucent Frosted Radial Wheel Backdrop (inspired by Flow AI Agent Orb menu) */
+    private class RadialGlassWheelView extends View {
+        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pHole = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean darkWheel;
+
+        RadialGlassWheelView(Context ctx, boolean dark) {
+            super(ctx);
+            this.darkWheel = dark;
+            pRing.setStyle(Paint.Style.STROKE);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            float cx = w * 0.5f, cy = h * 0.5f;
+            float outerR = Math.min(w, h) * 0.48f;
+            float innerR = outerR * 0.34f;
+            // Frosted outer glass disc
+            pFill.setShader(new RadialGradient(cx, cy, outerR,
+                darkWheel
+                    ? new int[]{ 0x551E293B, 0xB80F172A, 0xD01E1B4B }
+                    : new int[]{ 0x55FFFFFF, 0xB8F1F5F9, 0xCCE0F2FE },
+                new float[]{ 0.25f, 0.72f, 1f }, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, outerR, pFill);
+
+            // Delicate outer & inner glass rings + 4 diagonal petal dividers
+            pRing.setStrokeWidth(dpToPx(1));
+            pRing.setColor(darkWheel ? 0x44FFFFFF : 0x88FFFFFF);
+            c.drawCircle(cx, cy, outerR - dpToPx(1), pRing);
+            c.drawCircle(cx, cy, innerR, pRing);
+            for (int deg : new int[]{45, 135, 225, 315}) {
+                double rad = Math.toRadians(deg);
+                float x1 = cx + (float) (Math.cos(rad) * innerR);
+                float y1 = cy + (float) (Math.sin(rad) * innerR);
+                float x2 = cx + (float) (Math.cos(rad) * outerR);
+                float y2 = cy + (float) (Math.sin(rad) * outerR);
+                c.drawLine(x1, y1, x2, y2, pRing);
+            }
+
+            // Soft smoked center circle
+            pHole.setColor(darkWheel ? 0xAA0B1120 : 0x88CBD5E1);
+            c.drawCircle(cx, cy, innerR - dpToPx(1), pHole);
+        }
+    }
+
+    private NativeAiOrbView nativeFloatOrbView = null;
+
     private void styleNativeFloatBall() {
-        if (nativeFloatBall == null || nativeFloatIcon == null) return;
-        int accent = currentDarkUi ? 0xFF60A5FA : 0xFF0A84FF;
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        bg.setColor(currentDarkUi ? 0xF2181E2E : 0xF2FFFFFF);
-        bg.setStroke(dp(1), currentDarkUi ? 0x2EFFFFFF : 0x1A0F172A);
-        nativeFloatBall.setBackground(bg);
-        nativeFloatIcon.setColorFilter(accent);
-        if (nativeFloatDot != null) {
-            android.graphics.drawable.GradientDrawable dotBg = new android.graphics.drawable.GradientDrawable();
-            dotBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            dotBg.setColor(accent);
-            nativeFloatDot.setBackground(dotBg);
+        if (nativeFloatBall == null) return;
+        nativeFloatBall.setBackground(null);
+        if (nativeFloatOrbView != null) {
+            nativeFloatOrbView.setDarkMode(currentDarkUi);
         }
     }
 
@@ -987,7 +1088,7 @@ public class MainActivity extends Activity {
     }
 
     private void setupNativeFloatBall() {
-        int size = dp(50);
+        int size = dp(58);
         nativeFloatBall = new FrameLayout(this);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size);
         android.content.SharedPreferences prefs = getSharedPreferences("lumen_prefs", MODE_PRIVATE);
@@ -996,14 +1097,11 @@ public class MainActivity extends Activity {
         lp.leftMargin = savedX;
         lp.topMargin = savedY;
         nativeFloatBall.setLayoutParams(lp);
-        nativeFloatBall.setElevation(dp(8));
+        nativeFloatBall.setElevation(dp(10));
         nativeFloatBall.setVisibility(View.GONE);
 
-        nativeFloatIcon = new android.widget.ImageView(this);
-        nativeFloatIcon.setImageResource(R.drawable.ic_float_compass);
-        nativeFloatIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(28), dp(28), android.view.Gravity.CENTER);
-        nativeFloatBall.addView(nativeFloatIcon, ilp);
+        nativeFloatOrbView = new NativeAiOrbView(this);
+        nativeFloatBall.addView(nativeFloatOrbView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         styleNativeFloatBall();
 
@@ -1065,44 +1163,121 @@ public class MainActivity extends Activity {
     private void showFloatingBallQuickActions() {
         try {
             final boolean isDark = isCurrentDark();
-            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Quick Ball Actions", null, 0, null, "Close", false, 0f, bodyRef);
-            android.widget.LinearLayout body = bodyRef[0];
-            String[][] acts = new String[][]{
-                {"←  Back", "back"},
-                {"→  Forward", "forward"},
-                {"⌂  Home", "home"},
-                {"＋  New Tab", "newTab"},
-                {"⧉  Tabs", "tabs"},
-                {"↗  Share Page", "share"},
-                {"↑  Scroll to Top", "scrollTop"},
-                {"☰  Open Menu", "menu"}
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+            FrameLayout scrim = new FrameLayout(this);
+            scrim.setBackgroundColor(isDark ? Color.argb(175, 4, 8, 18) : Color.argb(120, 15, 23, 42));
+            scrim.setOnClickListener(v -> dlg.dismiss());
+
+            android.widget.LinearLayout centerCol = new android.widget.LinearLayout(this);
+            centerCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            centerCol.setGravity(android.view.Gravity.CENTER);
+            centerCol.setClipChildren(false);
+            centerCol.setClipToPadding(false);
+
+            int wheelPx = dpToPx(292);
+            FrameLayout wheelHost = new FrameLayout(this);
+            wheelHost.setClipChildren(false);
+            wheelHost.setClipToPadding(false);
+            wheelHost.addView(new RadialGlassWheelView(this, isDark), new FrameLayout.LayoutParams(wheelPx, wheelPx));
+
+            // Center mini orb to dismiss
+            NativeAiOrbView centerOrb = new NativeAiOrbView(this);
+            centerOrb.setDarkMode(isDark);
+            FrameLayout.LayoutParams coLp = new FrameLayout.LayoutParams(dpToPx(56), dpToPx(56), android.view.Gravity.CENTER);
+            centerOrb.setOnClickListener(v -> dlg.dismiss());
+            wheelHost.addView(centerOrb, coLp);
+
+            // 4 Glowing Radial Orbs: Top=AI Assistant, Left=Home, Right=Tab Switcher, Bottom=Back
+            Object[][] nodes = new Object[][]{
+                {"AI Assistant", "sparkle", "#38BDF8", "#2563EB", "ai",   android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL,    0, dpToPx(12), 0, 0},
+                {"Home",         "home",    "#2DD4BF", "#0EA5E9", "home", android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL,      dpToPx(10), 0, 0, 0},
+                {"Tab Switcher", "tabs",    "#818CF8", "#6366F1", "tabs", android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL,        0, 0, dpToPx(8), 0},
+                {"Back",         "back",    "#C084FC", "#7C3AED", "back", android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL,   0, 0, 0, dpToPx(10)}
             };
-            android.widget.LinearLayout grp = makeGroupedCardContainer(isDark);
-            for (int i = 0; i < acts.length; i++) {
-                final String key = acts[i][1];
-                TextView row = new TextView(this);
-                row.setText(acts[i][0]);
-                row.setTextColor(ink1);
-                row.setTextSize(14.5f);
-                row.setTypeface(null, android.graphics.Typeface.BOLD);
-                row.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
-                row.setOnClickListener(v -> {
+            int lblCol = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            for (Object[] nd : nodes) {
+                final String title = (String) nd[0];
+                final String ico   = (String) nd[1];
+                final int c1       = Color.parseColor((String) nd[2]);
+                final int c2       = Color.parseColor((String) nd[3]);
+                final String act   = (String) nd[4];
+
+                android.widget.LinearLayout cell = new android.widget.LinearLayout(this);
+                cell.setOrientation(android.widget.LinearLayout.VERTICAL);
+                cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+
+                FrameLayout orb = new FrameLayout(this);
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
+                gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                gd.setStroke(dpToPx(2), isDark ? 0xCCFFFFFF : 0xEEFFFFFF);
+                orb.setBackground(gd);
+                if (Build.VERSION.SDK_INT >= 21) orb.setElevation(dpToPx(8));
+
+                NativeLineIconView iv = new NativeLineIconView(this, ico, Color.WHITE, 2.2f);
+                FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24), android.view.Gravity.CENTER);
+                orb.addView(iv, ivLp);
+                cell.addView(orb, new android.widget.LinearLayout.LayoutParams(dpToPx(58), dpToPx(58)));
+
+                TextView tv = new TextView(this);
+                tv.setText(title);
+                tv.setTextColor(lblCol);
+                tv.setTextSize(11.8f);
+                tv.setTypeface(null, android.graphics.Typeface.BOLD);
+                tv.setGravity(android.view.Gravity.CENTER);
+                tv.setShadowLayer(4f, 0f, 1f, isDark ? 0xAA000000 : 0x66FFFFFF);
+                tv.setPadding(0, dpToPx(4), 0, 0);
+                cell.addView(tv);
+
+                cell.setOnClickListener(v -> {
                     dlg.dismiss();
-                    if ("scrollTop".equals(key)) {
-                        if (activeContentWebView != null) {
-                            activeContentWebView.evaluateJavascript("window.scrollTo({top:0,behavior:'smooth'});", null);
-                        }
-                    } else {
-                        emitToolbarAction(key, "");
-                    }
+                    if ("ai".equals(act)) openNativeAiChatDialog();
+                    else emitToolbarAction(act, "");
                 });
-                grp.addView(row);
-                if (i < acts.length - 1) grp.addView(makeGroupedDivider(isDark));
+
+                FrameLayout.LayoutParams nLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, (Integer) nd[5]);
+                nLp.leftMargin   = (Integer) nd[6];
+                nLp.topMargin    = (Integer) nd[7];
+                nLp.rightMargin  = (Integer) nd[8];
+                nLp.bottomMargin = (Integer) nd[9];
+                wheelHost.addView(cell, nLp);
             }
-            addSpacedRow(body, grp);
+            centerCol.addView(wheelHost, new android.widget.LinearLayout.LayoutParams(wheelPx, wheelPx));
+
+            // Compact bottom quick-action strip for Menu, New Tab & Share
+            android.widget.LinearLayout extraRow = new android.widget.LinearLayout(this);
+            extraRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            extraRow.setGravity(android.view.Gravity.CENTER);
+            extraRow.setBackground(makeRoundBg(isDark ? 0xCC0F172A : 0xE6FFFFFF, 99, isDark ? 0x44FFFFFF : 0x330F172A, 1));
+            extraRow.setPadding(dpToPx(10), dpToPx(6), dpToPx(10), dpToPx(6));
+            String[][] extras = new String[][]{ {"＋ New Tab", "newTab"}, {"↗ Share", "share"}, {"☰ Menu", "menu"} };
+            for (int i = 0; i < extras.length; i++) {
+                final String ek = extras[i][1];
+                TextView eb = new TextView(this);
+                eb.setText(extras[i][0]);
+                eb.setTextColor(lblCol);
+                eb.setTextSize(12.2f);
+                eb.setTypeface(null, android.graphics.Typeface.BOLD);
+                eb.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+                eb.setOnClickListener(v -> { dlg.dismiss(); emitToolbarAction(ek, ""); });
+                extraRow.addView(eb);
+            }
+            android.widget.LinearLayout.LayoutParams erLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            erLp.topMargin = dpToPx(18);
+            centerCol.addView(extraRow, erLp);
+
+            scrim.addView(centerCol, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+            dlg.setContentView(scrim);
+            android.view.Window w = dlg.getWindow();
+            if (w != null) {
+                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            }
+            centerCol.setScaleX(0.76f); centerCol.setScaleY(0.76f); centerCol.setAlpha(0f);
             dlg.show();
+            centerCol.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(new android.view.animation.OvershootInterpolator(1.05f)).start();
         } catch (Throwable e) {
             emitToolbarAction("menu", "");
         }
@@ -2570,17 +2745,19 @@ public class MainActivity extends Activity {
         if (wv == null) return;
         try {
             boolean appDark = isCurrentDark();
+            boolean wantDark = appDark || forceDarkEnabled;
             WebSettings s = wv.getSettings();
             if (Build.VERSION.SDK_INT >= 33) {
-                // Only allow algorithmic darkening when user explicitly enables Force Dark
-                s.setAlgorithmicDarkeningAllowed(forceDarkEnabled);
+                // Auto-sync websites that support native dark/light mode when browser switches Day <-> Dark
+                s.setAlgorithmicDarkeningAllowed(wantDark);
             } else if (Build.VERSION.SDK_INT >= 29) {
-                s.setForceDark(forceDarkEnabled ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+                s.setForceDark(wantDark ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
             }
-            wv.setBackgroundColor(appDark ? Color.parseColor("#1F1F1F") : Color.WHITE);
-            String scheme = appDark ? "dark" : "light";
+            wv.setBackgroundColor(wantDark ? Color.parseColor("#121316") : Color.WHITE);
+            String scheme = wantDark ? "dark" : "light";
             String js = "(function(){try{" +
                 "document.documentElement.style.colorScheme='" + scheme + "';" +
+                "document.documentElement.setAttribute('data-theme','" + scheme + "');" +
                 "var m=document.querySelector('meta[name=\"color-scheme\"]');" +
                 "if(!m){m=document.createElement('meta');m.name='color-scheme';(document.head||document.documentElement).appendChild(m);}" +
                 "m.content='" + scheme + "';" +
@@ -6639,12 +6816,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.4.0 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.5.0 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v94 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v95 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6670,7 +6847,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 9.4.0 (Build 94)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 9.5.0 (Build 95)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -17223,9 +17400,9 @@ public class MainActivity extends Activity {
                 StringBuilder galArr = new StringBuilder("[");
                 int galCount = 0;
                 String[] cProfGal = getActiveCountryProfile();
-                boolean southAsiaGal = "IN".equals(cProfGal[0]) || "PK".equals(cProfGal[0]) || "BD".equals(cProfGal[0]) || "NP".equals(cProfGal[0]) || "LK".equals(cProfGal[0]);
+                String ccGal = cProfGal[0];
                 try {
-                    if (southAsiaGal) {
+                    if ("IN".equals(ccGal)) {
                         String listHtml = httpGetText("https://www.movietalkies.com/photo-gallery", 6500);
                         Matcher lm = Pattern.compile("href=[\"']((?:https?://(?:www\\.)?movietalkies\\.com)?/photo-gallery/[a-z0-9-]+-\\d+)[\"']", Pattern.CASE_INSENSITIVE).matcher(listHtml);
                         java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
@@ -17247,7 +17424,21 @@ public class MainActivity extends Activity {
                             } catch (Throwable ignored) {}
                         }
                     } else {
-                        java.util.ArrayList<String[]> entItems = parseRssWithPhotos("https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", "Entertainment", 6);
+                        String entFeed = "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml";
+                        if ("BD".equals(ccGal)) entFeed = "https://www.thedailystar.net/entertainment/rss.xml";
+                        else if ("PK".equals(ccGal)) entFeed = "https://www.dawn.com/feeds/images";
+                        else if ("NP".equals(ccGal)) entFeed = "https://english.onlinekhabar.com/category/entertainment/feed";
+                        else if ("US".equals(ccGal)) entFeed = "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml";
+                        else if ("AU".equals(ccGal)) entFeed = "https://www.abc.net.au/news/feed/51120/rss.xml";
+                        else if ("CA".equals(ccGal)) entFeed = "https://www.cbc.ca/webfeed/rss/rss-arts";
+                        else if ("SG".equals(ccGal)) entFeed = "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511";
+                        java.util.ArrayList<String[]> entItems = parseRssWithPhotos(entFeed, "Entertainment", 6);
+                        if (entItems.size() < 2 && cProfGal[11] != null && !cProfGal[11].isEmpty()) {
+                            entItems = parseRssWithPhotos(cProfGal[11], cProfGal[12], 6);
+                        }
+                        if (entItems.size() < 2) {
+                            entItems = parseRssWithPhotos("https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", "Entertainment", 6);
+                        }
                         for (String[] ei : entItems) {
                             if (ei.length > 3 && !ei[3].isEmpty()) {
                                 if (galCount > 0) galArr.append(",");
@@ -17352,11 +17543,14 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
                 if (!list.isEmpty()) buckets.add(list);
             }
-            // Also include Bollywood Glamour & News Shorts feeds
+            // Country-aware extra Shorts feeds (Bollywood feeds ONLY for India; local channel feeds for other countries)
             java.util.ArrayList<String> extraVids = new java.util.ArrayList<>();
-            String[] extraFeeds = new String[]{
+            String[] extraFeeds = "IN".equals(cProf[0]) ? new String[]{
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHFFbwnve3yF62-tVXkTyHqg",
                 "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH-HEBjd4vEvhDfPMzvt76Eg"
+            } : new String[]{
+                "https://www.youtube.com/feeds/videos.xml?channel_id=" + cProf[14],
+                "https://www.youtube.com/feeds/videos.xml?channel_id=" + cProf[15]
             };
             for (String feed : extraFeeds) {
                 try {
