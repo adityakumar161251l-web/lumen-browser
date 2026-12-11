@@ -1,4 +1,4 @@
-name: Build Smart Browser APK (AdMob)
+name: Build Smart Browser APK (Debug + Signed Release)
 
 on:
   push:
@@ -26,11 +26,38 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Prepare APK artifact
-        run: cp app/build/outputs/apk/debug/app-debug.apk SmartBrowser-v32-FullNative-AdMob.apk
+      - name: Prepare Debug APK artifact
+        run: cp app/build/outputs/apk/debug/app-debug.apk SmartBrowser-v93-Debug.apk
 
-      - name: Upload SmartBrowser APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: SmartBrowser-v32-FullNative-AdMob
-          path: SmartBrowser-v32-FullNative-AdMob.apk
+          name: SmartBrowser-v93-Debug
+          path: SmartBrowser-v93-Debug.apk
+
+      - name: Decode Release Keystore (if configured)
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > app/smartbrowser-release.jks
+
+      - name: Build Signed Release APK
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        env:
+          RELEASE_STORE_FILE: smartbrowser-release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare Signed Release APK artifact
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        run: cp app/build/outputs/apk/release/app-release.apk SmartBrowser-v93-Release-Signed.apk
+
+      - name: Upload Signed Release APK
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartBrowser-v93-Release-Signed
+          path: SmartBrowser-v93-Release-Signed.apk
