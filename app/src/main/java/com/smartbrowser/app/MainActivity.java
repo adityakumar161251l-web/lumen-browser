@@ -1537,36 +1537,35 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.removeCallbacks(liveClockTicker);
         mainHandler.removeCallbacks(cricketTicker);
-        String curUrl = "";
-        try {
-            if (activeContentWebView != null && activeContentWebView.getUrl() != null) {
-                curUrl = activeContentWebView.getUrl().toLowerCase();
-            }
-        } catch (Throwable ignored) {}
-        boolean isMediaSite = curUrl.contains("youtube.com") || curUrl.contains("youtu.be")
-            || curUrl.contains("music.youtube") || curUrl.contains("soundcloud.com")
-            || curUrl.contains("jiosaavn.com") || curUrl.contains("gaana.com")
-            || curUrl.contains("wynk.in") || curUrl.contains("spotify.com");
-
-        if (!suppressNextBgPlayOnBack && bgPlayEnabled && !onHomeScreen && activeContentWebView != null && (hasActiveAudibleMedia || isMediaSite)) {
-            // Keep WebView timers + YouTube/Music media playing in background with Android Media Notification
-            activeContentWebView.resumeTimers();
-            activeContentWebView.onResume();
-            startBgService(activePageTitle);
+        if (!suppressNextBgPlayOnBack && bgPlayEnabled && !onHomeScreen && activeContentWebView != null) {
+            // v98: Reliable Background Play for ALL websites (YouTube, Shorts, Music, Video players)
             final WebView bgWv = activeContentWebView;
+            injectBgPlayKeepAlive(bgWv);
+            bgWv.resumeTimers();
+            bgWv.onResume();
+            startBgService(activePageTitle);
             Runnable kickPlay = () -> {
                 if (bgPlayEnabled && bgWv != null) {
+                    bgWv.resumeTimers();
+                    bgWv.onResume();
                     bgWv.evaluateJavascript(
-                        "(function(){var els=document.querySelectorAll('video,audio');for(var i=0;i<els.length;i++){var m=els[i];if(m&&m.paused&&m.currentTime>0&&!m.ended){try{m.play();}catch(e){}}}})();",
+                        "(function(){try{var els=document.querySelectorAll('video,audio');for(var i=0;i<els.length;i++){var m=els[i];if(m&&!m.ended&&(m.__lumenWasPlaying||(m.paused&&m.currentTime>0.2))){try{var p=m.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}}}catch(e){}})();",
                         null
                     );
                 }
             };
-            bgWv.postDelayed(kickPlay, 220);
-            bgWv.postDelayed(kickPlay, 750);
+            bgWv.postDelayed(kickPlay, 180);
+            bgWv.postDelayed(kickPlay, 550);
+            bgWv.postDelayed(kickPlay, 1200);
+            // Pause only non-active background tabs so active tab audio keeps playing smoothly
+            for (WebView wv : tabWebViews.values()) {
+                if (wv != null && wv != bgWv) {
+                    wv.onPause();
+                }
+            }
         } else {
             suppressNextBgPlayOnBack = false;
-        stopBgService();
+            stopBgService();
             for (WebView wv : tabWebViews.values()) {
                 wv.onPause();
             }
@@ -2689,18 +2688,21 @@ public class MainActivity extends Activity {
         String js =
             "(function(){if(window.__lumenBgKeep)return;window.__lumenBgKeep=true;" +
             "try{Object.defineProperty(document,'hidden',{get:function(){return false;},configurable:true});" +
-            "Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';},configurable:true});}catch(e){}" +
-            "document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);" +
-            "window.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);" +
-            "document.addEventListener('webkitvisibilitychange',function(e){e.stopImmediatePropagation();},true);" +
+            "Object.defineProperty(document,'webkitHidden',{get:function(){return false;},configurable:true});" +
+            "Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';},configurable:true});" +
+            "Object.defineProperty(document,'webkitVisibilityState',{get:function(){return 'visible';},configurable:true});" +
+            "document.hasFocus=function(){return true;};}catch(e){}" +
+            "['visibilitychange','webkitvisibilitychange','pagehide','freeze','blur'].forEach(function(ev){" +
+            "document.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);" +
+            "window.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);});" +
             "function __chkAud(){try{var els=document.querySelectorAll('video,audio'),ok=false;" +
-            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&!m.muted&&m.volume>0.01&&m.readyState>=2){ok=true;break;}}" +
+            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&!m.muted&&m.volume>0.01&&m.readyState>=2){m.__lumenWasPlaying=true;ok=true;}else if(m.ended){m.__lumenWasPlaying=false;}}" +
             "if(window.LumenNative&&window.LumenNative.setMediaPlayingState)window.LumenNative.setMediaPlayingState(ok);}catch(e){}}" +
-            "['play','playing','pause','ended','volumechange','emptied'].forEach(function(ev){" +
+            "document.addEventListener('pause',function(e){try{var t=e.target;if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')&&e.isTrusted){t.__lumenWasPlaying=false;}}catch(err){}},true);" +
+            "['play','playing','pause','ended','volumechange','emptied','timeupdate'].forEach(function(ev){" +
             "document.addEventListener(ev,__chkAud,true);});" +
             "if(window.__lumenBgTimer){clearInterval(window.__lumenBgTimer);}" +
-            "window.__lumenBgTimer=setInterval(__chkAud,2000);" +
-            "window.addEventListener('pagehide',function(){if(window.__lumenBgTimer){clearInterval(window.__lumenBgTimer);window.__lumenBgTimer=null;}window.__lumenBgKeep=false;},{once:true});" +
+            "window.__lumenBgTimer=setInterval(__chkAud,1500);" +
             "})();";
         wv.evaluateJavascript(js, null);
     }
@@ -4935,18 +4937,24 @@ public class MainActivity extends Activity {
             sbLp.bottomMargin = dpToPx(14);
             sheet.addView(searchBar, sbLp);
 
-            // Scrollable 2-col Tab Preview Cards
-            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            // Scrollable 2-col Tab Preview Cards (strictly clipped inside scroll viewport + dynamic height for many tabs!)
+            final android.widget.ScrollView sv = new android.widget.ScrollView(this);
             sv.setVerticalScrollBarEnabled(false);
-            sv.setClipChildren(false);
-            sv.setClipToPadding(false);
+            sv.setClipChildren(true);
+            sv.setClipToPadding(true);
+            sv.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
             final android.widget.LinearLayout gridHost = new android.widget.LinearLayout(this);
             gridHost.setOrientation(android.widget.LinearLayout.VERTICAL);
-            gridHost.setClipChildren(false);
-            gridHost.setClipToPadding(false);
+            gridHost.setPadding(dpToPx(2), dpToPx(4), dpToPx(2), dpToPx(6));
+            gridHost.setClipChildren(true);
+            gridHost.setClipToPadding(true);
             sv.addView(gridHost);
-            android.widget.LinearLayout.LayoutParams svLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(240));
+            final int tabsScreenH = getResources().getDisplayMetrics().heightPixels;
+            int initTabCnt = showInc[0] ? incCount : normCount;
+            int initSvH = initTabCnt <= 2 ? Math.min(dpToPx(235), Math.round(tabsScreenH * 0.34f))
+                : (initTabCnt <= 4 ? Math.round(tabsScreenH * 0.50f) : Math.round(tabsScreenH * 0.62f));
+            final android.widget.LinearLayout.LayoutParams svLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, initSvH);
             svLp.bottomMargin = dpToPx(14);
             sheet.addView(sv, svLp);
 
@@ -5036,6 +5044,12 @@ public class MainActivity extends Activity {
                     }
                 }
                 int count = filtered.size();
+                int targetSvH = count <= 2 ? Math.min(dpToPx(235), Math.round(tabsScreenH * 0.34f))
+                    : (count <= 4 ? Math.round(tabsScreenH * 0.50f) : Math.round(tabsScreenH * 0.62f));
+                if (svLp.height != targetSvH) {
+                    svLp.height = targetSvH;
+                    sv.setLayoutParams(svLp);
+                }
                 if (count == 0) {
                     TextView emp = new TextView(this);
                     emp.setText(incMode ? "No Incognito tabs open.\nTap + below to open one." : "No matching tabs.");
@@ -6803,12 +6817,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.7.0 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.0 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v97 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v1.0.0 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6834,7 +6848,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 9.7.0 (Build 97)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 1.0.0 (Build 98)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -7726,21 +7740,30 @@ public class MainActivity extends Activity {
     private void updateNativeToolbarLayout() {
         if (nativeDockWrap == null) return;
         // Compact Top Bar shows ONLY on websites; Home page always keeps Main Bottom Dock!
+        boolean isFloatOn = floatModeActive || (smartState != null && smartState.floatBallMode);
         boolean compactTop = !nativeToolbarOnHome && nativeToolbarTopMode;
-        boolean hideForFloat = !nativeToolbarOnHome && floatModeActive;
+        boolean hideForFloat = !nativeToolbarOnHome && isFloatOn;
 
         if (nativeTopBarHost != null) {
             FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) nativeTopBarHost.getLayoutParams();
             tlp.topMargin = statusInsetPx;
             nativeTopBarHost.setLayoutParams(tlp);
             nativeTopBarHost.setVisibility((compactTop && !hideForFloat) ? View.VISIBLE : View.GONE);
-            if (compactTop && !hideForFloat) bringToFrontIfNeeded(nativeTopBarHost);
+            if (compactTop && !hideForFloat) {
+                nativeTopBarHost.setTranslationY(0f);
+                nativeTopBarHost.setAlpha(1f);
+                bringToFrontIfNeeded(nativeTopBarHost);
+            }
         }
         FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nativeDockWrap.getLayoutParams();
         dlp.bottomMargin = imeInsetPx > 0 ? imeInsetPx : 0;
         nativeDockWrap.setLayoutParams(dlp);
         nativeDockWrap.setVisibility((!compactTop && !hideForFloat) ? View.VISIBLE : View.GONE);
-        if (!compactTop && !hideForFloat) bringToFrontIfNeeded(nativeDockWrap);
+        if (!compactTop && !hideForFloat) {
+            nativeDockWrap.setTranslationY(0f);
+            nativeDockWrap.setAlpha(1f);
+            bringToFrontIfNeeded(nativeDockWrap);
+        }
     }
 
     private void setNativeToolbarHidden(boolean hide) {
@@ -7806,7 +7829,7 @@ public class MainActivity extends Activity {
             if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(st.optInt("blocked", 0)));
             styleNativeToolbar();
             updateNativeToolbarLayout();
-            bringToFrontIfNeeded(nativeDockWrap);
+            if (nativeDockWrap != null && nativeDockWrap.getVisibility() == View.VISIBLE) bringToFrontIfNeeded(nativeDockWrap);
             if (nativeTopBarHost != null && nativeTopBarHost.getVisibility() == View.VISIBLE) bringToFrontIfNeeded(nativeTopBarHost);
         } catch (Throwable ignored) {}
     }
@@ -11409,9 +11432,29 @@ public class MainActivity extends Activity {
             ((android.widget.EditText) v).setCursorVisible(hasFocus);
             if (hasFocus) {
                 applyVisibleSearchCursor(et);
+                if (!nativeToolbarOnHome) {
+                    // v98: Open search bar EMPTY on webpages + show Full Current URL & Copy card
+                    nativeToolbarUpdatingInput = true;
+                    et.setText("");
+                    nativeToolbarUpdatingInput = false;
+                    if (nativeCurrentPageUrl != null && !nativeCurrentPageUrl.trim().isEmpty()) {
+                        showSearchSuggestionsOverlay(new java.util.ArrayList<>(), et, isTopBar);
+                    }
+                }
             } else {
                 hideSoftKeyboard(v);
-                mainHandler.postDelayed(this::hideSearchSuggestionsOverlay, 160);
+                mainHandler.postDelayed(this::hideSearchSuggestionsOverlay, 180);
+                if (!nativeToolbarOnHome && nativeCurrentPageUrl != null && !nativeCurrentPageUrl.isEmpty()) {
+                    String curTxt = et.getText() != null ? et.getText().toString().trim() : "";
+                    if (curTxt.isEmpty()) {
+                        boolean showFull = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getBoolean("show_full_url", false);
+                        String disp = showFull ? nativeCurrentPageUrl : nativeCurrentPageUrl.replaceFirst("^https?://(www\\.|m\\.)?", "");
+                        if (!showFull && disp.endsWith("/")) disp = disp.substring(0, disp.length() - 1);
+                        nativeToolbarUpdatingInput = true;
+                        et.setText(disp);
+                        nativeToolbarUpdatingInput = false;
+                    }
+                }
             }
         });
         et.addTextChangedListener(new android.text.TextWatcher() {
@@ -11422,7 +11465,11 @@ public class MainActivity extends Activity {
                 final String q = s != null ? s.toString().trim() : "";
                 if (pendingSuggestTask != null) mainHandler.removeCallbacks(pendingSuggestTask);
                 if (q.length() < 2 || q.startsWith("http://") || q.startsWith("https://")) {
-                    hideSearchSuggestionsOverlay();
+                    if (!nativeToolbarOnHome && nativeCurrentPageUrl != null && !nativeCurrentPageUrl.trim().isEmpty()) {
+                        showSearchSuggestionsOverlay(new java.util.ArrayList<>(), et, isTopBar);
+                    } else {
+                        hideSearchSuggestionsOverlay();
+                    }
                     return;
                 }
                 final int seq = ++suggestSeq;
@@ -11449,7 +11496,13 @@ public class MainActivity extends Activity {
                 org.json.JSONArray rootArr = new org.json.JSONArray(sb.toString());
                 org.json.JSONArray sugArr = rootArr.optJSONArray(1);
                 if (sugArr == null || sugArr.length() == 0) {
-                    runOnUiThread(this::hideSearchSuggestionsOverlay);
+                    runOnUiThread(() -> {
+                        if (seq == suggestSeq && et.hasFocus() && !nativeToolbarOnHome && nativeCurrentPageUrl != null && !nativeCurrentPageUrl.trim().isEmpty()) {
+                            showSearchSuggestionsOverlay(new java.util.ArrayList<>(), et, isTopBar);
+                        } else {
+                            hideSearchSuggestionsOverlay();
+                        }
+                    });
                     return;
                 }
                 final java.util.ArrayList<String> list = new java.util.ArrayList<>();
@@ -11467,10 +11520,13 @@ public class MainActivity extends Activity {
 
     private void showSearchSuggestionsOverlay(final java.util.List<String> list, final android.widget.EditText et, final boolean isTopBar) {
         try {
-            if (rootLayout == null || list == null || list.isEmpty()) { hideSearchSuggestionsOverlay(); return; }
+            final boolean hasCurUrl = (!nativeToolbarOnHome && nativeCurrentPageUrl != null && !nativeCurrentPageUrl.trim().isEmpty());
+            final boolean hasSugs = (list != null && !list.isEmpty());
+            if (rootLayout == null || (!hasCurUrl && !hasSugs)) { hideSearchSuggestionsOverlay(); return; }
             boolean isDark = nativeToolbarDark || nativeToolbarIncognito;
             int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
             int ink2 = isDark ? Color.parseColor("#A1A1AA") : Color.parseColor("#64748B");
+            int accCol = getActiveAccentColor(isDark);
 
             if (nativeSuggestOverlay == null) {
                 nativeSuggestOverlay = new android.widget.LinearLayout(this);
@@ -11482,45 +11538,128 @@ public class MainActivity extends Activity {
             nativeSuggestOverlay.setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(6));
             applyLiquidElevation(nativeSuggestOverlay, 12, isDark ? Color.argb(140, 0, 0, 0) : Color.argb(50, 15, 23, 42));
 
-            for (int i = 0; i < list.size(); i++) {
-                final String sug = list.get(i);
-                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(dpToPx(12), dpToPx(10), dpToPx(10), dpToPx(10));
+            // Helper to build the Full Current Page URL + Copy section (placed strictly between Search Bar & Suggestions!)
+            android.widget.LinearLayout curUrlCard = null;
+            if (hasCurUrl) {
+                final String fullLink = nativeCurrentPageUrl.trim();
+                final String pgTitle = (activePageTitle != null && !activePageTitle.trim().isEmpty()) ? activePageTitle.trim() : "Current Page";
+                curUrlCard = new android.widget.LinearLayout(this);
+                curUrlCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                curUrlCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                curUrlCard.setBackground(makeRoundBg(
+                    isDark ? Color.argb(40, 56, 189, 248) : Color.parseColor("#EFF6FF"),
+                    14,
+                    isDark ? Color.argb(65, 56, 189, 248) : Color.parseColor("#BFDBFE"), 1));
+                curUrlCard.setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(9));
 
-                FrameLayout ic = makeIconBox("search", ink2, Color.TRANSPARENT, 24, 15, 99);
-                android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(24), dpToPx(24));
-                icLp.rightMargin = dpToPx(10);
-                row.addView(ic, icLp);
+                FrameLayout glIc = makeIconBox("globe", accCol, Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol)), 32, 16, 99);
+                android.widget.LinearLayout.LayoutParams glLp = new android.widget.LinearLayout.LayoutParams(dpToPx(32), dpToPx(32));
+                glLp.rightMargin = dpToPx(10);
+                curUrlCard.addView(glIc, glLp);
 
-                TextView tv = new TextView(this);
-                tv.setText(sug);
-                tv.setTextColor(ink1);
-                tv.setTextSize(14f);
-                tv.setSingleLine(true);
-                tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                row.addView(tv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                android.widget.LinearLayout urlCol = new android.widget.LinearLayout(this);
+                urlCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+                TextView titleTv = new TextView(this);
+                titleTv.setText(pgTitle);
+                titleTv.setTextColor(ink1);
+                titleTv.setTextSize(12.8f);
+                titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                titleTv.setSingleLine(true);
+                titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                urlCol.addView(titleTv);
 
-                TextView fillBtn = new TextView(this);
-                fillBtn.setText("↖");
-                fillBtn.setTextColor(ink2);
-                fillBtn.setTextSize(16f);
-                fillBtn.setPadding(dpToPx(10), dpToPx(4), dpToPx(6), dpToPx(4));
-                fillBtn.setOnClickListener(v -> {
-                    et.setText(sug);
-                    et.setSelection(sug.length());
-                });
-                row.addView(fillBtn);
+                TextView fullUrlTv = new TextView(this);
+                fullUrlTv.setText(fullLink);
+                fullUrlTv.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#1D4ED8"));
+                fullUrlTv.setTextSize(11.6f);
+                fullUrlTv.setMaxLines(2);
+                fullUrlTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                fullUrlTv.setPadding(0, dpToPx(2), 0, 0);
+                urlCol.addView(fullUrlTv);
+                curUrlCard.addView(urlCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                row.setOnClickListener(v -> {
+                android.widget.LinearLayout copyBtn = new android.widget.LinearLayout(this);
+                copyBtn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                copyBtn.setGravity(android.view.Gravity.CENTER);
+                copyBtn.setBackground(makeRoundBg(accCol, 99, 0, 0));
+                copyBtn.setPadding(dpToPx(11), dpToPx(7), dpToPx(11), dpToPx(7));
+                NativeLineIconView cpIco = new NativeLineIconView(this, "copy", Color.WHITE, 1.9f);
+                android.widget.LinearLayout.LayoutParams cpIcoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(14), dpToPx(14));
+                cpIcoLp.rightMargin = dpToPx(5);
+                copyBtn.addView(cpIco, cpIcoLp);
+                TextView cpTv = new TextView(this);
+                cpTv.setText("Copy");
+                cpTv.setTextColor(Color.WHITE);
+                cpTv.setTextSize(12f);
+                cpTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                copyBtn.addView(cpTv);
+                copyBtn.setOnClickListener(v -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("url", fullLink));
+                    Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
+                    clearSearchBarFocus();
                     hideSearchSuggestionsOverlay();
-                    hideSoftKeyboard(et);
-                    et.clearFocus();
-                    emitToolbarAction("navigate", sug);
                 });
-                nativeSuggestOverlay.addView(row);
-                if (i < list.size() - 1) nativeSuggestOverlay.addView(makeGroupedDivider(isDark));
+                android.widget.LinearLayout.LayoutParams cbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cbLp.leftMargin = dpToPx(8);
+                curUrlCard.addView(copyBtn, cbLp);
+            }
+
+            // Top-bar mode: [Current URL + Copy] sits at TOP (directly between Top Search Bar & Suggestions below)
+            if (isTopBar && curUrlCard != null) {
+                android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (hasSugs) cLp.bottomMargin = dpToPx(6);
+                nativeSuggestOverlay.addView(curUrlCard, cLp);
+            }
+
+            if (hasSugs) {
+                for (int i = 0; i < list.size(); i++) {
+                    final String sug = list.get(i);
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    row.setPadding(dpToPx(12), dpToPx(10), dpToPx(10), dpToPx(10));
+
+                    FrameLayout ic = makeIconBox("search", ink2, Color.TRANSPARENT, 24, 15, 99);
+                    android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(24), dpToPx(24));
+                    icLp.rightMargin = dpToPx(10);
+                    row.addView(ic, icLp);
+
+                    TextView tv = new TextView(this);
+                    tv.setText(sug);
+                    tv.setTextColor(ink1);
+                    tv.setTextSize(14f);
+                    tv.setSingleLine(true);
+                    tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    row.addView(tv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView fillBtn = new TextView(this);
+                    fillBtn.setText("↖");
+                    fillBtn.setTextColor(ink2);
+                    fillBtn.setTextSize(16f);
+                    fillBtn.setPadding(dpToPx(10), dpToPx(4), dpToPx(6), dpToPx(4));
+                    fillBtn.setOnClickListener(v -> {
+                        et.setText(sug);
+                        et.setSelection(sug.length());
+                    });
+                    row.addView(fillBtn);
+
+                    row.setOnClickListener(v -> {
+                        hideSearchSuggestionsOverlay();
+                        hideSoftKeyboard(et);
+                        et.clearFocus();
+                        emitToolbarAction("navigate", sug);
+                    });
+                    nativeSuggestOverlay.addView(row);
+                    if (i < list.size() - 1) nativeSuggestOverlay.addView(makeGroupedDivider(isDark));
+                }
+            }
+
+            // Bottom-bar mode: [Current URL + Copy] sits at BOTTOM (directly between Bottom Search Bar & Suggestions above)
+            if (!isTopBar && curUrlCard != null) {
+                android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (hasSugs) cLp.topMargin = dpToPx(6);
+                nativeSuggestOverlay.addView(curUrlCard, cLp);
             }
 
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -12318,7 +12457,25 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout composerWrap = new android.widget.LinearLayout(this);
             composerWrap.setOrientation(android.widget.LinearLayout.VERTICAL);
             composerWrap.setBackgroundColor(isDark ? Color.parseColor("#F00B1120") : Color.parseColor("#F5FFFFFF"));
-            composerWrap.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(12));
+            final int aiBaseBottomPad = Math.max(dpToPx(24), navInsetPx + dpToPx(16));
+            composerWrap.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), aiBaseBottomPad);
+            if (Build.VERSION.SDK_INT >= 20) {
+                composerWrap.setOnApplyWindowInsetsListener((vw, insets) -> {
+                    int bInset = 0;
+                    try {
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            int navB = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+                            int imeB = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                            bInset = imeB > 0 ? dpToPx(12) : Math.max(navB + dpToPx(14), aiBaseBottomPad);
+                        } else {
+                            int sysB = insets.getSystemWindowInsetBottom();
+                            bInset = Math.max(sysB + dpToPx(14), aiBaseBottomPad);
+                        }
+                    } catch (Throwable ignored) { bInset = aiBaseBottomPad; }
+                    vw.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), bInset);
+                    return insets;
+                });
+            }
 
             if (onWebPageNow) {
                 android.widget.LinearLayout chipsRow = new android.widget.LinearLayout(this);
@@ -16276,7 +16433,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setMediaPlayingState(boolean playing) {
+            boolean prev = hasActiveAudibleMedia;
             hasActiveAudibleMedia = playing;
+            if (playing && !prev && bgPlayEnabled && !onHomeScreen) {
+                // Proactively start foreground media service while app is still in foreground (Android 12+ compliant!)
+                runOnUiThread(() -> startBgService(activePageTitle));
+            }
         }
 
         @JavascriptInterface
@@ -16308,6 +16470,17 @@ public class MainActivity extends Activity {
         public void setFloatBallMode(boolean active) {
             runOnUiThread(() -> {
                 floatModeActive = active;
+                if (active && !nativeToolbarOnHome) {
+                    clearSearchBarFocus();
+                    hideSearchSuggestionsOverlay();
+                } else if (!active) {
+                    nativeToolbarHidden = false;
+                    topBarHidden = false;
+                    if (nativeDockWrap != null) { nativeDockWrap.setTranslationY(0f); nativeDockWrap.setAlpha(1f); }
+                    if (nativeTopBarHost != null) { nativeTopBarHost.setTranslationY(0f); nativeTopBarHost.setAlpha(1f); }
+                }
+                updateContentHostMargins();
+                updateNativeToolbarLayout();
                 updateUiWebViewBounds();
                 if (active && nativeFloatBall != null && !lastOverlayFullscreen) {
                     resetNativeFloatFade();
@@ -18146,22 +18319,22 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout body = bodyRef[0];
 
             android.widget.LinearLayout grp = makeGroupedCardContainer(isDark);
-            grp.addView(makeGroupedIconNavRow(isDark, "plus", "#38BDF8", "#2563EB", "Open in New Tab", "Open in a fresh normal tab", 0, true, v -> {
+            grp.addView(makeGroupedIconNavRow(isDark, "plus", "#38BDF8", "#2563EB", "Open in New Tab", "Open in a fresh normal tab", 0, false, v -> {
                 dlg.dismiss(); smartState.createTab(false); navigateNative(url);
             }));
-            grp.addView(makeGroupedIconNavRow(isDark, "incognito_hat", "#8B5CF6", "#6D28D9", "Open in Incognito Tab", "Private session without history", 0, true, v -> {
+            grp.addView(makeGroupedIconNavRow(isDark, "incognito_hat", "#8B5CF6", "#6D28D9", "Open in Incognito Tab", "Private session without history", 0, false, v -> {
                 dlg.dismiss(); smartState.createTab(true); navigateNative(url);
             }));
-            grp.addView(makeGroupedIconNavRow(isDark, "sliders", "#F59E0B", "#D97706", "Edit Shortcut", "Change name or website address", 0, true, v -> {
+            grp.addView(makeGroupedIconNavRow(isDark, "sliders", "#F59E0B", "#D97706", "Edit Shortcut", "Change name or website address", 0, false, v -> {
                 dlg.dismiss(); openEditQuickPageDialog(label, url);
             }));
-            grp.addView(makeGroupedIconNavRow(isDark, "copy", "#10B981", "#059669", "Copy URL", url, 0, true, v -> {
+            grp.addView(makeGroupedIconNavRow(isDark, "copy", "#10B981", "#059669", "Copy URL", url, 0, false, v -> {
                 dlg.dismiss();
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("url", url));
                 Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
             }));
-            grp.addView(makeGroupedIconNavRow(isDark, "sparkle", "#EC4899", "#DB2777", "Add New Shortcut", "Pin another favorite site", 0, true, v -> {
+            grp.addView(makeGroupedIconNavRow(isDark, "sparkle", "#EC4899", "#DB2777", "Add New Shortcut", "Pin another favorite site", 0, false, v -> {
                 dlg.dismiss(); openAddQuickPageDialog(null);
             }));
             grp.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Shortcut", "Remove from Quick Pages", Color.parseColor("#EF4444"), false, v -> {
