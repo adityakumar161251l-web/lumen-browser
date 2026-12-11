@@ -1,5 +1,6 @@
 package com.smartbrowser.app;
 
+import com.google.firebase.analytics.FirebaseAnalytics;
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.FullScreenContentCallback;
@@ -130,9 +131,10 @@ public class MainActivity extends Activity {
     private volatile boolean isNetworkOnline = true;
 
     private FrameLayout rootLayout;
-    // Smart Browser Full-Bleed Edge-to-Edge AdMob Native Advanced Ad (Google Test Unit ID)
-    private static final String ADMOB_NATIVE_TEST_UNIT_ID = "ca-app-pub-3940256099942544/2247696110";
-    private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
+    // Smart Browser Production AdMob Native Advanced & Interstitial Ad Unit IDs
+    private static final String ADMOB_NATIVE_TEST_UNIT_ID = "ca-app-pub-5893817975557872/5182633666";
+    private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = "ca-app-pub-5893817975557872/3510459342";
+    private FirebaseAnalytics firebaseAnalytics = null;
     private InterstitialAd smartInterstitialAd = null;
     private String lastShortsUrl = "";
     private int shortsSwipeCount = 0;
@@ -2757,6 +2759,9 @@ public class MainActivity extends Activity {
     }
 
     private void initSmartNativeAd() {
+        try {
+            firebaseAnalytics = FirebaseAnalytics.getInstance(this);
+        } catch (Throwable ignored) {}
         try {
             MobileAds.initialize(this, status -> { loadSmartNativeAd(); loadSmartInterstitialAd(); });
         } catch (Throwable ignored) {}
@@ -6428,15 +6433,65 @@ public class MainActivity extends Activity {
             // Section 5: SHORTCUTS & DATA
             body.addView(makeSectionHdr(isDark, "SHORTCUTS & DATA"));
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
-            grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 9.2.0 · Permissions & data safety", 0, false,
+                v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v91 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v92 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
+
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void openNativePrivacyAboutDialog(final boolean isDark) {
+        try {
+            android.widget.LinearLayout[] holder = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createBaseNativeSheet(isDark, "Privacy Policy & About", "Done", Color.parseColor("#2563EB"), null, holder);
+            android.widget.LinearLayout body = holder[0];
+            int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+
+            android.widget.LinearLayout aboutCard = new android.widget.LinearLayout(this);
+            aboutCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            aboutCard.setBackground(makeLiquidGlassCard(isDark, 18));
+            aboutCard.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+            TextView appT = new TextView(this);
+            appT.setText("Smart Browser");
+            appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
+            aboutCard.addView(appT);
+            TextView appSub = new TextView(this);
+            appSub.setText("Version 9.2.0 (Build 92)\nPackage: com.smartbrowser.app");
+            appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
+            appSub.setPadding(0, dpToPx(4), 0, 0);
+            aboutCard.addView(appSub);
+            addSpacedRow(body, aboutCard);
+
+            android.widget.LinearLayout polCard = new android.widget.LinearLayout(this);
+            polCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            polCard.setBackground(makeLiquidGlassCard(isDark, 18));
+            polCard.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+            TextView polT = new TextView(this);
+            polT.setText("Privacy & Data Safety");
+            polT.setTextColor(ink1); polT.setTextSize(14.5f); polT.setTypeface(null, android.graphics.Typeface.BOLD);
+            polCard.addView(polT);
+            TextView polBody = new TextView(this);
+            polBody.setText(
+                "• Local-First Storage: Your bookmarks, history, tabs, and saved passwords stay strictly on your device (auto-backup disabled).\n\n"
+                + "• Incognito Mode: Pages, cookies, and history in Incognito tabs are cleared when closed.\n\n"
+                + "• Permissions: Location, Camera, and Microphone are only shared with websites when you explicitly grant permission.\n\n"
+                + "• Ads & Analytics: Smart Browser uses Google AdMob and Firebase Analytics to support free features and improve app stability."
+            );
+            polBody.setTextColor(ink2); polBody.setTextSize(12.8f);
+            polBody.setLineSpacing(dpToPx(2), 1.12f);
+            polBody.setPadding(0, dpToPx(8), 0, 0);
+            polCard.addView(polBody);
+            addSpacedRow(body, polCard);
 
             dlg.show();
         } catch (Throwable ignored) {}
