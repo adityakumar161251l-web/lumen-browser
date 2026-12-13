@@ -118,7 +118,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MainActivity extends Activity {
 
     private static final String DESKTOP_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.2.0 Safari/537.36";
 
     private int maxLiveTabs = 4;
     private boolean isLowRamDevice = false;
@@ -1537,8 +1537,8 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.removeCallbacks(liveClockTicker);
         mainHandler.removeCallbacks(cricketTicker);
-        if (!suppressNextBgPlayOnBack && bgPlayEnabled && !onHomeScreen && activeContentWebView != null) {
-            // v98: Reliable Background Play for ALL websites (YouTube, Shorts, Music, Video players)
+        if (!suppressNextBgPlayOnBack && bgPlayEnabled && hasActiveAudibleMedia && !onHomeScreen && activeContentWebView != null) {
+            // v99: Reliable Background Play ONLY when audible media is actually playing (no notification on regular sites)
             final WebView bgWv = activeContentWebView;
             injectBgPlayKeepAlive(bgWv);
             bgWv.resumeTimers();
@@ -1875,7 +1875,8 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(autoplayBlock);
         boolean popupsAllow = "allow".equals(sitePerms.optString("popups", "block"));
         s.setJavaScriptCanOpenWindowsAutomatically(popupsAllow);
-        boolean thirdParty = "allow".equals(sitePerms.optString("cookies", "block"));
+        boolean thirdParty = !"block".equals(sitePerms.optString("cookies", "allow"));
+        CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, thirdParty);
         s.setCacheMode(incognitoMode
             ? WebSettings.LOAD_NO_CACHE
@@ -1950,6 +1951,18 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setLoadsImagesAutomatically(true);
+        s.setBlockNetworkImage(false);
+        s.setAllowContentAccess(true);
+        s.setAllowFileAccess(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        }
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            cm.setAcceptThirdPartyCookies(wv, true);
+        } catch (Throwable ignored) {}
         wv.setBackgroundColor(Color.WHITE);
         syncWebViewColorScheme(wv);
         if (mobileUa.isEmpty()) {
@@ -1996,7 +2009,7 @@ public class MainActivity extends Activity {
                     }
                     return false;
                 }
-                if ("https".equals(scheme) || "about".equals(scheme)) {
+                if ("https".equals(scheme) || "about".equals(scheme) || "blob".equals(scheme) || "data".equals(scheme) || "javascript".equals(scheme)) {
                     return false;
                 }
                 if ("intent".equals(scheme)) {
@@ -2051,6 +2064,7 @@ public class MainActivity extends Activity {
                 super.onPageStarted(view, url, favicon);
                 if (view == activeContentWebView) {
                     hasActiveAudibleMedia = false;
+                    stopBgService();
                     updateLoadingBar(12);
                 }
             }
@@ -2222,11 +2236,17 @@ public class MainActivity extends Activity {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                         if (req != null && req.getUrl() != null) {
-                            String target = req.getUrl().toString();
-                            evalUiJs(
-                                "window.openUrlInNewTabFromNative && window.openUrlInNewTabFromNative(" +
-                                    JSONObject.quote(target) + ")"
-                            );
+                            final String target = req.getUrl().toString();
+                            runOnUiThread(() -> {
+                                try {
+                                    if (smartState != null) {
+                                        smartState.createTab(incognitoMode);
+                                        navigateNative(target);
+                                    } else {
+                                        view.loadUrl(target);
+                                    }
+                                } catch (Throwable ignored) {}
+                            });
                         }
                         mainHandler.removeCallbacks(cleanup);
                         mainHandler.post(cleanup);
@@ -2692,11 +2712,11 @@ public class MainActivity extends Activity {
             "Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';},configurable:true});" +
             "Object.defineProperty(document,'webkitVisibilityState',{get:function(){return 'visible';},configurable:true});" +
             "document.hasFocus=function(){return true;};}catch(e){}" +
-            "['visibilitychange','webkitvisibilitychange','pagehide','freeze','blur'].forEach(function(ev){" +
+            "['visibilitychange','webkitvisibilitychange','pagehide','freeze'].forEach(function(ev){" +
             "document.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);" +
             "window.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);});" +
             "function __chkAud(){try{var els=document.querySelectorAll('video,audio'),ok=false;" +
-            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&!m.muted&&m.volume>0.01&&m.readyState>=2){m.__lumenWasPlaying=true;ok=true;}else if(m.ended){m.__lumenWasPlaying=false;}}" +
+            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&!m.muted&&m.volume>0.01&&m.readyState>=2&&m.currentTime>0){m.__lumenWasPlaying=true;ok=true;}else if(m.ended){m.__lumenWasPlaying=false;}}" +
             "if(window.LumenNative&&window.LumenNative.setMediaPlayingState)window.LumenNative.setMediaPlayingState(ok);}catch(e){}}" +
             "document.addEventListener('pause',function(e){try{var t=e.target;if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')&&e.isTrusted){t.__lumenWasPlaying=false;}}catch(err){}},true);" +
             "['play','playing','pause','ended','volumechange','emptied','timeupdate'].forEach(function(ev){" +
@@ -3423,6 +3443,83 @@ public class MainActivity extends Activity {
         return smartState != null && "android".equals(smartState.uiStyle);
     }
 
+    /** v100: Material You (Material Design 3) Dynamic Wallpaper Tonal Palette for Android Style */
+    private int getM3Surface(boolean isDark) {
+        if (isDark && isAmoledBlackEnabled()) return Color.BLACK;
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_neutral1_900 : android.R.color.system_neutral1_50);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#181A17") : Color.parseColor("#EFF1EC");
+    }
+
+    private int getM3CardSurface(boolean isDark) {
+        if (isDark && isAmoledBlackEnabled()) return Color.parseColor("#0E0E11");
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_neutral1_800 : android.R.color.system_neutral1_10);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#232621") : Color.parseColor("#FAFBF9");
+    }
+
+    private int getM3PillSurface(boolean isDark) {
+        if (isDark && isAmoledBlackEnabled()) return Color.parseColor("#18191C");
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_neutral2_700 : android.R.color.system_neutral2_100);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#2E322C") : Color.parseColor("#DDE1DA");
+    }
+
+    private int getM3Outline(boolean isDark) {
+        if (isDark && isAmoledBlackEnabled()) return Color.parseColor("#2B2D31");
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_neutral2_700 : android.R.color.system_neutral2_200);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#3A3F38") : Color.parseColor("#D6DBD3");
+    }
+
+    private int getM3PrimaryContainer(boolean isDark) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_accent1_700 : android.R.color.system_accent1_100);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#2E3F2B") : Color.parseColor("#D7E7D0");
+    }
+
+    private int getM3OnSurface(boolean isDark) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_neutral1_100 : android.R.color.system_neutral1_900);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#E4E6E1") : Color.parseColor("#1F221E");
+    }
+
+    private int getM3OnSurfaceVariant(boolean isDark) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_neutral2_300 : android.R.color.system_neutral2_600);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#A7ACA4") : Color.parseColor("#5A5F57");
+    }
+
+    private int getM3LogoTint(boolean isDark) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                return getColor(isDark ? android.R.color.system_accent1_200 : android.R.color.system_accent2_600);
+            } catch (Throwable ignored) {}
+        }
+        return isDark ? Color.parseColor("#BAC8B3") : Color.parseColor("#5A6355");
+    }
+
     private boolean isChromeHomeLayout() {
         return smartState != null && "chrome".equals(smartState.homeLayout);
     }
@@ -3435,8 +3532,8 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable makeLiquidGlassCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         if (isAndroidUiStyle()) {
-            int bg = isDark ? (amoled ? Color.parseColor("#0E0E11") : Color.parseColor("#242629")) : Color.parseColor("#FFFFFF");
-            int rim = isDark ? (amoled ? Color.parseColor("#2E3036") : Color.parseColor("#3F434A")) : Color.parseColor("#C9D1DC");
+            int bg = getM3CardSurface(isDark);
+            int rim = Color.argb(isDark ? 90 : 75, Color.red(getM3Outline(isDark)), Color.green(getM3Outline(isDark)), Color.blue(getM3Outline(isDark)));
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
         return makeLiquidGlassSurface(
@@ -3450,6 +3547,11 @@ public class MainActivity extends Activity {
 
     /** v80 Selected / Highlighted Liquid Glass Card with Accent Luminous Glow */
     private android.graphics.drawable.Drawable makeLiquidGlassCardSelected(boolean isDark, int radiusDp, int accentColor) {
+        if (isAndroidUiStyle()) {
+            int bg = getM3PrimaryContainer(isDark);
+            int rim = Color.argb(isDark ? 210 : 190, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor));
+            return makeRoundBg(bg, radiusDp, rim, 2);
+        }
         boolean amoled = isDark && isAmoledBlackEnabled();
         int baseVal = amoled ? 12 : 24;
         int topWash = isDark
@@ -3468,8 +3570,8 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable makeLiquidSheetSurface(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         if (isAndroidUiStyle()) {
-            int bg = isDark ? (amoled ? Color.parseColor("#000000") : Color.parseColor("#141517")) : Color.parseColor("#E6EAEF");
-            int rim = isDark ? Color.parseColor("#3C4043") : Color.parseColor("#C5CCD6");
+            int bg = getM3Surface(isDark);
+            int rim = Color.argb(isDark ? 110 : 90, Color.red(getM3Outline(isDark)), Color.green(getM3Outline(isDark)), Color.blue(getM3Outline(isDark)));
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
         return makeLiquidGlassSurface(
@@ -4296,16 +4398,16 @@ public class MainActivity extends Activity {
             final int blockedCnt  = st.optInt("blocked", smartState != null ? smartState.blockedCount : 0);
             final int blue        = getActiveAccentColor(isDark);
             final int ink1        = androidUi
-                ? (isDark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"))
+                ? getM3OnSurface(isDark)
                 : (isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A"));
             final int ink2        = androidUi
-                ? (isDark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"))
+                ? getM3OnSurfaceVariant(isDark)
                 : (isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
             final int glassFill   = androidUi
-                ? (isDark ? Color.parseColor("#242629") : Color.parseColor("#FFFFFF"))
+                ? getM3CardSurface(isDark)
                 : (isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255));
             final int glassStroke = androidUi
-                ? (isDark ? Color.parseColor("#3F434A") : Color.parseColor("#C7CFD9"))
+                ? getM3Outline(isDark)
                 : (isDark ? Color.argb(46, 255, 255, 255) : Color.argb(190, 198, 208, 222));
             final int activeFill  = Color.argb(31, 10, 132, 255);
             final int podFill     = isDark ? Color.argb(23, 255, 255, 255) : Color.argb(14, 15, 23, 42);
@@ -6817,12 +6919,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.0 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.2 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v1.0.0 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v1.0.2 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6848,7 +6950,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 1.0.0 (Build 98)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 1.0.2 (Build 98)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -6898,7 +7000,7 @@ public class MainActivity extends Activity {
             uiStyleRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             String curUiStyle = smartState != null ? smartState.uiStyle : "ios";
             String[][] uiDefs = new String[][]{
-                {"android", "Android Style", "Eye-Comfort Matte"},
+                {"android", "Android Style", "Material You Dynamic"},
                 {"ios",     "iOS Style",     "Liquid Glass"}
             };
             int curActC0 = getActiveAccentColor(isDark);
@@ -7576,23 +7678,26 @@ public class MainActivity extends Activity {
         boolean compactTop = !nativeToolbarOnHome && nativeToolbarTopMode;
         boolean effDark = dark || (nativeToolbarOnHome && nativeWpEffectiveDark);
         int ink1      = androidUi
-            ? (effDark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"))
+            ? getM3OnSurface(effDark)
             : (effDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#111827"));
         int ink2      = androidUi
-            ? (effDark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"))
+            ? getM3OnSurfaceVariant(effDark)
             : (effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#5B6472"));
 
         // 1. Compact Top Search Bar — Clean Modern Chrome-Style Bar (borderless icons + smooth omnibox pill)
         if (nativeTopBar != null) {
-            int tbInk1 = dark ? Color.parseColor("#ECEFF4") : Color.parseColor("#1F1F1F");
-            int tbInk2 = dark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368");
+            int tbInk1 = androidUi ? getM3OnSurface(dark) : (dark ? Color.parseColor("#ECEFF4") : Color.parseColor("#1F1F1F"));
+            int tbInk2 = androidUi ? getM3OnSurfaceVariant(dark) : (dark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"));
 
             int barBg = inc ? Color.parseColor("#1A1328")
-                : (dark ? (amoled ? Color.BLACK : Color.parseColor("#1B1C1E")) : Color.parseColor("#FFFFFF"));
+                : (androidUi ? getM3Surface(dark)
+                : (dark ? (amoled ? Color.BLACK : Color.parseColor("#1B1C1E")) : Color.parseColor("#FFFFFF")));
             int barDivider = inc ? Color.parseColor("#352652")
-                : (dark ? Color.parseColor("#2E3035") : Color.parseColor("#E3E6EC"));
+                : (androidUi ? Color.argb(dark ? 85 : 70, Color.red(getM3Outline(dark)), Color.green(getM3Outline(dark)), Color.blue(getM3Outline(dark)))
+                : (dark ? Color.parseColor("#2E3035") : Color.parseColor("#E3E6EC")));
             int pillBg = inc ? Color.parseColor("#2B2042")
-                : (dark ? (amoled ? Color.parseColor("#18191C") : Color.parseColor("#2A2C30")) : Color.parseColor("#F1F3F4"));
+                : (androidUi ? getM3PillSurface(dark)
+                : (dark ? (amoled ? Color.parseColor("#18191C") : Color.parseColor("#2A2C30")) : Color.parseColor("#F1F3F4")));
 
             android.graphics.drawable.GradientDrawable solidBar = new android.graphics.drawable.GradientDrawable();
             solidBar.setColor(barBg);
@@ -7661,11 +7766,11 @@ public class MainActivity extends Activity {
             nativeDockWrap.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
 
             if (androidUi) {
-                int dBg = effDark ? (amoled ? Color.BLACK : Color.parseColor("#1F1F1F")) : Color.parseColor("#FFFFFF");
-                int dRim = effDark ? Color.parseColor("#3C4043") : Color.parseColor("#E2E5E9");
+                int dBg = getM3CardSurface(effDark);
+                int dRim = Color.argb(effDark ? 85 : 65, Color.red(getM3Outline(effDark)), Color.green(getM3Outline(effDark)), Color.blue(getM3Outline(effDark)));
                 nativeDockCard.setBackground(makeRoundBg(dBg, 28, dRim, 1));
                 nativeDockCard.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(8));
-                applyLiquidElevation(nativeDockCard, 6, effDark ? Color.argb(90, 0, 0, 0) : Color.argb(28, 15, 23, 42));
+                applyLiquidElevation(nativeDockCard, 4, effDark ? Color.argb(75, 0, 0, 0) : Color.argb(20, 15, 23, 42));
             } else {
                 int dockTop  = inc ? Color.argb(246, 30, 21, 52)  : (amoled ? Color.argb(252, 8, 8, 10)   : (effDark ? Color.argb(240, 24, 24, 27) : Color.argb(248, 255, 255, 255)));
                 int dockBot  = inc ? Color.argb(248, 19, 13, 34)  : (amoled ? Color.argb(255, 0, 0, 0)    : (effDark ? Color.argb(246, 16, 16, 19) : Color.argb(242, 245, 248, 254)));
@@ -7678,9 +7783,8 @@ public class MainActivity extends Activity {
         }
         if (nativeOmniPill != null) {
             if (androidUi) {
-                int oBg = effDark ? (amoled ? Color.parseColor("#141417") : Color.parseColor("#28292A")) : Color.parseColor("#F1F3F4");
-                int oRim = effDark ? Color.parseColor("#3C4043") : Color.parseColor("#E2E5E9");
-                nativeOmniPill.setBackground(makeRoundBg(oBg, 24, oRim, 1));
+                int oBg = getM3PillSurface(effDark);
+                nativeOmniPill.setBackground(makeRoundBg(oBg, 99, Color.TRANSPARENT, 0));
             } else {
                 int omniTop  = inc ? Color.argb(242, 43, 30, 74)  : (amoled ? Color.argb(250, 18, 18, 20) : (effDark ? Color.argb(242, 34, 34, 38) : Color.argb(235, 226, 231, 239)));
                 int omniBot  = inc ? Color.argb(246, 33, 22, 58)  : (amoled ? Color.argb(252, 12, 12, 14) : (effDark ? Color.argb(246, 26, 26, 30) : Color.argb(240, 219, 225, 235)));
@@ -10901,7 +11005,9 @@ public class MainActivity extends Activity {
             boolean dark = nativeToolbarDark;
             boolean amoled = dark && isAmoledBlackEnabled();
             nativeWpEffectiveDark = dark;
-            int bgCol = dark ? (amoled ? Color.BLACK : Color.parseColor("#141517")) : Color.parseColor("#E6EAEF");
+            int bgCol = isAndroidUiStyle()
+                ? getM3Surface(dark)
+                : (dark ? (amoled ? Color.BLACK : Color.parseColor("#141517")) : Color.parseColor("#E6EAEF"));
             nativeHomeRoot.setBackgroundColor(bgCol);
             configureSystemWpPalette(dark, "#0A84FF", dark ? "#242629" : "#FFFFFF", dark ? "#141517" : "#E6EAEF");
             applyHomeLayoutVisibility();
@@ -12700,18 +12806,34 @@ public class MainActivity extends Activity {
         boolean amoled = dark && isAmoledBlackEnabled();
         boolean solid = isHomeCardsSolid();
         boolean androidUi = isAndroidUiStyle();
-        if (dark) {
+        if (androidUi) {
+            int m3Surf = getM3Surface(dark);
+            int m3Card = getM3CardSurface(dark);
+            int m3Pill = getM3PillSurface(dark);
+            int m3Rim  = getM3Outline(dark);
             if (solid) {
-                nativeWpCardBgColor   = amoled ? Color.parseColor("#0E0E11") : (androidUi ? Color.parseColor("#242629") : Color.parseColor("#1E1F23"));
-                nativeWpPillBgColor   = amoled ? Color.parseColor("#18181C") : (androidUi ? Color.parseColor("#2E3136") : Color.parseColor("#282A30"));
+                nativeWpCardBgColor = m3Card;
+                nativeWpPillBgColor = m3Pill;
+                nativeWpBorderColor = Color.argb(dark ? 70 : 55, Color.red(m3Rim), Color.green(m3Rim), Color.blue(m3Rim));
+            } else {
+                nativeWpCardBgColor = Color.argb(dark ? 226 : 235, Color.red(m3Card), Color.green(m3Card), Color.blue(m3Card));
+                nativeWpPillBgColor = Color.argb(dark ? 232 : 240, Color.red(m3Pill), Color.green(m3Pill), Color.blue(m3Pill));
+                nativeWpBorderColor = Color.argb(dark ? 60 : 50, Color.red(m3Rim), Color.green(m3Rim), Color.blue(m3Rim));
+            }
+            nativeWpAccentColor   = dynAccent;
+            nativeWpBackdropColor = m3Surf;
+        } else if (dark) {
+            if (solid) {
+                nativeWpCardBgColor   = amoled ? Color.parseColor("#0E0E11") : Color.parseColor("#1E1F23");
+                nativeWpPillBgColor   = amoled ? Color.parseColor("#18181C") : Color.parseColor("#282A30");
                 nativeWpBorderColor   = amoled ? Color.parseColor("#2E3036") : Color.parseColor("#3F434A");
             } else {
-                nativeWpCardBgColor   = amoled ? Color.argb(195, 10, 10, 13) : (androidUi ? Color.argb(200, 36, 38, 41) : Color.argb(188, 22, 23, 27));
-                nativeWpPillBgColor   = amoled ? Color.argb(205, 18, 18, 22) : (androidUi ? Color.argb(208, 46, 49, 54) : Color.argb(196, 32, 34, 40));
+                nativeWpCardBgColor   = amoled ? Color.argb(195, 10, 10, 13) : Color.argb(188, 22, 23, 27);
+                nativeWpPillBgColor   = amoled ? Color.argb(205, 18, 18, 22) : Color.argb(196, 32, 34, 40);
                 nativeWpBorderColor   = amoled ? Color.argb(52, 255, 255, 255) : Color.argb(46, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
-            nativeWpBackdropColor = amoled ? Color.BLACK : (androidUi ? Color.parseColor("#141517") : Color.parseColor("#0D0D0F"));
+            nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#0D0D0F");
         } else {
             if (solid) {
                 nativeWpCardBgColor   = Color.parseColor("#FFFFFF");
@@ -12723,7 +12845,7 @@ public class MainActivity extends Activity {
                 nativeWpBorderColor   = Color.argb(190, 198, 208, 222);
             }
             nativeWpAccentColor   = dynAccent;
-            nativeWpBackdropColor = androidUi ? Color.parseColor("#E6EAEF") : Color.parseColor("#E5ECF7");
+            nativeWpBackdropColor = Color.parseColor("#E5ECF7");
         }
     }
 
@@ -12758,10 +12880,10 @@ public class MainActivity extends Activity {
         boolean dark = nativeWpEffectiveDark;
         boolean androidUi = isAndroidUiStyle();
         int ink1 = androidUi
-            ? (dark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"))
+            ? getM3OnSurface(dark)
             : (dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
         int ink2 = androidUi
-            ? (dark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"))
+            ? getM3OnSurfaceVariant(dark)
             : (dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"));
         updateChromeHomeLogoText();
         restyleTree(nativeHomeCol, nativeWpCardBgColor, nativeWpBorderColor, nativeWpPillBgColor, ink1, ink2);
@@ -16438,6 +16560,8 @@ public class MainActivity extends Activity {
             if (playing && !prev && bgPlayEnabled && !onHomeScreen) {
                 // Proactively start foreground media service while app is still in foreground (Android 12+ compliant!)
                 runOnUiThread(() -> startBgService(activePageTitle));
+            } else if (!playing && prev) {
+                runOnUiThread(() -> stopBgService());
             }
         }
 
@@ -18087,14 +18211,19 @@ public class MainActivity extends Activity {
         String eng = smartState != null && smartState.engine != null ? smartState.engine.toLowerCase(java.util.Locale.US) : "google";
         boolean dark = nativeWpEffectiveDark;
         if ("google".equals(eng)) {
-            android.text.SpannableString ss = new android.text.SpannableString("Google");
-            int[] cols = dark
-                ? new int[]{ Color.parseColor("#8AB4F8"), Color.parseColor("#F28B82"), Color.parseColor("#FDD663"), Color.parseColor("#8AB4F8"), Color.parseColor("#81C995"), Color.parseColor("#F28B82") }
-                : new int[]{ Color.parseColor("#4285F4"), Color.parseColor("#EA4335"), Color.parseColor("#FBBC05"), Color.parseColor("#4285F4"), Color.parseColor("#34A853"), Color.parseColor("#EA4335") };
-            for (int i = 0; i < cols.length && i < ss.length(); i++) {
-                ss.setSpan(new android.text.style.ForegroundColorSpan(cols[i]), i, i + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (isAndroidUiStyle()) {
+                nhChromeLogoTv.setText("Google");
+                nhChromeLogoTv.setTextColor(getM3LogoTint(dark));
+            } else {
+                android.text.SpannableString ss = new android.text.SpannableString("Google");
+                int[] cols = dark
+                    ? new int[]{ Color.parseColor("#8AB4F8"), Color.parseColor("#F28B82"), Color.parseColor("#FDD663"), Color.parseColor("#8AB4F8"), Color.parseColor("#81C995"), Color.parseColor("#F28B82") }
+                    : new int[]{ Color.parseColor("#4285F4"), Color.parseColor("#EA4335"), Color.parseColor("#FBBC05"), Color.parseColor("#4285F4"), Color.parseColor("#34A853"), Color.parseColor("#EA4335") };
+                for (int i = 0; i < cols.length && i < ss.length(); i++) {
+                    ss.setSpan(new android.text.style.ForegroundColorSpan(cols[i]), i, i + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                nhChromeLogoTv.setText(ss);
             }
-            nhChromeLogoTv.setText(ss);
         } else {
             String label = "bing".equals(eng) ? "Bing"
                 : ("ddg".equals(eng) || "duckduckgo".equals(eng)) ? "DuckDuckGo"
@@ -18103,7 +18232,7 @@ public class MainActivity extends Activity {
                 : "ecosia".equals(eng) ? "Ecosia"
                 : "Smart Search";
             nhChromeLogoTv.setText(label);
-            nhChromeLogoTv.setTextColor(dark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"));
+            nhChromeLogoTv.setTextColor(isAndroidUiStyle() ? getM3LogoTint(dark) : (dark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F")));
         }
     }
 
@@ -18232,7 +18361,7 @@ public class MainActivity extends Activity {
         nhChromeQpRow.removeAllViews();
         boolean dark = nativeWpEffectiveDark;
         int ink1 = isAndroidUiStyle()
-            ? (dark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"))
+            ? getM3OnSurface(dark)
             : (dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
         java.util.ArrayList<String[]> qPages = getUserQuickPages();
         int maxShow = Math.min(qPages.size(), 8);
@@ -18570,10 +18699,10 @@ public class MainActivity extends Activity {
         try {
             final boolean androidUi = isAndroidUiStyle();
             final int ink1 = androidUi
-                ? (isDark ? Color.parseColor("#E3E3E3") : Color.parseColor("#1F1F1F"))
+                ? getM3OnSurface(isDark)
                 : (isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A"));
             final int ink2 = androidUi
-                ? (isDark ? Color.parseColor("#9AA0A6") : Color.parseColor("#5F6368"))
+                ? getM3OnSurfaceVariant(isDark)
                 : (isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
             final int acc = getActiveAccentColor(isDark);
 
