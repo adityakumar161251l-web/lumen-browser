@@ -118,7 +118,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MainActivity extends Activity {
 
     private static final String DESKTOP_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.2.0 Safari/537.36";
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.3.0 Safari/537.36";
 
     private int maxLiveTabs = 4;
     private boolean isLowRamDevice = false;
@@ -3532,9 +3532,7 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable makeLiquidGlassCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         if (isAndroidUiStyle()) {
-            int bg = getM3CardSurface(isDark);
-            int rim = Color.argb(isDark ? 90 : 75, Color.red(getM3Outline(isDark)), Color.green(getM3Outline(isDark)), Color.blue(getM3Outline(isDark)));
-            return makeRoundBg(bg, radiusDp, rim, 1);
+            return makeRoundBg(getM3CardSurface(isDark), radiusDp, Color.TRANSPARENT, 0);
         }
         return makeLiquidGlassSurface(
             isDark ? (amoled ? Color.argb(244, 14, 14, 16) : Color.argb(236, 30, 30, 34)) : Color.argb(248, 255, 255, 255),
@@ -3570,9 +3568,7 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable makeLiquidSheetSurface(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         if (isAndroidUiStyle()) {
-            int bg = getM3Surface(isDark);
-            int rim = Color.argb(isDark ? 110 : 90, Color.red(getM3Outline(isDark)), Color.green(getM3Outline(isDark)), Color.blue(getM3Outline(isDark)));
-            return makeRoundBg(bg, radiusDp, rim, 1);
+            return makeRoundBg(getM3Surface(isDark), radiusDp, Color.TRANSPARENT, 0);
         }
         return makeLiquidGlassSurface(
             isDark ? (amoled ? Color.argb(252, 8, 8, 10)  : Color.argb(248, 20, 21, 24)) : Color.argb(252, 234, 239, 246),
@@ -4406,9 +4402,7 @@ public class MainActivity extends Activity {
             final int glassFill   = androidUi
                 ? getM3CardSurface(isDark)
                 : (isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255));
-            final int glassStroke = androidUi
-                ? getM3Outline(isDark)
-                : (isDark ? Color.argb(46, 255, 255, 255) : Color.argb(190, 198, 208, 222));
+            final int glassStroke = Color.TRANSPARENT;
             final int activeFill  = Color.argb(31, 10, 132, 255);
             final int podFill     = isDark ? Color.argb(23, 255, 255, 255) : Color.argb(14, 15, 23, 42);
             final int podStroke   = isDark ? Color.argb(31, 255, 255, 255) : Color.argb(184, 255, 255, 255);
@@ -4516,7 +4510,7 @@ public class MainActivity extends Activity {
                 int tint = Color.parseColor(libDefs[i][3]);
                 int tintBg = Color.argb(isDark ? 52 : 46, Color.red(tint), Color.green(tint), Color.blue(tint));
                 FrameLayout ico = mIconBox(libDefs[i][0], tint,
-                    mBg(tintBg, 11.5f, isDark ? Color.argb(31, 255, 255, 255) : Color.argb(140, 255, 255, 255), 1f),
+                    mBg(tintBg, 11.5f, Color.TRANSPARENT, 0f),
                     34f, 16f, 1.4f);
                 tile.addView(ico);
 
@@ -4742,15 +4736,11 @@ public class MainActivity extends Activity {
         card.setBackground(bg);
         card.setPadding(mp(14.5f), 0, mp(10f), 0);
         if (Build.VERSION.SDK_INT >= 21) {
-            card.setElevation(mS * 7f);
-            if (Build.VERSION.SDK_INT >= 28) {
-                card.setOutlineSpotShadowColor(glow);
-                card.setOutlineAmbientShadowColor(Color.TRANSPARENT);
-            }
+            card.setElevation(0f);
         }
 
         FrameLayout ico = mIconBox(iconKind, Color.WHITE,
-            mBg(Color.argb(51, 255, 255, 255), 13f, Color.argb(72, 255, 255, 255), 1f), 38f, 20f, iconStrokeU);
+            mBg(Color.argb(46, 255, 255, 255), 13f, Color.TRANSPARENT, 0f), 38f, 20f, iconStrokeU);
         card.addView(ico, mLp(mp(38f), mp(38f), 0, 0, 11f, 0));
 
         android.widget.LinearLayout col = new android.widget.LinearLayout(this);
@@ -6919,12 +6909,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.2 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.3 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v1.0.2 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v1.0.3 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6950,7 +6940,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 1.0.2 (Build 98)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 1.0.3 (Build 98)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
