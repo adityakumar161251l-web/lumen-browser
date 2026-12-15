@@ -3511,14 +3511,24 @@ public class MainActivity extends Activity {
 
     private void initSmartNativeAd() {
         initFirebaseSuite();
-        try {
-            MobileAds.initialize(this, status -> {
-                if (remoteAdsEnabled) {
-                    loadSmartNativeAd();
-                    loadSmartInterstitialAd();
-                }
-            });
-        } catch (Throwable ignored) {}
+        new Thread(() -> {
+            try {
+                MobileAds.initialize(MainActivity.this, status -> {
+                    if (remoteAdsEnabled && !isFinishing() && !isDestroyed()) {
+                        mainHandler.postDelayed(() -> {
+                            if (remoteAdsEnabled && !isFinishing() && !isDestroyed()) {
+                                loadSmartNativeAd();
+                            }
+                        }, 450L);
+                        mainHandler.postDelayed(() -> {
+                            if (remoteAdsEnabled && !isFinishing() && !isDestroyed()) {
+                                loadSmartInterstitialAd();
+                            }
+                        }, 1600L);
+                    }
+                });
+            } catch (Throwable ignored) {}
+        }).start();
     }
 
     private void loadSmartNativeAd() {
@@ -3710,7 +3720,7 @@ public class MainActivity extends Activity {
             applySmartAdTheme(smartAdLastDark);
 
             if (nativeHomeAdSlot != null) {
-                if (nativeHomeAdSlot != null) nativeHomeAdSlot.setVisibility(View.VISIBLE);
+                nativeHomeAdSlot.setVisibility(View.VISIBLE);
                 if (nativeHomeAdFallback != null) nativeHomeAdFallback.setVisibility(View.GONE);
                 int mediaDp0 = Math.max(165, Math.min(220, Math.round(350f / smartMediaAspectRatio)));
                 int totalDp0 = mediaDp0 + 66;
@@ -7273,12 +7283,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.5 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.6 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v1.0.5 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v1.0.6 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -7304,7 +7314,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 1.0.5 (Build 103)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 1.0.6 (Build 104)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -14115,73 +14125,157 @@ public class MainActivity extends Activity {
     }
 
     /** Reusable 100% Native Inline AdMob Native Ad Card for Read & Watch Hubs */
+    /** v104: Zero-lag scroll-safe inline Native Ad loader with fixed-height placeholder & automatic lifecycle cleanup */
     private void loadInlineAdMobNativeCard(final FrameLayout slot, final boolean isDark) {
+        if (slot == null || !remoteAdsEnabled) return;
         try {
-            AdLoader loader = new AdLoader.Builder(this, ADMOB_NATIVE_TEST_UNIT_ID)
-                .forNativeAd(ad -> {
-                    if (isFinishing() || isDestroyed()) { ad.destroy(); return; }
-                    runOnUiThread(() -> {
-                        try {
-                            slot.removeAllViews();
-                            NativeAdView adView = new NativeAdView(MainActivity.this);
-                            adView.setBackground(makeRoundBg(isDark ? Color.parseColor("#161D2E") : Color.WHITE, 16,
-                                isDark ? Color.argb(30, 255, 255, 255) : Color.argb(24, 15, 23, 42), 1));
-                            if (Build.VERSION.SDK_INT >= 21) {
-                                adView.setOutlineProvider(new ViewOutlineProvider() {
-                                    @Override public void getOutline(View view, Outline outline) {
-                                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(16));
+            // 1. Pre-reserve subtle fixed height so ad arrival NEVER causes a mid-scroll layout jump
+            slot.removeAllViews();
+            View ph = new View(MainActivity.this);
+            ph.setBackground(makeRoundBg(
+                isDark ? Color.argb(36, 255, 255, 255) : Color.argb(22, 15, 23, 42), 16, 0, 0));
+            slot.addView(ph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(232)));
+            slot.setVisibility(View.VISIBLE);
+
+            final NativeAd[] loadedRef = new NativeAd[]{ null };
+            final boolean[] detached = new boolean[]{ false };
+            slot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {}
+                @Override public void onViewDetachedFromWindow(View v) {
+                    detached[0] = true;
+                    if (loadedRef[0] != null) {
+                        try { loadedRef[0].destroy(); } catch (Throwable ignored) {}
+                        loadedRef[0] = null;
+                    }
+                }
+            });
+
+            // Helper to bind only when parent ScrollView is idle (prevents MediaView/WebView jank during active fling)
+            final Runnable[] bindTaskRef = new Runnable[]{ null };
+            final android.view.ViewParent[] parentSvRef = new android.view.ViewParent[]{ null };
+            final int[] lastScrollY = new int[]{ Integer.MIN_VALUE };
+
+            // 2. Stagger request by 450ms so dialog opening & initial scroll stay butter-smooth
+            slot.postDelayed(() -> {
+                if (detached[0] || isFinishing() || isDestroyed() || !slot.isAttachedToWindow()) return;
+                try {
+                    // Locate ancestor ScrollView if any
+                    android.view.ViewParent p = slot.getParent();
+                    while (p != null) {
+                        if (p instanceof android.widget.ScrollView) { parentSvRef[0] = p; break; }
+                        p = p.getParent();
+                    }
+                    AdLoader loader = new AdLoader.Builder(MainActivity.this, ADMOB_NATIVE_TEST_UNIT_ID)
+                        .forNativeAd(ad -> {
+                            if (detached[0] || isFinishing() || isDestroyed() || !slot.isAttachedToWindow()) {
+                                try { ad.destroy(); } catch (Throwable ignored) {}
+                                return;
+                            }
+                            loadedRef[0] = ad;
+                            final Runnable bindWhenIdle = new Runnable() {
+                                @Override public void run() {
+                                    if (detached[0] || isFinishing() || isDestroyed() || !slot.isAttachedToWindow()) {
+                                        if (loadedRef[0] != null) {
+                                            try { loadedRef[0].destroy(); } catch (Throwable ignored) {}
+                                            loadedRef[0] = null;
+                                        }
+                                        return;
+                                    }
+                                    // If ScrollView is actively moving, defer binding by 140ms until scroll pauses
+                                    if (parentSvRef[0] instanceof android.widget.ScrollView) {
+                                        int curY = ((android.widget.ScrollView) parentSvRef[0]).getScrollY();
+                                        if (lastScrollY[0] != Integer.MIN_VALUE && Math.abs(curY - lastScrollY[0]) > 2) {
+                                            lastScrollY[0] = curY;
+                                            slot.postDelayed(this, 140L);
+                                            return;
+                                        }
+                                        lastScrollY[0] = curY;
+                                    }
+                                    try {
+                                        slot.removeAllViews();
+                                        NativeAdView adView = new NativeAdView(MainActivity.this);
+                                        adView.setBackground(makeRoundBg(isDark ? Color.parseColor("#161D2E") : Color.WHITE, 16,
+                                            isDark ? Color.argb(30, 255, 255, 255) : Color.argb(24, 15, 23, 42), 1));
+                                        if (Build.VERSION.SDK_INT >= 21) {
+                                            adView.setOutlineProvider(new ViewOutlineProvider() {
+                                                @Override public void getOutline(View view, Outline outline) {
+                                                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(16));
+                                                }
+                                            });
+                                            adView.setClipToOutline(true);
+                                        }
+
+                                        android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
+                                        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+
+                                        MediaView mv = new MediaView(MainActivity.this);
+                                        if (ad.getMediaContent() != null) mv.setMediaContent(ad.getMediaContent());
+                                        col.addView(mv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(170)));
+                                        adView.setMediaView(mv);
+
+                                        android.widget.LinearLayout foot = new android.widget.LinearLayout(MainActivity.this);
+                                        foot.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                                        foot.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                                        foot.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+
+                                        android.widget.LinearLayout txt = new android.widget.LinearLayout(MainActivity.this);
+                                        txt.setOrientation(android.widget.LinearLayout.VERTICAL);
+                                        TextView hl = new TextView(MainActivity.this);
+                                        hl.setText(ad.getHeadline() != null ? ad.getHeadline() : "Sponsored");
+                                        hl.setTextColor(isDark ? Color.WHITE : Color.parseColor("#0F172A"));
+                                        hl.setTextSize(13.8f); hl.setTypeface(null, android.graphics.Typeface.BOLD); hl.setSingleLine(true);
+                                        TextView bd = new TextView(MainActivity.this);
+                                        bd.setText("Sponsored · " + (ad.getBody() != null ? ad.getBody() : "Learn more"));
+                                        bd.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
+                                        bd.setTextSize(11.5f); bd.setSingleLine(true);
+                                        txt.addView(hl); txt.addView(bd);
+                                        foot.addView(txt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                                        adView.setHeadlineView(hl); adView.setBodyView(bd);
+
+                                        Button cta = new Button(MainActivity.this);
+                                        cta.setText(ad.getCallToAction() != null ? ad.getCallToAction() : "OPEN");
+                                        cta.setTextColor(Color.WHITE); cta.setTextSize(11.5f); cta.setTypeface(null, android.graphics.Typeface.BOLD);
+                                        cta.setMinHeight(0); cta.setMinimumHeight(0); cta.setMinWidth(0); cta.setMinimumWidth(0);
+                                        cta.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
+                                        cta.setBackground(makeRoundBg(Color.parseColor("#0A84FF"), 99, 0, 0));
+                                        foot.addView(cta);
+                                        adView.setCallToActionView(cta);
+
+                                        col.addView(foot);
+                                        adView.addView(col);
+                                        adView.setNativeAd(ad);
+                                        adView.setAlpha(0f);
+                                        slot.addView(adView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                                        slot.setVisibility(View.VISIBLE);
+                                        adView.animate().alpha(1f).setDuration(180L).start();
+                                    } catch (Throwable ignored) {}
+                                }
+                            };
+                            bindTaskRef[0] = bindWhenIdle;
+                            if (parentSvRef[0] instanceof android.widget.ScrollView) {
+                                lastScrollY[0] = ((android.widget.ScrollView) parentSvRef[0]).getScrollY();
+                            }
+                            slot.postDelayed(bindWhenIdle, 100L);
+                        })
+                        .withAdListener(new AdListener() {
+                            @Override public void onAdFailedToLoad(LoadAdError error) {
+                                runOnUiThread(() -> {
+                                    if (!detached[0]) {
+                                        slot.removeAllViews();
+                                        slot.setVisibility(View.GONE);
                                     }
                                 });
-                                adView.setClipToOutline(true);
                             }
-
-                            android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
-                            col.setOrientation(android.widget.LinearLayout.VERTICAL);
-
-                            MediaView mv = new MediaView(MainActivity.this);
-                            if (ad.getMediaContent() != null) mv.setMediaContent(ad.getMediaContent());
-                            col.addView(mv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(170)));
-                            adView.setMediaView(mv);
-
-                            android.widget.LinearLayout foot = new android.widget.LinearLayout(MainActivity.this);
-                            foot.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                            foot.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                            foot.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
-
-                            android.widget.LinearLayout txt = new android.widget.LinearLayout(MainActivity.this);
-                            txt.setOrientation(android.widget.LinearLayout.VERTICAL);
-                            TextView hl = new TextView(MainActivity.this);
-                            hl.setText(ad.getHeadline() != null ? ad.getHeadline() : "Sponsored");
-                            hl.setTextColor(isDark ? Color.WHITE : Color.parseColor("#0F172A"));
-                            hl.setTextSize(13.8f); hl.setTypeface(null, android.graphics.Typeface.BOLD); hl.setSingleLine(true);
-                            TextView bd = new TextView(MainActivity.this);
-                            bd.setText("Sponsored · " + (ad.getBody() != null ? ad.getBody() : "Learn more"));
-                            bd.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
-                            bd.setTextSize(11.5f); bd.setSingleLine(true);
-                            txt.addView(hl); txt.addView(bd);
-                            foot.addView(txt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                            adView.setHeadlineView(hl); adView.setBodyView(bd);
-
-                            Button cta = new Button(MainActivity.this);
-                            cta.setText(ad.getCallToAction() != null ? ad.getCallToAction() : "OPEN");
-                            cta.setTextColor(Color.WHITE); cta.setTextSize(11.5f); cta.setTypeface(null, android.graphics.Typeface.BOLD);
-                            cta.setMinHeight(0); cta.setMinimumHeight(0); cta.setMinWidth(0); cta.setMinimumWidth(0);
-                            cta.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
-                            cta.setBackground(makeRoundBg(Color.parseColor("#0A84FF"), 99, 0, 0));
-                            foot.addView(cta);
-                            adView.setCallToActionView(cta);
-
-                            col.addView(foot);
-                            adView.addView(col);
-                            adView.setNativeAd(ad);
-                            slot.addView(adView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                            slot.setVisibility(View.VISIBLE);
-                        } catch (Throwable ignored) {}
-                    });
-                })
-                .withNativeAdOptions(new NativeAdOptions.Builder().setVideoOptions(new VideoOptions.Builder().setStartMuted(true).build()).build())
-                .build();
-            loader.loadAd(new AdRequest.Builder().build());
+                        })
+                        .withNativeAdOptions(new NativeAdOptions.Builder()
+                            .setMediaAspectRatio(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE)
+                            .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
+                            .setVideoOptions(new VideoOptions.Builder().setStartMuted(true).build())
+                            .build())
+                        .build();
+                    loader.loadAd(new AdRequest.Builder().build());
+                } catch (Throwable ignored) {}
+            }, 450L);
         } catch (Throwable ignored) {}
     }
 
