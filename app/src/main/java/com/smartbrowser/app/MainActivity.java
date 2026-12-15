@@ -538,15 +538,42 @@ public class MainActivity extends Activity {
 
     private void setSystemBarIconsDark(boolean darkIcons) {
         lastDarkIcons = darkIcons;
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController ctrl = getWindow().getInsetsController();
-            if (ctrl != null) {
-                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                ctrl.setSystemBarsAppearance(darkIcons ? mask : 0, mask);
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController ctrl = getWindow().getInsetsController();
+                if (ctrl != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ctrl.setSystemBarsAppearance(darkIcons ? mask : 0, mask);
+                }
+            } else {
+                applyLegacySystemUiFlags(darkIcons);
             }
-        } else {
-            applyLegacySystemUiFlags(darkIcons);
+        } catch (Throwable ignored) {}
+    }
+
+    /** v102: Always match status bar icon polarity & top backdrop to active Home or Webpage surface */
+    private void syncSystemStatusBarAppearance() {
+        try {
+            boolean darkTop;
+            if (nativeToolbarOnHome || onHomeScreen) {
+                darkTop = nativeWpEffectiveDark;
+            } else {
+                darkTop = currentDarkUi || nativeToolbarDark || nativeToolbarIncognito;
+                if (rootLayout != null) {
+                    int topBg = darkTop ? Color.parseColor("#0D111C") : Color.parseColor("#F8FAFC");
+                    rootLayout.setBackgroundColor(topBg);
+                }
+            }
+            setSystemBarIconsDark(!darkTop);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            syncSystemStatusBarAppearance();
         }
     }
 
@@ -1576,6 +1603,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         stopBgService();
+        syncSystemStatusBarAppearance();
         // v82: Immediate Biometric Lock & Incognito Lock (0s delay!)
         if (lastBackgroundedMs > 0) {
             triggerBiometricLockIfNeeded();
@@ -2079,6 +2107,8 @@ public class MainActivity extends Activity {
                 if (view == activeContentWebView) {
                     showLoadingCover(false);
                 }
+                injectBlobDownloadHook(view);
+                if (bgPlayEnabled) injectBgPlayKeepAlive(view);
             }
 
             @Override
@@ -2114,6 +2144,7 @@ public class MainActivity extends Activity {
                 injectPasswordManagerHook(view, url);
                 if (adBlockEnabled) view.evaluateJavascript(AdBlockEngine.getCosmeticAdHideJs(true), null);
                 if (blockPopups) view.evaluateJavascript(AdBlockEngine.getCookiePopupHideJs(true), null);
+                injectBlobDownloadHook(view);
                 if (bgPlayEnabled) injectBgPlayKeepAlive(view);
                 injectNotificationPermission(view);
                 if (forceZoomEnabled) injectForceZoom(view);
@@ -2406,6 +2437,19 @@ public class MainActivity extends Activity {
                         } catch (Throwable ignored) {}
                     });
                 }
+                @JavascriptInterface public void setMediaPlayingState(final boolean playing) {
+                    boolean prev = hasActiveAudibleMedia;
+                    hasActiveAudibleMedia = playing;
+                    if (!playing && prev) {
+                        runOnUiThread(() -> stopBgService());
+                    }
+                }
+                @JavascriptInterface public void saveBase64Download(final String dataUrlOrBase64, final String fileName, final String mimeType) {
+                    handleBase64OrDataDownload(dataUrlOrBase64, fileName, mimeType);
+                }
+                @JavascriptInterface public void onBlobDownloadFailed(final String reason) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed: " + (reason != null ? reason : "blob error"), Toast.LENGTH_SHORT).show());
+                }
             }, "SmartErr");
         } catch (Throwable ignored) {}
 
@@ -2413,6 +2457,14 @@ public class MainActivity extends Activity {
             String fileName = resolveSmartDownloadFileName(url, contentDisposition, mimeType);
             String fixedMime = (mimeType == null || mimeType.isEmpty() || "application/octet-stream".equalsIgnoreCase(mimeType))
                 ? SmartDownloadManager.guessMimeFromName(fileName) : mimeType;
+            if (url != null && url.startsWith("data:")) {
+                handleBase64OrDataDownload(url, fileName, fixedMime);
+                return;
+            }
+            if (url != null && url.startsWith("blob:")) {
+                triggerBlobDownloadFromWebView(wv, url, fileName, fixedMime);
+                return;
+            }
             String sizeLabel = contentLength > 0
                 ? SmartDownloadManager.formatSize(contentLength)
                 : "Downloading";
@@ -2659,13 +2711,132 @@ public class MainActivity extends Activity {
             }
             String cookies = "";
             try { cookies = CookieManager.getInstance().getCookie(url); } catch (Throwable ignored) {}
+            String referer = "";
+            try {
+                if (activeContentWebView != null && activeContentWebView.getUrl() != null) {
+                    referer = activeContentWebView.getUrl();
+                }
+            } catch (Throwable ignored) {}
             SmartDownloadManager.DownloadItem item = SmartDownloadManager.getInstance(this)
-                .enqueue(url, userAgent, cookies, mimeType, fileName, contentLength);
+                .enqueue(url, userAgent, cookies, mimeType, fileName, contentLength, referer);
             String ref = "smart:" + item.id;
             // v85: SmartDownloadManager already tracks all downloads natively
         } catch (Exception e) {
             Toast.makeText(this, "Download failed", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /** v102: Hook URL.createObjectURL & URL.revokeObjectURL so flow.google.com batch blob downloads never get revoked early */
+    private void injectBlobDownloadHook(WebView wv) {
+        if (wv == null) return;
+        String js =
+            "(function(){try{" +
+            "if(window.__lumenBlobHooked)return;window.__lumenBlobHooked=true;" +
+            "window.__lumenBlobMap=new Map();" +
+            "var _c=URL.createObjectURL,_r=URL.revokeObjectURL;" +
+            "URL.createObjectURL=function(obj){" +
+            "  var u=_c.call(URL,obj);" +
+            "  try{if(obj instanceof Blob){window.__lumenBlobMap.set(u,obj);" +
+            "    if(window.__lumenBlobMap.size>160){var fk=window.__lumenBlobMap.keys().next().value;window.__lumenBlobMap.delete(fk);}" +
+            "  }}catch(e){}" +
+            "  return u;" +
+            "};" +
+            "URL.revokeObjectURL=function(u){" +
+            "  setTimeout(function(){try{window.__lumenBlobMap&&window.__lumenBlobMap.delete(u);_r.call(URL,u);}catch(e){}},20000);" +
+            "};" +
+            "}catch(e){}})();";
+        wv.evaluateJavascript(js, null);
+    }
+
+    /** v102: Fetch blob: URL inside WebView context and stream Base64 payload to native Downloads */
+    private void triggerBlobDownloadFromWebView(final WebView wv, final String blobUrl, final String fileName, final String mimeType) {
+        if (wv == null || blobUrl == null) return;
+        String js =
+            "(function(u,fn,mt){try{" +
+            "function sendBlob(b){" +
+            "  if(!b){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('empty');return;}" +
+            "  var rd=new FileReader();" +
+            "  rd.onloadend=function(){" +
+            "    try{if(window.SmartErr&&rd.result)window.SmartErr.saveBase64Download(String(rd.result),fn,b.type||mt||'application/octet-stream');}catch(e){}" +
+            "  };" +
+            "  rd.onerror=function(){try{if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('read');}catch(e){}};" +
+            "  rd.readAsDataURL(b);" +
+            "}" +
+            "var cached=(window.__lumenBlobMap&&window.__lumenBlobMap.get(u))||null;" +
+            "if(cached){sendBlob(cached);return;}" +
+            "fetch(u).then(function(r){return r.blob();}).then(sendBlob).catch(function(){" +
+            "  try{var x=new XMLHttpRequest();x.open('GET',u,true);x.responseType='blob';" +
+            "  x.onload=function(){if(x.status===200||x.status===0)sendBlob(x.response);};" +
+            "  x.onerror=function(){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('xhr');};x.send();}catch(e){}" +
+            "});" +
+            "}catch(e){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('js');}})(" +
+            JSONObject.quote(blobUrl) + "," + JSONObject.quote(fileName != null ? fileName : "download.bin") + "," +
+            JSONObject.quote(mimeType != null ? mimeType : "application/octet-stream") + ");";
+        runOnUiThread(() -> {
+            try { wv.evaluateJavascript(js, null); } catch (Throwable ignored) {}
+        });
+    }
+
+    /** v102: Decode data: or base64 payload on a background thread and save via SmartDownloadManager */
+    private void handleBase64OrDataDownload(final String payload, final String rawName, final String rawMime) {
+        if (payload == null || payload.isEmpty()) return;
+        ensureGlobalDownloadListener();
+        new Thread(() -> {
+            File tmp = null;
+            try {
+                String mime = (rawMime != null && !rawMime.isEmpty()) ? rawMime : "application/octet-stream";
+                String dataPart = payload;
+                boolean isBase64 = true;
+                if (payload.startsWith("data:")) {
+                    int comma = payload.indexOf(',');
+                    if (comma > 5) {
+                        String header = payload.substring(5, comma);
+                        dataPart = payload.substring(comma + 1);
+                        isBase64 = header.toLowerCase(java.util.Locale.US).contains(";base64");
+                        int semi = header.indexOf(';');
+                        String parsedMime = (semi > 0 ? header.substring(0, semi) : header).trim();
+                        if (!parsedMime.isEmpty() && !"application/octet-stream".equalsIgnoreCase(parsedMime)) {
+                            mime = parsedMime;
+                        }
+                    }
+                }
+                byte[] bytes;
+                if (isBase64) {
+                    bytes = Base64.decode(dataPart, Base64.DEFAULT);
+                } else {
+                    bytes = java.net.URLDecoder.decode(dataPart, "UTF-8").getBytes(StandardCharsets.UTF_8);
+                }
+                if (bytes == null || bytes.length == 0) return;
+
+                String name = (rawName != null && !rawName.trim().isEmpty()) ? rawName.trim() : "download";
+                if (!name.contains(".") || name.endsWith(".bin")) {
+                    String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+                    if (ext == null || ext.isEmpty()) {
+                        if (mime.contains("png")) ext = "png";
+                        else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
+                        else if (mime.contains("webp")) ext = "webp";
+                        else if (mime.contains("mp4")) ext = "mp4";
+                        else if (mime.contains("zip")) ext = "zip";
+                        else if (mime.contains("pdf")) ext = "pdf";
+                    }
+                    if (ext != null && !ext.isEmpty()) {
+                        if (name.endsWith(".bin")) name = name.substring(0, name.length() - 4) + "." + ext;
+                        else name = name + "." + ext;
+                    }
+                }
+
+                File cacheDir = new File(getCacheDir(), "blob_dl_tmp");
+                if (!cacheDir.exists()) cacheDir.mkdirs();
+                tmp = new File(cacheDir, "dl_" + System.currentTimeMillis() + "_" + Math.abs(name.hashCode()) + ".tmp");
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                    fos.write(bytes);
+                }
+                SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(tmp, name, mime);
+            } catch (Throwable e) {
+                if (tmp != null && tmp.exists()) { try { tmp.delete(); } catch (Throwable ignored) {} }
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
+            }
+        }).start();
     }
 
     private void updateUiOverlayBounds(boolean fullscreen) {
@@ -2706,7 +2877,7 @@ public class MainActivity extends Activity {
     private void injectBgPlayKeepAlive(WebView wv) {
         if (wv == null) return;
         String js =
-            "(function(){if(window.__lumenBgKeep)return;window.__lumenBgKeep=true;" +
+            "(function(){if(window.__lumenBgKeep){if(window.__lumenChkAud)window.__lumenChkAud();return;}window.__lumenBgKeep=true;" +
             "try{Object.defineProperty(document,'hidden',{get:function(){return false;},configurable:true});" +
             "Object.defineProperty(document,'webkitHidden',{get:function(){return false;},configurable:true});" +
             "Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';},configurable:true});" +
@@ -2716,13 +2887,17 @@ public class MainActivity extends Activity {
             "document.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);" +
             "window.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);});" +
             "function __chkAud(){try{var els=document.querySelectorAll('video,audio'),ok=false;" +
-            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&!m.muted&&m.volume>0.01&&m.readyState>=2&&m.currentTime>0){m.__lumenWasPlaying=true;ok=true;}else if(m.ended){m.__lumenWasPlaying=false;}}" +
-            "if(window.LumenNative&&window.LumenNative.setMediaPlayingState)window.LumenNative.setMediaPlayingState(ok);}catch(e){}}" +
+            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&!m.muted&&m.volume>0.01&&(m.readyState>=1||m.currentTime>0)){m.__lumenWasPlaying=true;ok=true;}else if(m.ended){m.__lumenWasPlaying=false;}}" +
+            "if(window.SmartErr&&window.SmartErr.setMediaPlayingState){window.SmartErr.setMediaPlayingState(ok);}" +
+            "else if(window.LumenNative&&window.LumenNative.setMediaPlayingState){window.LumenNative.setMediaPlayingState(ok);}" +
+            "}catch(e){}}" +
+            "window.__lumenChkAud=__chkAud;" +
             "document.addEventListener('pause',function(e){try{var t=e.target;if(t&&(t.tagName==='VIDEO'||t.tagName==='AUDIO')&&e.isTrusted){t.__lumenWasPlaying=false;}}catch(err){}},true);" +
             "['play','playing','pause','ended','volumechange','emptied','timeupdate'].forEach(function(ev){" +
             "document.addEventListener(ev,__chkAud,true);});" +
             "if(window.__lumenBgTimer){clearInterval(window.__lumenBgTimer);}" +
-            "window.__lumenBgTimer=setInterval(__chkAud,1500);" +
+            "window.__lumenBgTimer=setInterval(__chkAud,1000);" +
+            "__chkAud();" +
             "})();";
         wv.evaluateJavascript(js, null);
     }
@@ -6909,12 +7084,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.3 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.4 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v1.0.3 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v1.0.4 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -6940,7 +7115,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 1.0.3 (Build 98)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 1.0.4 (Build 102)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -7849,11 +8024,14 @@ public class MainActivity extends Activity {
                 bringToFrontIfNeeded(nativeTopBarHost);
             }
         }
+        boolean dockInputFocused = (nativeDockInput != null && nativeDockInput.hasFocus());
+        boolean hideForWebIme = !nativeToolbarOnHome && imeInsetPx > 0 && !dockInputFocused;
+        boolean showDock = !compactTop && !hideForFloat && !hideForWebIme;
         FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nativeDockWrap.getLayoutParams();
-        dlp.bottomMargin = imeInsetPx > 0 ? imeInsetPx : 0;
+        dlp.bottomMargin = (showDock && imeInsetPx > 0) ? imeInsetPx : 0;
         nativeDockWrap.setLayoutParams(dlp);
-        nativeDockWrap.setVisibility((!compactTop && !hideForFloat) ? View.VISIBLE : View.GONE);
-        if (!compactTop && !hideForFloat) {
+        nativeDockWrap.setVisibility(showDock ? View.VISIBLE : View.GONE);
+        if (showDock) {
             nativeDockWrap.setTranslationY(0f);
             nativeDockWrap.setAlpha(1f);
             bringToFrontIfNeeded(nativeDockWrap);
@@ -7923,6 +8101,7 @@ public class MainActivity extends Activity {
             if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(st.optInt("blocked", 0)));
             styleNativeToolbar();
             updateNativeToolbarLayout();
+            syncSystemStatusBarAppearance();
             if (nativeDockWrap != null && nativeDockWrap.getVisibility() == View.VISIBLE) bringToFrontIfNeeded(nativeDockWrap);
             if (nativeTopBarHost != null && nativeTopBarHost.getVisibility() == View.VISIBLE) bringToFrontIfNeeded(nativeTopBarHost);
         } catch (Throwable ignored) {}
@@ -12845,24 +13024,7 @@ public class MainActivity extends Activity {
     }
 
     private void updateSystemStatusBarForTone(boolean darkSurface) {
-        try {
-            android.view.Window w = getWindow();
-            if (w == null) return;
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.view.WindowInsetsController ctrl = w.getInsetsController();
-                if (ctrl != null) {
-                    int flags = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                              | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                    ctrl.setSystemBarsAppearance(darkSurface ? 0 : flags, flags);
-                }
-            } else if (Build.VERSION.SDK_INT >= 23) {
-                View dec = w.getDecorView();
-                int vis = dec.getSystemUiVisibility();
-                if (darkSurface) vis &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                else vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                dec.setSystemUiVisibility(vis);
-            }
-        } catch (Throwable ignored) {}
+        setSystemBarIconsDark(!darkSurface);
     }
 
     private void applyCurrentHomeGlassPalette() {
@@ -16568,6 +16730,7 @@ public class MainActivity extends Activity {
                 if (rootLayout != null) rootLayout.setBackgroundColor(bootBgColor);
                 // v85: pure native theme background
                 styleNativeFloatBall();
+                syncSystemStatusBarAppearance();
             });
         }
 

@@ -59,6 +59,7 @@ public class SmartDownloadManager {
         public String url;
         public String userAgent;
         public String cookies;
+        public String referer;
         public String mimeType;
         public String fileName;
         public long downloadedBytes;
@@ -89,6 +90,7 @@ public class SmartDownloadManager {
                 o.put("url", url);
                 o.put("userAgent", userAgent != null ? userAgent : "");
                 o.put("cookies", cookies != null ? cookies : "");
+                o.put("referer", referer != null ? referer : "");
                 o.put("mimeType", mimeType != null ? mimeType : "*/*");
                 o.put("fileName", fileName);
                 o.put("downloadedBytes", downloadedBytes);
@@ -109,6 +111,7 @@ public class SmartDownloadManager {
             it.url = o.optString("url", "");
             it.userAgent = o.optString("userAgent", "");
             it.cookies = o.optString("cookies", "");
+            it.referer = o.optString("referer", "");
             it.mimeType = o.optString("mimeType", "*/*");
             it.fileName = o.optString("fileName", "download.bin");
             it.downloadedBytes = o.optLong("downloadedBytes", 0L);
@@ -132,7 +135,7 @@ public class SmartDownloadManager {
 
     private final Context appCtx;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private final List<DownloadItem> items = Collections.synchronizedList(new ArrayList<>());
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
 
@@ -226,6 +229,10 @@ public class SmartDownloadManager {
     }
 
     public DownloadItem enqueue(String url, String userAgent, String cookies, String mimeType, String rawFileName, long contentLength) {
+        return enqueue(url, userAgent, cookies, mimeType, rawFileName, contentLength, "");
+    }
+
+    public DownloadItem enqueue(String url, String userAgent, String cookies, String mimeType, String rawFileName, long contentLength, String referer) {
         String safeName = sanitizeFileName(rawFileName);
         safeName = makeUniqueFileName(safeName);
 
@@ -234,6 +241,7 @@ public class SmartDownloadManager {
         item.url = url;
         item.userAgent = userAgent != null ? userAgent : "";
         item.cookies = cookies != null ? cookies : "";
+        item.referer = referer != null ? referer : "";
         item.mimeType = (mimeType != null && !mimeType.isEmpty()) ? mimeType : guessMimeFromName(safeName);
         item.fileName = safeName;
         item.downloadedBytes = 0L;
@@ -446,6 +454,9 @@ public class SmartDownloadManager {
                 }
                 if (item.cookies != null && !item.cookies.isEmpty()) {
                     conn.setRequestProperty("Cookie", item.cookies);
+                }
+                if (item.referer != null && !item.referer.isEmpty() && item.referer.startsWith("http")) {
+                    conn.setRequestProperty("Referer", item.referer);
                 }
                 if (existingLen > 0) {
                     conn.setRequestProperty("Range", "bytes=" + existingLen + "-");
