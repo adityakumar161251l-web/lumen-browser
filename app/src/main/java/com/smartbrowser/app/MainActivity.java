@@ -2447,6 +2447,18 @@ public class MainActivity extends Activity {
                 @JavascriptInterface public void saveBase64Download(final String dataUrlOrBase64, final String fileName, final String mimeType) {
                     handleBase64OrDataDownload(dataUrlOrBase64, fileName, mimeType);
                 }
+                @JavascriptInterface public boolean beginChunkedDownload(final String token, final String fileName, final String mimeType, final long totalBytes) {
+                    return handleBeginChunkedDownload(token, fileName, mimeType, totalBytes);
+                }
+                @JavascriptInterface public boolean appendChunkedDownload(final String token, final String base64Chunk) {
+                    return handleAppendChunkedDownload(token, base64Chunk);
+                }
+                @JavascriptInterface public void finishChunkedDownload(final String token) {
+                    handleFinishChunkedDownload(token);
+                }
+                @JavascriptInterface public void abortChunkedDownload(final String token, final String reason) {
+                    handleAbortChunkedDownload(token, reason);
+                }
                 @JavascriptInterface public void onBlobDownloadFailed(final String reason) {
                     runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed: " + (reason != null ? reason : "blob error"), Toast.LENGTH_SHORT).show());
                 }
@@ -2726,13 +2738,174 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** v102: Hook URL.createObjectURL & URL.revokeObjectURL so flow.google.com batch blob downloads never get revoked early */
+    private static final class ChunkedBlobSession {
+        File tempFile;
+        java.io.BufferedOutputStream out;
+        String fileName;
+        String mimeType;
+        long totalBytes;
+        long writtenBytes;
+        final byte[] header = new byte[16];
+        int headerLen = 0;
+    }
+
+    private final java.util.concurrent.ConcurrentHashMap<String, ChunkedBlobSession> activeBlobSessions =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** v103: Auto-detect real file extension & MIME from header magic bytes (prevents .bin saves for ZIP/images/videos) */
+    private String[] resolveMagicFileNameAndMime(String rawName, String rawMime, byte[] head, int headLen) {
+        String name = (rawName != null && !rawName.trim().isEmpty()) ? rawName.trim() : "download";
+        String mime = (rawMime != null && !rawMime.trim().isEmpty()) ? rawMime.trim() : "application/octet-stream";
+        String detectedExt = null;
+        String detectedMime = null;
+        if (head != null && headLen >= 4) {
+            int b0 = head[0] & 0xFF, b1 = head[1] & 0xFF, b2 = head[2] & 0xFF, b3 = head[3] & 0xFF;
+            if (b0 == 0x50 && b1 == 0x4B && (b2 == 0x03 || b2 == 0x05 || b2 == 0x07)) {
+                detectedExt = "zip"; detectedMime = "application/zip";
+            } else if (b0 == 0x89 && b1 == 0x50 && b2 == 0x4E && b3 == 0x47) {
+                detectedExt = "png"; detectedMime = "image/png";
+            } else if (b0 == 0xFF && b1 == 0xD8 && b2 == 0xFF) {
+                detectedExt = "jpg"; detectedMime = "image/jpeg";
+            } else if (b0 == 0x47 && b1 == 0x49 && b2 == 0x46 && b3 == 0x38) {
+                detectedExt = "gif"; detectedMime = "image/gif";
+            } else if (b0 == 0x25 && b1 == 0x50 && b2 == 0x44 && b3 == 0x46) {
+                detectedExt = "pdf"; detectedMime = "application/pdf";
+            } else if (headLen >= 12 && b0 == 0x52 && b1 == 0x49 && b2 == 0x46 && b3 == 0x46
+                    && head[8] == 'W' && head[9] == 'E' && head[10] == 'B' && head[11] == 'P') {
+                detectedExt = "webp"; detectedMime = "image/webp";
+            } else if (headLen >= 8 && head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p') {
+                detectedExt = "mp4"; detectedMime = "video/mp4";
+            }
+        }
+        if (detectedMime != null && ("application/octet-stream".equalsIgnoreCase(mime) || "*/*".equals(mime) || mime.isEmpty())) {
+            mime = detectedMime;
+        }
+        String lower = name.toLowerCase(java.util.Locale.US);
+        boolean needsExt = !name.contains(".") || lower.endsWith(".bin") || lower.endsWith(".blob") || lower.endsWith(".tmp");
+        if (needsExt) {
+            String ext = detectedExt;
+            if (ext == null || ext.isEmpty()) {
+                ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+            }
+            if (ext == null || ext.isEmpty()) {
+                if (mime.contains("zip")) ext = "zip";
+                else if (mime.contains("png")) ext = "png";
+                else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
+                else if (mime.contains("webp")) ext = "webp";
+                else if (mime.contains("mp4")) ext = "mp4";
+                else if (mime.contains("pdf")) ext = "pdf";
+            }
+            if (ext != null && !ext.isEmpty()) {
+                if (lower.endsWith(".bin") || lower.endsWith(".tmp")) {
+                    name = name.substring(0, name.length() - 4) + "." + ext;
+                } else if (lower.endsWith(".blob")) {
+                    name = name.substring(0, name.length() - 5) + "." + ext;
+                } else {
+                    name = name + "." + ext;
+                }
+            }
+        }
+        return new String[]{ name, mime };
+    }
+
+    private boolean handleBeginChunkedDownload(String token, String fileName, String mimeType, long totalBytes) {
+        if (token == null || token.isEmpty()) return false;
+        try {
+            ensureGlobalDownloadListener();
+            File cacheDir = new File(getCacheDir(), "blob_dl_tmp");
+            if (!cacheDir.exists()) cacheDir.mkdirs();
+            ChunkedBlobSession sess = new ChunkedBlobSession();
+            sess.fileName = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "download.bin";
+            sess.mimeType = (mimeType != null && !mimeType.trim().isEmpty()) ? mimeType.trim() : "application/octet-stream";
+            sess.totalBytes = Math.max(0L, totalBytes);
+            sess.tempFile = new File(cacheDir, "chunk_" + System.currentTimeMillis() + "_" + Math.abs(token.hashCode()) + ".tmp");
+            sess.out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(sess.tempFile), 65536);
+            activeBlobSessions.put(token, sess);
+            final String sizeHint = totalBytes > 0 ? (" (" + SmartDownloadManager.formatSize(totalBytes) + ")") : "";
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saving download" + sizeHint + "...", Toast.LENGTH_SHORT).show());
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private boolean handleAppendChunkedDownload(String token, String base64Chunk) {
+        if (token == null || base64Chunk == null) return false;
+        ChunkedBlobSession sess = activeBlobSessions.get(token);
+        if (sess == null || sess.out == null) return false;
+        try {
+            synchronized (sess) {
+                byte[] bytes = Base64.decode(base64Chunk, Base64.DEFAULT);
+                if (bytes != null && bytes.length > 0) {
+                    if (sess.headerLen < sess.header.length) {
+                        int copy = Math.min(sess.header.length - sess.headerLen, bytes.length);
+                        System.arraycopy(bytes, 0, sess.header, sess.headerLen, copy);
+                        sess.headerLen += copy;
+                    }
+                    sess.out.write(bytes);
+                    sess.writtenBytes += bytes.length;
+                }
+            }
+            return true;
+        } catch (Throwable e) {
+            handleAbortChunkedDownload(token, "write_error");
+            return false;
+        }
+    }
+
+    private void handleFinishChunkedDownload(final String token) {
+        if (token == null) return;
+        final ChunkedBlobSession sess = activeBlobSessions.remove(token);
+        if (sess == null) return;
+        new Thread(() -> {
+            try {
+                synchronized (sess) {
+                    if (sess.out != null) {
+                        sess.out.flush();
+                        sess.out.close();
+                        sess.out = null;
+                    }
+                }
+                if (sess.tempFile == null || !sess.tempFile.exists() || sess.writtenBytes <= 0) {
+                    if (sess.tempFile != null && sess.tempFile.exists()) sess.tempFile.delete();
+                    return;
+                }
+                String[] fixed = resolveMagicFileNameAndMime(sess.fileName, sess.mimeType, sess.header, sess.headerLen);
+                SmartDownloadManager.DownloadItem saved = SmartDownloadManager.getInstance(MainActivity.this)
+                    .registerSavedOfflineFile(sess.tempFile, fixed[0], fixed[1]);
+                final String finalName = saved != null ? saved.fileName : fixed[0];
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved: " + finalName, Toast.LENGTH_SHORT).show());
+            } catch (Throwable e) {
+                if (sess.tempFile != null && sess.tempFile.exists()) { try { sess.tempFile.delete(); } catch (Throwable ignored) {} }
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+    }
+
+    private void handleAbortChunkedDownload(String token, String reason) {
+        if (token == null) return;
+        ChunkedBlobSession sess = activeBlobSessions.remove(token);
+        if (sess != null) {
+            try {
+                synchronized (sess) {
+                    if (sess.out != null) { sess.out.close(); sess.out = null; }
+                }
+            } catch (Throwable ignored) {}
+            if (sess.tempFile != null && sess.tempFile.exists()) {
+                try { sess.tempFile.delete(); } catch (Throwable ignored) {}
+            }
+        }
+        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
+    }
+
+    /** v103: Hook URL.createObjectURL, URL.revokeObjectURL & <a download> click so large flow.google.com ZIP blobs keep real filenames & stay alive */
     private void injectBlobDownloadHook(WebView wv) {
         if (wv == null) return;
         String js =
             "(function(){try{" +
             "if(window.__lumenBlobHooked)return;window.__lumenBlobHooked=true;" +
             "window.__lumenBlobMap=new Map();" +
+            "window.__lumenBlobNames=new Map();" +
             "var _c=URL.createObjectURL,_r=URL.revokeObjectURL;" +
             "URL.createObjectURL=function(obj){" +
             "  var u=_c.call(URL,obj);" +
@@ -2742,31 +2915,60 @@ public class MainActivity extends Activity {
             "  return u;" +
             "};" +
             "URL.revokeObjectURL=function(u){" +
-            "  setTimeout(function(){try{window.__lumenBlobMap&&window.__lumenBlobMap.delete(u);_r.call(URL,u);}catch(e){}},20000);" +
+            "  setTimeout(function(){try{window.__lumenBlobMap&&window.__lumenBlobMap.delete(u);window.__lumenBlobNames&&window.__lumenBlobNames.delete(u);_r.call(URL,u);}catch(e){}},60000);" +
             "};" +
+            "var _ac=HTMLAnchorElement.prototype.click;" +
+            "HTMLAnchorElement.prototype.click=function(){" +
+            "  try{if(this&&this.href&&this.href.indexOf('blob:')===0&&this.download){window.__lumenBlobNames.set(this.href,String(this.download));}}catch(e){}" +
+            "  return _ac.apply(this,arguments);" +
+            "};" +
+            "document.addEventListener('click',function(ev){" +
+            "  try{var a=ev.target&&ev.target.closest?ev.target.closest('a[download]'):null;" +
+            "  if(a&&a.href&&a.href.indexOf('blob:')===0&&a.download){window.__lumenBlobNames.set(a.href,String(a.download));}}catch(e){}" +
+            "},true);" +
             "}catch(e){}})();";
         wv.evaluateJavascript(js, null);
     }
 
-    /** v102: Fetch blob: URL inside WebView context and stream Base64 payload to native Downloads */
+    /** v103: Stream any blob: URL (10 MB to 1 GB+) in 512 KB chunks via SmartErr to avoid WebView IPC/OOM limits */
     private void triggerBlobDownloadFromWebView(final WebView wv, final String blobUrl, final String fileName, final String mimeType) {
         if (wv == null || blobUrl == null) return;
         String js =
             "(function(u,fn,mt){try{" +
-            "function sendBlob(b){" +
-            "  if(!b){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('empty');return;}" +
-            "  var rd=new FileReader();" +
-            "  rd.onloadend=function(){" +
-            "    try{if(window.SmartErr&&rd.result)window.SmartErr.saveBase64Download(String(rd.result),fn,b.type||mt||'application/octet-stream');}catch(e){}" +
-            "  };" +
-            "  rd.onerror=function(){try{if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('read');}catch(e){}};" +
-            "  rd.readAsDataURL(b);" +
+            "var realName=(window.__lumenBlobNames&&window.__lumenBlobNames.get(u))||fn||'download.bin';" +
+            "function streamBlob(b){" +
+            "  if(!b||!window.SmartErr){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('empty');return;}" +
+            "  var total=b.size||0;" +
+            "  var mime=b.type||mt||'application/octet-stream';" +
+            "  var tok='b_'+Date.now()+'_'+Math.floor(Math.random()*1000000);" +
+            "  if(!window.SmartErr.beginChunkedDownload(tok,realName,mime,total)){" +
+            "    window.SmartErr.onBlobDownloadFailed('init');return;" +
+            "  }" +
+            "  var CHUNK=524288,offset=0;" +
+            "  function nextChunk(){" +
+            "    if(offset>=total){window.SmartErr.finishChunkedDownload(tok);return;}" +
+            "    var slice=b.slice(offset,Math.min(total,offset+CHUNK));" +
+            "    var rd=new FileReader();" +
+            "    rd.onloadend=function(){" +
+            "      try{" +
+            "        var res=String(rd.result||'');" +
+            "        var idx=res.indexOf(',');" +
+            "        var b64=idx>=0?res.substring(idx+1):res;" +
+            "        if(!window.SmartErr.appendChunkedDownload(tok,b64)){return;}" +
+            "        offset+=slice.size;" +
+            "        setTimeout(nextChunk,0);" +
+            "      }catch(e){window.SmartErr.abortChunkedDownload(tok,'chunk');}" +
+            "    };" +
+            "    rd.onerror=function(){window.SmartErr.abortChunkedDownload(tok,'read');};" +
+            "    rd.readAsDataURL(slice);" +
+            "  }" +
+            "  nextChunk();" +
             "}" +
             "var cached=(window.__lumenBlobMap&&window.__lumenBlobMap.get(u))||null;" +
-            "if(cached){sendBlob(cached);return;}" +
-            "fetch(u).then(function(r){return r.blob();}).then(sendBlob).catch(function(){" +
+            "if(cached){streamBlob(cached);return;}" +
+            "fetch(u).then(function(r){return r.blob();}).then(streamBlob).catch(function(){" +
             "  try{var x=new XMLHttpRequest();x.open('GET',u,true);x.responseType='blob';" +
-            "  x.onload=function(){if(x.status===200||x.status===0)sendBlob(x.response);};" +
+            "  x.onload=function(){if(x.status===200||x.status===0)streamBlob(x.response);};" +
             "  x.onerror=function(){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('xhr');};x.send();}catch(e){}" +
             "});" +
             "}catch(e){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('js');}})(" +
@@ -2808,22 +3010,9 @@ public class MainActivity extends Activity {
                 }
                 if (bytes == null || bytes.length == 0) return;
 
-                String name = (rawName != null && !rawName.trim().isEmpty()) ? rawName.trim() : "download";
-                if (!name.contains(".") || name.endsWith(".bin")) {
-                    String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
-                    if (ext == null || ext.isEmpty()) {
-                        if (mime.contains("png")) ext = "png";
-                        else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
-                        else if (mime.contains("webp")) ext = "webp";
-                        else if (mime.contains("mp4")) ext = "mp4";
-                        else if (mime.contains("zip")) ext = "zip";
-                        else if (mime.contains("pdf")) ext = "pdf";
-                    }
-                    if (ext != null && !ext.isEmpty()) {
-                        if (name.endsWith(".bin")) name = name.substring(0, name.length() - 4) + "." + ext;
-                        else name = name + "." + ext;
-                    }
-                }
+                String[] fixed = resolveMagicFileNameAndMime(rawName, mime, bytes, Math.min(16, bytes.length));
+                String name = fixed[0];
+                mime = fixed[1];
 
                 File cacheDir = new File(getCacheDir(), "blob_dl_tmp");
                 if (!cacheDir.exists()) cacheDir.mkdirs();
@@ -7084,12 +7273,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.4 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.5 · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v1.0.4 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v1.0.5 · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -7115,7 +7304,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 1.0.4 (Build 102)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version 1.0.5 (Build 103)\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
