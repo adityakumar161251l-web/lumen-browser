@@ -81,6 +81,10 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import androidx.webkit.Profile;
+import androidx.webkit.ProfileStore;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -1886,6 +1890,55 @@ public class MainActivity extends Activity {
         if (loadingScrim != null && loadingScrim.getVisibility() == View.VISIBLE) loadingScrim.bringToFront();
     }
 
+    private boolean isIncognitoTabKey(String tabKey) {
+        return tabKey != null && tabKey.startsWith("inc_");
+    }
+
+    private boolean isWebViewIncognito(WebView wv) {
+        if (wv == null) return incognitoMode;
+        for (Map.Entry<String, WebView> e : tabWebViews.entrySet()) {
+            if (e.getValue() == wv) {
+                return isIncognitoTabKey(e.getKey());
+            }
+        }
+        return incognitoMode;
+    }
+
+    private CookieManager getCookieManagerForIncognito(boolean isInc) {
+        try {
+            if (isInc && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                return ProfileStore.getInstance().getOrCreateProfile("Incognito").getCookieManager();
+            }
+        } catch (Throwable ignored) {}
+        return CookieManager.getInstance();
+    }
+
+    private void applyProfileToWebView(WebView wv, boolean isInc) {
+        try {
+            if (wv != null && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                WebViewCompat.setProfile(wv, isInc ? "Incognito" : Profile.DEFAULT_PROFILE_NAME);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void wipeIncognitoProfileAsync() {
+        mainHandler.post(() -> {
+            try {
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                    ProfileStore ps = ProfileStore.getInstance();
+                    Profile incProf = ps.getProfile("Incognito");
+                    if (incProf != null) {
+                        try { incProf.getCookieManager().removeAllCookies(null); } catch (Throwable ignored) {}
+                        try { incProf.getCookieManager().flush(); } catch (Throwable ignored) {}
+                        try { incProf.getGeolocationPermissions().clearAll(); } catch (Throwable ignored) {}
+                        try { incProf.getWebStorage().deleteAllData(); } catch (Throwable ignored) {}
+                    }
+                    ps.deleteProfile("Incognito");
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
     private void applySettingsToWebView(WebView wv) {
         if (wv == null) return;
         WebSettings s = wv.getSettings();
@@ -1903,10 +1956,14 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(autoplayBlock);
         boolean popupsAllow = "allow".equals(sitePerms.optString("popups", "block"));
         s.setJavaScriptCanOpenWindowsAutomatically(popupsAllow);
+        boolean wvInc = isWebViewIncognito(wv);
         boolean thirdParty = !"block".equals(sitePerms.optString("cookies", "allow"));
-        CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, thirdParty);
-        s.setCacheMode(incognitoMode
+        CookieManager cm = getCookieManagerForIncognito(wvInc);
+        cm.setAcceptCookie(true);
+        cm.setAcceptThirdPartyCookies(wv, thirdParty);
+        boolean hasMultiProfile = false;
+        try { hasMultiProfile = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE); } catch (Throwable ignored) {}
+        s.setCacheMode((wvInc && !hasMultiProfile)
             ? WebSettings.LOAD_NO_CACHE
             : (isNetworkOnline ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK));
     }
@@ -1966,6 +2023,8 @@ public class MainActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private void configureContentWebView(WebView wv, final String tabKey) {
+        boolean isIncTab = isIncognitoTabKey(tabKey);
+        applyProfileToWebView(wv, isIncTab);
         WebSettings s = wv.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -1987,7 +2046,7 @@ public class MainActivity extends Activity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         }
         try {
-            CookieManager cm = CookieManager.getInstance();
+            CookieManager cm = getCookieManagerForIncognito(isIncTab);
             cm.setAcceptCookie(true);
             cm.setAcceptThirdPartyCookies(wv, true);
         } catch (Throwable ignored) {}
@@ -2268,16 +2327,20 @@ public class MainActivity extends Activity {
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                         if (req != null && req.getUrl() != null) {
                             final String target = req.getUrl().toString();
-                            runOnUiThread(() -> {
-                                try {
-                                    if (smartState != null) {
-                                        smartState.createTab(incognitoMode);
-                                        navigateNative(target);
-                                    } else {
-                                        view.loadUrl(target);
-                                    }
-                                } catch (Throwable ignored) {}
-                            });
+                            boolean isAdPop = "about:blank".equalsIgnoreCase(target)
+                                || (adBlockEnabled && AdBlockEngine.classify(target, true, blockTrackers) != AdBlockEngine.BlockType.NONE);
+                            if (!isAdPop) {
+                                runOnUiThread(() -> {
+                                    try {
+                                        if (smartState != null) {
+                                            smartState.createTab(incognitoMode);
+                                            navigateNative(target);
+                                        } else {
+                                            view.loadUrl(target);
+                                        }
+                                    } catch (Throwable ignored) {}
+                                });
+                            }
                         }
                         mainHandler.removeCallbacks(cleanup);
                         mainHandler.post(cleanup);
@@ -2909,13 +2972,19 @@ public class MainActivity extends Activity {
             "var _c=URL.createObjectURL,_r=URL.revokeObjectURL;" +
             "URL.createObjectURL=function(obj){" +
             "  var u=_c.call(URL,obj);" +
-            "  try{if(obj instanceof Blob){window.__lumenBlobMap.set(u,obj);" +
-            "    if(window.__lumenBlobMap.size>160){var fk=window.__lumenBlobMap.keys().next().value;window.__lumenBlobMap.delete(fk);}" +
+            "  try{if(obj instanceof Blob){" +
+            "    var tp=String(obj.type||'').toLowerCase();" +
+            "    if(!((tp.indexOf('video/')===0||tp.indexOf('audio/')===0)&&obj.size<2097152)){" +
+            "      window.__lumenBlobMap.set(u,obj);" +
+            "      if(window.__lumenBlobMap.size>160){var fk=window.__lumenBlobMap.keys().next().value;window.__lumenBlobMap.delete(fk);}" +
+            "    }" +
             "  }}catch(e){}" +
             "  return u;" +
             "};" +
             "URL.revokeObjectURL=function(u){" +
-            "  setTimeout(function(){try{window.__lumenBlobMap&&window.__lumenBlobMap.delete(u);window.__lumenBlobNames&&window.__lumenBlobNames.delete(u);_r.call(URL,u);}catch(e){}},60000);" +
+            "  if(window.__lumenBlobMap&&window.__lumenBlobMap.has(u)){" +
+            "    setTimeout(function(){try{window.__lumenBlobMap&&window.__lumenBlobMap.delete(u);window.__lumenBlobNames&&window.__lumenBlobNames.delete(u);_r.call(URL,u);}catch(e){}},60000);" +
+            "  }else{try{_r.call(URL,u);}catch(e){}}" +
             "};" +
             "var _ac=HTMLAnchorElement.prototype.click;" +
             "HTMLAnchorElement.prototype.click=function(){" +
@@ -17251,9 +17320,11 @@ public class MainActivity extends Activity {
             wasIncognito = enabled;
             runOnUiThread(() -> {
                 // Keep regular tab cookies working; disable caching & wipe incognito WebViews on exit
+                boolean hasMultiProfile = false;
+                try { hasMultiProfile = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE); } catch (Throwable ignored) {}
                 if (activeContentWebView != null) {
                     activeContentWebView.getSettings().setCacheMode(
-                        enabled ? WebSettings.LOAD_NO_CACHE : WebSettings.LOAD_DEFAULT
+                        (enabled && !hasMultiProfile) ? WebSettings.LOAD_NO_CACHE : WebSettings.LOAD_DEFAULT
                     );
                 }
                 // ONLY wipe incognito session data when exiting incognito mode — NEVER wipe regular logins!
@@ -17273,6 +17344,7 @@ public class MainActivity extends Activity {
                             destroyWebViewSafely(wv);
                         }
                     }
+                    wipeIncognitoProfileAsync();
                 }
             });
         }
