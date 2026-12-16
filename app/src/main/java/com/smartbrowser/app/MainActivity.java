@@ -20100,6 +20100,29 @@ public class MainActivity extends Activity {
             final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Password Manager", null, 0, null, "Done", false, 0.80f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
+            // Hardware AES-256-GCM Vault Security Badge (v1.0.17)
+            TextView vaultBadge = new TextView(this);
+            boolean hwEnc = smartState != null && smartState.isVaultHardwareEncrypted();
+            vaultBadge.setText(hwEnc
+                ? "Hardware Encrypted · AES-256-GCM (Android Keystore)"
+                : "Local Protected Password Vault");
+            vaultBadge.setTextColor(hwEnc
+                ? (isDark ? Color.parseColor("#86EFAC") : Color.parseColor("#15803D"))
+                : ink2);
+            vaultBadge.setTextSize(11.5f);
+            vaultBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+            android.graphics.drawable.GradientDrawable vbBg = new android.graphics.drawable.GradientDrawable();
+            vbBg.setCornerRadius(dpToPx(10));
+            vbBg.setColor(hwEnc
+                ? (isDark ? Color.argb(38, 34, 197, 94) : Color.argb(24, 22, 163, 74))
+                : (isDark ? Color.argb(26, 255, 255, 255) : Color.argb(14, 15, 23, 42)));
+            vaultBadge.setBackground(vbBg);
+            vaultBadge.setPadding(dpToPx(11), dpToPx(6), dpToPx(11), dpToPx(6));
+            android.widget.LinearLayout.LayoutParams vbLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            vbLp.bottomMargin = dpToPx(10);
+            body.addView(vaultBadge, vbLp);
+
             // Top row: Search + Add Button
             android.widget.LinearLayout topBar = new android.widget.LinearLayout(this);
             topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);

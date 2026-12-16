@@ -3,13 +3,20 @@ package com.smartbrowser.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.List;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 /**
  * 100% Pure Native Android State Manager for Smart Browser (v86).
@@ -61,7 +68,92 @@ public class SmartState {
     }
 
     private static final String PREF_NAME = "smart_native_state_v1";
+    private static final String KEYSTORE_PROVIDER = "AndroidKeyStore";
+    private static final String VAULT_KEY_ALIAS = "smart_browser_vault_v1";
+    private static final String VAULT_CIPHER_TRANSFORM = "AES/GCM/NoPadding";
+    private static final String VAULT_ENC_PREFIX = "ENCv1:";
+    private static final int GCM_IV_LEN = 12;
+    private static final int GCM_TAG_BITS = 128;
     private final SharedPreferences prefs;
+    private boolean vaultHardwareEncrypted = false;
+
+    public boolean isVaultHardwareEncrypted() {
+        return vaultHardwareEncrypted;
+    }
+
+    private SecretKey getOrCreateVaultKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance(KEYSTORE_PROVIDER);
+        ks.load(null);
+        if (ks.containsAlias(VAULT_KEY_ALIAS)) {
+            KeyStore.Entry entry = ks.getEntry(VAULT_KEY_ALIAS, null);
+            if (entry instanceof KeyStore.SecretKeyEntry) {
+                return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+            }
+        }
+        KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER);
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+                VAULT_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+        )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build();
+        kg.init(spec);
+        return kg.generateKey();
+    }
+
+    private String encryptVaultString(String plain) {
+        if (plain == null || plain.isEmpty()) return "";
+        try {
+            SecretKey key = getOrCreateVaultKey();
+            Cipher cipher = Cipher.getInstance(VAULT_CIPHER_TRANSFORM);
+            cipher.init(Cipher.ENCRYPT_MODE, key);
+            byte[] iv = cipher.getIV();
+            byte[] ct = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+            byte[] combined = new byte[iv.length + ct.length];
+            System.arraycopy(iv, 0, combined, 0, iv.length);
+            System.arraycopy(ct, 0, combined, iv.length, ct.length);
+            vaultHardwareEncrypted = true;
+            return VAULT_ENC_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private String decryptVaultString(String stored) {
+        if (stored == null || stored.isEmpty()) return "";
+        if (!stored.startsWith(VAULT_ENC_PREFIX)) return null;
+        try {
+            byte[] combined = Base64.decode(stored.substring(VAULT_ENC_PREFIX.length()), Base64.NO_WRAP);
+            if (combined == null || combined.length <= GCM_IV_LEN) return null;
+            byte[] iv = new byte[GCM_IV_LEN];
+            byte[] ct = new byte[combined.length - GCM_IV_LEN];
+            System.arraycopy(combined, 0, iv, 0, GCM_IV_LEN);
+            System.arraycopy(combined, GCM_IV_LEN, ct, 0, ct.length);
+            SecretKey key = getOrCreateVaultKey();
+            Cipher cipher = Cipher.getInstance(VAULT_CIPHER_TRANSFORM);
+            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_BITS, iv));
+            byte[] plain = cipher.doFinal(ct);
+            vaultHardwareEncrypted = true;
+            return new String(plain, StandardCharsets.UTF_8);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private void savePinEncrypted(SharedPreferences.Editor ed, String pin) {
+        if (pin == null || pin.isEmpty()) {
+            ed.remove("pin_enc_v1").remove("pinCode");
+            return;
+        }
+        String enc = encryptVaultString(pin);
+        if (enc != null && !enc.isEmpty()) {
+            ed.putString("pin_enc_v1", enc).remove("pinCode");
+        } else {
+            ed.putString("pinCode", pin);
+        }
+    }
 
     public final List<TabItem> normalTabs = new ArrayList<>();
     public final List<TabItem> incTabs = new ArrayList<>();
@@ -129,7 +221,18 @@ public class SmartState {
         forceZoom = prefs.getBoolean("forceZoom", false);
         showMenuZoom = prefs.getBoolean("showMenuZoom", true);
         dnsMode = prefs.getString("dnsMode", "off");
-        pinCode = prefs.getString("pinCode", "");
+        String encPin = prefs.getString("pin_enc_v1", "");
+        if (!encPin.isEmpty()) {
+            String decPin = decryptVaultString(encPin);
+            pinCode = decPin != null ? decPin : "";
+        } else {
+            pinCode = prefs.getString("pinCode", "");
+            if (!pinCode.isEmpty()) {
+                SharedPreferences.Editor pinEd = prefs.edit();
+                savePinEncrypted(pinEd, pinCode);
+                pinEd.apply();
+            }
+        }
         blockedCount = prefs.getInt("blockedCount", 0);
         nextTabSeq = prefs.getInt("nextTabSeq", 2);
         activeNormalTabId = prefs.getString("activeNormalTabId", "1");
@@ -221,13 +324,28 @@ public class SmartState {
             }
         } catch (Throwable ignored) {}
 
-        // Load saved passwords (Base64 encoded JSON)
+        // Load saved passwords (Hardware-Backed Android Keystore AES-256-GCM + auto-migration from legacy Base64)
         passwords.clear();
         try {
-            String enc = prefs.getString("pw_vault_b64", "");
-            if (!enc.isEmpty()) {
-                byte[] raw = Base64.decode(enc, Base64.NO_WRAP);
-                String pj = new String(raw, StandardCharsets.UTF_8);
+            String pj = null;
+            boolean migratedFromLegacy = false;
+            String encV1 = prefs.getString("pw_vault_enc_v1", "");
+            if (!encV1.isEmpty()) {
+                pj = decryptVaultString(encV1);
+            } else {
+                String legacyB64 = prefs.getString("pw_vault_b64", "");
+                if (!legacyB64.isEmpty()) {
+                    byte[] raw = Base64.decode(legacyB64, Base64.NO_WRAP);
+                    pj = new String(raw, StandardCharsets.UTF_8);
+                    migratedFromLegacy = true;
+                } else {
+                    // Verify keystore readiness for UI badge even when vault is empty
+                    try {
+                        if (getOrCreateVaultKey() != null) vaultHardwareEncrypted = true;
+                    } catch (Throwable ignoredKey) {}
+                }
+            }
+            if (pj != null && !pj.isEmpty()) {
                 JSONArray arr = new JSONArray(pj);
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.optJSONObject(i);
@@ -241,12 +359,15 @@ public class SmartState {
                         ));
                     }
                 }
+                if (migratedFromLegacy) {
+                    savePasswords();
+                }
             }
         } catch (Throwable ignored) {}
     }
 
     public void saveSettings() {
-        prefs.edit()
+        SharedPreferences.Editor ed = prefs.edit()
             .putString("theme", theme)
             .putString("uiStyle", uiStyle)
             .putString("homeLayout", homeLayout)
@@ -266,10 +387,10 @@ public class SmartState {
             .putBoolean("forceZoom", forceZoom)
             .putBoolean("showMenuZoom", showMenuZoom)
             .putString("dnsMode", dnsMode)
-            .putString("pinCode", pinCode)
             .putInt("blockedCount", blockedCount)
-            .putString("sitePerms", sitePerms.toString())
-            .apply();
+            .putString("sitePerms", sitePerms.toString());
+        savePinEncrypted(ed, pinCode);
+        ed.apply();
     }
 
     public void savePasswords() {
@@ -284,8 +405,14 @@ public class SmartState {
                 o.put("ts", p.ts);
                 arr.put(o);
             }
-            String enc = Base64.encodeToString(arr.toString().getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-            prefs.edit().putString("pw_vault_b64", enc).apply();
+            String rawJson = arr.toString();
+            String enc = encryptVaultString(rawJson);
+            if (enc != null && !enc.isEmpty()) {
+                prefs.edit().putString("pw_vault_enc_v1", enc).remove("pw_vault_b64").apply();
+            } else {
+                String b64 = Base64.encodeToString(rawJson.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                prefs.edit().putString("pw_vault_b64", b64).apply();
+            }
         } catch (Throwable ignored) {}
     }
 
