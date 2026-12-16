@@ -76,6 +76,7 @@ public class BgMediaService extends Service {
                 @Override
                 public void onPause() {
                     isPlaying = false;
+                    if (mediaSession != null) mediaSession.setActive(true);
                     MainActivity.handleNotificationMediaAction("pause");
                     updateNotification();
                 }
@@ -149,7 +150,7 @@ public class BgMediaService extends Service {
           .setContentText(isPlaying ? "Playing in background" : "Paused · Tap Play to resume")
           .setSmallIcon(R.drawable.ic_lumen_launcher)
           .setContentIntent(openPi)
-          .setOngoing(isPlaying)
+          .setOngoing(true)
           .setVisibility(Notification.VISIBILITY_PUBLIC)
           .addAction(new Notification.Action.Builder(
               android.R.drawable.ic_media_previous, "Prev", actionPi(ACTION_PREV, 1)).build())

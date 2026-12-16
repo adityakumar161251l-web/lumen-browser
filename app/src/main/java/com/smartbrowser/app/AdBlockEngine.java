@@ -113,12 +113,14 @@ public class AdBlockEngine {
             "if(!s){s=document.createElement('style');s.id='lumen_ad_cosmetic';s.textContent=\"" + css + "\";(document.head||document.documentElement).appendChild(s);}" +
             "if(!window.__lumenAdSkip){window.__lumenAdSkip=true;" +
             "if(window.__lumenAdSkipTimer){clearInterval(window.__lumenAdSkipTimer);}" +
-            "window.__lumenAdSkipTimer=setInterval(function(){if(!window.__lumenAdSkip||document.hidden)return;" +
-            "var skip=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');" +
+            "window.__lumenAdSkipTimer=setInterval(function(){if(!window.__lumenAdSkip)return;" +
+            "var skip=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button');" +
             "if(skip){try{skip.click();}catch(e){}}" +
-            "var adPlayer=document.querySelector('.ad-showing video');" +
-            "if(adPlayer&&isFinite(adPlayer.duration)&&adPlayer.duration>0){try{adPlayer.muted=true;adPlayer.currentTime=adPlayer.duration;}catch(e){}}" +
-            "},850);" +
+            "var adShowing=document.querySelector('.ad-showing,.ad-interrupting');" +
+            "var v=document.querySelector('video.html5-main-video, video');" +
+            "if(adShowing&&v){window.__lumenWasAd=true;try{v.muted=true;v.playbackRate=16;if(isFinite(v.duration)&&v.duration>0.4){v.currentTime=Math.max(0,v.duration-0.15);}}catch(e){}}" +
+            "else if(window.__lumenWasAd&&v){window.__lumenWasAd=false;try{v.muted=false;v.playbackRate=1;if(v.paused&&!v.ended){var p=v.play();if(p&&p.catch)p.catch(function(){});}setTimeout(function(){try{var v2=document.querySelector('video.html5-main-video, video');if(v2&&v2.paused&&!v2.ended&&!document.querySelector('.ad-showing')){v2.muted=false;v2.playbackRate=1;var p2=v2.play();if(p2&&p2.catch)p2.catch(function(){});}}catch(e){}},400);}catch(e){}}" +
+            "},600);" +
             "window.addEventListener('pagehide',function(){if(window.__lumenAdSkipTimer){clearInterval(window.__lumenAdSkipTimer);window.__lumenAdSkipTimer=null;}window.__lumenAdSkip=false;},{once:true});}" +
             "})();";
     }
