@@ -2000,8 +2000,9 @@ public class MainActivity extends Activity {
         boolean popupsAllow = "allow".equals(sitePerms.optString("popups", "block"));
         s.setJavaScriptCanOpenWindowsAutomatically(popupsAllow);
         boolean wvInc = isWebViewIncognito(wv);
-        boolean cookiesOn = !"block".equals(sitePerms.optString("cookies_enabled", "allow"));
-        boolean thirdParty = cookiesOn && !"block".equals(sitePerms.optString("cookies", "allow"));
+        String ckMode = sitePerms.optString("cookies_mode", "allow_all");
+        boolean cookiesOn = !"block_all".equals(ckMode);
+        boolean thirdParty = "allow_all".equals(ckMode);
         CookieManager cm = getCookieManagerForIncognito(wvInc);
         cm.setAcceptCookie(cookiesOn);
         cm.setAcceptThirdPartyCookies(wv, thirdParty);
@@ -7405,7 +7406,7 @@ public class MainActivity extends Activity {
                 v -> { dlg.dismiss(); openNativePasswordManagerDialog(isDark); }));
             grp4.addView(makeGroupedDivider(isDark));
             grp4.addView(makeGroupedIconNavRow(isDark, "lock", "#1DA1FF", "#0A7BFF", "Site Settings & Permissions", "App & Site Permissions · Camera, Mic, JS & Cookies", 0, false,
-                v -> { dlg.dismiss(); openNativeSitePermissionsDialog(); }));
+                v -> { dlg.dismiss(); openNativeSitePermissionsDialog(false); }));
             grp4.addView(makeGroupedDivider(isDark));
             grp4.addView(makeGroupedIconSwitchRow(isDark, "shield", "#22C55E", "#10B981", "Ad Shield", "Block intrusive ads & trackers", adOn,
                 on -> emitSheetAction("setAdBlock", on ? "1" : "0")));
@@ -15285,10 +15286,13 @@ public class MainActivity extends Activity {
                 connTitle, connSub, cardBg, cardStroke, ink1, ink2,
                 v -> { dlg.dismiss(); openNativeSslDialog(fHost, fUrl, isStartPg, isHttps); }));
 
-            boolean ckEnabled = !"block".equals(sitePerms.optString("cookies_enabled", "allow"));
+            String ckMode = sitePerms.optString("cookies_mode", "allow_all");
+            String ckSub = "block_all".equals(ckMode) ? "All cookies blocked · Tap to manage"
+                : ("block_3p".equals(ckMode) ? "Third-party cookies blocked · Tap to manage"
+                : "All cookies allowed · Tap for size & settings");
             addSpacedRow(body, makeSiteInfoRow(isDark, "cookie", "#1E293B",
                 "Cookies and site data",
-                ckEnabled ? "Cookies allowed · Tap for size & settings" : "Cookies blocked · Tap to manage",
+                ckSub,
                 cardBg, cardStroke, ink1, ink2,
                 v -> { dlg.dismiss(); openNativeCookiesDialog(fHost, fUrl); }));
 
@@ -15300,10 +15304,10 @@ public class MainActivity extends Activity {
                 v -> { dlg.dismiss(); emitSheetAction("openHistory", ""); }));
 
             addSpacedRow(body, makeSiteInfoRow(isDark, "shield", "#1E293B",
-                "Site & App permissions",
-                "Location, Camera, Mic, JS, Pop-ups & App access",
+                "Site permissions",
+                "Location, Camera, Mic, JS, Pop-ups & Cookies",
                 cardBg, cardStroke, ink1, ink2,
-                v -> { dlg.dismiss(); openNativeSitePermissionsDialog(); }));
+                v -> { dlg.dismiss(); openNativeSitePermissionsDialog(true); }));
 
             sheet.addView(body);
             dlg.setContentView(wrapFloatingSheet(sheet));
@@ -15651,27 +15655,51 @@ public class MainActivity extends Activity {
             final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Cookies & Site Data", null, 0, null, "Done", false, 0f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
-            // Cookies ON by default; turning OFF blocks all cookies
-            boolean cookiesOn = !"block".equals(sitePerms.optString("cookies_enabled", "allow"));
-            addSpacedRow(body, makeNativeSwitchRow(isDark, "Allow Cookies", "ON by default · Turn OFF to block all cookies", cookiesOn, on -> {
-                try { sitePerms.put("cookies_enabled", on ? "allow" : "block"); } catch (Throwable ignored) {}
-                try {
-                    CookieManager cm = CookieManager.getInstance();
-                    cm.setAcceptCookie(on);
-                    for (WebView wv : tabWebViews.values()) {
-                        if (wv != null) applySettingsToWebView(wv);
-                    }
-                    cm.flush();
-                } catch (Throwable ignored) {}
-                emitSheetAction("setSitePerm", "cookies_enabled:" + (on ? "allow" : "block"));
-            }));
+            // Single 3-option Capsule Segmented Control: Block All | Block 3rd-Party | Allow All (Default)
+            String curCkMode = sitePerms.optString("cookies_mode", "allow_all");
+            android.widget.LinearLayout ckModeCard = new android.widget.LinearLayout(this);
+            ckModeCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            ckModeCard.setBackground(makeLiquidGlassCard(isDark, 22));
+            ckModeCard.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+            applyLiquidElevation(ckModeCard, 5, softShadow);
 
-            boolean block3p = "block".equals(sitePerms.optString("cookies", "block"));
-            addSpacedRow(body, makeNativeSwitchRow(isDark, "Block Third-Party Cookies", "Stops cross-site ad & tracker cookies", block3p, on -> {
-                try { sitePerms.put("cookies", on ? "block" : "allow"); } catch (Throwable ignored) {}
-                if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
-                emitSheetAction("setSitePerm", "cookies:" + (on ? "block" : "allow"));
-            }));
+            TextView ckTitle = new TextView(this);
+            ckTitle.setText("Cookie Preference");
+            ckTitle.setTextColor(ink1); ckTitle.setTextSize(14f); ckTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            final TextView ckDesc = new TextView(this);
+            ckDesc.setText("block_all".equals(curCkMode) ? "All cookies are blocked"
+                : ("block_3p".equals(curCkMode) ? "Cross-site tracking cookies are blocked" : "All cookies allowed (Default)"));
+            ckDesc.setTextColor(ink2); ckDesc.setTextSize(11.8f);
+            ckDesc.setPadding(0, dpToPx(2), 0, dpToPx(10));
+            ckModeCard.addView(ckTitle);
+            ckModeCard.addView(ckDesc);
+
+            android.widget.LinearLayout ckCap = makeNativeSegPicker(
+                isDark,
+                new String[]{"Block All", "Block 3rd-Party", "Allow All"},
+                new String[]{"block_all", "block_3p", "allow_all"},
+                curCkMode,
+                mode -> {
+                    try {
+                        sitePerms.put("cookies_mode", mode);
+                        sitePerms.put("cookies_enabled", "block_all".equals(mode) ? "block" : "allow");
+                        sitePerms.put("cookies", "allow_all".equals(mode) ? "allow" : "block");
+                    } catch (Throwable ignored) {}
+                    ckDesc.setText("block_all".equals(mode) ? "All cookies are blocked"
+                        : ("block_3p".equals(mode) ? "Cross-site tracking cookies are blocked" : "All cookies allowed (Default)"));
+                    try {
+                        CookieManager cm = CookieManager.getInstance();
+                        cm.setAcceptCookie(!"block_all".equals(mode));
+                        for (WebView wv : tabWebViews.values()) {
+                            if (wv != null) applySettingsToWebView(wv);
+                        }
+                        cm.flush();
+                    } catch (Throwable ignored) {}
+                    emitSheetAction("setSitePerm", "cookies:" + ("allow_all".equals(mode) ? "allow" : "block"));
+                }
+            );
+            ckModeCard.addView(ckCap, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            addSpacedRow(body, ckModeCard);
 
             int cookieCount = 0;
             long cookieBytes = 0;
@@ -15763,7 +15791,9 @@ public class MainActivity extends Activity {
     }
 
     /** 2b-iii. Lumen Browser-Style Site Settings & Android App Permissions Sheet */
-    private void openNativeSitePermissionsDialog() {
+    private void openNativeSitePermissionsDialog() { openNativeSitePermissionsDialog(false); }
+
+    private void openNativeSitePermissionsDialog(final boolean siteOnly) {
         try {
             final boolean isDark = nativeToolbarDark;
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
@@ -15780,34 +15810,37 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) {}
             final String fCurHost = curHost;
 
+            final String sheetTitle = (siteOnly && !fCurHost.isEmpty()) ? fCurHost : (siteOnly ? "Site Permissions" : "Site Settings");
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Site Settings", null, 0, null, "Done", false, 0.84f, bodyRef);
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, sheetTitle, null, 0, null, "Done", false, 0.84f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
-            // Top Segmented Switcher: All Sites (Default) | Current Site
-            final boolean[] currentSiteMode = new boolean[]{ false };
-            android.widget.LinearLayout segWrap = new android.widget.LinearLayout(this);
-            segWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            segWrap.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E293B") : Color.parseColor("#ECEFF4"), 16,
-                isDark ? Color.argb(26, 255, 255, 255) : Color.parseColor("#E2E8F0"), 1));
-            segWrap.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
-
+            // Top Segmented Switcher shown ONLY in Settings -> Site Settings (hidden when opened from a website)
+            final boolean[] currentSiteMode = new boolean[]{ siteOnly };
             final TextView tabAll = new TextView(this);
-            tabAll.setText("All Sites (Default)");
-            tabAll.setTextSize(13f); tabAll.setTypeface(null, android.graphics.Typeface.BOLD);
-            tabAll.setGravity(android.view.Gravity.CENTER);
-            tabAll.setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(9));
-
             final TextView tabCur = new TextView(this);
-            tabCur.setText(fCurHost.isEmpty() ? "Current Site" : fCurHost);
-            tabCur.setTextSize(13f); tabCur.setTypeface(null, android.graphics.Typeface.BOLD);
-            tabCur.setSingleLine(true); tabCur.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            tabCur.setGravity(android.view.Gravity.CENTER);
-            tabCur.setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(9));
+            if (!siteOnly) {
+                android.widget.LinearLayout segWrap = new android.widget.LinearLayout(this);
+                segWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                segWrap.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E293B") : Color.parseColor("#ECEFF4"), 16,
+                    isDark ? Color.argb(26, 255, 255, 255) : Color.parseColor("#E2E8F0"), 1));
+                segWrap.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
 
-            segWrap.addView(tabAll, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            segWrap.addView(tabCur, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            addSpacedRow(body, segWrap);
+                tabAll.setText("All Sites (Default)");
+                tabAll.setTextSize(13f); tabAll.setTypeface(null, android.graphics.Typeface.BOLD);
+                tabAll.setGravity(android.view.Gravity.CENTER);
+                tabAll.setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(9));
+
+                tabCur.setText(fCurHost.isEmpty() ? "Current Site" : fCurHost);
+                tabCur.setTextSize(13f); tabCur.setTypeface(null, android.graphics.Typeface.BOLD);
+                tabCur.setSingleLine(true); tabCur.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tabCur.setGravity(android.view.Gravity.CENTER);
+                tabCur.setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(9));
+
+                segWrap.addView(tabAll, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                segWrap.addView(tabCur, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                addSpacedRow(body, segWrap);
+            }
 
             // All 8 Lumen Browser Site Permissions (matching 16875.png)
             final String[][] lumenPerms = new String[][]{
@@ -15939,7 +15972,8 @@ public class MainActivity extends Activity {
             resetRow.addView(resetPill);
             addSpacedRow(body, resetRow);
 
-            // SECTION 2: ANDROID APP PERMISSIONS (Live System Check + Request!)
+            // SECTION 2: ANDROID APP PERMISSIONS — shown ONLY in Settings -> Site Settings
+            if (!siteOnly) {
             body.addView(makeSectionHdr(isDark, "ANDROID APP PERMISSIONS"));
             android.widget.LinearLayout appGrp = makeGroupedCardContainer(isDark);
 
@@ -16008,6 +16042,7 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
             });
             addSpacedRow(body, sysAppBtn);
+            }
 
             dlg.show();
         } catch (Throwable ignored) {}
