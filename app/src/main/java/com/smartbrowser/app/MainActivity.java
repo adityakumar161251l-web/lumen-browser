@@ -11484,26 +11484,13 @@ public class MainActivity extends Activity {
         // Clear any previous color filter on background image
         if (nativeHomeBgImg != null) nativeHomeBgImg.clearColorFilter();
 
-        // v86: Chrome Home or Android Eye-Comfort Matte uses clean solid background without busy photo wallpaper
-        if (isChromeHomeLayout() || isAndroidUiStyle()) {
+        // v110: Bento Home now uses the user's chosen in-app wallpaper & dynamic accent palette; only Android M3 Matte stays solid
+        if (isAndroidUiStyle()) {
             if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
             boolean dark = nativeToolbarDark;
-            boolean amoled = dark && isAmoledBlackEnabled();
             nativeWpEffectiveDark = dark;
-            if (isAndroidUiStyle()) {
-                nativeHomeRoot.setBackgroundColor(getM3Surface(dark));
-            } else if (dark && amoled) {
-                nativeHomeRoot.setBackgroundColor(Color.BLACK);
-            } else {
-                android.graphics.drawable.GradientDrawable paletteBg = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    dark
-                        ? new int[]{ Color.parseColor("#161926"), Color.parseColor("#1E1B33"), Color.parseColor("#121826") }
-                        : new int[]{ Color.parseColor("#FCE5E6"), Color.parseColor("#EEF0F6"), Color.parseColor("#DDEEF8") }
-                );
-                nativeHomeRoot.setBackground(paletteBg);
-            }
-            configureSystemWpPalette(dark, "#6229EE", dark ? "#1E2235" : "#FFFFFF", dark ? "#161926" : "#FCE5E6");
+            nativeHomeRoot.setBackgroundColor(getM3Surface(dark));
+            configureSystemWpPalette(dark, "#2563EB", dark ? "#1E2235" : "#FFFFFF", dark ? "#161926" : "#F1F5F9");
             applyHomeLayoutVisibility();
             applyCurrentHomeGlassPalette();
             styleNativeToolbar();
@@ -13392,20 +13379,39 @@ public class MainActivity extends Activity {
         } else if ("nhHubCard".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#151824") : Color.parseColor("#1E2235")) : Color.WHITE, 22, Color.TRANSPARENT, 0));
             applyLiquidElevation(v, 15, dark ? Color.argb(235, 0, 0, 0) : Color.argb(180, 22, 25, 38));
-        } else if ("nhBentoQaCard".equals(tag)) {
-            int qaTop = dark ? (amoled ? Color.parseColor("#171A28") : Color.parseColor("#21263B")) : Color.parseColor("#FFFFFF");
-            int qaBot = dark ? (amoled ? Color.parseColor("#121521") : Color.parseColor("#1A1E30")) : Color.parseColor("#FCFBFF");
-            v.setBackground(makeLiquidGlassSurface(qaTop, qaBot, 22, Color.TRANSPARENT, 0, Color.TRANSPARENT));
-            applyLiquidElevation(v, 16, dark ? Color.argb(240, 0, 0, 0) : Color.argb(185, 22, 25, 38));
-        } else if ("nhBentoWxCard".equals(tag)) {
-            int wxTop = dark ? (amoled ? Color.parseColor("#161D30") : Color.parseColor("#1E2842")) : Color.parseColor("#FFFFFF");
-            int wxBot = dark ? (amoled ? Color.parseColor("#111726") : Color.parseColor("#172036")) : Color.parseColor("#F1F7FE");
-            v.setBackground(makeLiquidGlassSurface(wxTop, wxBot, 22, Color.TRANSPARENT, 0, Color.TRANSPARENT));
-            applyLiquidElevation(v, 16, dark ? Color.argb(240, 0, 0, 0) : Color.argb(185, 22, 25, 38));
-        } else if ("nhBentoCricCard".equals(tag)) {
-            int crTop = dark ? (amoled ? Color.parseColor("#1B182E") : Color.parseColor("#25203E")) : Color.parseColor("#FFFFFF");
-            int crBot = dark ? (amoled ? Color.parseColor("#141224") : Color.parseColor("#1D1933")) : Color.parseColor("#F8F4FF");
-            v.setBackground(makeLiquidGlassSurface(crTop, crBot, 22, Color.TRANSPARENT, 0, Color.TRANSPARENT));
+        } else if ("nhBentoBrandBadge".equals(tag)) {
+            int ac = nativeWpAccentColor;
+            int acLight = Color.rgb(
+                Math.min(255, Color.red(ac) + 42),
+                Math.min(255, Color.green(ac) + 42),
+                Math.min(255, Color.blue(ac) + 42));
+            android.graphics.drawable.GradientDrawable bbGrad = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ acLight, ac });
+            bbGrad.setCornerRadius(dpToPx(16));
+            v.setBackground(bbGrad);
+            applyLiquidElevation(v, 12, Color.argb(175, Color.red(ac), Color.green(ac), Color.blue(ac)));
+        } else if ("nhBentoAccentIcon".equals(tag) && v instanceof NativeLineIconView) {
+            ((NativeLineIconView) v).p.setColor(nativeWpAccentColor);
+            ((NativeLineIconView) v).fillP.setColor(nativeWpAccentColor);
+            v.invalidate();
+        } else if ("nhBentoAccentBtn".equals(tag)) {
+            int ac = nativeWpAccentColor;
+            v.setBackground(makeRoundBg(Color.argb(dark ? 52 : 28, Color.red(ac), Color.green(ac), Color.blue(ac)), 99, Color.TRANSPARENT, 0));
+            if (v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && ((ViewGroup) v).getChildAt(0) instanceof NativeLineIconView) {
+                NativeLineIconView icv = (NativeLineIconView) ((ViewGroup) v).getChildAt(0);
+                icv.p.setColor(dark ? Color.rgb(Math.min(255, Color.red(ac) + 65), Math.min(255, Color.green(ac) + 65), Math.min(255, Color.blue(ac) + 65)) : ac);
+                icv.fillP.setColor(icv.p.getColor());
+                icv.invalidate();
+            }
+        } else if ("nhBentoQaCard".equals(tag) || "nhBentoWxCard".equals(tag) || "nhBentoCricCard".equals(tag)) {
+            int ac = nativeWpAccentColor;
+            int tintR = dark ? Math.min(48, 22 + Color.red(ac) / 14) : Math.max(242, 255 - (255 - Color.red(ac)) / 24);
+            int tintG = dark ? Math.min(48, 24 + Color.green(ac) / 14) : Math.max(242, 255 - (255 - Color.green(ac)) / 24);
+            int tintB = dark ? Math.min(58, 32 + Color.blue(ac) / 12) : Math.max(245, 255 - (255 - Color.blue(ac)) / 22);
+            int cTop = dark ? (amoled ? Color.argb(242, 18, 20, 28) : Color.argb(236, tintR + 4, tintG + 4, tintB + 6)) : Color.argb(244, 255, 255, 255);
+            int cBot = dark ? (amoled ? Color.argb(246, 12, 14, 20) : Color.argb(242, tintR, tintG, tintB)) : Color.argb(238, tintR, tintG, tintB);
+            v.setBackground(makeLiquidGlassSurface(cTop, cBot, 22, Color.TRANSPARENT, 0, Color.TRANSPARENT));
             applyLiquidElevation(v, 16, dark ? Color.argb(240, 0, 0, 0) : Color.argb(185, 22, 25, 38));
         } else if ("nhQpTile".equals(tag)) {
             v.setBackground(null);
@@ -13413,12 +13419,12 @@ public class MainActivity extends Activity {
         } else if ("nhQpAddTile".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 14, Color.TRANSPARENT, 0));
         } else if ("nhChromeSearchBar".equals(tag)) {
-            int sbTop = dark ? (amoled ? Color.parseColor("#171A28") : Color.parseColor("#22273D")) : Color.parseColor("#FFFFFF");
-            int sbBot = dark ? (amoled ? Color.parseColor("#121521") : Color.parseColor("#1A1E30")) : Color.parseColor("#FAF9FF");
+            int sbTop = dark ? (amoled ? Color.argb(244, 20, 22, 32) : Color.argb(238, 28, 33, 48)) : Color.argb(246, 255, 255, 255);
+            int sbBot = dark ? (amoled ? Color.argb(248, 14, 16, 24) : Color.argb(242, 22, 26, 38)) : Color.argb(240, 248, 250, 255);
             v.setBackground(makeLiquidGlassSurface(sbTop, sbBot, 99, Color.TRANSPARENT, 0, Color.TRANSPARENT));
             applyLiquidElevation(v, 14, dark ? Color.argb(240, 0, 0, 0) : Color.argb(175, 22, 25, 38));
         } else if ("nhChromeCircle".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.parseColor("#22273D") : Color.WHITE, 99, Color.TRANSPARENT, 0));
+            v.setBackground(makeRoundBg(dark ? Color.argb(235, 30, 35, 52) : Color.argb(244, 255, 255, 255), 99, Color.TRANSPARENT, 0));
             applyLiquidElevation(v, 10, dark ? Color.argb(220, 0, 0, 0) : Color.argb(150, 22, 25, 38));
         } else if ("nhNewsThumbSoft".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#111114") : Color.parseColor("#222226")) : Color.parseColor("#E5E7EB"), 14, 0, 0));
@@ -18888,6 +18894,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             new int[]{ Color.parseColor("#9267FE"), Color.parseColor("#6229EE") });
         bbBg.setCornerRadius(dpToPx(16));
+        brandBadge.setTag("nhBentoBrandBadge");
         brandBadge.setBackground(bbBg);
         applyLiquidElevation(brandBadge, 12, Color.argb(175, 98, 41, 238));
         android.widget.LinearLayout.LayoutParams bbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(46), dpToPx(46));
@@ -18912,6 +18919,14 @@ public class MainActivity extends Activity {
         titleCol.addView(nhBentoGreetTv);
         hdr.addView(titleCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        FrameLayout wpPickBtn = makeIconBox("image", Color.parseColor("#334155"), Color.TRANSPARENT, 42, 21, 99);
+        wpPickBtn.setTag("nhChromeCircle");
+        if (wpPickBtn.getChildCount() > 0) wpPickBtn.getChildAt(0).setTag("nhIconInk");
+        wpPickBtn.setOnClickListener(v -> emitSheetAction("openWallpaper", ""));
+        android.widget.LinearLayout.LayoutParams wpLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
+        wpLp.rightMargin = dpToPx(8);
+        hdr.addView(wpPickBtn, wpLp);
+
         FrameLayout cThemeBtn = makeIconBox("contrast_half", Color.parseColor("#334155"), Color.TRANSPARENT, 42, 22, 99);
         cThemeBtn.setTag("nhChromeCircle");
         if (cThemeBtn.getChildCount() > 0) cThemeBtn.getChildAt(0).setTag("nhIconInk");
@@ -18931,7 +18946,8 @@ public class MainActivity extends Activity {
         searchPill.setTag("nhChromeSearchBar");
         searchPill.setPadding(dpToPx(16), dpToPx(12), dpToPx(10), dpToPx(12));
 
-        NativeLineIconView sIco = new NativeLineIconView(this, "search", Color.parseColor("#6229EE"), 2.1f);
+        NativeLineIconView sIco = new NativeLineIconView(this, "search", nativeWpAccentColor, 2.1f);
+        sIco.setTag("nhBentoAccentIcon");
         android.widget.LinearLayout.LayoutParams siLp = new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22));
         siLp.rightMargin = dpToPx(12);
         searchPill.addView(sIco, siLp);
@@ -18942,13 +18958,15 @@ public class MainActivity extends Activity {
         sHint.setTag("nhInk2");
         searchPill.addView(sHint, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        FrameLayout aiBtn = makeIconBox("sparkle", Color.parseColor("#6229EE"), Color.argb(28, 146, 103, 254), 38, 22, 99);
+        FrameLayout aiBtn = makeIconBox("sparkle", nativeWpAccentColor, Color.argb(28, Color.red(nativeWpAccentColor), Color.green(nativeWpAccentColor), Color.blue(nativeWpAccentColor)), 38, 22, 99);
+        aiBtn.setTag("nhBentoAccentBtn");
         aiBtn.setOnClickListener(v -> openNativeAiChatDialog());
         android.widget.LinearLayout.LayoutParams aiLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         aiLp.rightMargin = dpToPx(6);
         searchPill.addView(aiBtn, aiLp);
 
-        FrameLayout incBtn = makeIconBox("incognito_hat", Color.parseColor("#6229EE"), Color.argb(24, 98, 41, 238), 38, 22, 99);
+        FrameLayout incBtn = makeIconBox("incognito_hat", nativeWpAccentColor, Color.argb(24, Color.red(nativeWpAccentColor), Color.green(nativeWpAccentColor), Color.blue(nativeWpAccentColor)), 38, 22, 99);
+        incBtn.setTag("nhBentoAccentBtn");
         incBtn.setOnClickListener(v -> emitMenuAction("mIncognito", 0));
         searchPill.addView(incBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)));
 
@@ -19030,7 +19048,8 @@ public class MainActivity extends Activity {
         wxLbl.setText("Weather");
         wxLbl.setTextSize(12f);
         wxLbl.setTypeface(null, android.graphics.Typeface.BOLD);
-        wxLbl.setTextColor(Color.parseColor("#6229EE"));
+        wxLbl.setTag("nhAccentTxt");
+        wxLbl.setTextColor(nativeWpAccentColor);
         wxCard.addView(wxLbl);
 
         android.widget.LinearLayout wxMid = new android.widget.LinearLayout(this);
@@ -19084,7 +19103,8 @@ public class MainActivity extends Activity {
         nhBentoCricHdrTv.setText("Live Cricket");
         nhBentoCricHdrTv.setTextSize(11.6f);
         nhBentoCricHdrTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhBentoCricHdrTv.setTextColor(Color.parseColor("#6229EE"));
+        nhBentoCricHdrTv.setTag("nhAccentTxt");
+        nhBentoCricHdrTv.setTextColor(nativeWpAccentColor);
         cricWrap.addView(nhBentoCricHdrTv);
 
         nhBentoCricTeamsTv = new TextView(this);
@@ -19149,22 +19169,12 @@ public class MainActivity extends Activity {
         int ink1 = isAndroidUiStyle()
             ? getM3OnSurface(dark)
             : (dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#161926"));
-        int[] lightTileTop = new int[]{
-            Color.parseColor("#F3ECFF"), Color.parseColor("#FCE7F3"),
-            Color.parseColor("#E3F2FD"), Color.parseColor("#EDE9FE"), Color.parseColor("#FCE5E6")
-        };
-        int[] lightTileBot = new int[]{
-            Color.parseColor("#DDEEF8"), Color.parseColor("#F3E8FF"),
-            Color.parseColor("#EDE9FE"), Color.parseColor("#DDEEF8"), Color.parseColor("#E8EAF6")
-        };
-        int[] darkTileTop = new int[]{
-            Color.parseColor("#2B234A"), Color.parseColor("#3B213D"),
-            Color.parseColor("#1D2E4A"), Color.parseColor("#282346"), Color.parseColor("#362338")
-        };
-        int[] darkTileBot = new int[]{
-            Color.parseColor("#1D1833"), Color.parseColor("#26172A"),
-            Color.parseColor("#142036"), Color.parseColor("#1C1832"), Color.parseColor("#241828")
-        };
+        int ac = nativeWpAccentColor;
+        int acR = Color.red(ac), acG = Color.green(ac), acB = Color.blue(ac);
+        int tileTop = dark ? Color.rgb(Math.min(64, 24 + acR / 9), Math.min(64, 26 + acG / 9), Math.min(76, 34 + acB / 8))
+                           : Color.rgb(255 - (255 - acR) / 10, 255 - (255 - acG) / 10, 255 - (255 - acB) / 10);
+        int tileBot = dark ? Color.rgb(Math.min(48, 16 + acR / 12), Math.min(48, 18 + acG / 12), Math.min(58, 24 + acB / 10))
+                           : Color.rgb(255 - (255 - acR) / 6, 255 - (255 - acG) / 6, 255 - (255 - acB) / 6);
         java.util.ArrayList<String[]> qPages = getUserQuickPages();
         int maxShow = Math.min(qPages.size(), 5);
         for (int i = 0; i < maxShow; i++) {
@@ -19178,11 +19188,9 @@ public class MainActivity extends Activity {
             item.setClipToPadding(false);
 
             FrameLayout circle = new FrameLayout(this);
-            int cIdx = i % 5;
             android.graphics.drawable.GradientDrawable tileGrad = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                dark ? new int[]{ darkTileTop[cIdx], darkTileBot[cIdx] }
-                     : new int[]{ lightTileTop[cIdx], lightTileBot[cIdx] });
+                new int[]{ tileTop, tileBot });
             tileGrad.setCornerRadius(dpToPx(17));
             circle.setBackground(tileGrad);
             applyLiquidElevation(circle, 8, dark ? Color.argb(215, 0, 0, 0) : Color.argb(145, 22, 25, 38));
