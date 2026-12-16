@@ -5794,7 +5794,7 @@ public class MainActivity extends Activity {
                                     org.json.JSONObject o = new org.json.JSONObject();
                                     o.put("id", ti.id);
                                     o.put("title", ti.onHome ? "Start Page" : (ti.title != null && !ti.title.isEmpty() ? ti.title : "Web Page"));
-                                    o.put("host", ti.onHome ? "Smart Browser" : extractHostShort(ti.url));
+                                    o.put("host", ti.onHome ? "Smart Browser" : smartState.extractHost(ti.url));
                                     o.put("active", !smartState.activeIncognito && ti.id.equals(smartState.activeNormalTabId));
                                     nArr.put(o);
                                 }
@@ -5803,7 +5803,7 @@ public class MainActivity extends Activity {
                                     org.json.JSONObject o = new org.json.JSONObject();
                                     o.put("id", ti.id);
                                     o.put("title", ti.onHome ? "Start Page" : (ti.title != null && !ti.title.isEmpty() ? ti.title : "Private Tab"));
-                                    o.put("host", ti.onHome ? "Smart Browser" : extractHostShort(ti.url));
+                                    o.put("host", ti.onHome ? "Smart Browser" : smartState.extractHost(ti.url));
                                     o.put("active", smartState.activeIncognito && ti.id.equals(smartState.activeIncTabId));
                                     iArr.put(o);
                                 }
