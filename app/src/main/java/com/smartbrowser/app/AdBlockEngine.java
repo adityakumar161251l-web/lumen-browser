@@ -37,7 +37,16 @@ public class AdBlockEngine {
         "adsterra.com", "highperformanceformat.com", "exoclick.com",
         "hilltopads.net", "juicyads.com", "clickadu.com", "admaven.com",
         "adskeeper.co.uk", "doubleverify.com", "adsafeprotected.com",
-        "adsrvr.org", "smartclip.net", "pub.network"
+        "adsrvr.org", "smartclip.net", "pub.network",
+        "colombiaonline.com", "clmbtech.com", "ade.clmbtech.com", "popunder.net",
+        "onclickads.net", "onclkds.com", "exosrv.com", "realsrv.com", "tsyndicate.com",
+        "trafficjunky.net", "trafficfactory.biz", "adskeeper.com", "mgid.net",
+        "outbrainimg.com", "taboola.net", "criteo.io", "c1exchange.com",
+        "pubgalaxy.com", "ezoic.net", "ezojs.com", "mediavine.com", "adthrive.com",
+        "raptive.com", "freestar.com", "nitropay.com", "snigelweb.com", "playwire.com",
+        "kargo.com", "gumgum.com", "33across.com", "triplelift.com", "indexww.com",
+        "sonobi.com", "sovrn.com", "lijit.com", "undertone.com", "connatix.com",
+        "primis.tech", "anyclip.com", "adserver.adtech.de"
     ));
 
     private static final Set<String> TRACKER_HOSTS = new HashSet<>(Arrays.asList(
@@ -47,7 +56,9 @@ public class AdBlockEngine {
         "segment.io", "segment.com", "amplitude.com", "clarity.ms",
         "bat.bing.com", "branch.io", "appsflyer.com", "adjust.com", "kochava.com",
         "newrelic.com", "bam.nr-data.net", "fullstory.com", "heapanalytics.com",
-        "sentry.io", "bugsnag.com", "omtrdc.net", "demdex.net"
+        "sentry.io", "bugsnag.com", "omtrdc.net", "demdex.net",
+        "chartbeat.com", "chartbeat.net", "parsely.com", "comscore.com",
+        "krxd.net", "bluekai.com", "tapad.com", "rlcdn.com", "crwdcntrl.net"
     ));
 
     /**
@@ -104,7 +115,8 @@ public class AdBlockEngine {
                 "})();";
         }
         String css =
-            "ins.adsbygoogle,[id^='div-gpt-ad'],.taboola-widget,.OUTBRAIN,.mgbox," +
+            "ins.adsbygoogle,[id^='div-gpt-ad'],[id*='google_ads_iframe'],.taboola-widget,.OUTBRAIN,.mgbox,.mgid-widget," +
+            ".ad-container,.ad-banner,.sticky-ad,.ads-wrapper,[class*='colombia-ad']," +
             "ytd-ad-slot-renderer,ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer," +
             "ytm-companion-ad-renderer,.ad-showing .ytp-ad-overlay-container,.ytp-ad-module .ytp-ad-overlay-slot" +
             "{display:none!important;visibility:hidden!important;}";

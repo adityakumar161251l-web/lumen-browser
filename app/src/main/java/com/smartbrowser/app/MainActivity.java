@@ -338,6 +338,43 @@ public class MainActivity extends Activity {
     private boolean onHomeScreen = true;
     private JSONObject sitePerms = new JSONObject();
 
+    private void loadSitePerms() {
+        try {
+            String raw = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("site_perms_json", "{}");
+            sitePerms = new JSONObject(raw != null && !raw.isEmpty() ? raw : "{}");
+        } catch (Throwable ignored) {
+            sitePerms = new JSONObject();
+        }
+    }
+
+    private void saveSitePerms() {
+        try {
+            getSharedPreferences("smart_native_prefs", MODE_PRIVATE)
+                .edit()
+                .putString("site_perms_json", sitePerms.toString())
+                .apply();
+        } catch (Throwable ignored) {}
+    }
+
+    private String getEffectiveSitePerm(String url, String key, String defVal) {
+        try {
+            if (url != null && url.startsWith("http")) {
+                String h = Uri.parse(url).getHost();
+                if (h != null && !h.isEmpty()) {
+                    String low = h.toLowerCase(java.util.Locale.US);
+                    String siteVal = sitePerms.optString("site_" + low + "_" + key, "");
+                    if (!siteVal.isEmpty()) return siteVal;
+                    String bare = low.replaceFirst("^www\\.", "");
+                    if (!bare.equals(low)) {
+                        siteVal = sitePerms.optString("site_" + bare + "_" + key, "");
+                        if (!siteVal.isEmpty()) return siteVal;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return sitePerms.optString(key, defVal);
+    }
+
     // Cached UI-thread values so @JavascriptInterface never touches WebView off UI thread
     private volatile String cachedSslJson = "";
     private volatile boolean cachedCanGoBack = false;
@@ -738,6 +775,7 @@ public class MainActivity extends Activity {
 
         // 2. v85: 100% Pure Native State Engine (Zero Hidden WebView!)
         smartState = new SmartState(this);
+        loadSitePerms();
 
         // 3. Fullscreen video container (on top when playing fullscreen video)
         fullscreenHost = new FrameLayout(this);
@@ -1985,7 +2023,19 @@ public class MainActivity extends Activity {
     private void applySettingsToWebView(WebView wv) {
         if (wv == null) return;
         WebSettings s = wv.getSettings();
-        s.setTextZoom(Math.max(50, Math.min(200, pageZoomPercent)));
+        String curWvUrl = null;
+        try { curWvUrl = wv.getUrl(); } catch (Throwable ignored) {}
+        int effZoom = pageZoomPercent;
+        try {
+            if (curWvUrl != null && curWvUrl.startsWith("http")) {
+                String h = Uri.parse(curWvUrl).getHost();
+                if (h != null) {
+                    org.json.JSONObject sp = getPerSiteMap().optJSONObject(h.toLowerCase(java.util.Locale.US).replaceFirst("^www\\.", ""));
+                    if (sp != null && sp.has("zoom")) effZoom = sp.optInt("zoom", pageZoomPercent);
+                }
+            }
+        } catch (Throwable ignored) {}
+        s.setTextZoom(Math.max(50, Math.min(200, effZoom)));
         s.setSupportZoom(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
@@ -1993,11 +2043,11 @@ public class MainActivity extends Activity {
         if (desiredUa != null && !desiredUa.isEmpty() && !desiredUa.equals(s.getUserAgentString())) {
             s.setUserAgentString(desiredUa);
         }
-        boolean jsAllow = !"block".equals(sitePerms.optString("javascript", "allow"));
+        boolean jsAllow = !"block".equals(getEffectiveSitePerm(curWvUrl, "javascript", "allow"));
         s.setJavaScriptEnabled(jsAllow);
-        boolean autoplayBlock = "block".equals(sitePerms.optString("autoplay", "allow"));
+        boolean autoplayBlock = "block".equals(getEffectiveSitePerm(curWvUrl, "autoplay", "allow"));
         s.setMediaPlaybackRequiresUserGesture(autoplayBlock);
-        boolean popupsAllow = "allow".equals(sitePerms.optString("popups", "block"));
+        boolean popupsAllow = "allow".equals(getEffectiveSitePerm(curWvUrl, "popups", "block"));
         s.setJavaScriptCanOpenWindowsAutomatically(popupsAllow);
         boolean wvInc = isWebViewIncognito(wv);
         String ckMode = sitePerms.optString("cookies_mode", "allow_all");
@@ -2194,6 +2244,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
+                applySettingsToWebView(view);
                 if (view == activeContentWebView) {
                     hasActiveAudibleMedia = false;
                     stopBgService();
@@ -2356,7 +2407,7 @@ public class MainActivity extends Activity {
             }
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                if ("block".equals(sitePerms.optString("popups", "block")) && !isUserGesture) {
+                if ("block".equals(getEffectiveSitePerm(view != null ? view.getUrl() : nativeCurrentPageUrl, "popups", "block")) && !isUserGesture) {
                     return false;
                 }
                 final WebView temp = new WebView(MainActivity.this);
@@ -2451,7 +2502,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                String locPerm = sitePerms.optString("location", "ask");
+                String locPerm = getEffectiveSitePerm(origin != null ? origin : nativeCurrentPageUrl, "location", "ask");
                 if ("block".equals(locPerm)) {
                     callback.invoke(origin, false, false);
                     return;
@@ -2593,8 +2644,8 @@ public class MainActivity extends Activity {
     }
 
     private void handleWebMediaPermission(PermissionRequest request) {
-        String camPerm = sitePerms.optString("camera", "ask");
-        String micPerm = sitePerms.optString("microphone", "ask");
+        String camPerm = getEffectiveSitePerm(nativeCurrentPageUrl, "camera", "ask");
+        String micPerm = getEffectiveSitePerm(nativeCurrentPageUrl, "microphone", "ask");
         String originKey = request.getOrigin() != null ? request.getOrigin().toString() : "site";
         boolean alreadyAllowedThisSession = sessionMediaAllowedOrigins.contains(originKey);
 
@@ -3213,7 +3264,7 @@ public class MainActivity extends Activity {
 
     private void injectNotificationPermission(WebView wv) {
         if (wv == null) return;
-        String perm = sitePerms.optString("notifications", "ask");
+        String perm = getEffectiveSitePerm(wv != null ? wv.getUrl() : nativeCurrentPageUrl, "notifications", "ask");
         String jsPerm = "block".equals(perm) ? "denied" : ("allow".equals(perm) ? "granted" : "default");
         String js =
             "(function(){try{" +
@@ -7997,6 +8048,7 @@ public class MainActivity extends Activity {
         pillLp.rightMargin = dpToPx(4);
         nativeTopBar.addView(nativeTopPill, pillLp);
         attachAddressBarGestures(nativeTopPill);
+        attachAddressBarGestures(nativeTopInput);
 
         nativeTopPlusBtn = makeIconBox("share", Color.parseColor("#1E293B"), Color.TRANSPARENT, 34, 18, 99);
         nativeTopPlusBtn.setOnClickListener(v -> emitToolbarAction("share", ""));
@@ -8145,6 +8197,7 @@ public class MainActivity extends Activity {
         omniLp.bottomMargin = dpToPx(6);
         nativeDockCard.addView(nativeOmniHost, omniLp);
         attachAddressBarGestures(nativeOmniPill);
+        attachAddressBarGestures(nativeDockInput);
 
         // 2b. 6-Button Action Row (Back, Forward, Share, Home, Tabs Stack, Menu)
         android.widget.LinearLayout navRow = new android.widget.LinearLayout(this);
@@ -8512,8 +8565,8 @@ public class MainActivity extends Activity {
                     loadImageAsync(nextAsset, nhGameCoverIv);
                     nhGameCoverIv.animate().alpha(1f).setDuration(220).start();
                 }).start();
+                mainHandler.postDelayed(this, 12000L);
             }
-            mainHandler.postDelayed(this, 12000L);
         }
     };
 
@@ -8535,8 +8588,8 @@ public class MainActivity extends Activity {
                     }
                     nhShortsCoverIv.animate().alpha(1f).setDuration(220).start();
                 }).start();
+                mainHandler.postDelayed(this, 20000L);
             }
-            mainHandler.postDelayed(this, 20000L);
         }
     };
 
@@ -13357,6 +13410,7 @@ public class MainActivity extends Activity {
         final boolean[] handled = new boolean[1];
         final int thresh = dpToPx(46);
         target.setOnTouchListener((v, ev) -> {
+            if ((v instanceof android.widget.EditText) && v.hasFocus()) return false;
             int act = ev.getActionMasked();
             if (act == android.view.MotionEvent.ACTION_DOWN) {
                 downXY[0] = ev.getRawX();
@@ -15305,9 +15359,29 @@ public class MainActivity extends Activity {
 
             addSpacedRow(body, makeSiteInfoRow(isDark, "shield", "#1E293B",
                 "Site permissions",
-                "Location, Camera, Mic, JS, Pop-ups & Cookies",
+                "Location, Camera, Mic, JS, Pop-ups & Auto-Play",
                 cardBg, cardStroke, ink1, ink2,
                 v -> { dlg.dismiss(); openNativeSitePermissionsDialog(true); }));
+
+            if (!isStartPg) {
+                final String adHost = getCurrentHostKey();
+                boolean adPaused = isCurrentSiteAdWhitelisted();
+                addSpacedRow(body, makeNativeSwitchRow(isDark,
+                    "Ad Shield on this site",
+                    adPaused ? ("Paused for " + adHost + " · Tap to enable") : ("Blocking ads & trackers on " + adHost),
+                    !adPaused,
+                    on -> {
+                        savePerSitePref(adHost, "ad_whitelist", !on);
+                        Toast.makeText(MainActivity.this, on ? ("Ad Shield active for " + adHost) : ("Ad Shield paused for " + adHost), Toast.LENGTH_SHORT).show();
+                        if (activeContentWebView != null) activeContentWebView.reload();
+                    }));
+
+                addSpacedRow(body, makeSiteInfoRow(isDark, "globe", "#0A84FF",
+                    "Translate page (English ↔ Hindi)",
+                    "1-tap instant page translation",
+                    cardBg, cardStroke, ink1, ink2,
+                    v -> { dlg.dismiss(); translateCurrentPage(); }));
+            }
 
             sheet.addView(body);
             dlg.setContentView(wrapFloatingSheet(sheet));
@@ -15684,6 +15758,7 @@ public class MainActivity extends Activity {
                         sitePerms.put("cookies_mode", mode);
                         sitePerms.put("cookies_enabled", "block_all".equals(mode) ? "block" : "allow");
                         sitePerms.put("cookies", "allow_all".equals(mode) ? "allow" : "block");
+                        saveSitePerms();
                     } catch (Throwable ignored) {}
                     ckDesc.setText("block_all".equals(mode) ? "All cookies are blocked"
                         : ("block_3p".equals(mode) ? "Cross-site tracking cookies are blocked" : "All cookies allowed (Default)"));
@@ -15850,7 +15925,6 @@ public class MainActivity extends Activity {
                 {"notifications", "Notifications",       "Show site alerts & updates",            "ask",   "ask,allow,block"},
                 {"popups",        "Pop-ups & Redirects", "Block intrusive pop-up windows",        "block", "block,allow"},
                 {"javascript",    "JavaScript",          "Run interactive page scripts",          "allow", "allow,block"},
-                {"cookies",       "3rd-Party Cookies",   "Cross-site advertising cookies",        "block", "block,allow"},
                 {"autoplay",      "Auto-Play Media",     "Allow video/audio to play automatically","allow","allow,block"}
             };
 
@@ -15917,6 +15991,7 @@ public class MainActivity extends Activity {
                         try {
                             sitePerms.put(storeKey, nextVal);
                             if (!isSite) sitePerms.put(baseKey, nextVal);
+                            saveSitePerms();
                         } catch (Throwable ignored) {}
                         if (activeContentWebView != null) {
                             applySettingsToWebView(activeContentWebView);
@@ -15964,6 +16039,7 @@ public class MainActivity extends Activity {
                             sitePerms.put(row[0], row[3]);
                         }
                     }
+                    saveSitePerms();
                     if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
                 } catch (Throwable ignored) {}
                 renderPermsList.run();
