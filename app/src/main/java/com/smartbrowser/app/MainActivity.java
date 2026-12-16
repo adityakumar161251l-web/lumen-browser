@@ -1745,7 +1745,30 @@ public class MainActivity extends Activity {
         stopDnsVpnService();
         clearHistoryPending.clear();
         activeContentWebView = null;
+        boolean clearExit = false;
+        try {
+            clearExit = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getBoolean("clear_on_exit", false);
+        } catch (Throwable ignored) {}
+        if (clearExit) {
+            try {
+                if (smartState != null) {
+                    smartState.history.clear();
+                    smartState.saveHistory();
+                }
+            } catch (Throwable ignored) {}
+            try {
+                CookieManager cm = CookieManager.getInstance();
+                cm.removeAllCookies(null);
+                cm.flush();
+            } catch (Throwable ignored) {}
+            try {
+                WebStorage.getInstance().deleteAllData();
+            } catch (Throwable ignored) {}
+        }
         for (WebView wv : new ArrayList<>(tabWebViews.values())) {
+            if (clearExit && wv != null) {
+                try { wv.clearCache(true); wv.clearHistory(); } catch (Throwable ignored) {}
+            }
             destroyWebViewSafely(wv);
         }
         tabWebViews.clear();
@@ -1901,9 +1924,183 @@ public class MainActivity extends Activity {
         ));
         wv.setVisibility(View.GONE);
         configureContentWebView(wv, tabKey);
+        attachWebViewPullToRefresh(wv);
         contentHost.addView(wv);
         tabWebViews.put(tabKey, wv);
         return wv;
+    }
+
+    private TextView pullRefreshPill = null;
+
+    private String getAppVersionName() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null && pi.versionName != null && !pi.versionName.isEmpty()) return pi.versionName;
+        } catch (Throwable ignored) {}
+        return "1.0.18";
+    }
+
+    private long getAppVersionCode() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null) {
+                if (Build.VERSION.SDK_INT >= 28) return pi.getLongVersionCode();
+                return pi.versionCode;
+            }
+        } catch (Throwable ignored) {}
+        return 116L;
+    }
+
+    private static final java.util.Set<String> TRACKING_QUERY_PARAMS = new java.util.HashSet<>(
+        java.util.Arrays.asList(
+            "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
+            "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid",
+            "mc_cid", "mc_eid", "igshid", "si", "ref_src", "spm", "_hsenc", "_hsmi", "mkt_tok"
+        )
+    );
+
+    private String stripTrackingParams(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return rawUrl;
+        try {
+            boolean cleanOn = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getBoolean("clean_urls_enabled", true);
+            if (!cleanOn) return rawUrl;
+            if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) return rawUrl;
+            if (rawUrl.indexOf('?') < 0) return rawUrl;
+            android.net.Uri uri = android.net.Uri.parse(rawUrl);
+            java.util.Set<String> names = uri.getQueryParameterNames();
+            if (names == null || names.isEmpty()) return rawUrl;
+            boolean hasTracker = false;
+            for (String n : names) {
+                if (n != null && TRACKING_QUERY_PARAMS.contains(n.toLowerCase(java.util.Locale.US))) {
+                    hasTracker = true;
+                    break;
+                }
+            }
+            if (!hasTracker) return rawUrl;
+            android.net.Uri.Builder b = uri.buildUpon().clearQuery();
+            for (String n : names) {
+                if (n == null || TRACKING_QUERY_PARAMS.contains(n.toLowerCase(java.util.Locale.US))) continue;
+                java.util.List<String> vals = uri.getQueryParameters(n);
+                if (vals != null) {
+                    for (String val : vals) b.appendQueryParameter(n, val);
+                }
+            }
+            return b.build().toString();
+        } catch (Throwable ignored) {
+            return rawUrl;
+        }
+    }
+
+    private void ensurePullRefreshPill() {
+        if (pullRefreshPill != null || contentHost == null) return;
+        TextView pill = new TextView(this);
+        pill.setText("↓ Pull to refresh");
+        pill.setTextSize(12.2f);
+        pill.setTypeface(null, android.graphics.Typeface.BOLD);
+        pill.setGravity(android.view.Gravity.CENTER);
+        pill.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
+        pill.setVisibility(View.GONE);
+        pill.setElevation(dpToPx(8));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL
+        );
+        lp.topMargin = dpToPx(14);
+        contentHost.addView(pill, lp);
+        pullRefreshPill = pill;
+    }
+
+    private void stylePullRefreshPill(boolean ready) {
+        if (pullRefreshPill == null) return;
+        boolean dark = nativeToolbarDark;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dpToPx(99));
+        if (ready) {
+            bg.setColor(getActiveAccentColor(dark));
+            pullRefreshPill.setTextColor(Color.WHITE);
+        } else {
+            bg.setColor(dark ? Color.argb(235, 24, 24, 27) : Color.argb(240, 255, 255, 255));
+            bg.setStroke(dpToPx(1), dark ? Color.argb(40, 255, 255, 255) : Color.argb(28, 15, 23, 42));
+            pullRefreshPill.setTextColor(dark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A"));
+        }
+        pullRefreshPill.setBackground(bg);
+    }
+
+    private void attachWebViewPullToRefresh(final WebView wv) {
+        if (wv == null) return;
+        final float[] startXY = new float[2];
+        final boolean[] tracking = new boolean[1];
+        final boolean[] armed = new boolean[1];
+        final int showThresh = dpToPx(28);
+        final int triggerThresh = dpToPx(104);
+        wv.setOnTouchListener((v, ev) -> {
+            if (onHomeScreen || wv != activeContentWebView) return false;
+            int act = ev.getActionMasked();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                tracking[0] = (wv.getScrollY() == 0);
+                armed[0] = false;
+                startXY[0] = ev.getRawX();
+                startXY[1] = ev.getRawY();
+            } else if (act == android.view.MotionEvent.ACTION_MOVE) {
+                if (!tracking[0]) return false;
+                if (ev.getPointerCount() > 1 || wv.getScrollY() > 0) {
+                    tracking[0] = false;
+                    armed[0] = false;
+                    if (pullRefreshPill != null) pullRefreshPill.setVisibility(View.GONE);
+                    return false;
+                }
+                float dx = Math.abs(ev.getRawX() - startXY[0]);
+                float dy = ev.getRawY() - startXY[1];
+                if (dy < 0 || dx > dy * 0.65f) {
+                    if (pullRefreshPill != null && pullRefreshPill.getVisibility() == View.VISIBLE) {
+                        pullRefreshPill.setVisibility(View.GONE);
+                    }
+                    armed[0] = false;
+                    return false;
+                }
+                if (dy > showThresh) {
+                    ensurePullRefreshPill();
+                    if (pullRefreshPill != null) {
+                        pullRefreshPill.bringToFront();
+                        pullRefreshPill.setVisibility(View.VISIBLE);
+                        float progress = Math.min(1f, (dy - showThresh) / (float) Math.max(1, triggerThresh - showThresh));
+                        pullRefreshPill.setAlpha(0.35f + 0.65f * progress);
+                        pullRefreshPill.setTranslationY(Math.min(dpToPx(34), (dy - showThresh) * 0.35f));
+                        boolean nowArmed = dy >= triggerThresh;
+                        if (nowArmed != armed[0]) {
+                            armed[0] = nowArmed;
+                            stylePullRefreshPill(nowArmed);
+                            pullRefreshPill.setText(nowArmed ? "↻ Release to refresh" : "↓ Pull to refresh");
+                            if (nowArmed) {
+                                try { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); } catch (Throwable ignored) {}
+                            }
+                        } else if (pullRefreshPill.getBackground() == null) {
+                            stylePullRefreshPill(false);
+                        }
+                    }
+                }
+            } else if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) {
+                if (tracking[0] && armed[0] && act == android.view.MotionEvent.ACTION_UP) {
+                    if (pullRefreshPill != null) {
+                        pullRefreshPill.setText("Refreshing...");
+                        pullRefreshPill.postDelayed(() -> {
+                            if (pullRefreshPill != null) {
+                                pullRefreshPill.setVisibility(View.GONE);
+                                pullRefreshPill.setTranslationY(0f);
+                            }
+                        }, 650);
+                    }
+                    try { wv.reload(); } catch (Throwable ignored) {}
+                } else if (pullRefreshPill != null) {
+                    pullRefreshPill.setVisibility(View.GONE);
+                    pullRefreshPill.setTranslationY(0f);
+                }
+                tracking[0] = false;
+                armed[0] = false;
+            }
+            return false;
+        });
     }
 
     private void captureTabThumbnail(String key, View sourceView) {
@@ -6380,7 +6577,7 @@ public class MainActivity extends Activity {
             swLp.bottomMargin = dpToPx(12);
             body.addView(swRow, swLp);
 
-            int n = items != null ? items.length() : 0;
+            final int n = items != null ? items.length() : 0;
             if (n == 0) {
                 TextView emp = new TextView(this);
                 emp.setText(dontSave ? "History saving is paused.\nVisited pages are not stored." : "No browsing history yet.");
@@ -6388,34 +6585,75 @@ public class MainActivity extends Activity {
                 emp.setPadding(0, dpToPx(50), 0, dpToPx(50));
                 body.addView(emp);
             } else {
-                for (int i = 0; i < Math.min(n, 40); i++) {
-                    org.json.JSONObject it = items.optJSONObject(i);
-                    if (it == null) continue;
-                    final String url = it.optString("url", "");
-                    final String title = it.optString("title", url);
-                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    row.setBackground(makeLiquidGlassCard(isDark, 20));
-                    row.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(11));
-                    applyLiquidElevation(row, 4, softShadow);
+                android.widget.EditText histSearch = new android.widget.EditText(this);
+                histSearch.setHint("Search history...");
+                histSearch.setHintTextColor(ink2);
+                histSearch.setTextColor(ink1);
+                histSearch.setTextSize(13.2f);
+                histSearch.setSingleLine(true);
+                histSearch.setBackground(makeLiquidGlassCard(isDark, 14));
+                histSearch.setPadding(dpToPx(13), dpToPx(10), dpToPx(13), dpToPx(10));
+                android.widget.LinearLayout.LayoutParams hsLp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                hsLp.bottomMargin = dpToPx(10);
+                body.addView(histSearch, hsLp);
 
-                    FrameLayout ico = makeIconBox("clock", Color.parseColor("#7C3AED"),
-                        isDark ? Color.argb(46, 139, 92, 246) : Color.parseColor("#EDE9FE"), 36, 18, 12);
-                    android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
-                    ilp.rightMargin = dpToPx(11);
-                    row.addView(ico, ilp);
+                final android.widget.LinearLayout listWrap = new android.widget.LinearLayout(this);
+                listWrap.setOrientation(android.widget.LinearLayout.VERTICAL);
+                body.addView(listWrap, new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-                    android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                    col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(ink1); t1.setTextSize(13.2f); t1.setTypeface(null, android.graphics.Typeface.BOLD); t1.setSingleLine(true); t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    TextView t2 = new TextView(this); t2.setText(url); t2.setTextColor(ink2); t2.setTextSize(10.8f); t2.setSingleLine(true); t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    col.addView(t1); col.addView(t2);
-                    row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                final Runnable[] renderHistRef = new Runnable[1];
+                renderHistRef[0] = () -> {
+                    listWrap.removeAllViews();
+                    String q = histSearch.getText() != null ? histSearch.getText().toString().trim().toLowerCase(java.util.Locale.US) : "";
+                    int shown = 0;
+                    for (int i = 0; i < Math.min(n, 120); i++) {
+                        org.json.JSONObject it = items.optJSONObject(i);
+                        if (it == null) continue;
+                        final String url = it.optString("url", "");
+                        final String title = it.optString("title", url);
+                        if (!q.isEmpty() && !title.toLowerCase(java.util.Locale.US).contains(q) && !url.toLowerCase(java.util.Locale.US).contains(q)) {
+                            continue;
+                        }
+                        shown++;
+                        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                        row.setBackground(makeLiquidGlassCard(isDark, 20));
+                        row.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(11));
+                        applyLiquidElevation(row, 4, softShadow);
 
-                    row.setOnClickListener(v -> { dlg.dismiss(); emitSheetAction("openUrl", url); });
-                    addSpacedRow(body, row);
-                }
+                        FrameLayout ico = makeIconBox("clock", Color.parseColor("#7C3AED"),
+                            isDark ? Color.argb(46, 139, 92, 246) : Color.parseColor("#EDE9FE"), 36, 18, 12);
+                        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+                        ilp.rightMargin = dpToPx(11);
+                        row.addView(ico, ilp);
+
+                        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+                        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(ink1); t1.setTextSize(13.2f); t1.setTypeface(null, android.graphics.Typeface.BOLD); t1.setSingleLine(true); t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        TextView t2 = new TextView(this); t2.setText(url); t2.setTextColor(ink2); t2.setTextSize(10.8f); t2.setSingleLine(true); t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        col.addView(t1); col.addView(t2);
+                        row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        row.setOnClickListener(v -> { dlg.dismiss(); emitSheetAction("openUrl", url); });
+                        addSpacedRow(listWrap, row);
+                    }
+                    if (shown == 0) {
+                        TextView noMatch = new TextView(this);
+                        noMatch.setText("No matching history found.");
+                        noMatch.setTextColor(ink2); noMatch.setTextSize(13f); noMatch.setGravity(android.view.Gravity.CENTER);
+                        noMatch.setPadding(0, dpToPx(32), 0, dpToPx(32));
+                        listWrap.addView(noMatch);
+                    }
+                };
+                renderHistRef[0].run();
+                histSearch.addTextChangedListener(new android.text.TextWatcher() {
+                    @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                    @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                    @Override public void afterTextChanged(android.text.Editable s) { renderHistRef[0].run(); }
+                });
             }
             dlg.show();
         } catch (Throwable ignored) {}
@@ -7470,6 +7708,12 @@ public class MainActivity extends Activity {
             grp4.addView(makeGroupedIconSwitchRow(isDark, "lock", "#10B981", "#059669", "HTTPS-Only Mode", "Auto-upgrade http:// links to secure https://", v72Sp.getBoolean("https_only_mode", false),
                 on -> v72Sp.edit().putBoolean("https_only_mode", on).apply()));
             grp4.addView(makeGroupedDivider(isDark));
+            grp4.addView(makeGroupedIconSwitchRow(isDark, "shield", "#14B8A6", "#0D9488", "Clean URLs (Strip Trackers)", "Remove utm_, fbclid & gclid tracking params", v72Sp.getBoolean("clean_urls_enabled", true),
+                on -> v72Sp.edit().putBoolean("clean_urls_enabled", on).apply()));
+            grp4.addView(makeGroupedDivider(isDark));
+            grp4.addView(makeGroupedIconSwitchRow(isDark, "trash", "#F43F5E", "#E11D48", "Clear Data on Exit", "Auto-wipe history, cache & cookies when closing app", v72Sp.getBoolean("clear_on_exit", false),
+                on -> v72Sp.edit().putBoolean("clear_on_exit", on).apply()));
+            grp4.addView(makeGroupedDivider(isDark));
             grp4.addView(makeGroupedIconSwitchRow(isDark, "shield", "#6366F1", "#4F46E5", "Biometric Lock (Fingerprint / Face)", "Lock immediately on launch & return", v72Sp.getBoolean("biometric_lock", false),
                 on -> v72Sp.edit().putBoolean("biometric_lock", on).apply()));
             grp4.addView(makeGroupedDivider(isDark));
@@ -7507,12 +7751,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
-            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version 1.0.6 · Permissions & data safety", 0, false,
+            grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version " + getAppVersionName() + " · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
 
             TextView ver = new TextView(this);
-            ver.setText("Smart Browser v1.0.6 · 100% Pure Native Engine");
+            ver.setText("Smart Browser v" + getAppVersionName() + " · 100% Pure Native Engine");
             ver.setTextColor(ink2); ver.setTextSize(11f); ver.setGravity(android.view.Gravity.CENTER);
             ver.setPadding(0, dpToPx(12), 0, dpToPx(8));
             body.addView(ver);
@@ -7538,7 +7782,7 @@ public class MainActivity extends Activity {
             appT.setTextColor(ink1); appT.setTextSize(16.5f); appT.setTypeface(null, android.graphics.Typeface.BOLD);
             aboutCard.addView(appT);
             TextView appSub = new TextView(this);
-            appSub.setText("Version 1.0.6 (Build 104)\nPackage: com.smartbrowser.app");
+            appSub.setText("Version " + getAppVersionName() + " (Build " + getAppVersionCode() + ")\nPackage: com.smartbrowser.app");
             appSub.setTextColor(ink2); appSub.setTextSize(12.5f);
             appSub.setPadding(0, dpToPx(4), 0, 0);
             aboutCard.addView(appSub);
@@ -16460,7 +16704,7 @@ public class MainActivity extends Activity {
                 else if (activeContentWebView != null && activeContentWebView.getTitle() != null && !activeContentWebView.getTitle().isEmpty()) title = activeContentWebView.getTitle();
                 else title = "Smart Browser";
             }
-            final String fUrl = url;
+            final String fUrl = "browser://home".equals(url) ? url : stripTrackingParams(url);
             final String fTitle = title;
 
             final int cardBg     = isDark ? Color.parseColor("#18181B") : Color.parseColor("#FCFDFF");
@@ -17609,7 +17853,8 @@ public class MainActivity extends Activity {
                         showLoadingCover(true);
                     }
                     updateLoadingBar(10);
-                    activeContentWebView.loadUrl(url);
+                    String cleanNavUrl = stripTrackingParams(url);
+                    activeContentWebView.loadUrl(cleanNavUrl != null ? cleanNavUrl : url);
                 } else {
                     showLoadingCover(false);
                 }
