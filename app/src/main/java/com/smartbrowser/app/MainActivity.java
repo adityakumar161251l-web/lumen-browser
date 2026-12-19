@@ -13707,9 +13707,9 @@ public class MainActivity extends Activity {
                 nativeWpPillBgColor   = amoled ? Color.parseColor("#18181C") : Color.parseColor("#282A30");
                 nativeWpBorderColor   = amoled ? Color.parseColor("#2E3036") : Color.parseColor("#3F434A");
             } else {
-                nativeWpCardBgColor   = amoled ? Color.argb(195, 10, 10, 13) : Color.argb(188, 22, 23, 27);
-                nativeWpPillBgColor   = amoled ? Color.argb(205, 18, 18, 22) : Color.argb(196, 32, 34, 40);
-                nativeWpBorderColor   = amoled ? Color.argb(52, 255, 255, 255) : Color.argb(46, 255, 255, 255);
+                nativeWpCardBgColor   = amoled ? Color.argb(204, 12, 14, 20) : Color.argb(204, 26, 33, 50);
+                nativeWpPillBgColor   = amoled ? Color.argb(204, 18, 20, 28) : Color.argb(204, 26, 33, 50);
+                nativeWpBorderColor   = amoled ? Color.argb(38, 255, 255, 255) : Color.argb(33, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
             nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#0D0D0F");
@@ -13719,9 +13719,9 @@ public class MainActivity extends Activity {
                 nativeWpPillBgColor   = Color.parseColor("#FFFFFF");
                 nativeWpBorderColor   = Color.parseColor("#C9D1DC");
             } else {
-                nativeWpCardBgColor   = Color.argb(186, 255, 255, 255);
-                nativeWpPillBgColor   = Color.argb(182, 255, 255, 255);
-                nativeWpBorderColor   = Color.argb(190, 198, 208, 222);
+                nativeWpCardBgColor   = Color.argb(199, 255, 255, 255);
+                nativeWpPillBgColor   = Color.argb(199, 255, 255, 255);
+                nativeWpBorderColor   = Color.argb(235, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
             nativeWpBackdropColor = Color.parseColor("#E5ECF7");
@@ -13771,12 +13771,11 @@ public class MainActivity extends Activity {
             v.setBackground(makeRoundBg(cardBg, 28, dark ? darkRim : cardStrk, 1));
         } else if ("nhHdrCircleBtn".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
-        } else if ("nhGlassCard".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#151824") : Color.parseColor("#1E2235")) : Color.WHITE, 22, Color.TRANSPARENT, 0));
-            applyLiquidElevation(v, 15, dark ? Color.argb(235, 0, 0, 0) : Color.argb(180, 22, 25, 38));
-        } else if ("nhHubCard".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#151824") : Color.parseColor("#1E2235")) : Color.WHITE, 22, Color.TRANSPARENT, 0));
-            applyLiquidElevation(v, 15, dark ? Color.argb(235, 0, 0, 0) : Color.argb(180, 22, 25, 38));
+        } else if ("nhGlassCard".equals(tag) || "nhHubCard".equals(tag)) {
+            v.setBackground(makeRoundBg(cardBg, 22, dark ? darkRim : cardStrk, 1));
+            if (Build.VERSION.SDK_INT >= 21) {
+                v.setElevation(solid ? dpToPx(2) : 0f);
+            }
         } else if ("nhBentoBrandBadge".equals(tag)) {
             int ac = nativeWpAccentColor;
             int acLight = Color.rgb(
@@ -13833,9 +13832,9 @@ public class MainActivity extends Activity {
             v.setBackground(makeRoundBg(chipBg, 99, dark ? darkRim : 0, dark ? 1 : 0));
             if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E4E4E7") : Color.parseColor("#334155"));
         } else if ("nhPill".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, dark ? 0 : cardStrk, dark ? 0 : 1));
+            v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
         } else if ("nhPillBtn".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, dark ? 0 : cardStrk, dark ? 0 : 1));
+            v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
             if (v instanceof TextView) ((TextView) v).setTextColor(ink1);
         } else if ("nhAccentBg".equals(tag)) {
             int avBg = dark ? Color.parseColor("#6366F1") : nativeWpAccentColor;
