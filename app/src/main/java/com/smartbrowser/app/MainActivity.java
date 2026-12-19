@@ -6200,7 +6200,8 @@ public class MainActivity extends Activity {
             applyLiquidElevation(doneBtn, 2, softShadow);
         }
         doneBtn.setPadding(dpToPx(16), dpToPx(7), dpToPx(16), dpToPx(7));
-        doneBtn.setOnClickListener(v -> dlg.dismiss());
+        attachIosSpringPress(doneBtn);
+        doneBtn.setOnClickListener(v -> dismissSheetWithIosSpring(dlg, sheet));
         head.addView(doneBtn);
         sheet.addView(head);
 
@@ -6234,18 +6235,164 @@ public class MainActivity extends Activity {
             sheet.addView(body, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        dlg.setContentView(wrapFloatingSheet(sheet));
+        final FrameLayout wrappedSheet = wrapFloatingSheet(sheet);
+        attachIosSheetDragDismiss(dlg, sheet, grabber, head);
+        dlg.setContentView(wrappedSheet);
         android.view.Window win = dlg.getWindow();
         if (win != null) {
             win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             win.setGravity(android.view.Gravity.BOTTOM);
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             win.setDimAmount(0.42f);
-            win.getAttributes().windowAnimations = android.R.style.Animation_InputMethod;
+            win.getAttributes().windowAnimations = 0;
         }
+        dlg.setOnShowListener(di -> animateIosSheetEnter(sheet));
         outBody[0] = body;
         activeNativeSheetDialog = dlg;
         return dlg;
+    }
+
+    /** Real Damped-Spring Physics Interpolator (iOS fluid curve: snappy launch, subtle overshoot, silky settle) */
+    private static android.view.animation.Interpolator makeIosSpringInterpolator(final double damping, final double freq) {
+        final double endVal = 1.0 - Math.exp(-damping) * Math.cos(freq);
+        return t -> {
+            if (t <= 0f) return 0f;
+            if (t >= 1f) return 1f;
+            double v = 1.0 - Math.exp(-damping * t) * Math.cos(freq * t);
+            return (float) (endVal != 0.0 ? (v / endVal) : v);
+        };
+    }
+
+    private void animateIosSheetEnter(final View sheet) {
+        if (sheet == null) return;
+        sheet.animate().cancel();
+        sheet.setTranslationY(dpToPx(92));
+        sheet.setScaleX(0.955f);
+        sheet.setScaleY(0.955f);
+        sheet.setAlpha(0f);
+        sheet.animate()
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(360L)
+            .setInterpolator(makeIosSpringInterpolator(5.6, 5.2))
+            .start();
+    }
+
+    private void dismissSheetWithIosSpring(final android.app.Dialog dlg, final View sheet) {
+        if (dlg == null) return;
+        if (sheet == null) {
+            try { dlg.dismiss(); } catch (Throwable ignored) {}
+            return;
+        }
+        sheet.animate().cancel();
+        sheet.animate()
+            .translationY(dpToPx(96))
+            .scaleX(0.96f)
+            .scaleY(0.96f)
+            .alpha(0f)
+            .setDuration(190L)
+            .setInterpolator(new android.view.animation.AccelerateInterpolator(1.35f))
+            .withEndAction(() -> {
+                try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) {}
+            })
+            .start();
+    }
+
+    /** Interactive iOS Gesture-Driven Drag-to-Dismiss on Sheet Grabber & Header */
+    private void attachIosSheetDragDismiss(final android.app.Dialog dlg, final View sheet, View... handles) {
+        if (dlg == null || sheet == null || handles == null) return;
+        final float[] downY = new float[1];
+        final float[] lastDy = new float[1];
+        final boolean[] dragging = new boolean[1];
+        final int dismissThresh = dpToPx(84);
+        View.OnTouchListener dragListener = (v, ev) -> {
+            int act = ev.getActionMasked();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                downY[0] = ev.getRawY();
+                lastDy[0] = 0f;
+                dragging[0] = false;
+                sheet.animate().cancel();
+                return true;
+            } else if (act == android.view.MotionEvent.ACTION_MOVE) {
+                float dy = ev.getRawY() - downY[0];
+                if (dy > dpToPx(4)) dragging[0] = true;
+                if (dy > 0f) {
+                    lastDy[0] = dy;
+                    sheet.setTranslationY(dy);
+                    float prog = Math.min(1f, dy / (float) dpToPx(260));
+                    sheet.setScaleX(1f - 0.04f * prog);
+                    sheet.setAlpha(1f - 0.35f * prog);
+                } else {
+                    // Subtle iOS rubber-band resistance when pulling upward
+                    sheet.setTranslationY(dy * 0.16f);
+                }
+                return true;
+            } else if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) {
+                if (dragging[0] && lastDy[0] >= dismissThresh) {
+                    dismissSheetWithIosSpring(dlg, sheet);
+                } else {
+                    sheet.animate()
+                        .translationY(0f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(300L)
+                        .setInterpolator(makeIosSpringInterpolator(5.4, 5.4))
+                        .start();
+                }
+                dragging[0] = false;
+                lastDy[0] = 0f;
+                return true;
+            }
+            return false;
+        };
+        for (View h : handles) {
+            if (h != null) h.setOnTouchListener(dragListener);
+        }
+    }
+
+    /** Interruptible iOS Spring Press-Scale feedback (never consumes OnClickListener) */
+    private void attachIosSpringPress(final View target) {
+        if (target == null) return;
+        target.setOnTouchListener((v, ev) -> {
+            int act = ev.getActionMasked();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                v.animate().cancel();
+                v.animate()
+                    .scaleX(0.91f)
+                    .scaleY(0.91f)
+                    .setDuration(90L)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                    .start();
+            } else if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) {
+                v.animate().cancel();
+                v.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(280L)
+                    .setInterpolator(makeIosSpringInterpolator(4.8, 6.2))
+                    .start();
+            }
+            return false;
+        });
+    }
+
+    /** Fluid iOS Scale + Fade Morph when switching between Home Screen and Webpages */
+    private void animateIosViewReveal(final View v) {
+        if (v == null) return;
+        v.animate().cancel();
+        v.setScaleX(0.972f);
+        v.setScaleY(0.972f);
+        v.setAlpha(0f);
+        v.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(240L)
+            .setInterpolator(makeIosSpringInterpolator(6.2, 4.2))
+            .start();
     }
 
     /** Wraps any Native Bottom Sheet into a Floating Detached 4-Corner iOS Liquid Glass Card */
@@ -8493,6 +8640,7 @@ public class MainActivity extends Activity {
         lp.gravity = android.view.Gravity.CENTER;
         f.addView(iv, lp);
         f.setOnClickListener(onClick);
+        attachIosSpringPress(f);
         return f;
     }
 
@@ -8778,8 +8926,12 @@ public class MainActivity extends Activity {
             ensureNativeHomeScreen();
             styleNativeHomeScreen();
             if (nativeHomeRoot != null) {
+                boolean wasVisible = (nativeHomeRoot.getVisibility() == View.VISIBLE);
                 nativeHomeRoot.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
-                if (nativeToolbarOnHome) bringToFrontIfNeeded(nativeHomeRoot);
+                if (nativeToolbarOnHome) {
+                    bringToFrontIfNeeded(nativeHomeRoot);
+                    if (!wasVisible) animateIosViewReveal(nativeHomeRoot);
+                }
             }
             if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(st.optInt("blocked", 0)));
             styleNativeToolbar();
@@ -9122,12 +9274,14 @@ public class MainActivity extends Activity {
             android.widget.Toast.makeText(MainActivity.this, "Wallpaper: " + getNativeWallpaperName(nxt), android.widget.Toast.LENGTH_SHORT).show();
         });
         wpCycleBtn.setOnLongClickListener(v -> { emitSheetAction("openWallpaper", ""); return true; });
+        attachIosSpringPress(wpCycleBtn);
         android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
         wcLp.rightMargin = dpToPx(7);
         hdr.addView(wpCycleBtn, wcLp);
 
         FrameLayout modeBtn = makeIconBox("contrast_half", Color.parseColor("#1E293B"), Color.argb(235, 255, 255, 255), 34, 16, 99);
         modeBtn.setTag("nhHdrCircleBtn");
+        attachIosSpringPress(modeBtn);
         if (modeBtn.getChildCount() > 0) modeBtn.getChildAt(0).setTag("nhIconInk");
         modeBtn.setOnClickListener(v -> {
             String nextMode = nativeToolbarDark ? "light" : "dark";
@@ -9220,6 +9374,7 @@ public class MainActivity extends Activity {
             p.addView(tv);
 
             p.setOnClickListener(v -> emitToolbarAction("navigate", u));
+            attachIosSpringPress(p);
             android.widget.LinearLayout.LayoutParams plp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) plp.leftMargin = dpToPx(8);
             pillRow.addView(p, plp);
@@ -17838,8 +17993,10 @@ public class MainActivity extends Activity {
                 onHomeScreen = false;
                 updateContentHostMargins();
                 // v85: pure native content host
+                boolean wasContentVis = (contentHost.getVisibility() == View.VISIBLE);
                 switchActiveWebView(tabKey);
                 contentHost.setVisibility(View.VISIBLE);
+                if (!wasContentVis) animateIosViewReveal(contentHost);
                 String curUrl = activeContentWebView.getUrl();
                 boolean willNavigate = (url != null && !url.isEmpty() && !url.equals(curUrl));
                 if (willNavigate) {
