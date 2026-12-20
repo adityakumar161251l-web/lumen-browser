@@ -304,9 +304,27 @@ public class MainActivity extends Activity {
             public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> onLoadRequest(
                     org.mozilla.geckoview.GeckoSession s,
                     org.mozilla.geckoview.GeckoSession.NavigationDelegate.LoadRequest request) {
-                if (request != null && request.target == TARGET_WINDOW_NEW && request.uri != null) {
-                    s.loadUri(request.uri);
-                    return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.DENY);
+                if (request != null && request.uri != null) {
+                    String uLow = request.uri.toLowerCase(java.util.Locale.US);
+                    if (uLow.endsWith(".xpi") || uLow.contains(".xpi?")) {
+                        final String xpiUri = request.uri;
+                        runOnUiThread(() -> {
+                            android.widget.Toast.makeText(MainActivity.this, "Downloading extension...", android.widget.Toast.LENGTH_SHORT).show();
+                            ensureGeckoRuntime().getWebExtensionController().install(xpiUri).accept(
+                                ext -> runOnUiThread(() -> {
+                                    registerGeckoExtensionActionDelegate(ext);
+                                    String n = (ext != null && ext.metaData != null && ext.metaData.name != null) ? ext.metaData.name : "Extension";
+                                    android.widget.Toast.makeText(MainActivity.this, "Added " + n, android.widget.Toast.LENGTH_SHORT).show();
+                                }),
+                                err -> runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Extension install cancelled", android.widget.Toast.LENGTH_SHORT).show())
+                            );
+                        });
+                        return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.DENY);
+                    }
+                    if (request.target == TARGET_WINDOW_NEW) {
+                        s.loadUri(request.uri);
+                        return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.DENY);
+                    }
                 }
                 return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.ALLOW);
             }
@@ -431,21 +449,147 @@ public class MainActivity extends Activity {
                     final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.WebExtension.PermissionPromptResponse> res =
                         new org.mozilla.geckoview.GeckoResult<>();
                     runOnUiThread(() -> {
-                        String extName = (extension != null && extension.metaData != null && extension.metaData.name != null)
+                        final boolean dark = isCurrentDark();
+                        final String extName = (extension != null && extension.metaData != null && extension.metaData.name != null)
                             ? extension.metaData.name : "Firefox Extension";
-                        String extVer = (extension != null && extension.metaData != null && extension.metaData.version != null)
-                            ? (" v" + extension.metaData.version) : "";
-                        new android.app.AlertDialog.Builder(MainActivity.this)
-                            .setTitle("Install " + extName + extVer + "?")
-                            .setMessage("Allow this Firefox extension to run in Smart Browser (GeckoView)?")
-                            .setCancelable(false)
-                            .setPositiveButton("Install", (d, w) -> res.complete(
-                                new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(
-                                    Boolean.TRUE, Boolean.TRUE, Boolean.FALSE)))
-                            .setNegativeButton("Cancel", (d, w) -> res.complete(
-                                new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(
-                                    Boolean.FALSE, Boolean.FALSE, Boolean.FALSE)))
-                            .show();
+                        final int bgCol = dark ? Color.parseColor("#1C1B22") : Color.WHITE;
+                        final int ink1 = dark ? Color.WHITE : Color.parseColor("#0F172A");
+                        final int ink2 = dark ? Color.parseColor("#CFCFD8") : Color.parseColor("#475569");
+                        final int pillBg = dark ? Color.parseColor("#CCB7FF") : Color.parseColor("#6D28D9");
+                        final int pillTxt = dark ? Color.parseColor("#1C1B22") : Color.WHITE;
+
+                        final android.app.Dialog pDlg = new android.app.Dialog(MainActivity.this, android.R.style.Theme_Translucent_NoTitleBar);
+                        pDlg.setCancelable(false);
+                        android.widget.LinearLayout sheet = new android.widget.LinearLayout(MainActivity.this);
+                        sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        android.graphics.drawable.GradientDrawable sBg = new android.graphics.drawable.GradientDrawable();
+                        sBg.setColor(bgCol);
+                        sBg.setCornerRadii(new float[]{dpToPx(24), dpToPx(24), dpToPx(24), dpToPx(24), 0, 0, 0, 0});
+                        sheet.setBackground(sBg);
+                        sheet.setPadding(dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(22));
+
+                        // Header with icon + "Add <Name>"
+                        android.widget.LinearLayout hdr = new android.widget.LinearLayout(MainActivity.this);
+                        hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                        final android.widget.ImageView icoIv = new android.widget.ImageView(MainActivity.this);
+                        icoIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                        android.widget.LinearLayout.LayoutParams icoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28));
+                        icoLp.rightMargin = dpToPx(12);
+                        hdr.addView(icoIv, icoLp);
+                        if (extension != null && extension.metaData != null && extension.metaData.icon != null) {
+                            extension.metaData.icon.getBitmap(96).accept(bmp -> runOnUiThread(() -> {
+                                if (bmp != null) icoIv.setImageBitmap(bmp);
+                            }), err -> {});
+                        }
+                        TextView titleTv = new TextView(MainActivity.this);
+                        titleTv.setText("Add " + extName);
+                        titleTv.setTextColor(ink1);
+                        titleTv.setTextSize(17.5f);
+                        titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                        hdr.addView(titleTv);
+                        sheet.addView(hdr);
+
+                        // Required permissions
+                        TextView permHdr = new TextView(MainActivity.this);
+                        permHdr.setText("Required permissions:");
+                        permHdr.setTextColor(ink1);
+                        permHdr.setTextSize(14f);
+                        permHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+                        permHdr.setPadding(0, dpToPx(16), 0, dpToPx(6));
+                        sheet.addView(permHdr);
+
+                        StringBuilder permBuf = new StringBuilder();
+                        if (origins != null && origins.length > 0) {
+                            permBuf.append("•  Access your data for websites (").append(origins.length).append(")\n");
+                        }
+                        if (permissions != null) {
+                            int maxP = Math.min(permissions.length, 5);
+                            for (int i = 0; i < maxP; i++) {
+                                permBuf.append("•  ").append(permissions[i]).append("\n");
+                            }
+                        }
+                        if (permBuf.length() == 0) {
+                            permBuf.append("•  No special permissions required\n");
+                        }
+                        TextView permList = new TextView(MainActivity.this);
+                        permList.setText(permBuf.toString().trim());
+                        permList.setTextColor(ink2);
+                        permList.setTextSize(13.2f);
+                        permList.setLineSpacing(dpToPx(3), 1f);
+                        sheet.addView(permList);
+
+                        // Optional settings checkbox (Private browsing)
+                        TextView optHdr = new TextView(MainActivity.this);
+                        optHdr.setText("Optional settings:");
+                        optHdr.setTextColor(ink1);
+                        optHdr.setTextSize(14f);
+                        optHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+                        optHdr.setPadding(0, dpToPx(16), 0, dpToPx(6));
+                        sheet.addView(optHdr);
+
+                        final android.widget.CheckBox privCb = new android.widget.CheckBox(MainActivity.this);
+                        privCb.setText("Allow extension to run in private browsing");
+                        privCb.setTextColor(ink2);
+                        privCb.setTextSize(13.2f);
+                        privCb.setChecked(true);
+                        sheet.addView(privCb);
+
+                        // Bottom buttons: Cancel & Add
+                        android.widget.LinearLayout btnRow = new android.widget.LinearLayout(MainActivity.this);
+                        btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        btnRow.setGravity(android.view.Gravity.END);
+                        btnRow.setPadding(0, dpToPx(20), 0, 0);
+
+                        TextView cancelBtn = new TextView(MainActivity.this);
+                        cancelBtn.setText("Cancel");
+                        cancelBtn.setTextSize(14f);
+                        cancelBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                        cancelBtn.setTextColor(pillTxt);
+                        android.graphics.drawable.GradientDrawable cBg = new android.graphics.drawable.GradientDrawable();
+                        cBg.setColor(pillBg);
+                        cBg.setCornerRadius(dpToPx(22));
+                        cancelBtn.setBackground(cBg);
+                        cancelBtn.setPadding(dpToPx(22), dpToPx(10), dpToPx(22), dpToPx(10));
+                        cancelBtn.setOnClickListener(v -> {
+                            pDlg.dismiss();
+                            res.complete(new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(
+                                Boolean.FALSE, Boolean.FALSE, Boolean.FALSE));
+                        });
+                        android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        cLp.rightMargin = dpToPx(12);
+                        btnRow.addView(cancelBtn, cLp);
+
+                        TextView addBtn = new TextView(MainActivity.this);
+                        addBtn.setText("Add");
+                        addBtn.setTextSize(14f);
+                        addBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                        addBtn.setTextColor(pillTxt);
+                        android.graphics.drawable.GradientDrawable aBg = new android.graphics.drawable.GradientDrawable();
+                        aBg.setColor(pillBg);
+                        aBg.setCornerRadius(dpToPx(22));
+                        addBtn.setBackground(aBg);
+                        addBtn.setPadding(dpToPx(26), dpToPx(10), dpToPx(26), dpToPx(10));
+                        addBtn.setOnClickListener(v -> {
+                            boolean allowPriv = privCb.isChecked();
+                            pDlg.dismiss();
+                            res.complete(new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(
+                                Boolean.TRUE, allowPriv ? Boolean.TRUE : Boolean.FALSE, Boolean.FALSE));
+                        });
+                        btnRow.addView(addBtn);
+                        sheet.addView(btnRow);
+
+                        pDlg.setContentView(sheet);
+                        android.view.Window pw = pDlg.getWindow();
+                        if (pw != null) {
+                            pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                            pw.setGravity(android.view.Gravity.BOTTOM);
+                            pw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                            pw.setDimAmount(0.55f);
+                            pw.setWindowAnimations(android.R.style.Animation_InputMethod);
+                        }
+                        pDlg.show();
                     });
                     return res;
                 }
@@ -587,102 +731,429 @@ public class MainActivity extends Activity {
         return res;
     }
 
+    private void loadRemoteIconInto(final String iconUrl, final android.widget.ImageView iv) {
+        if (iconUrl == null || iconUrl.isEmpty() || iv == null) return;
+        new Thread(() -> {
+            java.net.HttpURLConnection c = null;
+            try {
+                c = (java.net.HttpURLConnection) new java.net.URL(iconUrl).openConnection();
+                c.setConnectTimeout(5000);
+                c.setReadTimeout(5000);
+                c.setRequestProperty("User-Agent", "SmartBrowser/1.0");
+                if (c.getResponseCode() == 200) {
+                    final android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(c.getInputStream());
+                    if (bmp != null) {
+                        runOnUiThread(() -> iv.setImageBitmap(bmp));
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }).start();
+    }
+
+    private String makeStarString(double avg) {
+        int full = (int) Math.round(Math.max(0.0, Math.min(5.0, avg)));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 5; i++) sb.append(i < full ? "★" : "☆");
+        return sb.toString();
+    }
+
+    private void openGeckoExtensionDetailDialog(
+            final boolean isDark,
+            final org.mozilla.geckoview.WebExtension ext,
+            final org.mozilla.geckoview.WebExtensionController controller,
+            final Runnable onChanged) {
+        try {
+            final int bgCol = isDark ? Color.parseColor("#1C1B22") : Color.parseColor("#F8FAFC");
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#B5B5C3") : Color.parseColor("#64748B");
+            final int divCol = isDark ? Color.parseColor("#2E2D38") : Color.parseColor("#E2E8F0");
+            final int accent = isDark ? Color.parseColor("#CCB7FF") : Color.parseColor("#6D28D9");
+            final String eName = (ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
+                ? ext.metaData.name : ext.id;
+
+            final android.app.Dialog dDlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+            root.setOrientation(android.widget.LinearLayout.VERTICAL);
+            root.setBackgroundColor(bgCol);
+            root.setFitsSystemWindows(true);
+
+            // Top App Bar
+            android.widget.LinearLayout topBar = new android.widget.LinearLayout(this);
+            topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            topBar.setPadding(dpToPx(12), dpToPx(14), dpToPx(16), dpToPx(14));
+
+            TextView backTv = new TextView(this);
+            backTv.setText("←");
+            backTv.setTextSize(22f);
+            backTv.setTextColor(ink1);
+            backTv.setPadding(dpToPx(8), dpToPx(4), dpToPx(16), dpToPx(4));
+            backTv.setOnClickListener(v -> dDlg.dismiss());
+            topBar.addView(backTv);
+
+            TextView titleTv = new TextView(this);
+            titleTv.setText(eName);
+            titleTv.setTextSize(20f);
+            titleTv.setTextColor(ink1);
+            titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            titleTv.setMaxLines(1);
+            titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            topBar.addView(titleTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            root.addView(topBar);
+
+            android.widget.LinearLayout list = new android.widget.LinearLayout(this);
+            list.setOrientation(android.widget.LinearLayout.VERTICAL);
+            list.setPadding(dpToPx(20), dpToPx(8), dpToPx(20), dpToPx(20));
+
+            // Row 1: Enabled switch
+            boolean curEn = ext.metaData == null || ext.metaData.enabled;
+            android.widget.LinearLayout rEn = new android.widget.LinearLayout(this);
+            rEn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            rEn.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            rEn.setPadding(0, dpToPx(14), 0, dpToPx(14));
+            TextView enTv = new TextView(this);
+            enTv.setText("Enabled");
+            enTv.setTextSize(15.5f);
+            enTv.setTextColor(ink1);
+            rEn.addView(enTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.Switch enSw = new android.widget.Switch(this);
+            enSw.setChecked(curEn);
+            enSw.setOnCheckedChangeListener((b, on) -> {
+                if (on) {
+                    controller.enable(ext, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
+                        .accept(r -> runOnUiThread(onChanged), err -> {});
+                } else {
+                    controller.disable(ext, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
+                        .accept(r -> runOnUiThread(onChanged), err -> {});
+                }
+            });
+            rEn.addView(enSw);
+            list.addView(rEn);
+
+            // Row 2: Run in private browsing switch
+            boolean curPriv = ext.metaData != null && ext.metaData.allowedInPrivateBrowsing;
+            android.widget.LinearLayout rPriv = new android.widget.LinearLayout(this);
+            rPriv.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            rPriv.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            rPriv.setPadding(0, dpToPx(14), 0, dpToPx(14));
+            TextView privTv = new TextView(this);
+            privTv.setText("Run in private browsing");
+            privTv.setTextSize(15.5f);
+            privTv.setTextColor(ink1);
+            rPriv.addView(privTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.Switch privSw = new android.widget.Switch(this);
+            privSw.setChecked(curPriv);
+            privSw.setOnCheckedChangeListener((b, on) -> controller.setAllowedInPrivateBrowsing(ext, on)
+                .accept(r -> runOnUiThread(onChanged), err -> {}));
+            rPriv.addView(privSw);
+            list.addView(rPriv);
+
+            // Row 3: Settings (opens optionsPageUrl)
+            TextView setRow = new TextView(this);
+            setRow.setText("⚙   Settings");
+            setRow.setTextSize(15.5f);
+            setRow.setTextColor(ink1);
+            setRow.setPadding(0, dpToPx(16), 0, dpToPx(16));
+            setRow.setOnClickListener(v -> {
+                if (ext.metaData != null && ext.metaData.optionsPageUrl != null && !ext.metaData.optionsPageUrl.isEmpty()) {
+                    dDlg.dismiss();
+                    nativeBridge.loadUrl(ext.metaData.optionsPageUrl, activeTabKey);
+                } else {
+                    android.widget.Toast.makeText(this, "No separate settings page for " + eName, android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+            list.addView(setRow);
+
+            // Row 4: Details
+            TextView detRow = new TextView(this);
+            detRow.setText("ⓘ   Details");
+            detRow.setTextSize(15.5f);
+            detRow.setTextColor(ink1);
+            detRow.setPadding(0, dpToPx(16), 0, dpToPx(16));
+            detRow.setOnClickListener(v -> {
+                String ver = (ext.metaData != null && ext.metaData.version != null) ? ext.metaData.version : "Unknown";
+                String cre = (ext.metaData != null && ext.metaData.creatorName != null) ? ext.metaData.creatorName : "Mozilla Add-ons";
+                String desc = (ext.metaData != null && ext.metaData.description != null) ? ext.metaData.description : "";
+                new android.app.AlertDialog.Builder(this)
+                    .setTitle(eName)
+                    .setMessage("Version: " + ver + "\nAuthor: " + cre + (desc.isEmpty() ? "" : ("\n\n" + desc)))
+                    .setPositiveButton("OK", null)
+                    .show();
+            });
+            list.addView(detRow);
+
+            // Row 5: Permissions
+            TextView permRow = new TextView(this);
+            permRow.setText("☑   Permissions");
+            permRow.setTextSize(15.5f);
+            permRow.setTextColor(ink1);
+            permRow.setPadding(0, dpToPx(16), 0, dpToPx(16));
+            permRow.setOnClickListener(v -> {
+                StringBuilder pb = new StringBuilder();
+                if (ext.metaData != null && ext.metaData.requiredPermissions != null) {
+                    for (String p : ext.metaData.requiredPermissions) pb.append("• ").append(p).append("\n");
+                }
+                if (pb.length() == 0) pb.append("Standard extension permissions");
+                new android.app.AlertDialog.Builder(this)
+                    .setTitle(eName + " Permissions")
+                    .setMessage(pb.toString().trim())
+                    .setPositiveButton("OK", null)
+                    .show();
+            });
+            list.addView(permRow);
+
+            // Full-width outlined Remove pill button (exact 689.png style)
+            TextView rmPill = new TextView(this);
+            rmPill.setText("Remove");
+            rmPill.setTextSize(15f);
+            rmPill.setTypeface(null, android.graphics.Typeface.BOLD);
+            rmPill.setTextColor(Color.parseColor("#FF7A8A"));
+            rmPill.setGravity(android.view.Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable rmBg = new android.graphics.drawable.GradientDrawable();
+            rmBg.setColor(Color.TRANSPARENT);
+            rmBg.setCornerRadius(dpToPx(24));
+            rmBg.setStroke(dpToPx(1), Color.parseColor("#6E3B46"));
+            rmPill.setBackground(rmBg);
+            rmPill.setPadding(0, dpToPx(12), 0, dpToPx(12));
+            android.widget.LinearLayout.LayoutParams rmLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rmLp.topMargin = dpToPx(22);
+            rmPill.setOnClickListener(v -> controller.uninstall(ext).accept(
+                r -> runOnUiThread(() -> {
+                    android.widget.Toast.makeText(this, "Removed " + eName, android.widget.Toast.LENGTH_SHORT).show();
+                    dDlg.dismiss();
+                    onChanged.run();
+                }),
+                err -> runOnUiThread(() -> android.widget.Toast.makeText(this, "Remove failed", android.widget.Toast.LENGTH_SHORT).show())
+            ));
+            list.addView(rmPill, rmLp);
+
+            root.addView(list);
+            dDlg.setContentView(root);
+            android.view.Window dw = dDlg.getWindow();
+            if (dw != null) {
+                dw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                dw.setWindowAnimations(android.R.style.Animation_InputMethod);
+            }
+            dDlg.show();
+        } catch (Throwable ignored) {}
+    }
+
     private void openGeckoExtensionsDialog(final boolean isDark) {
         try {
-            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Extensions (Add-ons)", null, 0, null, "Done", false, 0.80f, bodyRef);
-            final android.widget.LinearLayout body = bodyRef[0];
+            final int bgCol = isDark ? Color.parseColor("#1C1B22") : Color.parseColor("#F8FAFC");
+            final int podCol = isDark ? Color.parseColor("#2B2A33") : Color.parseColor("#EEF2F7");
             final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
-            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int ink2 = isDark ? Color.parseColor("#B5B5C3") : Color.parseColor("#64748B");
+            final int starCol = isDark ? Color.parseColor("#CCB7FF") : Color.parseColor("#7C3AED");
+            final int pillBg = isDark ? Color.parseColor("#CCB7FF") : Color.parseColor("#6D28D9");
+            final int pillTxt = isDark ? Color.parseColor("#1C1B22") : Color.WHITE;
+
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+            root.setOrientation(android.widget.LinearLayout.VERTICAL);
+            root.setBackgroundColor(bgCol);
+            root.setFitsSystemWindows(true);
+
+            // Top App Bar: ←  Extensions   [Search]
+            android.widget.LinearLayout topBar = new android.widget.LinearLayout(this);
+            topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            topBar.setPadding(dpToPx(12), dpToPx(14), dpToPx(16), dpToPx(10));
+
+            TextView backBtn = new TextView(this);
+            backBtn.setText("←");
+            backBtn.setTextSize(22f);
+            backBtn.setTextColor(ink1);
+            backBtn.setPadding(dpToPx(8), dpToPx(4), dpToPx(16), dpToPx(4));
+            backBtn.setOnClickListener(v -> dlg.dismiss());
+            topBar.addView(backBtn);
+
+            TextView hdrTitle = new TextView(this);
+            hdrTitle.setText("Extensions");
+            hdrTitle.setTextSize(21f);
+            hdrTitle.setTextColor(ink1);
+            hdrTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            topBar.addView(hdrTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            root.addView(topBar);
 
             if (!isGeckoEngineEnabled()) {
                 TextView warn = new TextView(this);
-                warn.setText("Enable 'GeckoView Engine (Firefox)' in Settings first to install and run Firefox extensions.");
+                warn.setText("Enable 'GeckoView Engine (Firefox)' in Settings first to use Firefox Extensions.");
                 warn.setTextColor(ink1);
-                warn.setTextSize(13.5f);
-                warn.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(14));
-                body.addView(warn);
+                warn.setTextSize(14f);
+                warn.setPadding(dpToPx(20), dpToPx(24), dpToPx(20), dpToPx(24));
+                root.addView(warn);
+                dlg.setContentView(root);
+                if (dlg.getWindow() != null) {
+                    dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                }
                 dlg.show();
                 return;
             }
 
             final org.mozilla.geckoview.WebExtensionController controller = ensureGeckoRuntime().getWebExtensionController();
 
-            // Section 1: Installed Extensions
-            body.addView(makeSectionHdr(isDark, "INSTALLED EXTENSIONS"));
-            final android.widget.LinearLayout installedBox = makeGroupedCardContainer(isDark);
-            addSpacedRow(body, installedBox);
+            // Search bar inside top area
+            android.widget.LinearLayout searchBar = new android.widget.LinearLayout(this);
+            searchBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            searchBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            android.graphics.drawable.GradientDrawable sbShape = new android.graphics.drawable.GradientDrawable();
+            sbShape.setColor(podCol);
+            sbShape.setCornerRadius(dpToPx(14));
+            searchBar.setBackground(sbShape);
+            searchBar.setPadding(dpToPx(14), dpToPx(4), dpToPx(8), dpToPx(4));
+            android.widget.LinearLayout.LayoutParams sblp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sblp.setMargins(dpToPx(16), dpToPx(2), dpToPx(16), dpToPx(8));
+
+            final android.widget.EditText addonSearchEt = new android.widget.EditText(this);
+            addonSearchEt.setSingleLine(true);
+            addonSearchEt.setHint("Search Firefox add-ons...");
+            addonSearchEt.setTextSize(13.8f);
+            addonSearchEt.setTextColor(ink1);
+            addonSearchEt.setHintTextColor(ink2);
+            addonSearchEt.setBackground(null);
+            addonSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+            searchBar.addView(addonSearchEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView goSearchBtn = new TextView(this);
+            goSearchBtn.setText("Search");
+            goSearchBtn.setTextSize(12.5f);
+            goSearchBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            goSearchBtn.setTextColor(pillTxt);
+            android.graphics.drawable.GradientDrawable gsb = new android.graphics.drawable.GradientDrawable();
+            gsb.setColor(pillBg);
+            gsb.setCornerRadius(dpToPx(10));
+            goSearchBtn.setBackground(gsb);
+            goSearchBtn.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+            searchBar.addView(goSearchBtn);
+            root.addView(searchBar, sblp);
+
+            // Scrollable body
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setVerticalScrollBarEnabled(false);
+            final android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+            body.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.setPadding(dpToPx(16), dpToPx(6), dpToPx(16), dpToPx(20));
+            sv.addView(body);
+            root.addView(sv, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            // Search results container (shown when searching)
+            final android.widget.LinearLayout searchResultsWrap = new android.widget.LinearLayout(this);
+            searchResultsWrap.setOrientation(android.widget.LinearLayout.VERTICAL);
+            searchResultsWrap.setVisibility(View.GONE);
+            body.addView(searchResultsWrap);
+
+            // Installed / Enabled section
+            final TextView instHdr = new TextView(this);
+            instHdr.setText("Enabled");
+            instHdr.setTextColor(ink1);
+            instHdr.setTextSize(14.5f);
+            instHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+            instHdr.setPadding(dpToPx(4), dpToPx(8), dpToPx(4), dpToPx(6));
+            body.addView(instHdr);
+
+            final android.widget.LinearLayout installedBox = new android.widget.LinearLayout(this);
+            installedBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.addView(installedBox);
+
+            // Recommended section (exact 680.jpg & 681.jpg look!)
+            TextView recHdr = new TextView(this);
+            recHdr.setText("Recommended");
+            recHdr.setTextColor(ink1);
+            recHdr.setTextSize(14.5f);
+            recHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+            recHdr.setPadding(dpToPx(4), dpToPx(16), dpToPx(4), dpToPx(6));
+            body.addView(recHdr);
+
+            final android.widget.LinearLayout recBox = new android.widget.LinearLayout(this);
+            recBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.addView(recBox);
 
             final Runnable[] refreshInstalled = new Runnable[1];
+            final java.util.function.BiConsumer<String, String> installXpi = (label, xpiUrl) -> {
+                android.widget.Toast.makeText(this, "Downloading " + label + "...", android.widget.Toast.LENGTH_SHORT).show();
+                controller.install(xpiUrl).accept(
+                    ext -> runOnUiThread(() -> {
+                        registerGeckoExtensionActionDelegate(ext);
+                        String n = (ext != null && ext.metaData != null && ext.metaData.name != null) ? ext.metaData.name : label;
+                        android.widget.Toast.makeText(this, "Added " + n, android.widget.Toast.LENGTH_SHORT).show();
+                        if (refreshInstalled[0] != null) refreshInstalled[0].run();
+                    }),
+                    err -> runOnUiThread(() -> {
+                        String msg = (err != null && err.getMessage() != null) ? err.getMessage() : "Install cancelled";
+                        android.widget.Toast.makeText(this, label + ": " + msg, android.widget.Toast.LENGTH_SHORT).show();
+                    })
+                );
+            };
+
             refreshInstalled[0] = () -> {
                 installedBox.removeAllViews();
-                TextView loadingTv = new TextView(this);
-                loadingTv.setText("Loading installed add-ons...");
-                loadingTv.setTextColor(ink2);
-                loadingTv.setTextSize(12.5f);
-                loadingTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                installedBox.addView(loadingTv);
-
                 controller.list().accept(
                     exts -> runOnUiThread(() -> {
                         installedBox.removeAllViews();
                         if (exts == null || exts.isEmpty()) {
-                            TextView emptyTv = new TextView(this);
-                            emptyTv.setText("No extensions installed yet. Tap any add-on below to install.");
-                            emptyTv.setTextColor(ink2);
-                            emptyTv.setTextSize(12.5f);
-                            emptyTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                            installedBox.addView(emptyTv);
+                            instHdr.setVisibility(View.GONE);
                             return;
                         }
+                        instHdr.setVisibility(View.VISIBLE);
                         for (int i = 0; i < exts.size(); i++) {
                             final org.mozilla.geckoview.WebExtension ext = exts.get(i);
                             registerGeckoExtensionActionDelegate(ext);
-                            if (i > 0) installedBox.addView(makeGroupedDivider(isDark));
-                            String eName = (ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
+                            final String eName = (ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
                                 ? ext.metaData.name : ext.id;
-                            String eVer = (ext.metaData != null && ext.metaData.version != null)
-                                ? ("v" + ext.metaData.version) : "Installed";
                             boolean isEn = ext.metaData == null || ext.metaData.enabled;
 
                             android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                            row.setPadding(dpToPx(14), dpToPx(11), dpToPx(12), dpToPx(11));
+                            row.setPadding(dpToPx(2), dpToPx(11), dpToPx(2), dpToPx(11));
 
+                            // Icon pod (42dp rounded square)
+                            FrameLayout pod = new FrameLayout(this);
+                            android.graphics.drawable.GradientDrawable podBg = new android.graphics.drawable.GradientDrawable();
+                            podBg.setColor(podCol);
+                            podBg.setCornerRadius(dpToPx(10));
+                            pod.setBackground(podBg);
+                            final android.widget.ImageView iv = new android.widget.ImageView(this);
+                            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                            iv.setPadding(dpToPx(7), dpToPx(7), dpToPx(7), dpToPx(7));
+                            pod.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                            if (ext.metaData != null && ext.metaData.icon != null) {
+                                ext.metaData.icon.getBitmap(96).accept(bmp -> runOnUiThread(() -> {
+                                    if (bmp != null) iv.setImageBitmap(bmp);
+                                }), err -> {});
+                            }
+                            android.widget.LinearLayout.LayoutParams plp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
+                            plp.rightMargin = dpToPx(14);
+                            row.addView(pod, plp);
+
+                            // Name + tap to open popup
                             android.widget.LinearLayout col = new android.widget.LinearLayout(this);
                             col.setOrientation(android.widget.LinearLayout.VERTICAL);
                             TextView t1 = new TextView(this);
                             t1.setText(eName);
                             t1.setTextColor(ink1);
-                            t1.setTextSize(13.8f);
-                            t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                            t1.setTextSize(15f);
+                            t1.setMaxLines(1);
+                            t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
                             TextView t2 = new TextView(this);
-                            t2.setText(eVer + (isEn ? " · Active" : " · Disabled"));
+                            t2.setText(isEn ? "Tap to open · Active" : "Disabled");
                             t2.setTextColor(ink2);
-                            t2.setTextSize(11.2f);
+                            t2.setTextSize(12f);
                             col.addView(t1);
                             col.addView(t2);
                             row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                            TextView openBtn = new TextView(this);
-                            openBtn.setText("Open");
-                            openBtn.setTextSize(12f);
-                            openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                            openBtn.setTextColor(Color.WHITE);
-                            android.graphics.drawable.GradientDrawable obBg = new android.graphics.drawable.GradientDrawable();
-                            obBg.setColor(Color.parseColor("#0A84FF"));
-                            obBg.setCornerRadius(dpToPx(10));
-                            openBtn.setBackground(obBg);
-                            openBtn.setPadding(dpToPx(11), dpToPx(6), dpToPx(11), dpToPx(6));
-                            openBtn.setOnClickListener(v -> {
+                            row.setOnClickListener(v -> {
                                 try {
-                                    if (activeGeckoTab == null && activeTabKey != null) {
-                                        switchActiveGeckoTab(activeTabKey);
-                                    }
-                                    if (activeGeckoTab != null) {
-                                        ensureGeckoRuntime().getWebExtensionController().setTabActive(activeGeckoTab.session, true);
-                                    }
+                                    if (activeGeckoTab == null && activeTabKey != null) switchActiveGeckoTab(activeTabKey);
+                                    if (activeGeckoTab != null) ensureGeckoRuntime().getWebExtensionController().setTabActive(activeGeckoTab.session, true);
                                 } catch (Throwable ignored) {}
                                 final org.mozilla.geckoview.WebExtension.Action act = geckoExtActions.get(ext.id);
                                 if (act != null) {
@@ -694,386 +1165,262 @@ public class MainActivity extends Activity {
                                     dlg.dismiss();
                                     nativeBridge.loadUrl(ext.metaData.optionsPageUrl, activeTabKey);
                                 } else {
-                                    android.widget.Toast.makeText(this, eName + " runs automatically on webpages (no popup UI)", android.widget.Toast.LENGTH_SHORT).show();
+                                    openGeckoExtensionDetailDialog(isDark, ext, controller, refreshInstalled[0]);
                                 }
                             });
-                            android.widget.LinearLayout.LayoutParams obLp = new android.widget.LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                            obLp.rightMargin = dpToPx(6);
-                            row.addView(openBtn, obLp);
 
-                            TextView toggleBtn = new TextView(this);
-                            toggleBtn.setText(isEn ? "On" : "Off");
-                            toggleBtn.setTextSize(12f);
-                            toggleBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                            toggleBtn.setTextColor(isEn ? Color.WHITE : ink1);
-                            android.graphics.drawable.GradientDrawable tbBg = new android.graphics.drawable.GradientDrawable();
-                            tbBg.setColor(isEn ? Color.parseColor("#10B981") : (isDark ? Color.parseColor("#334155") : Color.parseColor("#E2E8F0")));
-                            tbBg.setCornerRadius(dpToPx(10));
-                            toggleBtn.setBackground(tbBg);
-                            toggleBtn.setPadding(dpToPx(11), dpToPx(6), dpToPx(11), dpToPx(6));
-                            toggleBtn.setOnClickListener(v -> {
-                                if (isEn) {
-                                    controller.disable(ext, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
-                                        .accept(r -> runOnUiThread(refreshInstalled[0]), err -> {});
-                                } else {
-                                    controller.enable(ext, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
-                                        .accept(r -> runOnUiThread(refreshInstalled[0]), err -> {});
-                                }
-                            });
-                            android.widget.LinearLayout.LayoutParams tbLp = new android.widget.LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                            tbLp.rightMargin = dpToPx(8);
-                            row.addView(toggleBtn, tbLp);
-
-                            TextView rmBtn = new TextView(this);
-                            rmBtn.setText("Remove");
-                            rmBtn.setTextSize(12f);
-                            rmBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                            rmBtn.setTextColor(Color.parseColor("#EF4444"));
-                            rmBtn.setPadding(dpToPx(6), dpToPx(6), dpToPx(4), dpToPx(6));
-                            rmBtn.setOnClickListener(v -> controller.uninstall(ext).accept(
-                                r -> runOnUiThread(() -> {
-                                    android.widget.Toast.makeText(this, "Removed " + eName, android.widget.Toast.LENGTH_SHORT).show();
-                                    refreshInstalled[0].run();
-                                }),
-                                err -> runOnUiThread(() -> android.widget.Toast.makeText(this, "Remove failed", android.widget.Toast.LENGTH_SHORT).show())
-                            ));
-                            row.addView(rmBtn);
+                            // Gear icon -> opens 689.png detail screen
+                            TextView gearBtn = new TextView(this);
+                            gearBtn.setText("⚙");
+                            gearBtn.setTextSize(20f);
+                            gearBtn.setTextColor(ink2);
+                            gearBtn.setPadding(dpToPx(12), dpToPx(8), dpToPx(6), dpToPx(8));
+                            gearBtn.setOnClickListener(v -> openGeckoExtensionDetailDialog(isDark, ext, controller, refreshInstalled[0]));
+                            row.addView(gearBtn);
                             installedBox.addView(row);
                         }
                     }),
-                    err -> runOnUiThread(() -> {
-                        installedBox.removeAllViews();
-                        TextView errTv = new TextView(this);
-                        errTv.setText("Could not list extensions.");
-                        errTv.setTextColor(ink2);
-                        errTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                        installedBox.addView(errTv);
-                    })
+                    err -> {}
                 );
             };
             refreshInstalled[0].run();
 
-            final java.util.function.BiConsumer<String, String> installXpi = (label, xpiUrl) -> {
-                android.widget.Toast.makeText(this, "Downloading " + label + "...", android.widget.Toast.LENGTH_SHORT).show();
-                controller.install(xpiUrl).accept(
-                    ext -> runOnUiThread(() -> {
-                        registerGeckoExtensionActionDelegate(ext);
-                        String n = (ext != null && ext.metaData != null && ext.metaData.name != null) ? ext.metaData.name : label;
-                        android.widget.Toast.makeText(this, "Installed: " + n, android.widget.Toast.LENGTH_SHORT).show();
-                        refreshInstalled[0].run();
-                    }),
-                    err -> runOnUiThread(() -> {
-                        String msg = (err != null && err.getMessage() != null) ? err.getMessage() : "Install cancelled or failed";
-                        android.widget.Toast.makeText(this, label + ": " + msg, android.widget.Toast.LENGTH_LONG).show();
-                    })
-                );
+            // Helper to render Firefox-style AMO rows (icon + title + desc + purple stars + Reviews count + '+' button)
+            final java.util.function.BiConsumer<android.widget.LinearLayout, org.json.JSONArray> renderAmoRows = (targetBox, arr) -> {
+                targetBox.removeAllViews();
+                if (arr == null || arr.length() == 0) {
+                    TextView empty = new TextView(this);
+                    empty.setText("No extensions found.");
+                    empty.setTextColor(ink2);
+                    empty.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(10));
+                    targetBox.addView(empty);
+                    return;
+                }
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject item = arr.optJSONObject(i);
+                    if (item == null) continue;
+                    org.json.JSONObject curVer = item.optJSONObject("current_version");
+                    org.json.JSONObject fileObj = curVer != null ? curVer.optJSONObject("file") : null;
+                    final String xpiUrl = fileObj != null ? fileObj.optString("url", "") : "";
+                    if (xpiUrl.isEmpty()) continue;
+
+                    Object nameObj = item.opt("name");
+                    String nameStr = "";
+                    if (nameObj instanceof String) nameStr = (String) nameObj;
+                    else if (nameObj instanceof org.json.JSONObject) {
+                        org.json.JSONObject no = (org.json.JSONObject) nameObj;
+                        nameStr = no.optString("en-US", "");
+                        if (nameStr.isEmpty() && no.keys().hasNext()) nameStr = no.optString(no.keys().next(), "");
+                    }
+                    if (nameStr.isEmpty()) nameStr = item.optString("slug", "Extension");
+
+                    Object sumObj = item.opt("summary");
+                    String sumStr = "";
+                    if (sumObj instanceof String) sumStr = (String) sumObj;
+                    else if (sumObj instanceof org.json.JSONObject) {
+                        org.json.JSONObject so = (org.json.JSONObject) sumObj;
+                        sumStr = so.optString("en-US", "");
+                        if (sumStr.isEmpty() && so.keys().hasNext()) sumStr = so.optString(so.keys().next(), "");
+                    }
+                    sumStr = sumStr.replaceAll("<[^>]*>", "").trim();
+
+                    String iconUrl = item.optString("icon_url", "");
+                    org.json.JSONObject rat = item.optJSONObject("ratings");
+                    double avg = rat != null ? rat.optDouble("average", 4.5) : 4.5;
+                    int revCount = rat != null ? rat.optInt("count", 0) : 0;
+
+                    final String fName = nameStr;
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    row.setGravity(android.view.Gravity.TOP);
+                    row.setPadding(dpToPx(2), dpToPx(13), dpToPx(2), dpToPx(13));
+
+                    // Icon pod (42dp rounded square)
+                    FrameLayout pod = new FrameLayout(this);
+                    android.graphics.drawable.GradientDrawable podBg = new android.graphics.drawable.GradientDrawable();
+                    podBg.setColor(podCol);
+                    podBg.setCornerRadius(dpToPx(10));
+                    pod.setBackground(podBg);
+                    android.widget.ImageView iv = new android.widget.ImageView(this);
+                    iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    iv.setPadding(dpToPx(7), dpToPx(7), dpToPx(7), dpToPx(7));
+                    pod.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    loadRemoteIconInto(iconUrl, iv);
+                    android.widget.LinearLayout.LayoutParams plp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
+                    plp.rightMargin = dpToPx(14);
+                    plp.topMargin = dpToPx(2);
+                    row.addView(pod, plp);
+
+                    // Title + summary + purple stars & Reviews count
+                    android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+                    col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    TextView t1 = new TextView(this);
+                    t1.setText(fName);
+                    t1.setTextColor(ink1);
+                    t1.setTextSize(15.5f);
+                    t1.setMaxLines(2);
+                    t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    col.addView(t1);
+
+                    if (!sumStr.isEmpty()) {
+                        TextView t2 = new TextView(this);
+                        t2.setText(sumStr);
+                        t2.setTextColor(ink2);
+                        t2.setTextSize(12.8f);
+                        t2.setMaxLines(3);
+                        t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        t2.setPadding(0, dpToPx(3), 0, dpToPx(5));
+                        col.addView(t2);
+                    }
+
+                    android.widget.LinearLayout ratRow = new android.widget.LinearLayout(this);
+                    ratRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    ratRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    TextView starTv = new TextView(this);
+                    starTv.setText(makeStarString(avg));
+                    starTv.setTextColor(starCol);
+                    starTv.setTextSize(13f);
+                    ratRow.addView(starTv);
+
+                    TextView revTv = new TextView(this);
+                    revTv.setText("  Reviews: " + String.format(java.util.Locale.US, "%,d", revCount));
+                    revTv.setTextColor(ink2);
+                    revTv.setTextSize(11.8f);
+                    ratRow.addView(revTv);
+                    col.addView(ratRow);
+                    row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    // Clean '+' install icon on right (exact 680.jpg & 681.jpg style)
+                    TextView plusBtn = new TextView(this);
+                    plusBtn.setText("+");
+                    plusBtn.setTextSize(26f);
+                    plusBtn.setTextColor(ink1);
+                    plusBtn.setPadding(dpToPx(14), dpToPx(6), dpToPx(6), dpToPx(8));
+                    plusBtn.setOnClickListener(v -> installXpi.accept(fName, xpiUrl));
+                    row.addView(plusBtn);
+                    targetBox.addView(row);
+                }
             };
 
-            // Section 1.5: Live Search Firefox Add-ons (AMO v5 API)
-            body.addView(makeSectionHdr(isDark, "SEARCH FIREFOX ADD-ONS"));
-            android.widget.LinearLayout searchCard = makeGroupedCardContainer(isDark);
-            android.widget.LinearLayout sRow = new android.widget.LinearLayout(this);
-            sRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            sRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            sRow.setPadding(dpToPx(12), dpToPx(8), dpToPx(10), dpToPx(8));
+            // Load live Recommended Android Extensions from Mozilla AMO v5 API
+            TextView loadingRec = new TextView(this);
+            loadingRec.setText("Loading recommended extensions...");
+            loadingRec.setTextColor(ink2);
+            loadingRec.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(10));
+            recBox.addView(loadingRec);
+            new Thread(() -> {
+                java.net.HttpURLConnection conn = null;
+                try {
+                    String api = "https://addons.mozilla.org/api/v5/addons/search/?app=android&type=extension&promoted=recommended&sort=users&page_size=15&lang=en-US";
+                    conn = (java.net.HttpURLConnection) new java.net.URL(api).openConnection();
+                    conn.setConnectTimeout(6000);
+                    conn.setReadTimeout(6000);
+                    conn.setRequestProperty("User-Agent", "SmartBrowser/1.0");
+                    if (conn.getResponseCode() == 200) {
+                        StringBuilder sb = new StringBuilder();
+                        try (java.io.BufferedReader br = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                        }
+                        org.json.JSONArray arr = new org.json.JSONObject(sb.toString()).optJSONArray("results");
+                        runOnUiThread(() -> renderAmoRows.accept(recBox, arr));
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
 
-            final android.widget.EditText addonSearchEt = new android.widget.EditText(this);
-            addonSearchEt.setSingleLine(true);
-            addonSearchEt.setHint("Search add-ons (e.g. adblock, dark, youtube)...");
-            addonSearchEt.setTextSize(13f);
-            addonSearchEt.setTextColor(ink1);
-            addonSearchEt.setHintTextColor(ink2);
-            addonSearchEt.setBackground(null);
-            addonSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-            sRow.addView(addonSearchEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView sBtn = new TextView(this);
-            sBtn.setText("Search");
-            sBtn.setTextSize(12.2f);
-            sBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            sBtn.setTextColor(Color.WHITE);
-            android.graphics.drawable.GradientDrawable sbBg = new android.graphics.drawable.GradientDrawable();
-            sbBg.setColor(Color.parseColor("#0A84FF"));
-            sbBg.setCornerRadius(dpToPx(10));
-            sBtn.setBackground(sbBg);
-            sBtn.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
-            sRow.addView(sBtn);
-            searchCard.addView(sRow);
-
-            final android.widget.LinearLayout searchResultsBox = new android.widget.LinearLayout(this);
-            searchResultsBox.setOrientation(android.widget.LinearLayout.VERTICAL);
-            searchResultsBox.setVisibility(View.GONE);
-            searchCard.addView(searchResultsBox);
-            addSpacedRow(body, searchCard);
-
-            final Runnable runAddonSearch = () -> {
+            // Live Search handler
+            final Runnable runSearch = () -> {
                 final String q = addonSearchEt.getText() != null ? addonSearchEt.getText().toString().trim() : "";
                 if (q.isEmpty()) {
-                    android.widget.Toast.makeText(this, "Type an add-on name to search", android.widget.Toast.LENGTH_SHORT).show();
+                    searchResultsWrap.setVisibility(View.GONE);
                     return;
                 }
                 hideSoftKeyboard(addonSearchEt);
-                searchResultsBox.setVisibility(View.VISIBLE);
-                searchResultsBox.removeAllViews();
-                searchResultsBox.addView(makeGroupedDivider(isDark));
-                TextView statusTv = new TextView(this);
-                statusTv.setText("Searching Mozilla Add-ons for '" + q + "'...");
-                statusTv.setTextColor(ink2);
-                statusTv.setTextSize(12.2f);
-                statusTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                searchResultsBox.addView(statusTv);
+                searchResultsWrap.setVisibility(View.VISIBLE);
+                searchResultsWrap.removeAllViews();
+                TextView stv = new TextView(this);
+                stv.setText("Searching for '" + q + "'...");
+                stv.setTextColor(ink2);
+                stv.setPadding(dpToPx(4), dpToPx(8), dpToPx(4), dpToPx(8));
+                searchResultsWrap.addView(stv);
 
                 new Thread(() -> {
                     try {
                         String enc = java.net.URLEncoder.encode(q, "UTF-8");
-                        String[] urls = new String[]{
+                        String[] apis = new String[]{
                             "https://addons.mozilla.org/api/v5/addons/search/?q=" + enc + "&type=extension&app=android&sort=users&page_size=12&lang=en-US",
                             "https://addons.mozilla.org/api/v5/addons/search/?q=" + enc + "&type=extension&app=firefox&sort=users&page_size=12&lang=en-US"
                         };
-                        org.json.JSONArray results = null;
-                        for (String apiUrl : urls) {
-                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(apiUrl).openConnection();
-                            conn.setConnectTimeout(6000);
-                            conn.setReadTimeout(6000);
-                            conn.setRequestProperty("User-Agent", "SmartBrowser/1.0");
-                            if (conn.getResponseCode() == 200) {
+                        org.json.JSONArray found = null;
+                        for (String u : apis) {
+                            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                            c.setConnectTimeout(6000);
+                            c.setReadTimeout(6000);
+                            c.setRequestProperty("User-Agent", "SmartBrowser/1.0");
+                            if (c.getResponseCode() == 200) {
                                 StringBuilder sb = new StringBuilder();
                                 try (java.io.BufferedReader br = new java.io.BufferedReader(
-                                        new java.io.InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                                        new java.io.InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
                                     String line;
                                     while ((line = br.readLine()) != null) sb.append(line);
                                 }
-                                org.json.JSONObject root = new org.json.JSONObject(sb.toString());
-                                org.json.JSONArray arr = root.optJSONArray("results");
+                                org.json.JSONArray arr = new org.json.JSONObject(sb.toString()).optJSONArray("results");
                                 if (arr != null && arr.length() > 0) {
-                                    results = arr;
-                                    conn.disconnect();
+                                    found = arr;
+                                    c.disconnect();
                                     break;
                                 }
                             }
-                            conn.disconnect();
+                            c.disconnect();
                         }
-
-                        final org.json.JSONArray finalResults = results;
-                        runOnUiThread(() -> {
-                            searchResultsBox.removeAllViews();
-                            searchResultsBox.addView(makeGroupedDivider(isDark));
-                            if (finalResults == null || finalResults.length() == 0) {
-                                TextView noneTv = new TextView(this);
-                                noneTv.setText("No matching add-ons found for '" + q + "'.");
-                                noneTv.setTextColor(ink2);
-                                noneTv.setTextSize(12.2f);
-                                noneTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                                searchResultsBox.addView(noneTv);
-                                return;
-                            }
-                            int shown = 0;
-                            for (int i = 0; i < finalResults.length(); i++) {
-                                org.json.JSONObject item = finalResults.optJSONObject(i);
-                                if (item == null) continue;
-                                org.json.JSONObject curVer = item.optJSONObject("current_version");
-                                org.json.JSONObject fileObj = curVer != null ? curVer.optJSONObject("file") : null;
-                                final String xpiUrl = fileObj != null ? fileObj.optString("url", "") : "";
-                                if (xpiUrl.isEmpty()) continue;
-
-                                Object nameObj = item.opt("name");
-                                String nameStr = "";
-                                if (nameObj instanceof String) {
-                                    nameStr = (String) nameObj;
-                                } else if (nameObj instanceof org.json.JSONObject) {
-                                    org.json.JSONObject no = (org.json.JSONObject) nameObj;
-                                    nameStr = no.optString("en-US", "");
-                                    if (nameStr.isEmpty() && no.keys().hasNext()) {
-                                        nameStr = no.optString(no.keys().next(), "");
-                                    }
-                                }
-                                if (nameStr.isEmpty()) nameStr = item.optString("slug", "Add-on");
-
-                                Object sumObj = item.opt("summary");
-                                String sumStr = "";
-                                if (sumObj instanceof String) {
-                                    sumStr = (String) sumObj;
-                                } else if (sumObj instanceof org.json.JSONObject) {
-                                    org.json.JSONObject so = (org.json.JSONObject) sumObj;
-                                    sumStr = so.optString("en-US", "");
-                                    if (sumStr.isEmpty() && so.keys().hasNext()) {
-                                        sumStr = so.optString(so.keys().next(), "");
-                                    }
-                                }
-                                sumStr = sumStr.replaceAll("<[^>]*>", "").trim();
-
-                                org.json.JSONObject rat = item.optJSONObject("ratings");
-                                double avg = rat != null ? rat.optDouble("average", 0.0) : 0.0;
-                                long users = item.optLong("average_daily_users", 0L);
-                                String uTxt = users >= 1000000L ? (String.format(java.util.Locale.US, "%.1fM", users / 1000000.0))
-                                    : (users >= 1000L ? ((users / 1000L) + "K") : String.valueOf(users));
-                                String metaLine = (avg > 0 ? String.format(java.util.Locale.US, "%.1f ★ · ", avg) : "")
-                                    + uTxt + " users" + (sumStr.isEmpty() ? "" : (" · " + sumStr));
-
-                                if (shown > 0) searchResultsBox.addView(makeGroupedDivider(isDark));
-                                shown++;
-
-                                final String fName = nameStr;
-                                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                                row.setPadding(dpToPx(14), dpToPx(10), dpToPx(12), dpToPx(10));
-
-                                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                                col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                                TextView t1 = new TextView(this);
-                                t1.setText(fName);
-                                t1.setTextColor(ink1);
-                                t1.setTextSize(13.5f);
-                                t1.setTypeface(null, android.graphics.Typeface.BOLD);
-                                t1.setMaxLines(1);
-                                t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                                TextView t2 = new TextView(this);
-                                t2.setText(metaLine);
-                                t2.setTextColor(ink2);
-                                t2.setTextSize(11f);
-                                t2.setMaxLines(2);
-                                t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                                col.addView(t1);
-                                col.addView(t2);
-                                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                                TextView insBtn = new TextView(this);
-                                insBtn.setText("Install");
-                                insBtn.setTextSize(12f);
-                                insBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                                insBtn.setTextColor(Color.WHITE);
-                                android.graphics.drawable.GradientDrawable ib = new android.graphics.drawable.GradientDrawable();
-                                ib.setColor(Color.parseColor("#10B981"));
-                                ib.setCornerRadius(dpToPx(10));
-                                insBtn.setBackground(ib);
-                                insBtn.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
-                                android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                                ilp.leftMargin = dpToPx(8);
-                                insBtn.setOnClickListener(v -> installXpi.accept(fName, xpiUrl));
-                                row.addView(insBtn, ilp);
-                                searchResultsBox.addView(row);
-                            }
-                            if (shown == 0) {
-                                TextView noneTv = new TextView(this);
-                                noneTv.setText("No installable .xpi results found.");
-                                noneTv.setTextColor(ink2);
-                                noneTv.setTextSize(12.2f);
-                                noneTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                                searchResultsBox.addView(noneTv);
-                            }
-                        });
-                    } catch (Throwable e) {
-                        runOnUiThread(() -> {
-                            searchResultsBox.removeAllViews();
-                            searchResultsBox.addView(makeGroupedDivider(isDark));
-                            TextView errTv = new TextView(this);
-                            errTv.setText("Search failed. Check internet connection.");
-                            errTv.setTextColor(ink2);
-                            errTv.setTextSize(12.2f);
-                            errTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                            searchResultsBox.addView(errTv);
-                        });
-                    }
+                        final org.json.JSONArray finalFound = found;
+                        runOnUiThread(() -> renderAmoRows.accept(searchResultsWrap, finalFound));
+                    } catch (Throwable ignored) {}
                 }).start();
             };
-
-            sBtn.setOnClickListener(v -> runAddonSearch.run());
+            goSearchBtn.setOnClickListener(v -> runSearch.run());
             addonSearchEt.setOnEditorActionListener((v, actionId, ev) -> {
                 if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
                         || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
-                    runAddonSearch.run();
+                    runSearch.run();
                     return true;
                 }
                 return false;
             });
 
-            // Section 2: Popular Firefox Extensions
-            body.addView(makeSectionHdr(isDark, "POPULAR ADD-ONS (1-TAP INSTALL)"));
-            android.widget.LinearLayout popCard = makeGroupedCardContainer(isDark);
-            String[][] popular = new String[][]{
-                {"uBlock Origin", "Fast ad & tracker blocker", "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"},
-                {"Dark Reader", "Dark mode for every website", "https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi"},
-                {"Privacy Badger", "Automatic tracker blocker", "https://addons.mozilla.org/firefox/downloads/latest/privacy-badger17/latest.xpi"},
-                {"SponsorBlock", "Skip YouTube sponsors automatically", "https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi"}
-            };
-            for (int i = 0; i < popular.length; i++) {
-                if (i > 0) popCard.addView(makeGroupedDivider(isDark));
-                final String pName = popular[i][0];
-                final String pDesc = popular[i][1];
-                final String pUrl  = popular[i][2];
-                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(dpToPx(14), dpToPx(11), dpToPx(12), dpToPx(11));
-
-                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                TextView t1 = new TextView(this);
-                t1.setText(pName); t1.setTextColor(ink1); t1.setTextSize(13.8f); t1.setTypeface(null, android.graphics.Typeface.BOLD);
-                TextView t2 = new TextView(this);
-                t2.setText(pDesc); t2.setTextColor(ink2); t2.setTextSize(11.2f);
-                col.addView(t1); col.addView(t2);
-                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                TextView insBtn = new TextView(this);
-                insBtn.setText("Install");
-                insBtn.setTextSize(12.2f);
-                insBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                insBtn.setTextColor(Color.WHITE);
-                android.graphics.drawable.GradientDrawable ibBg = new android.graphics.drawable.GradientDrawable();
-                ibBg.setColor(Color.parseColor("#0A84FF"));
-                ibBg.setCornerRadius(dpToPx(10));
-                insBtn.setBackground(ibBg);
-                insBtn.setPadding(dpToPx(13), dpToPx(7), dpToPx(13), dpToPx(7));
-                insBtn.setOnClickListener(v -> installXpi.accept(pName, pUrl));
-                row.addView(insBtn);
-                popCard.addView(row);
-            }
-            addSpacedRow(body, popCard);
-
-            // Section 3: Custom .xpi URL install
-            body.addView(makeSectionHdr(isDark, "INSTALL FROM .XPI LINK"));
-            android.widget.LinearLayout customCard = makeGroupedCardContainer(isDark);
-            android.widget.LinearLayout cRow = new android.widget.LinearLayout(this);
-            cRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            cRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            cRow.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
-
-            final android.widget.EditText xpiEt = new android.widget.EditText(this);
-            xpiEt.setSingleLine(true);
-            xpiEt.setHint("https://addons.mozilla.org/.../latest.xpi");
-            xpiEt.setTextSize(12.8f);
-            xpiEt.setTextColor(ink1);
-            xpiEt.setHintTextColor(ink2);
-            xpiEt.setBackground(null);
-            cRow.addView(xpiEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView cInsBtn = new TextView(this);
-            cInsBtn.setText("Install");
-            cInsBtn.setTextSize(12.2f);
-            cInsBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            cInsBtn.setTextColor(Color.WHITE);
-            android.graphics.drawable.GradientDrawable cbBg = new android.graphics.drawable.GradientDrawable();
-            cbBg.setColor(Color.parseColor("#FF7139"));
-            cbBg.setCornerRadius(dpToPx(10));
-            cInsBtn.setBackground(cbBg);
-            cInsBtn.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
-            cInsBtn.setOnClickListener(v -> {
-                String u = xpiEt.getText() != null ? xpiEt.getText().toString().trim() : "";
-                if (u.startsWith("http://") || u.startsWith("https://")) {
-                    installXpi.accept("Custom Add-on", u);
-                } else {
-                    android.widget.Toast.makeText(this, "Enter a valid https:// .xpi URL", android.widget.Toast.LENGTH_SHORT).show();
-                }
+            // Sticky bottom pill button: "Find more extensions" (exact 681.jpg look!)
+            FrameLayout footWrap = new FrameLayout(this);
+            footWrap.setBackgroundColor(bgCol);
+            footWrap.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(16));
+            TextView findMoreBtn = new TextView(this);
+            findMoreBtn.setText("Find more extensions");
+            findMoreBtn.setTextSize(14.5f);
+            findMoreBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            findMoreBtn.setTextColor(pillTxt);
+            findMoreBtn.setGravity(android.view.Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable fmBg = new android.graphics.drawable.GradientDrawable();
+            fmBg.setColor(pillBg);
+            fmBg.setCornerRadius(dpToPx(24));
+            findMoreBtn.setBackground(fmBg);
+            findMoreBtn.setPadding(0, dpToPx(12), 0, dpToPx(12));
+            findMoreBtn.setOnClickListener(v -> {
+                dlg.dismiss();
+                navigateNative("https://addons.mozilla.org/en-US/android/");
             });
-            cRow.addView(cInsBtn);
-            customCard.addView(cRow);
-            addSpacedRow(body, customCard);
+            footWrap.addView(findMoreBtn, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            root.addView(footWrap);
 
+            dlg.setContentView(root);
+            android.view.Window w = dlg.getWindow();
+            if (w != null) {
+                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                w.setWindowAnimations(android.R.style.Animation_InputMethod);
+            }
             dlg.show();
         } catch (Throwable t) {
             android.widget.Toast.makeText(this, "Extensions error: " + t.getMessage(), android.widget.Toast.LENGTH_SHORT).show();
