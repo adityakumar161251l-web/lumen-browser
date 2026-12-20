@@ -221,6 +221,7 @@ public class MainActivity extends Activity {
         GeckoTabState(org.mozilla.geckoview.GeckoSession s) { this.session = s; }
     }
     private final Map<String, GeckoTabState> geckoTabs = new java.util.HashMap<>();
+    private final Map<String, org.mozilla.geckoview.WebExtension.Action> geckoExtActions = new java.util.HashMap<>();
     private GeckoTabState activeGeckoTab = null;
 
     private boolean isGeckoEngineEnabled() {
@@ -459,7 +460,95 @@ public class MainActivity extends Activity {
                     return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.ALLOW);
                 }
             });
+            rt.getWebExtensionController().list().accept(
+                exts -> {
+                    if (exts != null) {
+                        for (org.mozilla.geckoview.WebExtension ext : exts) {
+                            registerGeckoExtensionActionDelegate(ext);
+                        }
+                    }
+                },
+                err -> {}
+            );
         } catch (Throwable ignored) {}
+    }
+
+    private void registerGeckoExtensionActionDelegate(final org.mozilla.geckoview.WebExtension ext) {
+        if (ext == null) return;
+        try {
+            ext.setActionDelegate(new org.mozilla.geckoview.WebExtension.ActionDelegate() {
+                @Override
+                public void onBrowserAction(
+                        org.mozilla.geckoview.WebExtension extension,
+                        org.mozilla.geckoview.GeckoSession session,
+                        org.mozilla.geckoview.WebExtension.Action action) {
+                    if (extension != null && action != null) {
+                        geckoExtActions.put(extension.id, action);
+                    }
+                }
+
+                @Override
+                public void onPageAction(
+                        org.mozilla.geckoview.WebExtension extension,
+                        org.mozilla.geckoview.GeckoSession session,
+                        org.mozilla.geckoview.WebExtension.Action action) {
+                    if (extension != null && action != null) {
+                        geckoExtActions.put(extension.id, action);
+                    }
+                }
+
+                @Override
+                public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onTogglePopup(
+                        org.mozilla.geckoview.WebExtension extension,
+                        org.mozilla.geckoview.WebExtension.Action action) {
+                    return openGeckoExtensionPopupSession(extension);
+                }
+
+                @Override
+                public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onOpenPopup(
+                        org.mozilla.geckoview.WebExtension extension,
+                        org.mozilla.geckoview.WebExtension.Action action) {
+                    return openGeckoExtensionPopupSession(extension);
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> openGeckoExtensionPopupSession(
+            final org.mozilla.geckoview.WebExtension ext) {
+        final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> res =
+            new org.mozilla.geckoview.GeckoResult<>();
+        runOnUiThread(() -> {
+            try {
+                final boolean isDark = isCurrentDark();
+                String title = (ext != null && ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
+                    ? ext.metaData.name : "Extension";
+                final org.mozilla.geckoview.GeckoSession popupSession = new org.mozilla.geckoview.GeckoSession();
+                popupSession.open(ensureGeckoRuntime());
+
+                final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+                final android.app.Dialog popupDlg = createLiquidNativeSheet(isDark, title, null, 0, null, "Close", false, 0f, bodyRef);
+                final android.widget.LinearLayout body = bodyRef[0];
+
+                final org.mozilla.geckoview.GeckoView popupView = new org.mozilla.geckoview.GeckoView(this);
+                int popupH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.62f);
+                body.addView(popupView, new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, popupH));
+                popupView.setSession(popupSession);
+
+                popupDlg.setOnDismissListener(d -> {
+                    try {
+                        if (popupView.getSession() != null) popupView.releaseSession();
+                        popupSession.close();
+                    } catch (Throwable ignored) {}
+                });
+                popupDlg.show();
+                res.complete(popupSession);
+            } catch (Throwable t) {
+                res.complete(null);
+            }
+        });
+        return res;
     }
 
     private void openGeckoExtensionsDialog(final boolean isDark) {
@@ -512,6 +601,7 @@ public class MainActivity extends Activity {
                         }
                         for (int i = 0; i < exts.size(); i++) {
                             final org.mozilla.geckoview.WebExtension ext = exts.get(i);
+                            registerGeckoExtensionActionDelegate(ext);
                             if (i > 0) installedBox.addView(makeGroupedDivider(isDark));
                             String eName = (ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
                                 ? ext.metaData.name : ext.id;
@@ -538,6 +628,33 @@ public class MainActivity extends Activity {
                             col.addView(t1);
                             col.addView(t2);
                             row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                            TextView openBtn = new TextView(this);
+                            openBtn.setText("Open");
+                            openBtn.setTextSize(12f);
+                            openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                            openBtn.setTextColor(Color.WHITE);
+                            android.graphics.drawable.GradientDrawable obBg = new android.graphics.drawable.GradientDrawable();
+                            obBg.setColor(Color.parseColor("#0A84FF"));
+                            obBg.setCornerRadius(dpToPx(10));
+                            openBtn.setBackground(obBg);
+                            openBtn.setPadding(dpToPx(11), dpToPx(6), dpToPx(11), dpToPx(6));
+                            openBtn.setOnClickListener(v -> {
+                                org.mozilla.geckoview.WebExtension.Action act = geckoExtActions.get(ext.id);
+                                if (act != null) {
+                                    dlg.dismiss();
+                                    act.click();
+                                } else if (ext.metaData != null && ext.metaData.optionsPageUrl != null && !ext.metaData.optionsPageUrl.isEmpty()) {
+                                    dlg.dismiss();
+                                    nativeBridge.loadUrl(ext.metaData.optionsPageUrl, activeTabKey);
+                                } else {
+                                    android.widget.Toast.makeText(this, eName + " runs automatically on webpages (no popup UI)", android.widget.Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                            android.widget.LinearLayout.LayoutParams obLp = new android.widget.LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                            obLp.rightMargin = dpToPx(6);
+                            row.addView(openBtn, obLp);
 
                             TextView toggleBtn = new TextView(this);
                             toggleBtn.setText(isEn ? "On" : "Off");
@@ -596,6 +713,7 @@ public class MainActivity extends Activity {
                 android.widget.Toast.makeText(this, "Downloading " + label + "...", android.widget.Toast.LENGTH_SHORT).show();
                 controller.install(xpiUrl).accept(
                     ext -> runOnUiThread(() -> {
+                        registerGeckoExtensionActionDelegate(ext);
                         String n = (ext != null && ext.metaData != null && ext.metaData.name != null) ? ext.metaData.name : label;
                         android.widget.Toast.makeText(this, "Installed: " + n, android.widget.Toast.LENGTH_SHORT).show();
                         refreshInstalled[0].run();
