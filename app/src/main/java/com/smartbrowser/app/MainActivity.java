@@ -607,6 +607,226 @@ public class MainActivity extends Activity {
                 );
             };
 
+            // Section 1.5: Live Search Firefox Add-ons (AMO v5 API)
+            body.addView(makeSectionHdr(isDark, "SEARCH FIREFOX ADD-ONS"));
+            android.widget.LinearLayout searchCard = makeGroupedCardContainer(isDark);
+            android.widget.LinearLayout sRow = new android.widget.LinearLayout(this);
+            sRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            sRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            sRow.setPadding(dpToPx(12), dpToPx(8), dpToPx(10), dpToPx(8));
+
+            final android.widget.EditText addonSearchEt = new android.widget.EditText(this);
+            addonSearchEt.setSingleLine(true);
+            addonSearchEt.setHint("Search add-ons (e.g. adblock, dark, youtube)...");
+            addonSearchEt.setTextSize(13f);
+            addonSearchEt.setTextColor(ink1);
+            addonSearchEt.setHintTextColor(ink2);
+            addonSearchEt.setBackground(null);
+            addonSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+            sRow.addView(addonSearchEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView sBtn = new TextView(this);
+            sBtn.setText("Search");
+            sBtn.setTextSize(12.2f);
+            sBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            sBtn.setTextColor(Color.WHITE);
+            android.graphics.drawable.GradientDrawable sbBg = new android.graphics.drawable.GradientDrawable();
+            sbBg.setColor(Color.parseColor("#0A84FF"));
+            sbBg.setCornerRadius(dpToPx(10));
+            sBtn.setBackground(sbBg);
+            sBtn.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
+            sRow.addView(sBtn);
+            searchCard.addView(sRow);
+
+            final android.widget.LinearLayout searchResultsBox = new android.widget.LinearLayout(this);
+            searchResultsBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+            searchResultsBox.setVisibility(View.GONE);
+            searchCard.addView(searchResultsBox);
+            addSpacedRow(body, searchCard);
+
+            final Runnable runAddonSearch = () -> {
+                final String q = addonSearchEt.getText() != null ? addonSearchEt.getText().toString().trim() : "";
+                if (q.isEmpty()) {
+                    android.widget.Toast.makeText(this, "Type an add-on name to search", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                hideSoftKeyboard(addonSearchEt);
+                searchResultsBox.setVisibility(View.VISIBLE);
+                searchResultsBox.removeAllViews();
+                searchResultsBox.addView(makeGroupedDivider(isDark));
+                TextView statusTv = new TextView(this);
+                statusTv.setText("Searching Mozilla Add-ons for '" + q + "'...");
+                statusTv.setTextColor(ink2);
+                statusTv.setTextSize(12.2f);
+                statusTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                searchResultsBox.addView(statusTv);
+
+                new Thread(() -> {
+                    try {
+                        String enc = java.net.URLEncoder.encode(q, "UTF-8");
+                        String[] urls = new String[]{
+                            "https://addons.mozilla.org/api/v5/addons/search/?q=" + enc + "&type=extension&app=android&sort=users&page_size=12&lang=en-US",
+                            "https://addons.mozilla.org/api/v5/addons/search/?q=" + enc + "&type=extension&app=firefox&sort=users&page_size=12&lang=en-US"
+                        };
+                        org.json.JSONArray results = null;
+                        for (String apiUrl : urls) {
+                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(apiUrl).openConnection();
+                            conn.setConnectTimeout(6000);
+                            conn.setReadTimeout(6000);
+                            conn.setRequestProperty("User-Agent", "SmartBrowser/1.0");
+                            if (conn.getResponseCode() == 200) {
+                                StringBuilder sb = new StringBuilder();
+                                try (java.io.BufferedReader br = new java.io.BufferedReader(
+                                        new java.io.InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                                    String line;
+                                    while ((line = br.readLine()) != null) sb.append(line);
+                                }
+                                org.json.JSONObject root = new org.json.JSONObject(sb.toString());
+                                org.json.JSONArray arr = root.optJSONArray("results");
+                                if (arr != null && arr.length() > 0) {
+                                    results = arr;
+                                    conn.disconnect();
+                                    break;
+                                }
+                            }
+                            conn.disconnect();
+                        }
+
+                        final org.json.JSONArray finalResults = results;
+                        runOnUiThread(() -> {
+                            searchResultsBox.removeAllViews();
+                            searchResultsBox.addView(makeGroupedDivider(isDark));
+                            if (finalResults == null || finalResults.length() == 0) {
+                                TextView noneTv = new TextView(this);
+                                noneTv.setText("No matching add-ons found for '" + q + "'.");
+                                noneTv.setTextColor(ink2);
+                                noneTv.setTextSize(12.2f);
+                                noneTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                                searchResultsBox.addView(noneTv);
+                                return;
+                            }
+                            int shown = 0;
+                            for (int i = 0; i < finalResults.length(); i++) {
+                                org.json.JSONObject item = finalResults.optJSONObject(i);
+                                if (item == null) continue;
+                                org.json.JSONObject curVer = item.optJSONObject("current_version");
+                                org.json.JSONObject fileObj = curVer != null ? curVer.optJSONObject("file") : null;
+                                final String xpiUrl = fileObj != null ? fileObj.optString("url", "") : "";
+                                if (xpiUrl.isEmpty()) continue;
+
+                                Object nameObj = item.opt("name");
+                                String nameStr = "";
+                                if (nameObj instanceof String) {
+                                    nameStr = (String) nameObj;
+                                } else if (nameObj instanceof org.json.JSONObject) {
+                                    org.json.JSONObject no = (org.json.JSONObject) nameObj;
+                                    nameStr = no.optString("en-US", "");
+                                    if (nameStr.isEmpty() && no.keys().hasNext()) {
+                                        nameStr = no.optString(no.keys().next(), "");
+                                    }
+                                }
+                                if (nameStr.isEmpty()) nameStr = item.optString("slug", "Add-on");
+
+                                Object sumObj = item.opt("summary");
+                                String sumStr = "";
+                                if (sumObj instanceof String) {
+                                    sumStr = (String) sumObj;
+                                } else if (sumObj instanceof org.json.JSONObject) {
+                                    org.json.JSONObject so = (org.json.JSONObject) sumObj;
+                                    sumStr = so.optString("en-US", "");
+                                    if (sumStr.isEmpty() && so.keys().hasNext()) {
+                                        sumStr = so.optString(so.keys().next(), "");
+                                    }
+                                }
+                                sumStr = sumStr.replaceAll("<[^>]*>", "").trim();
+
+                                org.json.JSONObject rat = item.optJSONObject("ratings");
+                                double avg = rat != null ? rat.optDouble("average", 0.0) : 0.0;
+                                long users = item.optLong("average_daily_users", 0L);
+                                String uTxt = users >= 1000000L ? (String.format(java.util.Locale.US, "%.1fM", users / 1000000.0))
+                                    : (users >= 1000L ? ((users / 1000L) + "K") : String.valueOf(users));
+                                String metaLine = (avg > 0 ? String.format(java.util.Locale.US, "%.1f ★ · ", avg) : "")
+                                    + uTxt + " users" + (sumStr.isEmpty() ? "" : (" · " + sumStr));
+
+                                if (shown > 0) searchResultsBox.addView(makeGroupedDivider(isDark));
+                                shown++;
+
+                                final String fName = nameStr;
+                                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                                row.setPadding(dpToPx(14), dpToPx(10), dpToPx(12), dpToPx(10));
+
+                                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+                                col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                                TextView t1 = new TextView(this);
+                                t1.setText(fName);
+                                t1.setTextColor(ink1);
+                                t1.setTextSize(13.5f);
+                                t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                                t1.setMaxLines(1);
+                                t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                                TextView t2 = new TextView(this);
+                                t2.setText(metaLine);
+                                t2.setTextColor(ink2);
+                                t2.setTextSize(11f);
+                                t2.setMaxLines(2);
+                                t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                                col.addView(t1);
+                                col.addView(t2);
+                                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                                TextView insBtn = new TextView(this);
+                                insBtn.setText("Install");
+                                insBtn.setTextSize(12f);
+                                insBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                                insBtn.setTextColor(Color.WHITE);
+                                android.graphics.drawable.GradientDrawable ib = new android.graphics.drawable.GradientDrawable();
+                                ib.setColor(Color.parseColor("#10B981"));
+                                ib.setCornerRadius(dpToPx(10));
+                                insBtn.setBackground(ib);
+                                insBtn.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+                                android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                                ilp.leftMargin = dpToPx(8);
+                                insBtn.setOnClickListener(v -> installXpi.accept(fName, xpiUrl));
+                                row.addView(insBtn, ilp);
+                                searchResultsBox.addView(row);
+                            }
+                            if (shown == 0) {
+                                TextView noneTv = new TextView(this);
+                                noneTv.setText("No installable .xpi results found.");
+                                noneTv.setTextColor(ink2);
+                                noneTv.setTextSize(12.2f);
+                                noneTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                                searchResultsBox.addView(noneTv);
+                            }
+                        });
+                    } catch (Throwable e) {
+                        runOnUiThread(() -> {
+                            searchResultsBox.removeAllViews();
+                            searchResultsBox.addView(makeGroupedDivider(isDark));
+                            TextView errTv = new TextView(this);
+                            errTv.setText("Search failed. Check internet connection.");
+                            errTv.setTextColor(ink2);
+                            errTv.setTextSize(12.2f);
+                            errTv.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                            searchResultsBox.addView(errTv);
+                        });
+                    }
+                }).start();
+            };
+
+            sBtn.setOnClickListener(v -> runAddonSearch.run());
+            addonSearchEt.setOnEditorActionListener((v, actionId, ev) -> {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
+                    runAddonSearch.run();
+                    return true;
+                }
+                return false;
+            });
+
             // Section 2: Popular Firefox Extensions
             body.addView(makeSectionHdr(isDark, "POPULAR ADD-ONS (1-TAP INSTALL)"));
             android.widget.LinearLayout popCard = makeGroupedCardContainer(isDark);
