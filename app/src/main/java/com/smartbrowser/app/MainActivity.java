@@ -634,6 +634,7 @@ public class MainActivity extends Activity {
         try {
             ensureSystemBarScrims();
             boolean inFs = (customFullscreenView != null);
+            boolean onHome = (nativeToolbarOnHome || onHomeScreen);
             boolean amoled = darkBars && isAmoledBlackEnabled();
             int barCol = darkBars
                 ? (amoled ? Color.BLACK : Color.parseColor("#0D111C"))
@@ -645,7 +646,8 @@ public class MainActivity extends Activity {
                     systemStatusBarScrim.setLayoutParams(slp);
                 }
                 systemStatusBarScrim.setBackgroundColor(barCol);
-                systemStatusBarScrim.setVisibility((!inFs && statusInsetPx > 0) ? View.VISIBLE : View.GONE);
+                // On Home: let full-bleed wallpaper shine behind Time & Battery; on Webpages: solid bar
+                systemStatusBarScrim.setVisibility((!inFs && !onHome && statusInsetPx > 0) ? View.VISIBLE : View.GONE);
             }
             if (systemNavBarScrim != null) {
                 FrameLayout.LayoutParams nlp = (FrameLayout.LayoutParams) systemNavBarScrim.getLayoutParams();
@@ -654,13 +656,19 @@ public class MainActivity extends Activity {
                     systemNavBarScrim.setLayoutParams(nlp);
                 }
                 systemNavBarScrim.setBackgroundColor(barCol);
-                systemNavBarScrim.setVisibility((!inFs && navInsetPx > 0) ? View.VISIBLE : View.GONE);
+                // On Home: let full-bleed wallpaper shine behind Circle to Search pill; on Webpages: solid bar
+                systemNavBarScrim.setVisibility((!inFs && !onHome && navInsetPx > 0) ? View.VISIBLE : View.GONE);
             }
             if (!inFs) {
                 Window w = getWindow();
                 if (w != null) {
-                    w.setStatusBarColor(barCol);
-                    w.setNavigationBarColor(barCol);
+                    int winBarCol = onHome ? Color.TRANSPARENT : barCol;
+                    w.setStatusBarColor(winBarCol);
+                    w.setNavigationBarColor(winBarCol);
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        w.setStatusBarContrastEnforced(!onHome);
+                        w.setNavigationBarContrastEnforced(!onHome);
+                    }
                     if (Build.VERSION.SDK_INT >= 30) {
                         WindowInsetsController ctrl = w.getInsetsController();
                         if (ctrl != null) {
@@ -715,11 +723,19 @@ public class MainActivity extends Activity {
         clp.bottomMargin = Math.max(navInsetPx, imeInsetPx);
         contentHost.setLayoutParams(clp);
         if (nativeHomeRoot != null && nativeHomeRoot.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) nativeHomeRoot.getLayoutParams();
+            FrameLayout.LayoutParams rlp = (FrameLayout.LayoutParams) nativeHomeRoot.getLayoutParams();
+            if (rlp.topMargin != 0 || rlp.bottomMargin != 0) {
+                rlp.topMargin = 0;
+                rlp.bottomMargin = 0;
+                nativeHomeRoot.setLayoutParams(rlp);
+            }
+        }
+        if (nativeHomeHost != null && nativeHomeHost.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) nativeHomeHost.getLayoutParams();
             if (hlp.topMargin != statusInsetPx || hlp.bottomMargin != navInsetPx) {
                 hlp.topMargin = statusInsetPx;
                 hlp.bottomMargin = navInsetPx;
-                nativeHomeRoot.setLayoutParams(hlp);
+                nativeHomeHost.setLayoutParams(hlp);
             }
         }
         if (nativeHomeCol != null) {
