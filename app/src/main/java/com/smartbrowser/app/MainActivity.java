@@ -4290,6 +4290,31 @@ public class MainActivity extends Activity {
     }
 
     /** v127: Clean Inner Card for Settings & Menu Sheets (matches Screenshot 589: crisp dark slate card, zero fog) */
+    private int parseColorSafe(String hex, int fallback) {
+        try {
+            if (hex != null && !hex.isEmpty()) return Color.parseColor(hex);
+        } catch (Throwable ignored) {}
+        return fallback;
+    }
+
+    /** v131: Crisp Circular Pod matching the Home Search Bar's white Google 'G' pod */
+    private android.graphics.drawable.Drawable makeWhiteCirclePodBg(boolean isDark) {
+        if (isDark) {
+            return makeHairlineBg(Color.parseColor("#1F283D"), 99, Color.argb(46, 255, 255, 255));
+        }
+        return makeLiquidGlassSurface(
+            Color.argb(255, 255, 255, 255), Color.argb(252, 248, 250, 255),
+            99, Color.argb(24, 15, 23, 42), 1, Color.argb(230, 255, 255, 255));
+    }
+
+    private int podIconColor(boolean isDark, int col) {
+        if (!isDark) return col;
+        int r = Math.min(255, Color.red(col) + (255 - Color.red(col)) / 3);
+        int g = Math.min(255, Color.green(col) + (255 - Color.green(col)) / 3);
+        int b = Math.min(255, Color.blue(col) + (255 - Color.blue(col)) / 3);
+        return Color.rgb(r, g, b);
+    }
+
     private android.graphics.drawable.Drawable makeLumenSheetInnerCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         int fillCol = isDark
@@ -4648,6 +4673,26 @@ public class MainActivity extends Activity {
                     c.drawCircle(12*s, 12*s, 8.5f*s, p);
                     c.drawLine(3.5f*s, 12*s, 20.5f*s, 12*s, p);
                     c.drawOval(new android.graphics.RectF(8.5f*s, 3.5f*s, 15.5f*s, 20.5f*s), p);
+                    break;
+                case "link":
+                    c.save();
+                    c.rotate(-45f, 12*s, 12*s);
+                    c.drawRoundRect(new android.graphics.RectF(4*s, 8.8f*s, 13.5f*s, 15.2f*s), 3.2f*s, 3.2f*s, p);
+                    c.drawRoundRect(new android.graphics.RectF(10.5f*s, 8.8f*s, 20*s, 15.2f*s), 3.2f*s, 3.2f*s, p);
+                    c.restore();
+                    break;
+                case "shield_globe":
+                    path.moveTo(12*s, 3*s);
+                    path.lineTo(19.5f*s, 6*s);
+                    path.lineTo(19.5f*s, 11.8f*s);
+                    path.cubicTo(19.5f*s, 16.4f*s, 16.2f*s, 19.8f*s, 12*s, 21.2f*s);
+                    path.cubicTo(7.8f*s, 19.8f*s, 4.5f*s, 16.4f*s, 4.5f*s, 11.8f*s);
+                    path.lineTo(4.5f*s, 6*s);
+                    path.close();
+                    c.drawPath(path, p);
+                    c.drawCircle(12*s, 11.8f*s, 4.2f*s, p);
+                    c.drawLine(7.8f*s, 11.8f*s, 16.2f*s, 11.8f*s, p);
+                    c.drawOval(new android.graphics.RectF(10.1f*s, 7.6f*s, 13.9f*s, 16.0f*s), p);
                     break;
                 case "back":
                     c.drawLine(15*s, 5.5f*s, 8.5f*s, 12*s, p);
@@ -5455,18 +5500,18 @@ public class MainActivity extends Activity {
             // ---------- Compact 3-Column Tool Grid (15544.png style: 12 compact icon-above-label tiles!) ----------
             int accTileFill = Color.argb(isDark ? 42 : 24, Color.red(blue), Color.green(blue), Color.blue(blue));
             Object[][] tools = new Object[][]{
-                {"bolt",        "Zapper Mode",   zapOn,   "mZapper"},
-                {"lock",        "Passwords",     false,   "mPasswords"},
-                {"sliders",     "Customise",     false,   "mCustomise"},
-                {"monitor",     "Desktop",       dskOn,   "mDesktopSite"},
-                {"book",        "Reader",        rdrOn,   "mReader"},
-                {"moon",        "Force Dark",    fdkOn,   "mForceDark"},
-                {"search",      "Find Page",     false,   "mFind"},
-                {"globe",       "Translate",     false,   "native_translate"},
-                {"sparkle",     "AI Assistant",  false,   "native_ai"},
-                {"download",    "Save Page",     false,   "native_save_page"},
-                {"file_doc",    "Save PDF",      false,   "native_pdf"},
-                {"play_filled", "PiP Video",     false,   "native_pip"}
+                {"bolt",        "Zapper Mode",   zapOn,   "mZapper",          "#F97316"},
+                {"lock",        "Passwords",     false,   "mPasswords",       "#2563EB"},
+                {"sliders",     "Customise",     false,   "mCustomise",       "#9333EA"},
+                {"monitor",     "Desktop",       dskOn,   "mDesktopSite",     "#0284C7"},
+                {"book",        "Reader",        rdrOn,   "mReader",          "#0D9488"},
+                {"moon",        "Force Dark",    fdkOn,   "mForceDark",       "#4F46E5"},
+                {"search",      "Find Page",     false,   "mFind",            "#10B981"},
+                {"globe",       "Translate",     false,   "native_translate", "#2563EB"},
+                {"sparkle",     "AI Assistant",  false,   "native_ai",        "#A855F7"},
+                {"download",    "Save Page",     false,   "native_save_page", "#16A34A"},
+                {"file_doc",    "Save PDF",      false,   "native_pdf",       "#EF4444"},
+                {"play_filled", "PiP Video",     false,   "native_pip",       "#F59E0B"}
             };
             for (int r = 0; r < 4; r++) {
                 android.widget.LinearLayout tr = new android.widget.LinearLayout(this);
@@ -5475,6 +5520,7 @@ public class MainActivity extends Activity {
                     Object[] td = tools[r * 3 + c];
                     final String act = (String) td[3];
                     boolean isOn = (Boolean) td[2];
+                    int iconCol = podIconColor(isDark, Color.parseColor((String) td[4]));
                     android.widget.LinearLayout tc = new android.widget.LinearLayout(this);
                     tc.setOrientation(android.widget.LinearLayout.VERTICAL);
                     tc.setGravity(android.view.Gravity.CENTER);
@@ -5483,7 +5529,7 @@ public class MainActivity extends Activity {
                         : (menuSolid ? mBg(glassFill, 16f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 16)));
                     tc.setPadding(mp(6f), mp(10f), mp(6f), mp(9f));
 
-                    FrameLayout tIco = mIconBox((String) td[0], isOn ? blue : ink1, null, 22f, 18f, 1.5f);
+                    FrameLayout tIco = mIconBox((String) td[0], isOn ? blue : iconCol, null, 22f, 19f, 1.75f);
                     tc.addView(tIco);
 
                     TextView t1 = new TextView(this);
@@ -6648,9 +6694,10 @@ public class MainActivity extends Activity {
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
-        int accCol = getActiveAccentColor(isDark);
-        int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
-        FrameLayout ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
+        int rawCol = parseColorSafe(c1Hex, getActiveAccentColor(isDark));
+        FrameLayout ico = makeIconBox(iconKind, podIconColor(isDark, rawCol), Color.TRANSPARENT, 38, 19, 99);
+        ico.setBackground(makeWhiteCirclePodBg(isDark));
+        applyLiquidElevation(ico, 3, isDark ? Color.argb(85, 0, 0, 0) : Color.argb(36, 15, 23, 42));
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
         row.addView(ico, ilp);
@@ -6686,23 +6733,30 @@ public class MainActivity extends Activity {
 
         FrameLayout ico;
         if (useGoogleBadge) {
-            int accCol = getActiveAccentColor(isDark);
-            int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
             ico = new FrameLayout(this);
-            ico.setBackground(makeRoundBg(softGlassBg, 12, 0, 0));
+            ico.setBackground(makeWhiteCirclePodBg(isDark));
             String letter = (sub != null && !sub.trim().isEmpty())
                 ? sub.trim().substring(0, 1).toUpperCase(java.util.Locale.US) : "G";
-            TextView letTv = new TextView(this);
-            letTv.setText(letter);
-            letTv.setTextColor(accCol);
-            letTv.setTextSize(18f);
-            letTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            letTv.setGravity(android.view.Gravity.CENTER);
-            ico.addView(letTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if ("G".equals(letter)) {
+                NativeBrandLogoView gLogo = new NativeBrandLogoView(this, "google_g");
+                FrameLayout.LayoutParams gLp = new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20));
+                gLp.gravity = android.view.Gravity.CENTER;
+                ico.addView(gLogo, gLp);
+            } else {
+                TextView letTv = new TextView(this);
+                letTv.setText(letter);
+                letTv.setTextColor(podIconColor(isDark, parseColorSafe(c1Hex, Color.parseColor("#2563EB"))));
+                letTv.setTextSize(18f);
+                letTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                letTv.setGravity(android.view.Gravity.CENTER);
+                ico.addView(letTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            applyLiquidElevation(ico, 3, isDark ? Color.argb(85, 0, 0, 0) : Color.argb(36, 15, 23, 42));
         } else {
-            int accCol = titleColorOverride != 0 ? titleColorOverride : getActiveAccentColor(isDark);
-            int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
-            ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
+            int rawCol = titleColorOverride != 0 ? titleColorOverride : parseColorSafe(c1Hex, getActiveAccentColor(isDark));
+            ico = makeIconBox(iconKind, podIconColor(isDark, rawCol), Color.TRANSPARENT, 38, 19, 99);
+            ico.setBackground(makeWhiteCirclePodBg(isDark));
+            applyLiquidElevation(ico, 3, isDark ? Color.argb(85, 0, 0, 0) : Color.argb(36, 15, 23, 42));
         }
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
@@ -7918,14 +7972,14 @@ public class MainActivity extends Activity {
             grp2.addView(makeGroupedIconNavRow(isDark, "search", "#0A84FF", "#006EE6", "Search Engine & Custom", engLabel, 0, true,
                 v -> { dlg.dismiss(); openNativeSearchEngineDialog(); }));
             grp2.addView(makeGroupedDivider(isDark));
-            grp2.addView(makeGroupedIconSwitchRow(isDark, "globe", "#0EA5E9", "#0284C7", "Show Full Link (URL)", "Display complete webpage URL in address bar",
+            grp2.addView(makeGroupedIconSwitchRow(isDark, "link", "#06B6D4", "#0284C7", "Show Full Link (URL)", "Display complete webpage URL in address bar",
                 v82Sp.getBoolean("show_full_url", false),
                 on -> {
                     v82Sp.edit().putBoolean("show_full_url", on).apply();
                     refreshAddressBarUrlText();
                 }));
             grp2.addView(makeGroupedDivider(isDark));
-            grp2.addView(makeGroupedIconNavRow(isDark, "globe", "#0EA5E9", "#0284C7", "Secure DNS", dnsLabel, 0, false,
+            grp2.addView(makeGroupedIconNavRow(isDark, "shield_globe", "#10B981", "#059669", "Secure DNS", dnsLabel, 0, false,
                 v -> { dlg.dismiss(); emitSheetAction("openDns", ""); }));
             addSpacedRow(body, grp2);
 
