@@ -4267,6 +4267,71 @@ public class MainActivity extends Activity {
         return gd;
     }
 
+    /**
+     * v125: Authentic Lumen v56 4-Layer Liquid Glass Card Drawable:
+     *   Layer 0: 135-deg Diagonal Glass Gradient (--lg-surface)
+     *   Layer 1: Top-Left Soft Specular Glass Sheen (--soft-sheen)
+     *   Layer 2: Luminous Top Edge Bevel Highlight (inset 0 1.5px 0)
+     *   Layer 3: Crisp 1px Hairline Outer Specular Rim
+     */
+    private android.graphics.drawable.Drawable makeLumenGlassDrawable(boolean isDark, int radiusDp, boolean isDock) {
+        boolean amoled = isDark && isAmoledBlackEnabled();
+        float r = dpToPx(radiusDp);
+
+        // Layer 0: Diagonal 135-deg translucent glass fill
+        int topCol, botCol;
+        if (isDark) {
+            if (amoled) {
+                topCol = isDock ? Color.argb(182, 22, 26, 36) : Color.argb(160, 20, 24, 34);
+                botCol = isDock ? Color.argb(156, 10, 12, 18) : Color.argb(126, 10, 12, 18);
+            } else {
+                topCol = isDock ? Color.argb(172, 38, 46, 66) : Color.argb(150, 40, 48, 68);
+                botCol = isDock ? Color.argb(144, 20, 26, 40) : Color.argb(116, 20, 26, 40);
+            }
+        } else {
+            topCol = isDock ? Color.argb(222, 255, 255, 255) : Color.argb(214, 255, 255, 255);
+            botCol = isDock ? Color.argb(190, 242, 246, 255) : Color.argb(176, 242, 246, 255);
+        }
+        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            new int[]{ topCol, botCol });
+        base.setCornerRadius(r);
+
+        // Layer 1: Diagonal top-left glossy sheen (--soft-sheen)
+        int sheenStart = isDark ? Color.argb(38, 255, 255, 255) : Color.argb(108, 255, 255, 255);
+        int sheenMid   = isDark ? Color.argb(6, 255, 255, 255)  : Color.argb(18, 255, 255, 255);
+        android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            new int[]{ sheenStart, sheenMid, Color.TRANSPARENT });
+        sheen.setCornerRadius(r);
+
+        // Layer 2: Luminous top edge bevel highlight (inset 0 1.5px 0)
+        int topHighlight = isDark ? Color.argb(72, 255, 255, 255) : Color.argb(225, 255, 255, 255);
+        android.graphics.drawable.GradientDrawable topBevel = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ topHighlight, Color.TRANSPARENT, Color.TRANSPARENT });
+        topBevel.setCornerRadius(r);
+
+        // Layer 3: Crisp 1px physical hairline specular rim
+        int rimCol = isDark ? Color.argb(56, 255, 255, 255) : Color.argb(160, 255, 255, 255);
+        android.graphics.drawable.GradientDrawable rim = new android.graphics.drawable.GradientDrawable();
+        rim.setColor(Color.TRANSPARENT);
+        rim.setCornerRadius(r);
+        rim.setStroke(1, rimCol);
+
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{ base, sheen, topBevel, rim });
+        ld.setLayerInset(2, 1, 1, 1, dpToPx(Math.max(8, radiusDp)));
+        return ld;
+    }
+
+    private void applyLumenFloatingShadow(View v, boolean isDark, boolean isDock) {
+        if (v == null || Build.VERSION.SDK_INT < 21) return;
+        int elevDp = isDock ? 8 : 5;
+        int shadowCol = isDark ? Color.argb(118, 0, 0, 0) : Color.argb(44, 15, 23, 42);
+        applyLiquidElevation(v, elevDp, shadowCol);
+    }
+
     private android.graphics.drawable.GradientDrawable makeTopRoundBg(int fillColor, int radiusDp, int strokeColor) {
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
         gd.setColor(fillColor);
@@ -4402,13 +4467,7 @@ public class MainActivity extends Activity {
             int rim = isDark ? (amoled ? Color.parseColor("#27272A") : Color.parseColor("#3C4043")) : Color.parseColor("#D8E0EC");
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
-        int bg = isDark
-            ? (amoled ? Color.argb(168, 14, 16, 22) : Color.argb(156, 28, 34, 48))
-            : Color.argb(202, 255, 255, 255);
-        int rim = isDark
-            ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255))
-            : Color.argb(145, 255, 255, 255);
-        return makeHairlineBg(bg, radiusDp, rim);
+        return makeLumenGlassDrawable(isDark, radiusDp, false);
     }
 
     /** v120 Selected / Highlighted Lumen v56 Frosted-Glass Card with Accent Rim */
@@ -8900,13 +8959,13 @@ public class MainActivity extends Activity {
                 nativeDockCard.setPadding(dpToPx(12), dpToPx(hideOmniStyle ? 5 : 11), dpToPx(12), dpToPx(8));
                 applyLiquidElevation(nativeDockCard, 4, effDark ? Color.argb(85, 0, 0, 0) : Color.argb(24, 15, 23, 42));
             } else {
-                int dBg = inc ? Color.argb(188, 30, 21, 52)
-                    : (effDark ? (amoled ? Color.argb(176, 12, 14, 20) : Color.argb(162, 24, 30, 44)) : Color.argb(206, 255, 255, 255));
-                int dRim = inc ? Color.argb(135, 168, 85, 247)
-                    : (effDark ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255)) : Color.argb(150, 255, 255, 255));
-                nativeDockCard.setBackground(makeHairlineBg(dBg, 28, dRim));
+                if (inc) {
+                    nativeDockCard.setBackground(makeHairlineBg(Color.argb(188, 30, 21, 52), 28, Color.argb(135, 168, 85, 247)));
+                } else {
+                    nativeDockCard.setBackground(makeLumenGlassDrawable(effDark, 28, true));
+                }
                 nativeDockCard.setPadding(dpToPx(12), dpToPx(hideOmniStyle ? 5 : 11), dpToPx(12), dpToPx(8));
-                if (Build.VERSION.SDK_INT >= 21) nativeDockCard.setElevation(0f);
+                applyLumenFloatingShadow(nativeDockCard, effDark, true);
             }
         }
         if (nativeOmniPill != null) {
@@ -14069,13 +14128,16 @@ public class MainActivity extends Activity {
                             : (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255));
         int rimUse = dark ? darkRim : cardStrk;
         if ("nhHeaderPill".equals(tag)) {
-            v.setBackground(solid ? makeRoundBg(cardBg, 28, rimUse, 1) : makeHairlineBg(cardBg, 28, rimUse));
+            v.setBackground(solid ? makeRoundBg(cardBg, 28, rimUse, 1) : makeLumenGlassDrawable(dark, 28, false));
+            if (!solid) applyLumenFloatingShadow(v, dark, false);
         } else if ("nhHdrCircleBtn".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
         } else if ("nhGlassCard".equals(tag) || "nhHubCard".equals(tag)) {
-            v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeHairlineBg(cardBg, 22, rimUse));
-            if (Build.VERSION.SDK_INT >= 21) {
-                v.setElevation(solid ? dpToPx(2) : 0f);
+            v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeLumenGlassDrawable(dark, 22, false));
+            if (solid) {
+                if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+            } else {
+                applyLumenFloatingShadow(v, dark, false);
             }
         } else if ("nhBentoBrandBadge".equals(tag)) {
             int ac = nativeWpAccentColor;
@@ -14103,9 +14165,11 @@ public class MainActivity extends Activity {
                 icv.invalidate();
             }
         } else if ("nhBentoQaCard".equals(tag) || "nhBentoWxCard".equals(tag) || "nhBentoCricCard".equals(tag)) {
-            v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeHairlineBg(cardBg, 22, rimUse));
-            if (Build.VERSION.SDK_INT >= 21) {
-                v.setElevation(solid ? dpToPx(2) : 0f);
+            v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeLumenGlassDrawable(dark, 22, false));
+            if (solid) {
+                if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+            } else {
+                applyLumenFloatingShadow(v, dark, false);
             }
         } else if ("nhQpTile".equals(tag)) {
             v.setBackground(null);
@@ -14113,12 +14177,14 @@ public class MainActivity extends Activity {
         } else if ("nhQpAddTile".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 14, Color.TRANSPARENT, 0));
         } else if ("nhChromeSearchBar".equals(tag)) {
-            v.setBackground(solid ? makeRoundBg(cardBg, 99, rimUse, 1) : makeHairlineBg(cardBg, 99, rimUse));
-            if (Build.VERSION.SDK_INT >= 21) {
-                v.setElevation(solid ? dpToPx(2) : 0f);
+            v.setBackground(solid ? makeRoundBg(cardBg, 99, rimUse, 1) : makeLumenGlassDrawable(dark, 99, false));
+            if (solid) {
+                if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+            } else {
+                applyLumenFloatingShadow(v, dark, false);
             }
         } else if ("nhChromeCircle".equals(tag)) {
-            v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
+            v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeLumenGlassDrawable(dark, 99, false));
             if (Build.VERSION.SDK_INT >= 21) {
                 v.setElevation(solid ? dpToPx(2) : 0f);
             }
@@ -14397,7 +14463,9 @@ public class MainActivity extends Activity {
             int cardRim = nativeWpBorderColor;
             for (View cv : cards) {
                 if (cv != null) {
-                    cv.setBackground(isHomeCardsSolid() ? makeRoundBg(cardBg, 22, cardRim, 1) : makeHairlineBg(cardBg, 22, cardRim));
+                    boolean ydSolid = isHomeCardsSolid();
+                    cv.setBackground(ydSolid ? makeRoundBg(cardBg, 22, cardRim, 1) : makeLumenGlassDrawable(nativeWpEffectiveDark, 22, false));
+                    if (!ydSolid) applyLumenFloatingShadow(cv, nativeWpEffectiveDark, false);
                 }
             }
         } catch (Throwable ignored) {}
