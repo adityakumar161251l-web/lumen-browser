@@ -5438,7 +5438,10 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
                 tile.setOrientation(android.widget.LinearLayout.VERTICAL);
                 tile.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-                tile.setBackground(mBg(active ? activeFill : glassFill, 18f, active ? blue : glassStroke, active ? 1.3f : 1f));
+                tile.setBackground(active
+                    ? mBg(activeFill, 18f, blue, 1.3f)
+                    : (menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenGlassDrawable(isDark, 18, false)));
+                if (!active && !menuSolid) applyLumenFloatingShadow(tile, isDark, false);
                 tile.setPadding(mp(2f), mp(10f), mp(2f), mp(8f));
 
                 int tint = Color.parseColor(libDefs[i][3]);
@@ -5497,7 +5500,10 @@ public class MainActivity extends Activity {
                     android.widget.LinearLayout tc = new android.widget.LinearLayout(this);
                     tc.setOrientation(android.widget.LinearLayout.VERTICAL);
                     tc.setGravity(android.view.Gravity.CENTER);
-                    tc.setBackground(mBg(isOn ? accTileFill : glassFill, 16f, isOn ? blue : glassStroke, isOn ? 1.3f : 1f));
+                    tc.setBackground(isOn
+                        ? mBg(accTileFill, 16f, blue, 1.3f)
+                        : (menuSolid ? mBg(glassFill, 16f, glassStroke, 1f) : makeLumenGlassDrawable(isDark, 16, false)));
+                    if (!isOn && !menuSolid) applyLumenFloatingShadow(tc, isDark, false);
                     tc.setPadding(mp(6f), mp(10f), mp(6f), mp(9f));
 
                     FrameLayout tIco = mIconBox((String) td[0], isOn ? blue : ink1, null, 22f, 18f, 1.5f);
@@ -5534,7 +5540,8 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout zoomRow = new android.widget.LinearLayout(this);
             zoomRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             zoomRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            zoomRow.setBackground(mBg(glassFill, 18f, glassStroke, 1f));
+            zoomRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenGlassDrawable(isDark, 18, false));
+            if (!menuSolid) applyLumenFloatingShadow(zoomRow, isDark, false);
             zoomRow.setPadding(mp(13.5f), mp(10f), mp(13.5f), mp(10f));
 
             TextView zLbl = new TextView(this);
@@ -5586,7 +5593,8 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout adCapRow = new android.widget.LinearLayout(this);
             adCapRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             adCapRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            adCapRow.setBackground(mBg(glassFill, 18f, glassStroke, 1.1f));
+            adCapRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1.1f) : makeLumenGlassDrawable(isDark, 18, false));
+            if (!menuSolid) applyLumenFloatingShadow(adCapRow, isDark, false);
             adCapRow.setPadding(mp(12f), mp(10f), mp(12f), mp(10f));
 
             FrameLayout adIcoBox = mIconBox("shield", Color.WHITE,
