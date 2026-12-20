@@ -732,14 +732,14 @@ public class MainActivity extends Activity {
         }
         if (nativeHomeHost != null && nativeHomeHost.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) nativeHomeHost.getLayoutParams();
-            if (hlp.topMargin != statusInsetPx || hlp.bottomMargin != navInsetPx) {
+            if (hlp.topMargin != statusInsetPx || hlp.bottomMargin != 0) {
                 hlp.topMargin = statusInsetPx;
-                hlp.bottomMargin = navInsetPx;
+                hlp.bottomMargin = 0;
                 nativeHomeHost.setLayoutParams(hlp);
             }
         }
         if (nativeHomeCol != null) {
-            nativeHomeCol.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(136));
+            nativeHomeCol.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
         }
         syncSystemStatusBarAppearance();
         styleNativeToolbar();
@@ -8857,7 +8857,7 @@ public class MainActivity extends Activity {
                     new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
                 nativeDockWrap.setBackground(dockVeil);
             }
-            nativeDockWrap.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(8));
+            nativeDockWrap.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
 
             boolean dockFocusedStyle = (nativeDockInput != null && nativeDockInput.hasFocus());
             boolean hideOmniStyle = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedStyle;
@@ -8974,7 +8974,7 @@ public class MainActivity extends Activity {
         boolean hideForWebIme = !nativeToolbarOnHome && imeInsetPx > 0 && !dockInputFocused;
         boolean showDock = !compactTop && !hideForFloat && !hideForWebIme;
         FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nativeDockWrap.getLayoutParams();
-        dlp.bottomMargin = (showDock && imeInsetPx > 0) ? imeInsetPx : navInsetPx;
+        dlp.bottomMargin = (showDock && imeInsetPx > 0) ? imeInsetPx : 0;
         nativeDockWrap.setLayoutParams(dlp);
         nativeDockWrap.setVisibility(showDock ? View.VISIBLE : View.GONE);
         if (showDock) {
