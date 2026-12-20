@@ -4268,68 +4268,47 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * v125: Authentic Lumen v56 4-Layer Liquid Glass Card Drawable:
-     *   Layer 0: 135-deg Diagonal Glass Gradient (--lg-surface)
-     *   Layer 1: Top-Left Soft Specular Glass Sheen (--soft-sheen)
-     *   Layer 2: Luminous Top Edge Bevel Highlight (inset 0 1.5px 0)
-     *   Layer 3: Crisp 1px Hairline Outer Specular Rim
+     * v127: Clean, Fog-Free Lumen v56 Glass Card (matches Screenshots 587/588/589 exactly:
+     * uniform crisp frosted surface + razor-thin 1px hairline rim, ZERO milky top fog).
      */
     private android.graphics.drawable.Drawable makeLumenGlassDrawable(boolean isDark, int radiusDp, boolean isDock) {
         boolean amoled = isDark && isAmoledBlackEnabled();
-        float r = dpToPx(radiusDp);
-
-        // Layer 0: Diagonal 135-deg translucent glass fill
-        int topCol, botCol;
+        int fillCol;
+        int rimCol;
         if (isDark) {
             if (amoled) {
-                topCol = isDock ? Color.argb(182, 22, 26, 36) : Color.argb(160, 20, 24, 34);
-                botCol = isDock ? Color.argb(156, 10, 12, 18) : Color.argb(126, 10, 12, 18);
+                fillCol = isDock ? Color.argb(200, 10, 12, 18) : Color.argb(168, 10, 12, 18);
             } else {
-                topCol = isDock ? Color.argb(172, 38, 46, 66) : Color.argb(150, 40, 48, 68);
-                botCol = isDock ? Color.argb(144, 20, 26, 40) : Color.argb(116, 20, 26, 40);
+                fillCol = isDock ? Color.argb(198, 18, 22, 36) : Color.argb(150, 18, 22, 36);
             }
+            rimCol = Color.argb(46, 255, 255, 255);
         } else {
-            topCol = isDock ? Color.argb(222, 255, 255, 255) : Color.argb(214, 255, 255, 255);
-            botCol = isDock ? Color.argb(190, 242, 246, 255) : Color.argb(176, 242, 246, 255);
+            fillCol = isDock ? Color.argb(226, 255, 255, 255) : Color.argb(212, 255, 255, 255);
+            rimCol  = Color.argb(175, 255, 255, 255);
         }
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{ topCol, botCol });
-        base.setCornerRadius(r);
+        return makeHairlineBg(fillCol, radiusDp, rimCol);
+    }
 
-        // Layer 1: Diagonal top-left glossy sheen (--soft-sheen)
-        int sheenStart = isDark ? Color.argb(38, 255, 255, 255) : Color.argb(108, 255, 255, 255);
-        int sheenMid   = isDark ? Color.argb(6, 255, 255, 255)  : Color.argb(18, 255, 255, 255);
-        android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{ sheenStart, sheenMid, Color.TRANSPARENT });
-        sheen.setCornerRadius(r);
-
-        // Layer 2: Luminous top edge bevel highlight (inset 0 1.5px 0)
-        int topHighlight = isDark ? Color.argb(72, 255, 255, 255) : Color.argb(225, 255, 255, 255);
-        android.graphics.drawable.GradientDrawable topBevel = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ topHighlight, Color.TRANSPARENT, Color.TRANSPARENT });
-        topBevel.setCornerRadius(r);
-
-        // Layer 3: Crisp 1px physical hairline specular rim
-        int rimCol = isDark ? Color.argb(56, 255, 255, 255) : Color.argb(160, 255, 255, 255);
-        android.graphics.drawable.GradientDrawable rim = new android.graphics.drawable.GradientDrawable();
-        rim.setColor(Color.TRANSPARENT);
-        rim.setCornerRadius(r);
-        rim.setStroke(1, rimCol);
-
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[]{ base, sheen, topBevel, rim });
-        ld.setLayerInset(2, 1, 1, 1, dpToPx(Math.max(8, radiusDp)));
-        return ld;
+    /** v127: Clean Inner Card for Settings & Menu Sheets (matches Screenshot 589: crisp dark slate card, zero fog) */
+    private android.graphics.drawable.Drawable makeLumenSheetInnerCard(boolean isDark, int radiusDp) {
+        boolean amoled = isDark && isAmoledBlackEnabled();
+        int fillCol = isDark
+            ? (amoled ? Color.argb(28, 255, 255, 255) : Color.argb(22, 255, 255, 255))
+            : Color.argb(246, 255, 255, 255);
+        int rimCol = isDark
+            ? Color.argb(34, 255, 255, 255)
+            : Color.argb(22, 15, 23, 42);
+        return makeHairlineBg(fillCol, radiusDp, rimCol);
     }
 
     private void applyLumenFloatingShadow(View v, boolean isDark, boolean isDock) {
         if (v == null || Build.VERSION.SDK_INT < 21) return;
-        int elevDp = isDock ? 8 : 5;
-        int shadowCol = isDark ? Color.argb(118, 0, 0, 0) : Color.argb(44, 15, 23, 42);
-        applyLiquidElevation(v, elevDp, shadowCol);
+        // Keep Home cards clean & crisp (zero muddy dark rectangle under translucent glass)
+        if (isDock) {
+            applyLiquidElevation(v, 4, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(28, 15, 23, 42));
+        } else {
+            v.setElevation(0f);
+        }
     }
 
     private android.graphics.drawable.GradientDrawable makeTopRoundBg(int fillColor, int radiusDp, int strokeColor) {
@@ -4467,7 +4446,7 @@ public class MainActivity extends Activity {
             int rim = isDark ? (amoled ? Color.parseColor("#27272A") : Color.parseColor("#3C4043")) : Color.parseColor("#D8E0EC");
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
-        return makeLumenGlassDrawable(isDark, radiusDp, false);
+        return makeLumenSheetInnerCard(isDark, radiusDp);
     }
 
     /** v120 Selected / Highlighted Lumen v56 Frosted-Glass Card with Accent Rim */
@@ -4500,13 +4479,13 @@ public class MainActivity extends Activity {
             int rim = isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#DCE3F0");
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
-        return makeLiquidGlassSurface(
-            isDark ? (amoled ? Color.argb(232, 10, 12, 18) : Color.argb(226, 22, 28, 44)) : Color.argb(222, 255, 255, 255),
-            isDark ? (amoled ? Color.argb(236, 6, 8, 12)   : Color.argb(220, 16, 21, 34)) : Color.argb(212, 238, 244, 255),
-            radiusDp,
-            isDark ? (amoled ? Color.argb(46, 255, 255, 255) : Color.argb(42, 255, 255, 255)) : Color.argb(240, 255, 255, 255),
-            1,
-            isDark ? Color.argb(24, 255, 255, 255) : Color.argb(140, 255, 255, 255));
+        int sheetCol = isDark
+            ? (amoled ? Color.argb(248, 8, 10, 15) : Color.argb(245, 20, 25, 37))
+            : Color.argb(245, 244, 247, 252);
+        int sheetRim = isDark
+            ? Color.argb(38, 255, 255, 255)
+            : Color.argb(230, 255, 255, 255);
+        return makeHairlineBg(sheetCol, radiusDp, sheetRim);
     }
 
     /** v80 Full-Screen Ambient Liquid Glass Canvas (Country Onboarding, Downloads, Full Views) */
@@ -5440,8 +5419,7 @@ public class MainActivity extends Activity {
                 tile.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
                 tile.setBackground(active
                     ? mBg(activeFill, 18f, blue, 1.3f)
-                    : (menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenGlassDrawable(isDark, 18, false)));
-                if (!active && !menuSolid) applyLumenFloatingShadow(tile, isDark, false);
+                    : (menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 18)));
                 tile.setPadding(mp(2f), mp(10f), mp(2f), mp(8f));
 
                 int tint = Color.parseColor(libDefs[i][3]);
@@ -5502,8 +5480,7 @@ public class MainActivity extends Activity {
                     tc.setGravity(android.view.Gravity.CENTER);
                     tc.setBackground(isOn
                         ? mBg(accTileFill, 16f, blue, 1.3f)
-                        : (menuSolid ? mBg(glassFill, 16f, glassStroke, 1f) : makeLumenGlassDrawable(isDark, 16, false)));
-                    if (!isOn && !menuSolid) applyLumenFloatingShadow(tc, isDark, false);
+                        : (menuSolid ? mBg(glassFill, 16f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 16)));
                     tc.setPadding(mp(6f), mp(10f), mp(6f), mp(9f));
 
                     FrameLayout tIco = mIconBox((String) td[0], isOn ? blue : ink1, null, 22f, 18f, 1.5f);
@@ -5540,8 +5517,7 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout zoomRow = new android.widget.LinearLayout(this);
             zoomRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             zoomRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            zoomRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenGlassDrawable(isDark, 18, false));
-            if (!menuSolid) applyLumenFloatingShadow(zoomRow, isDark, false);
+            zoomRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 18));
             zoomRow.setPadding(mp(13.5f), mp(10f), mp(13.5f), mp(10f));
 
             TextView zLbl = new TextView(this);
@@ -5593,8 +5569,7 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout adCapRow = new android.widget.LinearLayout(this);
             adCapRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             adCapRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            adCapRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1.1f) : makeLumenGlassDrawable(isDark, 18, false));
-            if (!menuSolid) applyLumenFloatingShadow(adCapRow, isDark, false);
+            adCapRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1.1f) : makeLumenSheetInnerCard(isDark, 18));
             adCapRow.setPadding(mp(12f), mp(10f), mp(12f), mp(10f));
 
             FrameLayout adIcoBox = mIconBox("shield", Color.WHITE,
