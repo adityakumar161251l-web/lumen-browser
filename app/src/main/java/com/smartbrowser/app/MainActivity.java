@@ -6487,17 +6487,20 @@ public class MainActivity extends Activity {
     private void animateIosSheetEnter(final View sheet) {
         if (sheet == null) return;
         sheet.animate().cancel();
-        sheet.setTranslationY(dpToPx(92));
-        sheet.setScaleX(0.955f);
-        sheet.setScaleY(0.955f);
+        sheet.setTranslationY(dpToPx(52));
+        sheet.setScaleX(0.985f);
+        sheet.setScaleY(0.985f);
         sheet.setAlpha(0f);
+        android.view.animation.Interpolator smooth = (Build.VERSION.SDK_INT >= 21)
+            ? new android.view.animation.PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
+            : new android.view.animation.DecelerateInterpolator(2.0f);
         sheet.animate()
             .translationY(0f)
             .scaleX(1f)
             .scaleY(1f)
             .alpha(1f)
-            .setDuration(360L)
-            .setInterpolator(makeIosSpringInterpolator(5.6, 5.2))
+            .setDuration(260L)
+            .setInterpolator(smooth)
             .start();
     }
 
@@ -7687,17 +7690,15 @@ public class MainActivity extends Activity {
             final int accentCol   = Color.parseColor("#0A84FF");
 
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog[] dlgRef = new android.app.Dialog[1];
+            final Runnable[] refreshGridsRef = new Runnable[1];
             final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Wallpaper", "Next ↻",
                 isDark ? Color.parseColor("#93C5FD") : accentCol,
                 v -> {
                     String nxt = getNextNativeWallpaperId(nativeActiveWpId);
                     applyNativeWallpaper(nxt, true);
                     emitSheetAction("selectWallpaper", nxt);
-                    if (dlgRef[0] != null) dlgRef[0].dismiss();
-                    openNativeWallpaperDialog(json);
+                    if (refreshGridsRef[0] != null) refreshGridsRef[0].run();
                 }, "Done", true, 0.78f, bodyRef);
-            dlgRef[0] = dlg;
             android.widget.LinearLayout body = bodyRef[0];
 
             body.addView(makeSectionHdr(isDark, "APPEARANCE (DAY / NIGHT / SYSTEM)"));
@@ -7728,11 +7729,15 @@ public class MainActivity extends Activity {
 
             // 6 WALLPAPERS (OFFLINE) — 3-Column Tall Portrait Cards
             body.addView(makeSectionHdr(isDark, "6 WALLPAPERS (OFFLINE)"));
-            addNativeWpGrid3(body, NATIVE_ART_WPS, false, cardStroke, accentCol, dlg);
+            final android.widget.LinearLayout artGridHolder = new android.widget.LinearLayout(this);
+            artGridHolder.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.addView(artGridHolder);
 
             // 6 COLOUR GRADIENTS — 3-Column Tall Portrait Cards
             body.addView(makeSectionHdr(isDark, "6 COLOUR GRADIENTS"));
-            addNativeWpGrid3(body, NATIVE_GRAD_WPS, false, cardStroke, accentCol, dlg);
+            final android.widget.LinearLayout gradGridHolder = new android.widget.LinearLayout(this);
+            gradGridHolder.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.addView(gradGridHolder);
 
             // 6 INTERNET WALLPAPERS (1080P) + Rose-bordered Reset New 6 pill
             android.widget.LinearLayout netHdr = new android.widget.LinearLayout(this);
@@ -7771,7 +7776,14 @@ public class MainActivity extends Activity {
                 for (int k = 0; k < 6; k++) slice[k] = NATIVE_NET_WPS[(start + k) % NATIVE_NET_WPS.length];
                 addNativeWpGrid3(netGridHolder, slice, true, cardStroke, accentCol, dlg);
             };
-            renderNetBatch.run();
+            refreshGridsRef[0] = () -> {
+                artGridHolder.removeAllViews();
+                addNativeWpGrid3(artGridHolder, NATIVE_ART_WPS, false, cardStroke, accentCol, dlg);
+                gradGridHolder.removeAllViews();
+                addNativeWpGrid3(gradGridHolder, NATIVE_GRAD_WPS, false, cardStroke, accentCol, dlg);
+                renderNetBatch.run();
+            };
+            refreshGridsRef[0].run();
             resetBtn.setOnClickListener(v -> {
                 nativeNetWpBatch = (nativeNetWpBatch + 1) % 3;
                 try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putInt("wp_batch", nativeNetWpBatch).apply(); } catch (Throwable ignored) {}
@@ -12547,8 +12559,10 @@ public class MainActivity extends Activity {
                     if (nativeToolbarDark) {
                         nativeHomeBgImg.setColorFilter(Color.argb(115, 11, 16, 29), android.graphics.PorterDuff.Mode.SRC_ATOP);
                     }
-                    nativeHomeBgImg.setImageDrawable(null);
-                    nativeHomeBgImg.setVisibility(View.GONE);
+                    if (nativeImgCache.get(w[4]) == null) {
+                        nativeHomeBgImg.setImageDrawable(null);
+                        nativeHomeBgImg.setVisibility(View.GONE);
+                    }
                     loadAdaptiveInternetWallpaper(w[4], nativeHomeBgImg, w[0]);
                 }
                 return;
@@ -18008,9 +18022,11 @@ public class MainActivity extends Activity {
                 break;
             case "selectWallpaper":
                 if (arg != null && !arg.isEmpty()) {
-                    smartState.wallpaper = arg;
+                    String norm = normalizeLegacyWpId(arg);
+                    boolean alreadyApplied = norm.equals(nativeActiveWpId);
+                    smartState.wallpaper = norm;
                     smartState.saveSettings();
-                    styleNativeHomeScreen();
+                    if (!alreadyApplied) styleNativeHomeScreen();
                 }
                 break;
             case "setWpAuto":
