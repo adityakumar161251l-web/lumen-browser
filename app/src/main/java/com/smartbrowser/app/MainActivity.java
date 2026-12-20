@@ -394,6 +394,8 @@ public class MainActivity extends Activity {
     // Insets & dynamic dock sizing
     private int statusInsetPx = 0;
     private int navInsetPx = 0;
+    private View systemStatusBarScrim = null;
+    private View systemNavBarScrim = null;
     private int imeInsetPx = 0;
     private int dockHeightDp = 126;
     private int topBarHeightDp = 0;
@@ -565,8 +567,8 @@ public class MainActivity extends Activity {
         window.setNavigationBarColor(Color.TRANSPARENT);
 
         if (Build.VERSION.SDK_INT >= 29) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
+            window.setStatusBarContrastEnforced(true);
+            window.setNavigationBarContrastEnforced(true);
         }
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = window.getAttributes();
@@ -611,7 +613,66 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    /** v102: Always match status bar icon polarity & top backdrop to active Home or Webpage surface */
+    /** v121: Dedicated top Status Bar & bottom Navigation/Circle-to-Search Bar scrims (Android 8-17 safe) */
+    private void ensureSystemBarScrims() {
+        if (rootLayout == null) return;
+        if (systemStatusBarScrim == null) {
+            systemStatusBarScrim = new View(this);
+            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(0, statusInsetPx), Gravity.TOP);
+            rootLayout.addView(systemStatusBarScrim, slp);
+        }
+        if (systemNavBarScrim == null) {
+            systemNavBarScrim = new View(this);
+            FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(0, navInsetPx), Gravity.BOTTOM);
+            rootLayout.addView(systemNavBarScrim, nlp);
+        }
+    }
+
+    private void updateSystemBarScrims(boolean darkBars) {
+        try {
+            ensureSystemBarScrims();
+            boolean inFs = (customFullscreenView != null);
+            boolean amoled = darkBars && isAmoledBlackEnabled();
+            int barCol = darkBars
+                ? (amoled ? Color.BLACK : Color.parseColor("#0D111C"))
+                : Color.parseColor("#F4F7FC");
+            if (systemStatusBarScrim != null) {
+                FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) systemStatusBarScrim.getLayoutParams();
+                if (slp.height != statusInsetPx) {
+                    slp.height = Math.max(0, statusInsetPx);
+                    systemStatusBarScrim.setLayoutParams(slp);
+                }
+                systemStatusBarScrim.setBackgroundColor(barCol);
+                systemStatusBarScrim.setVisibility((!inFs && statusInsetPx > 0) ? View.VISIBLE : View.GONE);
+            }
+            if (systemNavBarScrim != null) {
+                FrameLayout.LayoutParams nlp = (FrameLayout.LayoutParams) systemNavBarScrim.getLayoutParams();
+                if (nlp.height != navInsetPx) {
+                    nlp.height = Math.max(0, navInsetPx);
+                    systemNavBarScrim.setLayoutParams(nlp);
+                }
+                systemNavBarScrim.setBackgroundColor(barCol);
+                systemNavBarScrim.setVisibility((!inFs && navInsetPx > 0) ? View.VISIBLE : View.GONE);
+            }
+            if (!inFs) {
+                Window w = getWindow();
+                if (w != null) {
+                    w.setStatusBarColor(barCol);
+                    w.setNavigationBarColor(barCol);
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        WindowInsetsController ctrl = w.getInsetsController();
+                        if (ctrl != null) {
+                            ctrl.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** v121: Always keep Status Bar (time/battery) & Navigation Bar (Circle to Search) cleanly visible */
     private void syncSystemStatusBarAppearance() {
         try {
             boolean darkTop;
@@ -625,6 +686,7 @@ public class MainActivity extends Activity {
                 }
             }
             setSystemBarIconsDark(!darkTop);
+            updateSystemBarScrims(darkTop);
         } catch (Throwable ignored) {}
     }
 
@@ -650,15 +712,20 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) contentHost.getLayoutParams();
         boolean showTopOnWeb = !onHomeScreen && (nativeToolbarTopMode || topBarHeightDp > 0) && !floatModeActive && !topBarHidden;
         clp.topMargin = showTopOnWeb ? (statusInsetPx + dp(56)) : statusInsetPx;
-        if (imeInsetPx > 0) {
-            clp.bottomMargin = imeInsetPx;
-        } else {
-            clp.bottomMargin = 0;
-        }
+        clp.bottomMargin = Math.max(navInsetPx, imeInsetPx);
         contentHost.setLayoutParams(clp);
-        if (nativeHomeCol != null) {
-            nativeHomeCol.setPadding(dpToPx(14), statusInsetPx + dpToPx(12), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
+        if (nativeHomeRoot != null && nativeHomeRoot.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) nativeHomeRoot.getLayoutParams();
+            if (hlp.topMargin != statusInsetPx || hlp.bottomMargin != navInsetPx) {
+                hlp.topMargin = statusInsetPx;
+                hlp.bottomMargin = navInsetPx;
+                nativeHomeRoot.setLayoutParams(hlp);
+            }
         }
+        if (nativeHomeCol != null) {
+            nativeHomeCol.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(136));
+        }
+        syncSystemStatusBarAppearance();
         styleNativeToolbar();
         updateNativeToolbarLayout();
         updateUiWebViewBounds();
@@ -712,6 +779,14 @@ public class MainActivity extends Activity {
         }
         if (nativeTopBarHost != null && nativeTopBarHost.getVisibility() == View.VISIBLE) {
             bringToFrontIfNeeded(nativeTopBarHost);
+        }
+        if (customFullscreenView == null) {
+            if (systemStatusBarScrim != null && systemStatusBarScrim.getVisibility() == View.VISIBLE) {
+                bringToFrontIfNeeded(systemStatusBarScrim);
+            }
+            if (systemNavBarScrim != null && systemNavBarScrim.getVisibility() == View.VISIBLE) {
+                bringToFrontIfNeeded(systemNavBarScrim);
+            }
         }
         if (customFullscreenView != null && fullscreenHost != null) {
             bringToFrontIfNeeded(fullscreenHost);
@@ -8766,7 +8841,7 @@ public class MainActivity extends Activity {
                     new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
                 nativeDockWrap.setBackground(dockVeil);
             }
-            nativeDockWrap.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
+            nativeDockWrap.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(8));
 
             boolean dockFocusedStyle = (nativeDockInput != null && nativeDockInput.hasFocus());
             boolean hideOmniStyle = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedStyle;
@@ -8883,7 +8958,7 @@ public class MainActivity extends Activity {
         boolean hideForWebIme = !nativeToolbarOnHome && imeInsetPx > 0 && !dockInputFocused;
         boolean showDock = !compactTop && !hideForFloat && !hideForWebIme;
         FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nativeDockWrap.getLayoutParams();
-        dlp.bottomMargin = (showDock && imeInsetPx > 0) ? imeInsetPx : 0;
+        dlp.bottomMargin = (showDock && imeInsetPx > 0) ? imeInsetPx : navInsetPx;
         nativeDockWrap.setLayoutParams(dlp);
         nativeDockWrap.setVisibility(showDock ? View.VISIBLE : View.GONE);
         if (showDock) {
@@ -9208,8 +9283,7 @@ public class MainActivity extends Activity {
         nativeHomeCol.setOrientation(android.widget.LinearLayout.VERTICAL);
         nativeHomeCol.setClipChildren(false);
         nativeHomeCol.setClipToPadding(false);
-        int initTop = statusInsetPx > 0 ? statusInsetPx : dpToPx(34);
-        nativeHomeCol.setPadding(dpToPx(14), initTop + dpToPx(12), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
+        nativeHomeCol.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(136));
 
         // 0. CHROME HOME SECTION (shown when Home Layout == "chrome")
         nhChromeSection = buildChromeHomeSection();
@@ -13914,6 +13988,7 @@ public class MainActivity extends Activity {
 
     private void updateSystemStatusBarForTone(boolean darkSurface) {
         setSystemBarIconsDark(!darkSurface);
+        updateSystemBarScrims(darkSurface);
     }
 
     private void applyCurrentHomeGlassPalette() {
