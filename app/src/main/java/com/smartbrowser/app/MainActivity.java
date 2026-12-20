@@ -2118,24 +2118,43 @@ public class MainActivity extends Activity {
         pullRefreshPill.setBackground(bg);
     }
 
+    /** v124: Disable Pull-to-Refresh on vertical-swipe feeds (YouTube Shorts, Reels, TikTok, Maps, canvas apps) */
+    private boolean isPullToRefreshBlockedUrl(String url) {
+        if (url == null || url.isEmpty()) return false;
+        String u = url.toLowerCase(java.util.Locale.US);
+        return u.contains("/shorts")
+            || u.contains("/reel/")
+            || u.contains("/reels")
+            || u.contains("tiktok.com")
+            || u.contains("snapchat.com/spotlight")
+            || u.contains("maps.google.")
+            || u.contains("google.com/maps")
+            || u.contains("docs.google.")
+            || u.contains("sheets.google.")
+            || u.contains("slides.google.")
+            || u.contains("figma.com")
+            || u.contains("canva.com");
+    }
+
     private void attachWebViewPullToRefresh(final WebView wv) {
         if (wv == null) return;
         final float[] startXY = new float[2];
         final boolean[] tracking = new boolean[1];
         final boolean[] armed = new boolean[1];
-        final int showThresh = dpToPx(28);
-        final int triggerThresh = dpToPx(104);
+        final int showThresh = dpToPx(32);
+        final int triggerThresh = dpToPx(118);
         wv.setOnTouchListener((v, ev) -> {
-            if (onHomeScreen || wv != activeContentWebView) return false;
+            if (onHomeScreen || wv != activeContentWebView || customFullscreenView != null) return false;
             int act = ev.getActionMasked();
             if (act == android.view.MotionEvent.ACTION_DOWN) {
-                tracking[0] = (wv.getScrollY() == 0);
+                boolean blocked = isPullToRefreshBlockedUrl(wv.getUrl());
+                tracking[0] = !blocked && (wv.getScrollY() == 0) && !wv.canScrollVertically(-1);
                 armed[0] = false;
                 startXY[0] = ev.getRawX();
                 startXY[1] = ev.getRawY();
             } else if (act == android.view.MotionEvent.ACTION_MOVE) {
                 if (!tracking[0]) return false;
-                if (ev.getPointerCount() > 1 || wv.getScrollY() > 0) {
+                if (ev.getPointerCount() > 1 || wv.getScrollY() > 0 || wv.canScrollVertically(-1) || customFullscreenView != null) {
                     tracking[0] = false;
                     armed[0] = false;
                     if (pullRefreshPill != null) pullRefreshPill.setVisibility(View.GONE);
@@ -4237,6 +4256,17 @@ public class MainActivity extends Activity {
         return gd;
     }
 
+    /** v124: True 1px specular hairline glass border (matches Lumen CSS 1px rim without thick white band) */
+    private android.graphics.drawable.GradientDrawable makeHairlineBg(int fillColor, int radiusDp, int strokeColor) {
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setColor(fillColor);
+        gd.setCornerRadius(dpToPx(radiusDp));
+        if (strokeColor != 0) {
+            gd.setStroke(1, strokeColor);
+        }
+        return gd;
+    }
+
     private android.graphics.drawable.GradientDrawable makeTopRoundBg(int fillColor, int radiusDp, int strokeColor) {
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
         gd.setColor(fillColor);
@@ -4373,12 +4403,12 @@ public class MainActivity extends Activity {
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
         int bg = isDark
-            ? (amoled ? Color.argb(208, 14, 16, 22) : Color.argb(204, 26, 33, 50))
-            : Color.argb(199, 255, 255, 255);
+            ? (amoled ? Color.argb(168, 14, 16, 22) : Color.argb(156, 28, 34, 48))
+            : Color.argb(202, 255, 255, 255);
         int rim = isDark
-            ? (amoled ? Color.argb(40, 255, 255, 255) : Color.argb(36, 255, 255, 255))
-            : Color.argb(235, 255, 255, 255);
-        return makeRoundBg(bg, radiusDp, rim, 1);
+            ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255))
+            : Color.argb(145, 255, 255, 255);
+        return makeHairlineBg(bg, radiusDp, rim);
     }
 
     /** v120 Selected / Highlighted Lumen v56 Frosted-Glass Card with Accent Rim */
@@ -5244,10 +5274,10 @@ public class MainActivity extends Activity {
             final boolean menuAmoled = isDark && isAmoledBlackEnabled();
             final int glassFill   = menuSolid
                 ? (androidUi ? getM3CardSurface(isDark) : (isDark ? (menuAmoled ? Color.parseColor("#0E0E11") : Color.parseColor("#1E1F23")) : Color.parseColor("#FFFFFF")))
-                : (isDark ? (menuAmoled ? Color.argb(208, 14, 16, 22) : Color.argb(204, 26, 33, 50)) : Color.argb(199, 255, 255, 255));
+                : (isDark ? (menuAmoled ? Color.argb(168, 14, 16, 22) : Color.argb(156, 28, 34, 48)) : Color.argb(202, 255, 255, 255));
             final int glassStroke = menuSolid
                 ? (isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#D8E0EC"))
-                : (isDark ? Color.argb(36, 255, 255, 255) : Color.argb(235, 255, 255, 255));
+                : (isDark ? Color.argb(48, 255, 255, 255) : Color.argb(145, 255, 255, 255));
             final int activeFill  = Color.argb(31, 10, 132, 255);
             final int podFill     = isDark ? Color.argb(23, 255, 255, 255) : Color.argb(14, 15, 23, 42);
             final int podStroke   = isDark ? Color.argb(31, 255, 255, 255) : Color.argb(184, 255, 255, 255);
@@ -8870,11 +8900,11 @@ public class MainActivity extends Activity {
                 nativeDockCard.setPadding(dpToPx(12), dpToPx(hideOmniStyle ? 5 : 11), dpToPx(12), dpToPx(8));
                 applyLiquidElevation(nativeDockCard, 4, effDark ? Color.argb(85, 0, 0, 0) : Color.argb(24, 15, 23, 42));
             } else {
-                int dBg = inc ? Color.argb(214, 30, 21, 52)
-                    : (effDark ? (amoled ? Color.argb(212, 12, 14, 20) : Color.argb(209, 26, 33, 50)) : Color.argb(204, 255, 255, 255));
-                int dRim = inc ? Color.argb(145, 168, 85, 247)
-                    : (effDark ? (amoled ? Color.argb(42, 255, 255, 255) : Color.argb(38, 255, 255, 255)) : Color.argb(240, 255, 255, 255));
-                nativeDockCard.setBackground(makeRoundBg(dBg, 28, dRim, 1));
+                int dBg = inc ? Color.argb(188, 30, 21, 52)
+                    : (effDark ? (amoled ? Color.argb(176, 12, 14, 20) : Color.argb(162, 24, 30, 44)) : Color.argb(206, 255, 255, 255));
+                int dRim = inc ? Color.argb(135, 168, 85, 247)
+                    : (effDark ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255)) : Color.argb(150, 255, 255, 255));
+                nativeDockCard.setBackground(makeHairlineBg(dBg, 28, dRim));
                 nativeDockCard.setPadding(dpToPx(12), dpToPx(hideOmniStyle ? 5 : 11), dpToPx(12), dpToPx(8));
                 if (Build.VERSION.SDK_INT >= 21) nativeDockCard.setElevation(0f);
             }
@@ -8888,8 +8918,8 @@ public class MainActivity extends Activity {
                 int oBg = inc ? Color.argb(66, 139, 92, 246)
                     : (effDark ? Color.argb(28, 255, 255, 255) : Color.argb(36, 116, 128, 158));
                 int oRim = inc ? Color.argb(95, 192, 132, 252)
-                    : (effDark ? Color.argb(32, 255, 255, 255) : Color.argb(165, 255, 255, 255));
-                nativeOmniPill.setBackground(makeRoundBg(oBg, 24, oRim, 1));
+                    : (effDark ? Color.argb(34, 255, 255, 255) : Color.argb(120, 255, 255, 255));
+                nativeOmniPill.setBackground(makeHairlineBg(oBg, 24, oRim));
             }
             boolean dockFocusedNow = (nativeDockInput != null && nativeDockInput.hasFocus());
             boolean hideDupOmniNow = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedNow;
@@ -13964,9 +13994,9 @@ public class MainActivity extends Activity {
                 nativeWpPillBgColor = m3Pill;
                 nativeWpBorderColor = Color.argb(dark ? 70 : 55, Color.red(m3Rim), Color.green(m3Rim), Color.blue(m3Rim));
             } else {
-                nativeWpCardBgColor = dark ? (amoled ? Color.argb(204, 12, 14, 20) : Color.argb(204, 26, 33, 50)) : Color.argb(199, 255, 255, 255);
-                nativeWpPillBgColor = dark ? (amoled ? Color.argb(204, 18, 20, 28) : Color.argb(204, 26, 33, 50)) : Color.argb(199, 255, 255, 255);
-                nativeWpBorderColor = dark ? (amoled ? Color.argb(38, 255, 255, 255) : Color.argb(33, 255, 255, 255)) : Color.argb(235, 255, 255, 255);
+                nativeWpCardBgColor = dark ? (amoled ? Color.argb(148, 14, 16, 22) : Color.argb(138, 28, 34, 48)) : Color.argb(202, 255, 255, 255);
+                nativeWpPillBgColor = dark ? (amoled ? Color.argb(156, 18, 20, 28) : Color.argb(144, 28, 34, 48)) : Color.argb(202, 255, 255, 255);
+                nativeWpBorderColor = dark ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255)) : Color.argb(145, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
             nativeWpBackdropColor = m3Surf;
@@ -13976,9 +14006,9 @@ public class MainActivity extends Activity {
                 nativeWpPillBgColor   = amoled ? Color.parseColor("#18181C") : Color.parseColor("#282A30");
                 nativeWpBorderColor   = amoled ? Color.parseColor("#2E3036") : Color.parseColor("#3F434A");
             } else {
-                nativeWpCardBgColor   = amoled ? Color.argb(204, 12, 14, 20) : Color.argb(204, 26, 33, 50);
-                nativeWpPillBgColor   = amoled ? Color.argb(204, 18, 20, 28) : Color.argb(204, 26, 33, 50);
-                nativeWpBorderColor   = amoled ? Color.argb(38, 255, 255, 255) : Color.argb(33, 255, 255, 255);
+                nativeWpCardBgColor   = amoled ? Color.argb(148, 14, 16, 22) : Color.argb(138, 28, 34, 48);
+                nativeWpPillBgColor   = amoled ? Color.argb(156, 18, 20, 28) : Color.argb(144, 28, 34, 48);
+                nativeWpBorderColor   = amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
             nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#0D0D0F");
@@ -13988,9 +14018,9 @@ public class MainActivity extends Activity {
                 nativeWpPillBgColor   = Color.parseColor("#FFFFFF");
                 nativeWpBorderColor   = Color.parseColor("#C9D1DC");
             } else {
-                nativeWpCardBgColor   = Color.argb(199, 255, 255, 255);
-                nativeWpPillBgColor   = Color.argb(199, 255, 255, 255);
-                nativeWpBorderColor   = Color.argb(235, 255, 255, 255);
+                nativeWpCardBgColor   = Color.argb(202, 255, 255, 255);
+                nativeWpPillBgColor   = Color.argb(202, 255, 255, 255);
+                nativeWpBorderColor   = Color.argb(145, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
             nativeWpBackdropColor = Color.parseColor("#E5ECF7");
@@ -14036,13 +14066,14 @@ public class MainActivity extends Activity {
         boolean amoled = dark && isAmoledBlackEnabled();
         boolean solid = isHomeCardsSolid();
         int darkRim = solid ? (amoled ? Color.parseColor("#27272A") : Color.parseColor("#3C4043"))
-                            : (amoled ? Color.argb(38, 255, 255, 255) : Color.argb(26, 255, 255, 255));
+                            : (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255));
+        int rimUse = dark ? darkRim : cardStrk;
         if ("nhHeaderPill".equals(tag)) {
-            v.setBackground(makeRoundBg(cardBg, 28, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(cardBg, 28, rimUse, 1) : makeHairlineBg(cardBg, 28, rimUse));
         } else if ("nhHdrCircleBtn".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
         } else if ("nhGlassCard".equals(tag) || "nhHubCard".equals(tag)) {
-            v.setBackground(makeRoundBg(cardBg, 22, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeHairlineBg(cardBg, 22, rimUse));
             if (Build.VERSION.SDK_INT >= 21) {
                 v.setElevation(solid ? dpToPx(2) : 0f);
             }
@@ -14072,7 +14103,7 @@ public class MainActivity extends Activity {
                 icv.invalidate();
             }
         } else if ("nhBentoQaCard".equals(tag) || "nhBentoWxCard".equals(tag) || "nhBentoCricCard".equals(tag)) {
-            v.setBackground(makeRoundBg(cardBg, 22, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeHairlineBg(cardBg, 22, rimUse));
             if (Build.VERSION.SDK_INT >= 21) {
                 v.setElevation(solid ? dpToPx(2) : 0f);
             }
@@ -14082,12 +14113,12 @@ public class MainActivity extends Activity {
         } else if ("nhQpAddTile".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 14, Color.TRANSPARENT, 0));
         } else if ("nhChromeSearchBar".equals(tag)) {
-            v.setBackground(makeRoundBg(cardBg, 99, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(cardBg, 99, rimUse, 1) : makeHairlineBg(cardBg, 99, rimUse));
             if (Build.VERSION.SDK_INT >= 21) {
                 v.setElevation(solid ? dpToPx(2) : 0f);
             }
         } else if ("nhChromeCircle".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
             if (Build.VERSION.SDK_INT >= 21) {
                 v.setElevation(solid ? dpToPx(2) : 0f);
             }
@@ -14100,9 +14131,9 @@ public class MainActivity extends Activity {
             v.setBackground(makeRoundBg(chipBg, 99, dark ? darkRim : 0, dark ? 1 : 0));
             if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E4E4E7") : Color.parseColor("#334155"));
         } else if ("nhPill".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
         } else if ("nhPillBtn".equals(tag)) {
-            v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
+            v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
             if (v instanceof TextView) ((TextView) v).setTextColor(ink1);
         } else if ("nhAccentBg".equals(tag)) {
             int avBg = dark ? Color.parseColor("#6366F1") : nativeWpAccentColor;
@@ -14366,7 +14397,7 @@ public class MainActivity extends Activity {
             int cardRim = nativeWpBorderColor;
             for (View cv : cards) {
                 if (cv != null) {
-                    cv.setBackground(makeRoundBg(cardBg, 22, cardRim, 1));
+                    cv.setBackground(isHomeCardsSolid() ? makeRoundBg(cardBg, 22, cardRim, 1) : makeHairlineBg(cardBg, 22, cardRim));
                 }
             }
         } catch (Throwable ignored) {}
