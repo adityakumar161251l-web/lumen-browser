@@ -455,7 +455,7 @@ public class MainActivity extends Activity {
     private android.widget.ImageView nativeHomeBgImg = null;
     private android.widget.ScrollView nativeHomeHost = null;
     private android.widget.LinearLayout nativeHomeCol = null;
-    private String nativeActiveWpId = "art_html_glass";
+    private String nativeActiveWpId = "art_aurora";
     private String nativeWpAutoMode = "off";
     private String nativeWpBlurMode = "off";
     private View nativeHomeBlurOverlay = null;
@@ -4290,6 +4290,37 @@ public class MainActivity extends Activity {
     }
 
     /** v127: Clean Inner Card for Settings & Menu Sheets (matches Screenshot 589: crisp dark slate card, zero fog) */
+    private int parseColorSafe(String hex, int fallback) {
+        try {
+            if (hex != null && !hex.isEmpty()) return Color.parseColor(hex);
+        } catch (Throwable ignored) {}
+        return fallback;
+    }
+
+    /** v128: Crisp 3D Raised Colorful Badge with subtle top specular gloss & bottom bevel depth (zero milky fog) */
+    private android.graphics.drawable.Drawable make3dBadgeDrawable(int c1, int c2, float radiusPx) {
+        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
+        base.setCornerRadius(radiusPx);
+        base.setStroke(1, Color.argb(105, 255, 255, 255));
+
+        android.graphics.drawable.GradientDrawable topGloss = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.argb(66, 255, 255, 255), Color.argb(14, 255, 255, 255), Color.TRANSPARENT });
+        topGloss.setCornerRadius(Math.max(1f, radiusPx - 1f));
+
+        android.graphics.drawable.GradientDrawable botDepth = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[]{ Color.argb(56, 0, 0, 0), Color.TRANSPARENT, Color.TRANSPARENT });
+        botDepth.setCornerRadius(Math.max(1f, radiusPx - 1f));
+
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{ base, topGloss, botDepth });
+        ld.setLayerInset(1, 1, 1, 1, 2);
+        ld.setLayerInset(2, 1, 2, 1, 1);
+        return ld;
+    }
+
     private android.graphics.drawable.Drawable makeLumenSheetInnerCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         int fillCol = isDark
@@ -5406,13 +5437,13 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout libRow = new android.widget.LinearLayout(this);
             libRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             String[][] libDefs = new String[][]{
-                {"bookmark", "Bookmarks", bmCnt,   "#F59E0B", "mSaved"},
-                {"clock",    "History",   histCnt, "#8B5CF6", "mHistory"},
-                {"download", "Downloads", dlCnt,   "#10B981", "mDownloads"},
-                {"compass",  "Floating",  fltOn ? "On" : "Off", "#0EA5E9", "mFloatBall"}
+                {"bookmark", "Bookmarks", bmCnt,   "#FBBF24", "#D97706", "mSaved"},
+                {"clock",    "History",   histCnt, "#A78BFA", "#6D28D9", "mHistory"},
+                {"download", "Downloads", dlCnt,   "#34D399", "#059669", "mDownloads"},
+                {"compass",  "Floating",  fltOn ? "On" : "Off", "#38BDF8", "#0284C7", "mFloatBall"}
             };
             for (int i = 0; i < libDefs.length; i++) {
-                final String act = libDefs[i][4];
+                final String act = libDefs[i][5];
                 boolean active = (i == 3 && fltOn);
                 android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
                 tile.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -5421,12 +5452,14 @@ public class MainActivity extends Activity {
                     ? mBg(activeFill, 18f, blue, 1.3f)
                     : (menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 18)));
                 tile.setPadding(mp(2f), mp(10f), mp(2f), mp(8f));
+                applyLiquidElevation(tile, isDark ? 4 : 2, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(26, 15, 23, 42));
 
-                int tint = Color.parseColor(libDefs[i][3]);
-                int tintBg = Color.argb(isDark ? 52 : 46, Color.red(tint), Color.green(tint), Color.blue(tint));
-                FrameLayout ico = mIconBox(libDefs[i][0], tint,
-                    mBg(tintBg, 11.5f, Color.TRANSPARENT, 0f),
-                    34f, 16f, 1.4f);
+                int c1 = Color.parseColor(libDefs[i][3]);
+                int c2 = Color.parseColor(libDefs[i][4]);
+                FrameLayout ico = mIconBox(libDefs[i][0], Color.WHITE,
+                    make3dBadgeDrawable(c1, c2, mS * 12f),
+                    36f, 17.5f, 1.65f);
+                applyLiquidElevation(ico, 5, Color.argb(145, Color.red(c2), Color.green(c2), Color.blue(c2)));
                 tile.addView(ico);
 
                 TextView lb = new TextView(this);
@@ -5455,18 +5488,18 @@ public class MainActivity extends Activity {
             // ---------- Compact 3-Column Tool Grid (15544.png style: 12 compact icon-above-label tiles!) ----------
             int accTileFill = Color.argb(isDark ? 42 : 24, Color.red(blue), Color.green(blue), Color.blue(blue));
             Object[][] tools = new Object[][]{
-                {"bolt",        "Zapper Mode",   zapOn,   "mZapper"},
-                {"lock",        "Passwords",     false,   "mPasswords"},
-                {"sliders",     "Customise",     false,   "mCustomise"},
-                {"monitor",     "Desktop",       dskOn,   "mDesktopSite"},
-                {"book",        "Reader",        rdrOn,   "mReader"},
-                {"moon",        "Force Dark",    fdkOn,   "mForceDark"},
-                {"search",      "Find Page",     false,   "mFind"},
-                {"globe",       "Translate",     false,   "native_translate"},
-                {"sparkle",     "AI Assistant",  false,   "native_ai"},
-                {"download",    "Save Page",     false,   "native_save_page"},
-                {"file_doc",    "Save PDF",      false,   "native_pdf"},
-                {"play_filled", "PiP Video",     false,   "native_pip"}
+                {"bolt",        "Zapper Mode",   zapOn,   "mZapper",          "#FB923C", "#EA580C"},
+                {"lock",        "Passwords",     false,   "mPasswords",       "#60A5FA", "#2563EB"},
+                {"sliders",     "Customise",     false,   "mCustomise",       "#C084FC", "#9333EA"},
+                {"monitor",     "Desktop",       dskOn,   "mDesktopSite",     "#38BDF8", "#0284C7"},
+                {"book",        "Reader",        rdrOn,   "mReader",          "#2DD4BF", "#0D9488"},
+                {"moon",        "Force Dark",    fdkOn,   "mForceDark",       "#818CF8", "#4338CA"},
+                {"search",      "Find Page",     false,   "mFind",            "#34D399", "#059669"},
+                {"globe",       "Translate",     false,   "native_translate", "#3B82F6", "#1D4ED8"},
+                {"sparkle",     "AI Assistant",  false,   "native_ai",        "#F472B6", "#9333EA"},
+                {"download",    "Save Page",     false,   "native_save_page", "#22C55E", "#15803D"},
+                {"file_doc",    "Save PDF",      false,   "native_pdf",       "#F87171", "#DC2626"},
+                {"play_filled", "PiP Video",     false,   "native_pip",       "#FBBF24", "#EA580C"}
             };
             for (int r = 0; r < 4; r++) {
                 android.widget.LinearLayout tr = new android.widget.LinearLayout(this);
@@ -5475,26 +5508,31 @@ public class MainActivity extends Activity {
                     Object[] td = tools[r * 3 + c];
                     final String act = (String) td[3];
                     boolean isOn = (Boolean) td[2];
+                    int ic1 = Color.parseColor((String) td[4]);
+                    int ic2 = Color.parseColor((String) td[5]);
                     android.widget.LinearLayout tc = new android.widget.LinearLayout(this);
                     tc.setOrientation(android.widget.LinearLayout.VERTICAL);
                     tc.setGravity(android.view.Gravity.CENTER);
                     tc.setBackground(isOn
                         ? mBg(accTileFill, 16f, blue, 1.3f)
                         : (menuSolid ? mBg(glassFill, 16f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 16)));
-                    tc.setPadding(mp(6f), mp(10f), mp(6f), mp(9f));
+                    tc.setPadding(mp(6f), mp(9.5f), mp(6f), mp(8.5f));
+                    applyLiquidElevation(tc, isDark ? 4 : 2, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(24, 15, 23, 42));
 
-                    FrameLayout tIco = mIconBox((String) td[0], isOn ? blue : ink1, null, 22f, 18f, 1.5f);
+                    FrameLayout tIco = mIconBox((String) td[0], Color.WHITE,
+                        make3dBadgeDrawable(ic1, ic2, mS * 11.5f), 34f, 17f, 1.65f);
+                    applyLiquidElevation(tIco, 5, Color.argb(145, Color.red(ic2), Color.green(ic2), Color.blue(ic2)));
                     tc.addView(tIco);
 
                     TextView t1 = new TextView(this);
                     t1.setText((String) td[1]);
                     t1.setTextColor(isOn ? blue : ink1);
-                    mText(t1, 11.2f);
+                    mText(t1, 10.8f);
                     t1.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                     t1.setGravity(android.view.Gravity.CENTER);
                     t1.setSingleLine(true);
                     t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    tc.addView(t1, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 5f, 0, 0));
+                    tc.addView(t1, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 5.5f, 0, 0));
 
                     tc.setOnClickListener(v -> {
                         dlg.dismiss();
@@ -5573,8 +5611,9 @@ public class MainActivity extends Activity {
             adCapRow.setPadding(mp(12f), mp(10f), mp(12f), mp(10f));
 
             FrameLayout adIcoBox = mIconBox("shield", Color.WHITE,
-                mBg(Color.parseColor("#22C55E"), 12f, 0, 0),
-                36f, 18f, 1.8f);
+                make3dBadgeDrawable(Color.parseColor("#34D399"), Color.parseColor("#16A34A"), mS * 12f),
+                38f, 19f, 1.8f);
+            applyLiquidElevation(adIcoBox, 5, Color.argb(150, 22, 163, 74));
             adCapRow.addView(adIcoBox);
 
             android.widget.LinearLayout adTxtCol = new android.widget.LinearLayout(this);
@@ -5647,14 +5686,9 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout card = new android.widget.LinearLayout(this);
         card.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         card.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
-        bg.setCornerRadius(mS * 21f);
-        card.setBackground(bg);
+        card.setBackground(make3dBadgeDrawable(c1, c2, mS * 21f));
         card.setPadding(mp(14.5f), 0, mp(10f), 0);
-        if (Build.VERSION.SDK_INT >= 21) {
-            card.setElevation(0f);
-        }
+        applyLiquidElevation(card, 7, glow);
 
         FrameLayout ico = mIconBox(iconKind, Color.WHITE,
             mBg(Color.argb(46, 255, 255, 255), 13f, Color.TRANSPARENT, 0f), 38f, 20f, iconStrokeU);
@@ -6648,9 +6682,11 @@ public class MainActivity extends Activity {
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
-        int accCol = getActiveAccentColor(isDark);
-        int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
-        FrameLayout ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
+        int sc1 = parseColorSafe(c1Hex, Color.parseColor("#38BDF8"));
+        int sc2 = parseColorSafe(c2Hex, Color.parseColor("#0284C7"));
+        FrameLayout ico = makeIconBox(iconKind, Color.WHITE, sc1, 38, 19, 12);
+        ico.setBackground(make3dBadgeDrawable(sc1, sc2, dpToPx(12)));
+        applyLiquidElevation(ico, 5, Color.argb(145, Color.red(sc2), Color.green(sc2), Color.blue(sc2)));
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
         row.addView(ico, ilp);
@@ -6685,24 +6721,25 @@ public class MainActivity extends Activity {
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
         FrameLayout ico;
+        int nc1 = parseColorSafe(c1Hex, titleColorOverride != 0 ? titleColorOverride : Color.parseColor("#3B82F6"));
+        int nc2 = parseColorSafe(c2Hex, titleColorOverride != 0 ? titleColorOverride : Color.parseColor("#1D4ED8"));
         if (useGoogleBadge) {
-            int accCol = getActiveAccentColor(isDark);
-            int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
             ico = new FrameLayout(this);
-            ico.setBackground(makeRoundBg(softGlassBg, 12, 0, 0));
+            ico.setBackground(make3dBadgeDrawable(nc1, nc2, dpToPx(12)));
             String letter = (sub != null && !sub.trim().isEmpty())
                 ? sub.trim().substring(0, 1).toUpperCase(java.util.Locale.US) : "G";
             TextView letTv = new TextView(this);
             letTv.setText(letter);
-            letTv.setTextColor(accCol);
+            letTv.setTextColor(Color.WHITE);
             letTv.setTextSize(18f);
             letTv.setTypeface(null, android.graphics.Typeface.BOLD);
             letTv.setGravity(android.view.Gravity.CENTER);
             ico.addView(letTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            applyLiquidElevation(ico, 5, Color.argb(145, Color.red(nc2), Color.green(nc2), Color.blue(nc2)));
         } else {
-            int accCol = titleColorOverride != 0 ? titleColorOverride : getActiveAccentColor(isDark);
-            int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
-            ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
+            ico = makeIconBox(iconKind, Color.WHITE, nc1, 38, 19, 12);
+            ico.setBackground(make3dBadgeDrawable(nc1, nc2, dpToPx(12)));
+            applyLiquidElevation(ico, 5, Color.argb(145, Color.red(nc2), Color.green(nc2), Color.blue(nc2)));
         }
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
@@ -7748,13 +7785,23 @@ public class MainActivity extends Activity {
                 boolean isAct = wid.equals(nativeActiveWpId);
 
                 FrameLayout tile = new FrameLayout(this);
-                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    isNet ? new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]) }
-                          : new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) });
-                gd.setCornerRadius(dpToPx(18));
-                gd.setStroke(dpToPx(isAct ? 2 : 1), isAct ? accentCol : cardStroke);
-                tile.setBackground(gd);
+                if (!isNet && wid.startsWith("art_")) {
+                    android.graphics.drawable.Drawable artBg = createLumenArtWallpaperDrawable(wid, false, dpToPx(18));
+                    android.graphics.drawable.GradientDrawable borderOverlay = new android.graphics.drawable.GradientDrawable();
+                    borderOverlay.setColor(Color.TRANSPARENT);
+                    borderOverlay.setCornerRadius(dpToPx(18));
+                    borderOverlay.setStroke(dpToPx(isAct ? 2 : 1), isAct ? accentCol : cardStroke);
+                    tile.setBackground(new android.graphics.drawable.LayerDrawable(
+                        new android.graphics.drawable.Drawable[]{ artBg, borderOverlay }));
+                } else {
+                    android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        isNet ? new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]) }
+                              : new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) });
+                    gd.setCornerRadius(dpToPx(18));
+                    gd.setStroke(dpToPx(isAct ? 2 : 1), isAct ? accentCol : cardStroke);
+                    tile.setBackground(gd);
+                }
                 if (Build.VERSION.SDK_INT >= 21) {
                     tile.setOutlineProvider(new ViewOutlineProvider() {
                         @Override public void getOutline(View view, Outline outline) {
@@ -9449,10 +9496,11 @@ public class MainActivity extends Activity {
         spLp.rightMargin = dpToPx(10);
         hdr.addView(shPill, spLp);
 
-        // 2 Circular Frosted Action Buttons matching 14717.jpg (Sparkle = Change Wallpaper, Contrast = Day/Night)
-        FrameLayout wpCycleBtn = makeIconBox("sparkle", Color.parseColor("#1E293B"), Color.argb(235, 255, 255, 255), 34, 17, 99);
-        wpCycleBtn.setTag("nhHdrCircleBtn");
-        if (wpCycleBtn.getChildCount() > 0) wpCycleBtn.getChildAt(0).setTag("nhIconInk");
+        // 2 Colorful 3D Raised Circular Action Buttons (Sparkle = Change Wallpaper, Contrast = Day/Night)
+        FrameLayout wpCycleBtn = makeIconBox("sparkle", Color.WHITE, Color.parseColor("#8B5CF6"), 36, 17, 99);
+        wpCycleBtn.setTag("nhHdrWp3dBtn");
+        wpCycleBtn.setBackground(make3dBadgeDrawable(Color.parseColor("#EC4899"), Color.parseColor("#6366F1"), dpToPx(99)));
+        applyLiquidElevation(wpCycleBtn, 5, Color.argb(150, 139, 92, 246));
         wpCycleBtn.setOnClickListener(v -> {
             String nxt = getNextNativeWallpaperId(nativeActiveWpId);
             applyNativeWallpaper(nxt, true);
@@ -9461,14 +9509,15 @@ public class MainActivity extends Activity {
         });
         wpCycleBtn.setOnLongClickListener(v -> { emitSheetAction("openWallpaper", ""); return true; });
         attachIosSpringPress(wpCycleBtn);
-        android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
-        wcLp.rightMargin = dpToPx(7);
+        android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+        wcLp.rightMargin = dpToPx(8);
         hdr.addView(wpCycleBtn, wcLp);
 
-        FrameLayout modeBtn = makeIconBox("contrast_half", Color.parseColor("#1E293B"), Color.argb(235, 255, 255, 255), 34, 16, 99);
-        modeBtn.setTag("nhHdrCircleBtn");
+        FrameLayout modeBtn = makeIconBox("contrast_half", Color.WHITE, Color.parseColor("#F59E0B"), 36, 17, 99);
+        modeBtn.setTag("nhHdrMode3dBtn");
+        modeBtn.setBackground(make3dBadgeDrawable(Color.parseColor("#FBBF24"), Color.parseColor("#EA580C"), dpToPx(99)));
+        applyLiquidElevation(modeBtn, 5, Color.argb(150, 234, 88, 12));
         attachIosSpringPress(modeBtn);
-        if (modeBtn.getChildCount() > 0) modeBtn.getChildAt(0).setTag("nhIconInk");
         modeBtn.setOnClickListener(v -> {
             String nextMode = nativeToolbarDark ? "light" : "dark";
             nativeToolbarDark = !nativeToolbarDark;
@@ -9476,7 +9525,7 @@ public class MainActivity extends Activity {
             styleNativeHomeScreen();
             styleNativeToolbar();
         });
-        hdr.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)));
+        hdr.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
 
         addHomeBlock(hdr, 14);
 
@@ -9799,7 +9848,7 @@ public class MainActivity extends Activity {
         // Load saved Native Wallpaper preference
         try {
             android.content.SharedPreferences wpSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
-            nativeActiveWpId = wpSp.getString("wp_id", "art_html_glass");
+            nativeActiveWpId = wpSp.getString("wp_id", "art_aurora");
             nativeWpAutoMode = wpSp.getString("wp_auto", "off");
             nativeNetWpBatch = wpSp.getInt("wp_batch", 0);
             nativeWpBlurMode = wpSp.getString("wp_blur", "off");
@@ -12071,16 +12120,213 @@ public class MainActivity extends Activity {
         };
     }
 
-    // 12 System Wallpapers (6 Offline Art + 6 Colour Gradients) with tailored Adaptive Palette:
+    // 12 Lumen Browser v56 System Wallpapers (6 Offline Vector Art + 6 Colour Gradients) with Adaptive Palette:
     // {id, name, grad1, grad2, grad3, isDarkTone("1"/"0"), accentHex, tintCardHex, backdropHex}
     private static final String[][] NATIVE_ART_WPS = new String[][]{
-        {"art_html_glass", "Liquid Glass",  "#DCEBFA", "#EEF2FC", "#E6EAFA", "0", "#4C4ACA", "#FFFFFF", "#EEF3FC"},
-        {"art_rose_prism", "Rose Prism",    "#FBCFE8", "#FAF5FF", "#FED7AA", "0", "#DB2777", "#FFF5F8", "#FCEEF5"},
-        {"art_mint_aura",  "Emerald Mist",  "#CCFBF1", "#F0FDF4", "#E0E7FF", "0", "#059669", "#F2FDF9", "#ECFAF5"},
         {"art_aurora",     "Aurora Glass",  "#A78BFA", "#60A5FA", "#F9A8D4", "0", "#4F46E5", "#F8F6FF", "#ECE9FE"},
-        {"art_dusk",       "Pure Black",    "#000000", "#000000", "#000000", "1", "#FFFFFF", "#000000", "#000000"},
-        {"art_waves",      "Silk Waves",    "#0EA5E9", "#2563EB", "#4F46E5", "1", "#7DD3FC", "#0F294D", "#0E2242"}
+        {"art_dusk",       "Mountain Dusk", "#1E1B4B", "#6D28D9", "#F472B6", "1", "#C4B5FD", "#1B1638", "#14102B"},
+        {"art_waves",      "Silk Waves",    "#0EA5E9", "#2563EB", "#4F46E5", "1", "#7DD3FC", "#0F294D", "#0E2242"},
+        {"art_cosmos",     "Starry Cosmos", "#090D1A", "#3B1C6E", "#073558", "1", "#A78BFA", "#0F1528", "#090D1A"},
+        {"art_dunes",      "Desert Dunes",  "#FEF3C7", "#FDBA74", "#EA580C", "0", "#C2410C", "#FFF7ED", "#FFEDD5"},
+        {"art_hills",      "Emerald Hills", "#064E3B", "#0F766E", "#34D399", "1", "#6EE7B7", "#0B352D", "#062A24"}
     };
+
+    private String normalizeLegacyWpId(String id) {
+        if (id == null || id.isEmpty() || "art_html_glass".equals(id)) return "art_aurora";
+        if ("art_rose_prism".equals(id)) return "grad_rose";
+        if ("art_mint_aura".equals(id)) return "art_hills";
+        return id;
+    }
+
+    /** v128: Native 100% Vector Canvas Renderer for Lumen v56's 6 Offline Art Wallpapers (crisp at any resolution & in Picker tiles!) */
+    private android.graphics.drawable.Drawable createLumenArtWallpaperDrawable(final String wpId, final boolean darkDim, final float cornerRadiusPx) {
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path path = new android.graphics.Path();
+            private final android.graphics.Path clipPath = new android.graphics.Path();
+            private final android.graphics.RectF rectF = new android.graphics.RectF();
+
+            @Override
+            public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float w = b.width(), h = b.height();
+                if (w <= 0 || h <= 0) return;
+                int save = c.save();
+                if (cornerRadiusPx > 0f) {
+                    rectF.set(b);
+                    clipPath.reset();
+                    clipPath.addRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, android.graphics.Path.Direction.CW);
+                    c.clipPath(clipPath);
+                }
+                c.translate(b.left, b.top);
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                paint.setShader(null);
+
+                if ("art_aurora".equals(wpId)) {
+                    int[] cols = darkDim
+                        ? new int[]{ Color.parseColor("#3B2172"), Color.parseColor("#1E3A8A"), Color.parseColor("#6B2152") }
+                        : new int[]{ Color.parseColor("#A78BFA"), Color.parseColor("#60A5FA"), Color.parseColor("#F9A8D4") };
+                    paint.setShader(new android.graphics.LinearGradient(0, 0, w, h, cols, null, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(new android.graphics.RadialGradient(w * 0.18f, h * 0.18f, Math.max(w, h) * 0.55f,
+                        darkDim ? Color.argb(115, 139, 92, 246) : Color.argb(135, 196, 181, 253), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(new android.graphics.RadialGradient(w * 0.85f, h * 0.78f, Math.max(w, h) * 0.55f,
+                        darkDim ? Color.argb(105, 219, 39, 119) : Color.argb(125, 251, 207, 232), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                } else if ("art_dusk".equals(wpId)) {
+                    paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
+                        new int[]{ Color.parseColor("#1E1B4B"), Color.parseColor("#6D28D9"), Color.parseColor("#F472B6"), Color.parseColor("#FDBA74") },
+                        new float[]{ 0f, 0.45f, 0.78f, 1f }, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(null);
+                    paint.setColor(Color.argb(228, 254, 243, 199));
+                    c.drawCircle(w * 0.722f, h * 0.262f, Math.min(w, h) * 0.122f, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.637f); path.lineTo(w * 0.255f, h * 0.487f); path.lineTo(w * 0.533f, h * 0.600f);
+                    path.lineTo(w * 0.800f, h * 0.462f); path.lineTo(w, h * 0.562f); path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(176, 49, 46, 129));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.725f); path.lineTo(w * 0.211f, h * 0.612f); path.lineTo(w * 0.477f, h * 0.700f);
+                    path.lineTo(w * 0.755f, h * 0.581f); path.lineTo(w, h * 0.681f); path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(218, 30, 27, 75));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.825f); path.lineTo(w * 0.333f, h * 0.737f); path.lineTo(w * 0.677f, h * 0.812f);
+                    path.lineTo(w, h * 0.743f); path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.parseColor("#0F172A"));
+                    c.drawPath(path, paint);
+                } else if ("art_waves".equals(wpId)) {
+                    paint.setShader(new android.graphics.LinearGradient(0, 0, w, h,
+                        new int[]{ Color.parseColor("#0EA5E9"), Color.parseColor("#2563EB"), Color.parseColor("#4F46E5") },
+                        new float[]{ 0f, 0.5f, 1f }, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(null);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.325f);
+                    path.quadTo(w * 0.266f, h * 0.250f, w * 0.533f, h * 0.337f);
+                    path.quadTo(w * 0.78f, h * 0.415f, w, h * 0.312f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(74, 56, 189, 248));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.487f);
+                    path.quadTo(w * 0.311f, h * 0.406f, w * 0.600f, h * 0.506f);
+                    path.quadTo(w * 0.82f, h * 0.580f, w, h * 0.475f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(110, 29, 78, 216));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.675f);
+                    path.quadTo(w * 0.244f, h * 0.587f, w * 0.555f, h * 0.687f);
+                    path.quadTo(w * 0.80f, h * 0.765f, w, h * 0.650f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(145, 30, 27, 75));
+                    c.drawPath(path, paint);
+                } else if ("art_cosmos".equals(wpId)) {
+                    paint.setColor(Color.parseColor("#090D1A"));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(new android.graphics.RadialGradient(w * 0.25f, h * 0.28f, Math.max(w, h) * 0.55f,
+                        Color.argb(192, 124, 58, 237), Color.argb(0, 9, 13, 26), android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(new android.graphics.RadialGradient(w * 0.80f, h * 0.72f, Math.max(w, h) * 0.50f,
+                        Color.argb(166, 2, 132, 199), Color.argb(0, 9, 13, 26), android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(null);
+                    paint.setColor(Color.argb(210, 255, 255, 255));
+                    float[][] stars = new float[][]{
+                        {0.155f, 0.131f, 3.0f}, {0.344f, 0.087f, 2.0f}, {0.688f, 0.150f, 3.5f},
+                        {0.866f, 0.243f, 2.2f}, {0.244f, 0.325f, 2.5f}, {0.566f, 0.300f, 2.0f},
+                        {0.788f, 0.450f, 3.0f}, {0.177f, 0.600f, 2.2f}, {0.477f, 0.700f, 3.0f},
+                        {0.877f, 0.800f, 2.5f}, {0.310f, 0.510f, 1.8f}, {0.640f, 0.860f, 2.2f}
+                    };
+                    float starScale = Math.max(0.55f, Math.min(w, h) / 360f);
+                    for (float[] st : stars) {
+                        c.drawCircle(w * st[0], h * st[1], st[2] * starScale, paint);
+                    }
+                } else if ("art_dunes".equals(wpId)) {
+                    paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
+                        new int[]{ Color.parseColor("#FEF3C7"), Color.parseColor("#FDBA74"), Color.parseColor("#EA580C") },
+                        new float[]{ 0f, 0.5f, 1f }, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(null);
+                    paint.setColor(Color.argb(232, 255, 247, 237));
+                    c.drawCircle(w * 0.288f, h * 0.225f, Math.min(w, h) * 0.106f, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.562f);
+                    path.quadTo(w * 0.333f, h * 0.487f, w * 0.666f, h * 0.575f);
+                    path.quadTo(w * 0.85f, h * 0.618f, w, h * 0.550f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(145, 249, 115, 22));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.700f);
+                    path.quadTo(w * 0.311f, h * 0.618f, w * 0.622f, h * 0.712f);
+                    path.quadTo(w * 0.84f, h * 0.768f, w, h * 0.681f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(188, 194, 65, 12));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.825f);
+                    path.quadTo(w * 0.377f, h * 0.750f, w * 0.733f, h * 0.837f);
+                    path.quadTo(w * 0.88f, h * 0.875f, w, h * 0.812f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.parseColor("#7C2D12"));
+                    c.drawPath(path, paint);
+                } else if ("art_hills".equals(wpId)) {
+                    paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
+                        new int[]{ Color.parseColor("#064E3B"), Color.parseColor("#0F766E"), Color.parseColor("#A7F3D0") },
+                        new float[]{ 0f, 0.48f, 1f }, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, h, paint);
+                    paint.setShader(null);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.537f);
+                    path.quadTo(w * 0.277f, h * 0.450f, w * 0.577f, h * 0.550f);
+                    path.quadTo(w * 0.82f, h * 0.625f, w, h * 0.512f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(160, 6, 95, 70));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.675f);
+                    path.quadTo(w * 0.355f, h * 0.600f, w * 0.666f, h * 0.700f);
+                    path.quadTo(w * 0.85f, h * 0.750f, w, h * 0.656f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.argb(210, 6, 78, 59));
+                    c.drawPath(path, paint);
+
+                    path.reset();
+                    path.moveTo(0, h * 0.806f);
+                    path.quadTo(w * 0.266f, h * 0.743f, w * 0.600f, h * 0.818f);
+                    path.quadTo(w * 0.82f, h * 0.868f, w, h * 0.787f);
+                    path.lineTo(w, h); path.lineTo(0, h); path.close();
+                    paint.setColor(Color.parseColor("#022C22"));
+                    c.drawPath(path, paint);
+                }
+
+                if (darkDim && ("art_dunes".equals(wpId))) {
+                    paint.setShader(null);
+                    paint.setColor(Color.argb(100, 10, 14, 26));
+                    c.drawRect(0, 0, w, h, paint);
+                }
+                c.restoreToCount(save);
+            }
+            @Override public void setAlpha(int alpha) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+        };
+    }
 
     private static final String[][] NATIVE_GRAD_WPS = new String[][]{
         {"grad_rose",     "Sunset Rose",    "#FF9A9E", "#FAD0C4", "#FBC2EB", "0", "#E11D48", "#FFF5F6", "#FDE8EC"},
@@ -12115,10 +12361,11 @@ public class MainActivity extends Activity {
     };
 
     private String getNativeWallpaperName(String id) {
-        for (String[] w : NATIVE_ART_WPS) if (w[0].equals(id)) return w[1];
-        for (String[] w : NATIVE_GRAD_WPS) if (w[0].equals(id)) return w[1];
-        for (String[] w : NATIVE_NET_WPS) if (w[0].equals(id)) return w[1];
-        return "Liquid Glass";
+        String nid = normalizeLegacyWpId(id);
+        for (String[] w : NATIVE_ART_WPS) if (w[0].equals(nid)) return w[1];
+        for (String[] w : NATIVE_GRAD_WPS) if (w[0].equals(nid)) return w[1];
+        for (String[] w : NATIVE_NET_WPS) if (w[0].equals(nid)) return w[1];
+        return "Aurora Glass";
     }
 
     private String getNextNativeWallpaperId(String cur) {
@@ -12210,7 +12457,8 @@ public class MainActivity extends Activity {
     }
 
     private void applyNativeWallpaper(String wpId, boolean persist) {
-        if (wpId != null && !wpId.isEmpty()) nativeActiveWpId = wpId;
+        if (wpId != null && !wpId.isEmpty()) nativeActiveWpId = normalizeLegacyWpId(wpId);
+        else nativeActiveWpId = normalizeLegacyWpId(nativeActiveWpId);
         if (persist) {
             try {
                 getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
@@ -12236,23 +12484,13 @@ public class MainActivity extends Activity {
         }
         applyHomeLayoutVisibility();
 
-        // 1. Check 6 Offline Art Wallpapers
+        // 1. Check 6 Offline Lumen Vector Art Wallpapers
         for (String[] w : NATIVE_ART_WPS) {
             if (w[0].equals(nativeActiveWpId)) {
                 if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
                 boolean dark = nativeToolbarDark;
                 nativeWpEffectiveDark = dark;
-                if ("art_html_glass".equals(w[0])) {
-                    nativeHomeRoot.setBackground(makeV25LiquidGlassBg(nativeToolbarDark));
-                } else {
-                    int c1 = Color.parseColor(w[2]), c2 = Color.parseColor(w[3]), c3 = Color.parseColor(w[4]);
-                    if (nativeToolbarDark && "0".equals(w[5])) {
-                        // Optimize light wallpapers smoothly for Night Mode
-                        c1 = darkenColor(c1, 0.24f); c2 = darkenColor(c2, 0.20f); c3 = darkenColor(c3, 0.24f);
-                    }
-                    nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2, c3 }));
-                }
+                nativeHomeRoot.setBackground(createLumenArtWallpaperDrawable(w[0], nativeToolbarDark, 0f));
                 configureSystemWpPalette(dark, w[6], w[7], w[8]);
                 applyCurrentHomeGlassPalette();
                 styleNativeToolbar();
@@ -12302,11 +12540,11 @@ public class MainActivity extends Activity {
             }
         }
 
-        // Fallback to Liquid Glass
+        // Fallback to Aurora Glass (Lumen default)
         if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
         nativeWpEffectiveDark = nativeToolbarDark;
-        nativeHomeRoot.setBackground(makeV25LiquidGlassBg(nativeToolbarDark));
-        configureSystemWpPalette(nativeToolbarDark, "#4C4ACA", "#FFFFFF", "#EEF3FC");
+        nativeHomeRoot.setBackground(createLumenArtWallpaperDrawable("art_aurora", nativeToolbarDark, 0f));
+        configureSystemWpPalette(nativeToolbarDark, "#4F46E5", "#F8F6FF", "#ECE9FE");
         applyCurrentHomeGlassPalette();
         styleNativeToolbar();
     }
@@ -14113,6 +14351,14 @@ public class MainActivity extends Activity {
         if ("nhHeaderPill".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(cardBg, 28, rimUse, 1) : makeLumenGlassDrawable(dark, 28, false));
             if (!solid) applyLumenFloatingShadow(v, dark, false);
+        } else if ("nhHdrWp3dBtn".equals(tag)) {
+            v.setBackground(make3dBadgeDrawable(Color.parseColor("#EC4899"), Color.parseColor("#6366F1"), dpToPx(99)));
+            applyLiquidElevation(v, 5, Color.argb(150, 139, 92, 246));
+        } else if ("nhHdrMode3dBtn".equals(tag)) {
+            int mc1 = dark ? Color.parseColor("#6366F1") : Color.parseColor("#FBBF24");
+            int mc2 = dark ? Color.parseColor("#0284C7") : Color.parseColor("#EA580C");
+            v.setBackground(make3dBadgeDrawable(mc1, mc2, dpToPx(99)));
+            applyLiquidElevation(v, 5, Color.argb(150, Color.red(mc2), Color.green(mc2), Color.blue(mc2)));
         } else if ("nhHdrCircleBtn".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
         } else if ("nhGlassCard".equals(tag) || "nhHubCard".equals(tag)) {

@@ -172,7 +172,7 @@ public class SmartState {
     public String uiStyle = "ios";          // "android" (Eye-Comfort Material), "ios" (Liquid Glass)
     public String homeLayout = "smart";     // "chrome" (Chrome Home), "smart" (Smart Home)
     public String homeCardStyle = "transparent"; // "solid", "transparent"
-    public String wallpaper = "art_html_glass";
+    public String wallpaper = "art_aurora";
     public String wpAuto = "off";
     public String engine = "google";
     public String customEngineUrl = "";
@@ -206,7 +206,7 @@ public class SmartState {
         uiStyle = prefs.getString("uiStyle", "ios");
         homeLayout = prefs.getString("homeLayout", "smart");
         homeCardStyle = prefs.getString("homeCardStyle", "transparent");
-        wallpaper = prefs.getString("wallpaper", "art_html_glass");
+        wallpaper = prefs.getString("wallpaper", "art_aurora");
         wpAuto = prefs.getString("wpAuto", "off");
         engine = prefs.getString("engine", "google");
         customEngineUrl = prefs.getString("customEngineUrl", "");
