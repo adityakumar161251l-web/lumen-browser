@@ -6465,11 +6465,8 @@ public class MainActivity extends Activity {
             win.setGravity(android.view.Gravity.BOTTOM);
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             win.setDimAmount(0.42f);
-            win.setWindowAnimations(0);
+            win.setWindowAnimations(android.R.style.Animation_InputMethod);
         }
-        sheet.setAlpha(0f);
-        sheet.setTranslationY(dpToPx(52));
-        dlg.setOnShowListener(di -> animateIosSheetEnter(sheet));
         outBody[0] = body;
         activeNativeSheetDialog = dlg;
         return dlg;
@@ -6508,22 +6505,10 @@ public class MainActivity extends Activity {
 
     private void dismissSheetWithIosSpring(final android.app.Dialog dlg, final View sheet) {
         if (dlg == null) return;
-        if (sheet == null) {
-            try { dlg.dismiss(); } catch (Throwable ignored) {}
-            return;
+        if (sheet != null) {
+            sheet.animate().cancel();
         }
-        sheet.animate().cancel();
-        sheet.animate()
-            .translationY(dpToPx(96))
-            .scaleX(0.96f)
-            .scaleY(0.96f)
-            .alpha(0f)
-            .setDuration(190L)
-            .setInterpolator(new android.view.animation.AccelerateInterpolator(1.35f))
-            .withEndAction(() -> {
-                try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) {}
-            })
-            .start();
+        try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) {}
     }
 
     /** Interactive iOS Gesture-Driven Drag-to-Dismiss on Sheet Grabber & Header */
