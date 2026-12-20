@@ -4290,83 +4290,6 @@ public class MainActivity extends Activity {
     }
 
     /** v127: Clean Inner Card for Settings & Menu Sheets (matches Screenshot 589: crisp dark slate card, zero fog) */
-    private int parseColorSafe(String hex, int fallback) {
-        try {
-            if (hex != null && !hex.isEmpty()) return Color.parseColor(hex);
-        } catch (Throwable ignored) {}
-        return fallback;
-    }
-
-    /** v128: Crisp 3D Raised Colorful Badge with subtle top specular gloss & bottom bevel depth (zero milky fog) */
-    private android.graphics.drawable.Drawable make3dBadgeDrawable(int c1, int c2, float radiusPx) {
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
-        base.setCornerRadius(radiusPx);
-        base.setStroke(1, Color.argb(105, 255, 255, 255));
-
-        android.graphics.drawable.GradientDrawable topGloss = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.argb(66, 255, 255, 255), Color.argb(14, 255, 255, 255), Color.TRANSPARENT });
-        topGloss.setCornerRadius(Math.max(1f, radiusPx - 1f));
-
-        android.graphics.drawable.GradientDrawable botDepth = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{ Color.argb(56, 0, 0, 0), Color.TRANSPARENT, Color.TRANSPARENT });
-        botDepth.setCornerRadius(Math.max(1f, radiusPx - 1f));
-
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[]{ base, topGloss, botDepth });
-        ld.setLayerInset(1, 1, 1, 1, 2);
-        ld.setLayerInset(2, 1, 2, 1, 1);
-        return ld;
-    }
-
-    /** v129: Minimal Frosted Duotone Glass Icon Badge (soft pastel frosted glass + luminous thin border) */
-    private android.graphics.drawable.Drawable makeDuotoneGlassBadge(boolean isDark, int c1, int c2, float radiusPx) {
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable();
-        base.setColor(isDark ? Color.argb(160, 22, 28, 44) : Color.argb(236, 255, 255, 255));
-        base.setCornerRadius(radiusPx);
-
-        android.graphics.drawable.GradientDrawable tintGrad = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{
-                Color.argb(isDark ? 68 : 40, Color.red(c1), Color.green(c1), Color.blue(c1)),
-                Color.argb(isDark ? 36 : 24, Color.red(c2), Color.green(c2), Color.blue(c2))
-            });
-        tintGrad.setCornerRadius(radiusPx);
-        tintGrad.setStroke(Math.max(2, dpToPx(1)), Color.argb(isDark ? 145 : 112, Color.red(c1), Color.green(c1), Color.blue(c1)));
-
-        return new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ base, tintGrad });
-    }
-
-    /** v129: Minimal Frosted Duotone Glass Card (soft pastel tinted frosted tile + delicate glowing rim) */
-    private android.graphics.drawable.Drawable makeDuotoneGlassCard(boolean isDark, int tint, float radiusPx, boolean selected) {
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable();
-        base.setColor(isDark ? Color.argb(200, 22, 28, 44) : Color.argb(236, 255, 255, 255));
-        base.setCornerRadius(radiusPx);
-
-        android.graphics.drawable.GradientDrawable tintGrad = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{
-                Color.argb(isDark ? (selected ? 78 : 48) : (selected ? 54 : 34), Color.red(tint), Color.green(tint), Color.blue(tint)),
-                Color.argb(isDark ? (selected ? 44 : 24) : (selected ? 26 : 16), Color.red(tint), Color.green(tint), Color.blue(tint))
-            });
-        tintGrad.setCornerRadius(radiusPx);
-        tintGrad.setStroke(selected ? Math.max(3, dpToPx(2)) : Math.max(1, dpToPx(1)),
-            Color.argb(isDark ? (selected ? 210 : 102) : (selected ? 190 : 88), Color.red(tint), Color.green(tint), Color.blue(tint)));
-
-        return new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ base, tintGrad });
-    }
-
-    /** v129: Vibrant ink color for Duotone Glass icons (deep rich color in Light mode, luminous pastel in Dark mode) */
-    private int duotoneIconInk(boolean isDark, int c1, int c2) {
-        if (!isDark) return c2;
-        int r = Math.min(255, Color.red(c1) + (255 - Color.red(c1)) / 3);
-        int g = Math.min(255, Color.green(c1) + (255 - Color.green(c1)) / 3);
-        int b = Math.min(255, Color.blue(c1) + (255 - Color.blue(c1)) / 3);
-        return Color.rgb(r, g, b);
-    }
-
     private android.graphics.drawable.Drawable makeLumenSheetInnerCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         int fillCol = isDark
@@ -4725,26 +4648,6 @@ public class MainActivity extends Activity {
                     c.drawCircle(12*s, 12*s, 8.5f*s, p);
                     c.drawLine(3.5f*s, 12*s, 20.5f*s, 12*s, p);
                     c.drawOval(new android.graphics.RectF(8.5f*s, 3.5f*s, 15.5f*s, 20.5f*s), p);
-                    break;
-                case "link":
-                    c.save();
-                    c.rotate(-45f, 12*s, 12*s);
-                    c.drawRoundRect(new android.graphics.RectF(4*s, 8.8f*s, 13.5f*s, 15.2f*s), 3.2f*s, 3.2f*s, p);
-                    c.drawRoundRect(new android.graphics.RectF(10.5f*s, 8.8f*s, 20*s, 15.2f*s), 3.2f*s, 3.2f*s, p);
-                    c.restore();
-                    break;
-                case "shield_globe":
-                    path.moveTo(12*s, 3*s);
-                    path.lineTo(19.5f*s, 6*s);
-                    path.lineTo(19.5f*s, 11.8f*s);
-                    path.cubicTo(19.5f*s, 16.4f*s, 16.2f*s, 19.8f*s, 12*s, 21.2f*s);
-                    path.cubicTo(7.8f*s, 19.8f*s, 4.5f*s, 16.4f*s, 4.5f*s, 11.8f*s);
-                    path.lineTo(4.5f*s, 6*s);
-                    path.close();
-                    c.drawPath(path, p);
-                    c.drawCircle(12*s, 11.8f*s, 4.2f*s, p);
-                    c.drawLine(7.8f*s, 11.8f*s, 16.2f*s, 11.8f*s, p);
-                    c.drawOval(new android.graphics.RectF(10.1f*s, 7.6f*s, 13.9f*s, 16.0f*s), p);
                     break;
                 case "back":
                     c.drawLine(15*s, 5.5f*s, 8.5f*s, 12*s, p);
@@ -5503,29 +5406,27 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout libRow = new android.widget.LinearLayout(this);
             libRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             String[][] libDefs = new String[][]{
-                {"bookmark", "Bookmarks", bmCnt,   "#FBBF24", "#D97706", "mSaved"},
-                {"clock",    "History",   histCnt, "#A78BFA", "#6D28D9", "mHistory"},
-                {"download", "Downloads", dlCnt,   "#34D399", "#059669", "mDownloads"},
-                {"compass",  "Floating",  fltOn ? "On" : "Off", "#38BDF8", "#0284C7", "mFloatBall"}
+                {"bookmark", "Bookmarks", bmCnt,   "#F59E0B", "mSaved"},
+                {"clock",    "History",   histCnt, "#8B5CF6", "mHistory"},
+                {"download", "Downloads", dlCnt,   "#10B981", "mDownloads"},
+                {"compass",  "Floating",  fltOn ? "On" : "Off", "#0EA5E9", "mFloatBall"}
             };
             for (int i = 0; i < libDefs.length; i++) {
-                final String act = libDefs[i][5];
+                final String act = libDefs[i][4];
                 boolean active = (i == 3 && fltOn);
                 android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
                 tile.setOrientation(android.widget.LinearLayout.VERTICAL);
                 tile.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-                int c1 = Color.parseColor(libDefs[i][3]);
-                int c2 = Color.parseColor(libDefs[i][4]);
                 tile.setBackground(active
-                    ? makeDuotoneGlassCard(isDark, blue, mS * 18f, true)
-                    : (menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeDuotoneGlassCard(isDark, c1, mS * 18f, false)));
+                    ? mBg(activeFill, 18f, blue, 1.3f)
+                    : (menuSolid ? mBg(glassFill, 18f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 18)));
                 tile.setPadding(mp(2f), mp(10f), mp(2f), mp(8f));
-                applyLiquidElevation(tile, isDark ? 3 : 2, Color.argb(isDark ? 85 : 32, Color.red(c1), Color.green(c1), Color.blue(c1)));
 
-                FrameLayout ico = mIconBox(libDefs[i][0], duotoneIconInk(isDark, c1, c2),
-                    makeDuotoneGlassBadge(isDark, c1, c2, mS * 12f),
-                    36f, 18f, 1.75f);
-                applyLiquidElevation(ico, 3, Color.argb(isDark ? 95 : 42, Color.red(c1), Color.green(c1), Color.blue(c1)));
+                int tint = Color.parseColor(libDefs[i][3]);
+                int tintBg = Color.argb(isDark ? 52 : 46, Color.red(tint), Color.green(tint), Color.blue(tint));
+                FrameLayout ico = mIconBox(libDefs[i][0], tint,
+                    mBg(tintBg, 11.5f, Color.TRANSPARENT, 0f),
+                    34f, 16f, 1.4f);
                 tile.addView(ico);
 
                 TextView lb = new TextView(this);
@@ -5554,18 +5455,18 @@ public class MainActivity extends Activity {
             // ---------- Compact 3-Column Tool Grid (15544.png style: 12 compact icon-above-label tiles!) ----------
             int accTileFill = Color.argb(isDark ? 42 : 24, Color.red(blue), Color.green(blue), Color.blue(blue));
             Object[][] tools = new Object[][]{
-                {"bolt",        "Zapper Mode",   zapOn,   "mZapper",          "#FB923C", "#EA580C"},
-                {"lock",        "Passwords",     false,   "mPasswords",       "#60A5FA", "#2563EB"},
-                {"sliders",     "Customise",     false,   "mCustomise",       "#C084FC", "#9333EA"},
-                {"monitor",     "Desktop",       dskOn,   "mDesktopSite",     "#38BDF8", "#0284C7"},
-                {"book",        "Reader",        rdrOn,   "mReader",          "#2DD4BF", "#0D9488"},
-                {"moon",        "Force Dark",    fdkOn,   "mForceDark",       "#818CF8", "#4338CA"},
-                {"search",      "Find Page",     false,   "mFind",            "#34D399", "#059669"},
-                {"globe",       "Translate",     false,   "native_translate", "#3B82F6", "#1D4ED8"},
-                {"sparkle",     "AI Assistant",  false,   "native_ai",        "#F472B6", "#9333EA"},
-                {"download",    "Save Page",     false,   "native_save_page", "#22C55E", "#15803D"},
-                {"file_doc",    "Save PDF",      false,   "native_pdf",       "#F87171", "#DC2626"},
-                {"play_filled", "PiP Video",     false,   "native_pip",       "#FBBF24", "#EA580C"}
+                {"bolt",        "Zapper Mode",   zapOn,   "mZapper"},
+                {"lock",        "Passwords",     false,   "mPasswords"},
+                {"sliders",     "Customise",     false,   "mCustomise"},
+                {"monitor",     "Desktop",       dskOn,   "mDesktopSite"},
+                {"book",        "Reader",        rdrOn,   "mReader"},
+                {"moon",        "Force Dark",    fdkOn,   "mForceDark"},
+                {"search",      "Find Page",     false,   "mFind"},
+                {"globe",       "Translate",     false,   "native_translate"},
+                {"sparkle",     "AI Assistant",  false,   "native_ai"},
+                {"download",    "Save Page",     false,   "native_save_page"},
+                {"file_doc",    "Save PDF",      false,   "native_pdf"},
+                {"play_filled", "PiP Video",     false,   "native_pip"}
             };
             for (int r = 0; r < 4; r++) {
                 android.widget.LinearLayout tr = new android.widget.LinearLayout(this);
@@ -5574,31 +5475,26 @@ public class MainActivity extends Activity {
                     Object[] td = tools[r * 3 + c];
                     final String act = (String) td[3];
                     boolean isOn = (Boolean) td[2];
-                    int ic1 = Color.parseColor((String) td[4]);
-                    int ic2 = Color.parseColor((String) td[5]);
                     android.widget.LinearLayout tc = new android.widget.LinearLayout(this);
                     tc.setOrientation(android.widget.LinearLayout.VERTICAL);
                     tc.setGravity(android.view.Gravity.CENTER);
                     tc.setBackground(isOn
-                        ? makeDuotoneGlassCard(isDark, blue, mS * 16f, true)
-                        : (menuSolid ? mBg(glassFill, 16f, glassStroke, 1f) : makeDuotoneGlassCard(isDark, ic1, mS * 16f, false)));
-                    tc.setPadding(mp(6f), mp(9.5f), mp(6f), mp(8.5f));
-                    applyLiquidElevation(tc, isDark ? 3 : 2, Color.argb(isDark ? 80 : 30, Color.red(ic1), Color.green(ic1), Color.blue(ic1)));
+                        ? mBg(accTileFill, 16f, blue, 1.3f)
+                        : (menuSolid ? mBg(glassFill, 16f, glassStroke, 1f) : makeLumenSheetInnerCard(isDark, 16)));
+                    tc.setPadding(mp(6f), mp(10f), mp(6f), mp(9f));
 
-                    FrameLayout tIco = mIconBox((String) td[0], duotoneIconInk(isDark, ic1, ic2),
-                        makeDuotoneGlassBadge(isDark, ic1, ic2, mS * 11.5f), 34f, 17.5f, 1.75f);
-                    applyLiquidElevation(tIco, 3, Color.argb(isDark ? 90 : 40, Color.red(ic1), Color.green(ic1), Color.blue(ic1)));
+                    FrameLayout tIco = mIconBox((String) td[0], isOn ? blue : ink1, null, 22f, 18f, 1.5f);
                     tc.addView(tIco);
 
                     TextView t1 = new TextView(this);
                     t1.setText((String) td[1]);
                     t1.setTextColor(isOn ? blue : ink1);
-                    mText(t1, 10.8f);
+                    mText(t1, 11.2f);
                     t1.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                     t1.setGravity(android.view.Gravity.CENTER);
                     t1.setSingleLine(true);
                     t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    tc.addView(t1, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 5.5f, 0, 0));
+                    tc.addView(t1, mLp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 5f, 0, 0));
 
                     tc.setOnClickListener(v -> {
                         dlg.dismiss();
@@ -5673,14 +5569,12 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout adCapRow = new android.widget.LinearLayout(this);
             adCapRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             adCapRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            int adC1 = Color.parseColor("#10B981"), adC2 = Color.parseColor("#059669");
-            adCapRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1.1f) : makeDuotoneGlassCard(isDark, adC1, mS * 18f, false));
+            adCapRow.setBackground(menuSolid ? mBg(glassFill, 18f, glassStroke, 1.1f) : makeLumenSheetInnerCard(isDark, 18));
             adCapRow.setPadding(mp(12f), mp(10f), mp(12f), mp(10f));
 
-            FrameLayout adIcoBox = mIconBox("shield", duotoneIconInk(isDark, adC1, adC2),
-                makeDuotoneGlassBadge(isDark, adC1, adC2, mS * 12f),
-                38f, 19.5f, 1.85f);
-            applyLiquidElevation(adIcoBox, 3, Color.argb(isDark ? 95 : 44, Color.red(adC1), Color.green(adC1), Color.blue(adC1)));
+            FrameLayout adIcoBox = mIconBox("shield", Color.WHITE,
+                mBg(Color.parseColor("#22C55E"), 12f, 0, 0),
+                36f, 18f, 1.8f);
             adCapRow.addView(adIcoBox);
 
             android.widget.LinearLayout adTxtCol = new android.widget.LinearLayout(this);
@@ -5753,9 +5647,14 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout card = new android.widget.LinearLayout(this);
         card.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         card.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        card.setBackground(make3dBadgeDrawable(c1, c2, mS * 21f));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2 });
+        bg.setCornerRadius(mS * 21f);
+        card.setBackground(bg);
         card.setPadding(mp(14.5f), 0, mp(10f), 0);
-        applyLiquidElevation(card, 7, glow);
+        if (Build.VERSION.SDK_INT >= 21) {
+            card.setElevation(0f);
+        }
 
         FrameLayout ico = mIconBox(iconKind, Color.WHITE,
             mBg(Color.argb(46, 255, 255, 255), 13f, Color.TRANSPARENT, 0f), 38f, 20f, iconStrokeU);
@@ -6749,11 +6648,9 @@ public class MainActivity extends Activity {
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
-        int sc1 = parseColorSafe(c1Hex, Color.parseColor("#38BDF8"));
-        int sc2 = parseColorSafe(c2Hex, Color.parseColor("#0284C7"));
-        FrameLayout ico = makeIconBox(iconKind, duotoneIconInk(isDark, sc1, sc2), Color.TRANSPARENT, 38, 19, 12);
-        ico.setBackground(makeDuotoneGlassBadge(isDark, sc1, sc2, dpToPx(12)));
-        applyLiquidElevation(ico, 3, Color.argb(isDark ? 95 : 42, Color.red(sc1), Color.green(sc1), Color.blue(sc1)));
+        int accCol = getActiveAccentColor(isDark);
+        int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
+        FrameLayout ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
         row.addView(ico, ilp);
@@ -6788,26 +6685,24 @@ public class MainActivity extends Activity {
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
         FrameLayout ico;
-        int nc1 = parseColorSafe(c1Hex, titleColorOverride != 0 ? titleColorOverride : Color.parseColor("#3B82F6"));
-        int nc2 = parseColorSafe(c2Hex, titleColorOverride != 0 ? titleColorOverride : Color.parseColor("#1D4ED8"));
-        int nInk = duotoneIconInk(isDark, nc1, nc2);
         if (useGoogleBadge) {
+            int accCol = getActiveAccentColor(isDark);
+            int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
             ico = new FrameLayout(this);
-            ico.setBackground(makeDuotoneGlassBadge(isDark, nc1, nc2, dpToPx(12)));
+            ico.setBackground(makeRoundBg(softGlassBg, 12, 0, 0));
             String letter = (sub != null && !sub.trim().isEmpty())
                 ? sub.trim().substring(0, 1).toUpperCase(java.util.Locale.US) : "G";
             TextView letTv = new TextView(this);
             letTv.setText(letter);
-            letTv.setTextColor(nInk);
-            letTv.setTextSize(18.5f);
+            letTv.setTextColor(accCol);
+            letTv.setTextSize(18f);
             letTv.setTypeface(null, android.graphics.Typeface.BOLD);
             letTv.setGravity(android.view.Gravity.CENTER);
             ico.addView(letTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            applyLiquidElevation(ico, 3, Color.argb(isDark ? 95 : 42, Color.red(nc1), Color.green(nc1), Color.blue(nc1)));
         } else {
-            ico = makeIconBox(iconKind, nInk, Color.TRANSPARENT, 38, 19, 12);
-            ico.setBackground(makeDuotoneGlassBadge(isDark, nc1, nc2, dpToPx(12)));
-            applyLiquidElevation(ico, 3, Color.argb(isDark ? 95 : 42, Color.red(nc1), Color.green(nc1), Color.blue(nc1)));
+            int accCol = titleColorOverride != 0 ? titleColorOverride : getActiveAccentColor(isDark);
+            int softGlassBg = Color.argb(isDark ? 36 : 24, Color.red(accCol), Color.green(accCol), Color.blue(accCol));
+            ico = makeIconBox(iconKind, accCol, softGlassBg, 38, 19, 12);
         }
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
@@ -8023,14 +7918,14 @@ public class MainActivity extends Activity {
             grp2.addView(makeGroupedIconNavRow(isDark, "search", "#0A84FF", "#006EE6", "Search Engine & Custom", engLabel, 0, true,
                 v -> { dlg.dismiss(); openNativeSearchEngineDialog(); }));
             grp2.addView(makeGroupedDivider(isDark));
-            grp2.addView(makeGroupedIconSwitchRow(isDark, "link", "#0EA5E9", "#0284C7", "Show Full Link (URL)", "Display complete webpage URL in address bar",
+            grp2.addView(makeGroupedIconSwitchRow(isDark, "globe", "#0EA5E9", "#0284C7", "Show Full Link (URL)", "Display complete webpage URL in address bar",
                 v82Sp.getBoolean("show_full_url", false),
                 on -> {
                     v82Sp.edit().putBoolean("show_full_url", on).apply();
                     refreshAddressBarUrlText();
                 }));
             grp2.addView(makeGroupedDivider(isDark));
-            grp2.addView(makeGroupedIconNavRow(isDark, "shield_globe", "#10B981", "#059669", "Secure DNS", dnsLabel, 0, false,
+            grp2.addView(makeGroupedIconNavRow(isDark, "globe", "#0EA5E9", "#0284C7", "Secure DNS", dnsLabel, 0, false,
                 v -> { dlg.dismiss(); emitSheetAction("openDns", ""); }));
             addSpacedRow(body, grp2);
 
@@ -9564,11 +9459,10 @@ public class MainActivity extends Activity {
         spLp.rightMargin = dpToPx(10);
         hdr.addView(shPill, spLp);
 
-        // 2 Colorful 3D Raised Circular Action Buttons (Sparkle = Change Wallpaper, Contrast = Day/Night)
-        FrameLayout wpCycleBtn = makeIconBox("sparkle", Color.WHITE, Color.parseColor("#8B5CF6"), 36, 17, 99);
-        wpCycleBtn.setTag("nhHdrWp3dBtn");
-        wpCycleBtn.setBackground(make3dBadgeDrawable(Color.parseColor("#EC4899"), Color.parseColor("#6366F1"), dpToPx(99)));
-        applyLiquidElevation(wpCycleBtn, 5, Color.argb(150, 139, 92, 246));
+        // 2 Circular Frosted Action Buttons matching 14717.jpg (Sparkle = Change Wallpaper, Contrast = Day/Night)
+        FrameLayout wpCycleBtn = makeIconBox("sparkle", Color.parseColor("#1E293B"), Color.argb(235, 255, 255, 255), 34, 17, 99);
+        wpCycleBtn.setTag("nhHdrCircleBtn");
+        if (wpCycleBtn.getChildCount() > 0) wpCycleBtn.getChildAt(0).setTag("nhIconInk");
         wpCycleBtn.setOnClickListener(v -> {
             String nxt = getNextNativeWallpaperId(nativeActiveWpId);
             applyNativeWallpaper(nxt, true);
@@ -9577,15 +9471,14 @@ public class MainActivity extends Activity {
         });
         wpCycleBtn.setOnLongClickListener(v -> { emitSheetAction("openWallpaper", ""); return true; });
         attachIosSpringPress(wpCycleBtn);
-        android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
-        wcLp.rightMargin = dpToPx(8);
+        android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
+        wcLp.rightMargin = dpToPx(7);
         hdr.addView(wpCycleBtn, wcLp);
 
-        FrameLayout modeBtn = makeIconBox("contrast_half", Color.WHITE, Color.parseColor("#F59E0B"), 36, 17, 99);
-        modeBtn.setTag("nhHdrMode3dBtn");
-        modeBtn.setBackground(make3dBadgeDrawable(Color.parseColor("#FBBF24"), Color.parseColor("#EA580C"), dpToPx(99)));
-        applyLiquidElevation(modeBtn, 5, Color.argb(150, 234, 88, 12));
+        FrameLayout modeBtn = makeIconBox("contrast_half", Color.parseColor("#1E293B"), Color.argb(235, 255, 255, 255), 34, 16, 99);
+        modeBtn.setTag("nhHdrCircleBtn");
         attachIosSpringPress(modeBtn);
+        if (modeBtn.getChildCount() > 0) modeBtn.getChildAt(0).setTag("nhIconInk");
         modeBtn.setOnClickListener(v -> {
             String nextMode = nativeToolbarDark ? "light" : "dark";
             nativeToolbarDark = !nativeToolbarDark;
@@ -9593,7 +9486,7 @@ public class MainActivity extends Activity {
             styleNativeHomeScreen();
             styleNativeToolbar();
         });
-        hdr.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
+        hdr.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)));
 
         addHomeBlock(hdr, 14);
 
@@ -14419,14 +14312,6 @@ public class MainActivity extends Activity {
         if ("nhHeaderPill".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(cardBg, 28, rimUse, 1) : makeLumenGlassDrawable(dark, 28, false));
             if (!solid) applyLumenFloatingShadow(v, dark, false);
-        } else if ("nhHdrWp3dBtn".equals(tag)) {
-            v.setBackground(make3dBadgeDrawable(Color.parseColor("#EC4899"), Color.parseColor("#6366F1"), dpToPx(99)));
-            applyLiquidElevation(v, 5, Color.argb(150, 139, 92, 246));
-        } else if ("nhHdrMode3dBtn".equals(tag)) {
-            int mc1 = dark ? Color.parseColor("#6366F1") : Color.parseColor("#FBBF24");
-            int mc2 = dark ? Color.parseColor("#0284C7") : Color.parseColor("#EA580C");
-            v.setBackground(make3dBadgeDrawable(mc1, mc2, dpToPx(99)));
-            applyLiquidElevation(v, 5, Color.argb(150, Color.red(mc2), Color.green(mc2), Color.blue(mc2)));
         } else if ("nhHdrCircleBtn".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
         } else if ("nhGlassCard".equals(tag) || "nhHubCard".equals(tag)) {
@@ -15990,19 +15875,18 @@ public class MainActivity extends Activity {
             boolean isEncrypted = !"off".equals(curDns);
             for (String[] pr : providers) if (pr[0].equals(curDns) && isEncrypted) curTitle = pr[3];
 
-            // Minimal Frosted Duotone Glass Hero Banner
-            int heroAccent = isEncrypted ? Color.parseColor("#10B981") : Color.parseColor("#0EA5E9");
-            int heroAccent2 = isEncrypted ? Color.parseColor("#059669") : Color.parseColor("#0284C7");
+            // Soft pale-blue Hero Banner
             android.widget.LinearLayout hero = new android.widget.LinearLayout(this);
             hero.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            hero.setBackground(makeDuotoneGlassCard(isDark, heroAccent, dpToPx(22), false));
+            int heroTop  = isDark ? Color.argb(242, 24, 42, 72) : Color.argb(250, 236, 248, 255);
+            int heroBot  = isDark ? Color.argb(245, 16, 29, 52) : Color.argb(246, 219, 239, 254);
+            int heroStrk = isDark ? Color.argb(85, 56, 189, 248) : Color.argb(220, 147, 197, 253);
+            hero.setBackground(makeLiquidGlassSurface(heroTop, heroBot, 22, heroStrk, 1, isDark ? Color.argb(46, 255, 255, 255) : Color.argb(190, 255, 255, 255)));
             hero.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
-            applyLiquidElevation(hero, 4, Color.argb(isDark ? 95 : 42, Color.red(heroAccent), Color.green(heroAccent), Color.blue(heroAccent)));
+            applyLiquidElevation(hero, 6, Color.argb(isDark ? 110 : 58, 10, 132, 255));
 
-            FrameLayout hIco = makeIconBox("shield_globe", duotoneIconInk(isDark, heroAccent, heroAccent2), Color.TRANSPARENT, 42, 22, 13);
-            hIco.setBackground(makeDuotoneGlassBadge(isDark, heroAccent, heroAccent2, dpToPx(13)));
-            applyLiquidElevation(hIco, 3, Color.argb(isDark ? 95 : 44, Color.red(heroAccent), Color.green(heroAccent), Color.blue(heroAccent)));
+            FrameLayout hIco = makeGradientIconBox("globe", "#22A2FF", "#0A84FF", 42, 21, 13, Color.argb(85, 10, 132, 255));
             android.widget.LinearLayout.LayoutParams hIcoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
             hIcoLp.rightMargin = dpToPx(12);
             hero.addView(hIco, hIcoLp);
@@ -16034,16 +15918,14 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                int prCol = Color.parseColor(pr[2]);
-                row.setBackground(act ? makeDuotoneGlassCard(isDark, prCol, dpToPx(20), true) : makeLumenSheetInnerCard(isDark, 20));
+                row.setBackground(act ? makeLiquidGlassCardSelected(isDark, 20, Color.parseColor("#0A84FF")) : makeLiquidGlassCard(isDark, 20));
                 row.setPadding(dpToPx(13), dpToPx(12), dpToPx(13), dpToPx(12));
-                applyLiquidElevation(row, act ? 5 : 3, act ? Color.argb(isDark ? 110 : 52, Color.red(prCol), Color.green(prCol), Color.blue(prCol)) : softShadow);
+                applyLiquidElevation(row, act ? 6 : 4, act ? Color.argb(isDark ? 115 : 64, 10, 132, 255) : softShadow);
 
                 TextView badge = new TextView(this);
-                badge.setText(pr[1]); badge.setTextColor(duotoneIconInk(isDark, prCol, prCol)); badge.setTextSize(13.5f);
+                badge.setText(pr[1]); badge.setTextColor(Color.WHITE); badge.setTextSize(13f);
                 badge.setTypeface(null, android.graphics.Typeface.BOLD); badge.setGravity(android.view.Gravity.CENTER);
-                badge.setBackground(makeDuotoneGlassBadge(isDark, prCol, prCol, dpToPx(12)));
-                applyLiquidElevation(badge, 3, Color.argb(isDark ? 90 : 40, Color.red(prCol), Color.green(prCol), Color.blue(prCol)));
+                badge.setBackground(makeRoundBg(Color.parseColor(pr[2]), 12, 0, 0));
                 android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
                 bLp.rightMargin = dpToPx(12);
                 row.addView(badge, bLp);
@@ -16073,7 +15955,7 @@ public class MainActivity extends Activity {
             // Customised DoH URL Card
             android.widget.LinearLayout custCard = new android.widget.LinearLayout(this);
             custCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            custCard.setBackground(makeLumenSheetInnerCard(isDark, 22));
+            custCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
             custCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
             applyLiquidElevation(custCard, 3, softShadow);
 
