@@ -4270,55 +4270,63 @@ public class MainActivity extends Activity {
         return smartState != null && "solid".equals(smartState.homeCardStyle);
     }
 
-    /** v86 Adaptive Card Surface: Android Eye-Comfort Matte (#FFFFFF/#28292A) or iOS Liquid Glass */
+    /** v120 Unified Lumen v56 Frosted-Glass Card Surface (Settings, Menu, Sheets, Both UI Styles) */
     private android.graphics.drawable.Drawable makeLiquidGlassCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
-        if (isAndroidUiStyle()) {
-            return makeRoundBg(getM3CardSurface(isDark), radiusDp, Color.TRANSPARENT, 0);
+        boolean solid = isHomeCardsSolid();
+        if (solid) {
+            int bg = isAndroidUiStyle()
+                ? getM3CardSurface(isDark)
+                : (isDark ? (amoled ? Color.parseColor("#0E0E11") : Color.parseColor("#1E1F23")) : Color.parseColor("#FFFFFF"));
+            int rim = isDark ? (amoled ? Color.parseColor("#27272A") : Color.parseColor("#3C4043")) : Color.parseColor("#D8E0EC");
+            return makeRoundBg(bg, radiusDp, rim, 1);
         }
-        return makeLiquidGlassSurface(
-            isDark ? (amoled ? Color.argb(244, 14, 14, 16) : Color.argb(236, 30, 30, 34)) : Color.argb(248, 255, 255, 255),
-            isDark ? (amoled ? Color.argb(248, 8, 8, 10)   : Color.argb(242, 22, 22, 25)) : Color.argb(240, 244, 248, 255),
-            radiusDp,
-            isDark ? (amoled ? Color.argb(44, 255, 255, 255) : Color.argb(38, 255, 255, 255)) : Color.argb(250, 255, 255, 255),
-            1,
-            isDark ? Color.argb(28, 255, 255, 255) : Color.argb(145, 255, 255, 255));
+        int bg = isDark
+            ? (amoled ? Color.argb(208, 14, 16, 22) : Color.argb(204, 26, 33, 50))
+            : Color.argb(199, 255, 255, 255);
+        int rim = isDark
+            ? (amoled ? Color.argb(40, 255, 255, 255) : Color.argb(36, 255, 255, 255))
+            : Color.argb(235, 255, 255, 255);
+        return makeRoundBg(bg, radiusDp, rim, 1);
     }
 
-    /** v80 Selected / Highlighted Liquid Glass Card with Accent Luminous Glow */
+    /** v120 Selected / Highlighted Lumen v56 Frosted-Glass Card with Accent Rim */
     private android.graphics.drawable.Drawable makeLiquidGlassCardSelected(boolean isDark, int radiusDp, int accentColor) {
-        if (isAndroidUiStyle()) {
-            int bg = getM3PrimaryContainer(isDark);
-            int rim = Color.argb(isDark ? 210 : 190, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor));
-            return makeRoundBg(bg, radiusDp, rim, 2);
-        }
         boolean amoled = isDark && isAmoledBlackEnabled();
-        int baseVal = amoled ? 12 : 24;
-        int topWash = isDark
-            ? Color.argb(242, Math.min(255, baseVal + Color.red(accentColor) / 8), Math.min(255, baseVal + Color.green(accentColor) / 8), Math.min(255, baseVal + Color.blue(accentColor) / 8))
-            : Color.argb(248, 238, 245, 255);
-        int botWash = isDark
-            ? (amoled ? Color.argb(248, 8, 8, 10) : Color.argb(244, 20, 20, 24))
-            : Color.argb(244, 226, 238, 255);
-        int rimCol = Color.argb(isDark ? 190 : 180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor));
-        return makeLiquidGlassSurface(
-            topWash, botWash, radiusDp, rimCol, 2,
-            isDark ? Color.argb(38, 255, 255, 255) : Color.argb(170, 255, 255, 255));
+        boolean solid = isHomeCardsSolid();
+        int rimCol = Color.argb(isDark ? 195 : 185, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor));
+        if (solid) {
+            int bg = isAndroidUiStyle()
+                ? getM3PrimaryContainer(isDark)
+                : (isDark ? (amoled ? Color.parseColor("#141824") : Color.parseColor("#232A3E")) : Color.parseColor("#EEF4FF"));
+            return makeRoundBg(bg, radiusDp, rimCol, 2);
+        }
+        int bg = isDark
+            ? (amoled
+                ? Color.argb(216, Math.min(255, 16 + Color.red(accentColor) / 10), Math.min(255, 18 + Color.green(accentColor) / 10), Math.min(255, 24 + Color.blue(accentColor) / 10))
+                : Color.argb(214, Math.min(255, 28 + Color.red(accentColor) / 9), Math.min(255, 35 + Color.green(accentColor) / 9), Math.min(255, 54 + Color.blue(accentColor) / 9)))
+            : Color.argb(214, 236, 244, 255);
+        return makeRoundBg(bg, radiusDp, rimCol, 2);
     }
 
-    /** v86 Floating Sheet Container: Android Eye-Comfort Matte (#F8F9FA/#1F1F1F) or iOS Liquid Glass */
+    /** v120 Unified Lumen v56 Frosted-Glass Floating Sheet Container (Settings, Menu, Tabs, All Modals) */
     private android.graphics.drawable.Drawable makeLiquidSheetSurface(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
-        if (isAndroidUiStyle()) {
-            return makeRoundBg(getM3Surface(isDark), radiusDp, Color.TRANSPARENT, 0);
+        boolean solid = isHomeCardsSolid();
+        if (solid) {
+            int bg = isAndroidUiStyle()
+                ? getM3Surface(isDark)
+                : (isDark ? (amoled ? Color.parseColor("#0A0A0D") : Color.parseColor("#141720")) : Color.parseColor("#F4F7FC"));
+            int rim = isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#DCE3F0");
+            return makeRoundBg(bg, radiusDp, rim, 1);
         }
         return makeLiquidGlassSurface(
-            isDark ? (amoled ? Color.argb(252, 8, 8, 10)  : Color.argb(248, 20, 21, 24)) : Color.argb(252, 234, 239, 246),
-            isDark ? (amoled ? Color.argb(254, 0, 0, 0)   : Color.argb(250, 13, 14, 17)) : Color.argb(250, 222, 229, 240),
+            isDark ? (amoled ? Color.argb(232, 10, 12, 18) : Color.argb(226, 22, 28, 44)) : Color.argb(222, 255, 255, 255),
+            isDark ? (amoled ? Color.argb(236, 6, 8, 12)   : Color.argb(220, 16, 21, 34)) : Color.argb(212, 238, 244, 255),
             radiusDp,
-            isDark ? (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(46, 255, 255, 255)) : Color.argb(252, 255, 255, 255),
+            isDark ? (amoled ? Color.argb(46, 255, 255, 255) : Color.argb(42, 255, 255, 255)) : Color.argb(240, 255, 255, 255),
             1,
-            isDark ? Color.argb(32, 255, 255, 255) : Color.argb(175, 255, 255, 255));
+            isDark ? Color.argb(24, 255, 255, 255) : Color.argb(140, 255, 255, 255));
     }
 
     /** v80 Full-Screen Ambient Liquid Glass Canvas (Country Onboarding, Downloads, Full Views) */
@@ -5141,10 +5149,14 @@ public class MainActivity extends Activity {
             final int ink2        = androidUi
                 ? getM3OnSurfaceVariant(isDark)
                 : (isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
-            final int glassFill   = androidUi
-                ? getM3CardSurface(isDark)
-                : (isDark ? Color.argb(28, 255, 255, 255) : Color.argb(242, 255, 255, 255));
-            final int glassStroke = Color.TRANSPARENT;
+            final boolean menuSolid = isHomeCardsSolid();
+            final boolean menuAmoled = isDark && isAmoledBlackEnabled();
+            final int glassFill   = menuSolid
+                ? (androidUi ? getM3CardSurface(isDark) : (isDark ? (menuAmoled ? Color.parseColor("#0E0E11") : Color.parseColor("#1E1F23")) : Color.parseColor("#FFFFFF")))
+                : (isDark ? (menuAmoled ? Color.argb(208, 14, 16, 22) : Color.argb(204, 26, 33, 50)) : Color.argb(199, 255, 255, 255));
+            final int glassStroke = menuSolid
+                ? (isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#D8E0EC"))
+                : (isDark ? Color.argb(36, 255, 255, 255) : Color.argb(235, 255, 255, 255));
             final int activeFill  = Color.argb(31, 10, 132, 255);
             final int podFill     = isDark ? Color.argb(23, 255, 255, 255) : Color.argb(14, 15, 23, 42);
             final int podStroke   = isDark ? Color.argb(31, 255, 255, 255) : Color.argb(184, 255, 255, 255);
@@ -8736,45 +8748,57 @@ public class MainActivity extends Activity {
             }
         }
 
-        // 2. Main Bottom Dock Search Bar — Liquid Glass Style (matches Screenshot 3: floating frosted
-        //    glass card with luminous top sheen, soft cool-silver recessed search capsule, elevated white G orb)
+        // 2. Main Bottom Dock Search Bar — Unified Lumen v56 Frosted-Glass Style (matches Home cards & sheets)
+        boolean dockSolid = isHomeCardsSolid();
         if (nativeDockCard != null && !compactTop) {
-            int veilSolid = effDark ? (amoled ? Color.argb(242, 0, 0, 0) : Color.argb(234, 12, 12, 14)) : Color.argb(232, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
-            int veilMid   = effDark ? (amoled ? Color.argb(155, 0, 0, 0) : Color.argb(145, 12, 12, 14)) : Color.argb(145, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
-            android.graphics.drawable.GradientDrawable dockVeil = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
-            nativeDockWrap.setBackground(dockVeil);
-            nativeDockWrap.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
-
-            if (androidUi) {
-                int dBg = getM3CardSurface(effDark);
-                int dRim = Color.argb(effDark ? 85 : 65, Color.red(getM3Outline(effDark)), Color.green(getM3Outline(effDark)), Color.blue(getM3Outline(effDark)));
-                nativeDockCard.setBackground(makeRoundBg(dBg, 28, dRim, 1));
-                nativeDockCard.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(8));
-                applyLiquidElevation(nativeDockCard, 4, effDark ? Color.argb(75, 0, 0, 0) : Color.argb(20, 15, 23, 42));
+            if (nativeToolbarOnHome && !dockSolid) {
+                int veilBot = effDark ? (amoled ? Color.argb(105, 0, 0, 0) : Color.argb(90, 12, 16, 28)) : Color.argb(72, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+                int veilMid = effDark ? (amoled ? Color.argb(45, 0, 0, 0) : Color.argb(38, 12, 16, 28)) : Color.argb(28, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+                android.graphics.drawable.GradientDrawable dockVeil = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{ Color.TRANSPARENT, veilMid, veilBot });
+                nativeDockWrap.setBackground(dockVeil);
             } else {
-                int dockTop  = inc ? Color.argb(246, 30, 21, 52)  : (amoled ? Color.argb(252, 8, 8, 10)   : (effDark ? Color.argb(240, 24, 24, 27) : Color.argb(248, 255, 255, 255)));
-                int dockBot  = inc ? Color.argb(248, 19, 13, 34)  : (amoled ? Color.argb(255, 0, 0, 0)    : (effDark ? Color.argb(246, 16, 16, 19) : Color.argb(242, 245, 248, 254)));
-                int dockRim  = inc ? Color.argb(150, 168, 85, 247): (effDark ? Color.argb(46, 255, 255, 255) : Color.argb(252, 255, 255, 255));
-                int dockSpec = effDark ? Color.argb(32, 255, 255, 255) : Color.argb(210, 255, 255, 255);
-                nativeDockCard.setBackground(makeLiquidGlassSurface(dockTop, dockBot, 28, dockRim, 1, dockSpec));
-                boolean dockFocusedStyle = (nativeDockInput != null && nativeDockInput.hasFocus());
-                boolean hideOmniStyle = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedStyle;
+                int veilSolid = effDark ? (amoled ? Color.argb(228, 0, 0, 0) : Color.argb(210, 14, 18, 30)) : Color.argb(205, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+                int veilMid   = effDark ? (amoled ? Color.argb(120, 0, 0, 0) : Color.argb(105, 14, 18, 30)) : Color.argb(95, Color.red(nativeWpBackdropColor), Color.green(nativeWpBackdropColor), Color.blue(nativeWpBackdropColor));
+                android.graphics.drawable.GradientDrawable dockVeil = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
+                nativeDockWrap.setBackground(dockVeil);
+            }
+            nativeDockWrap.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
+
+            boolean dockFocusedStyle = (nativeDockInput != null && nativeDockInput.hasFocus());
+            boolean hideOmniStyle = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedStyle;
+            if (dockSolid) {
+                int dBg = inc ? Color.parseColor("#1E1534")
+                    : (androidUi ? getM3CardSurface(effDark) : (effDark ? (amoled ? Color.parseColor("#0E0E11") : Color.parseColor("#1E1F23")) : Color.parseColor("#FFFFFF")));
+                int dRim = inc ? Color.argb(145, 168, 85, 247)
+                    : (effDark ? (amoled ? Color.parseColor("#27272A") : Color.parseColor("#3C4043")) : Color.parseColor("#C9D1DC"));
+                nativeDockCard.setBackground(makeRoundBg(dBg, 28, dRim, 1));
                 nativeDockCard.setPadding(dpToPx(12), dpToPx(hideOmniStyle ? 5 : 11), dpToPx(12), dpToPx(8));
-                applyLiquidElevation(nativeDockCard, 12, effDark ? Color.argb(165, 0, 0, 0) : Color.argb(95, 15, 23, 42));
+                applyLiquidElevation(nativeDockCard, 4, effDark ? Color.argb(85, 0, 0, 0) : Color.argb(24, 15, 23, 42));
+            } else {
+                int dBg = inc ? Color.argb(214, 30, 21, 52)
+                    : (effDark ? (amoled ? Color.argb(212, 12, 14, 20) : Color.argb(209, 26, 33, 50)) : Color.argb(204, 255, 255, 255));
+                int dRim = inc ? Color.argb(145, 168, 85, 247)
+                    : (effDark ? (amoled ? Color.argb(42, 255, 255, 255) : Color.argb(38, 255, 255, 255)) : Color.argb(240, 255, 255, 255));
+                nativeDockCard.setBackground(makeRoundBg(dBg, 28, dRim, 1));
+                nativeDockCard.setPadding(dpToPx(12), dpToPx(hideOmniStyle ? 5 : 11), dpToPx(12), dpToPx(8));
+                if (Build.VERSION.SDK_INT >= 21) nativeDockCard.setElevation(0f);
             }
         }
         if (nativeOmniPill != null) {
-            if (androidUi) {
-                int oBg = getM3PillSurface(effDark);
-                nativeOmniPill.setBackground(makeRoundBg(oBg, 99, Color.TRANSPARENT, 0));
+            if (dockSolid) {
+                int oBg = inc ? Color.parseColor("#2B1E4A")
+                    : (androidUi ? getM3PillSurface(effDark) : (effDark ? (amoled ? Color.parseColor("#18181C") : Color.parseColor("#282A30")) : Color.parseColor("#EEF1F6")));
+                nativeOmniPill.setBackground(makeRoundBg(oBg, 24, Color.TRANSPARENT, 0));
             } else {
-                int omniTop  = inc ? Color.argb(242, 43, 30, 74)  : (amoled ? Color.argb(250, 18, 18, 20) : (effDark ? Color.argb(242, 34, 34, 38) : Color.argb(235, 226, 231, 239)));
-                int omniBot  = inc ? Color.argb(246, 33, 22, 58)  : (amoled ? Color.argb(252, 12, 12, 14) : (effDark ? Color.argb(246, 26, 26, 30) : Color.argb(240, 219, 225, 235)));
-                int omniRim  = inc ? Color.argb(115, 192, 132, 252) : (effDark ? Color.argb(42, 255, 255, 255) : Color.argb(175, 255, 255, 255));
-                int omniSpec = effDark ? Color.argb(28, 255, 255, 255) : Color.argb(115, 255, 255, 255);
-                nativeOmniPill.setBackground(makeLiquidGlassSurface(omniTop, omniBot, 24, omniRim, 1, omniSpec));
+                int oBg = inc ? Color.argb(66, 139, 92, 246)
+                    : (effDark ? Color.argb(28, 255, 255, 255) : Color.argb(36, 116, 128, 158));
+                int oRim = inc ? Color.argb(95, 192, 132, 252)
+                    : (effDark ? Color.argb(32, 255, 255, 255) : Color.argb(165, 255, 255, 255));
+                nativeOmniPill.setBackground(makeRoundBg(oBg, 24, oRim, 1));
             }
             boolean dockFocusedNow = (nativeDockInput != null && nativeDockInput.hasFocus());
             boolean hideDupOmniNow = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedNow;
@@ -13850,9 +13874,9 @@ public class MainActivity extends Activity {
                 nativeWpPillBgColor = m3Pill;
                 nativeWpBorderColor = Color.argb(dark ? 70 : 55, Color.red(m3Rim), Color.green(m3Rim), Color.blue(m3Rim));
             } else {
-                nativeWpCardBgColor = Color.argb(dark ? 226 : 235, Color.red(m3Card), Color.green(m3Card), Color.blue(m3Card));
-                nativeWpPillBgColor = Color.argb(dark ? 232 : 240, Color.red(m3Pill), Color.green(m3Pill), Color.blue(m3Pill));
-                nativeWpBorderColor = Color.argb(dark ? 60 : 50, Color.red(m3Rim), Color.green(m3Rim), Color.blue(m3Rim));
+                nativeWpCardBgColor = dark ? (amoled ? Color.argb(204, 12, 14, 20) : Color.argb(204, 26, 33, 50)) : Color.argb(199, 255, 255, 255);
+                nativeWpPillBgColor = dark ? (amoled ? Color.argb(204, 18, 20, 28) : Color.argb(204, 26, 33, 50)) : Color.argb(199, 255, 255, 255);
+                nativeWpBorderColor = dark ? (amoled ? Color.argb(38, 255, 255, 255) : Color.argb(33, 255, 255, 255)) : Color.argb(235, 255, 255, 255);
             }
             nativeWpAccentColor   = dynAccent;
             nativeWpBackdropColor = m3Surf;
@@ -13957,27 +13981,25 @@ public class MainActivity extends Activity {
                 icv.invalidate();
             }
         } else if ("nhBentoQaCard".equals(tag) || "nhBentoWxCard".equals(tag) || "nhBentoCricCard".equals(tag)) {
-            int ac = nativeWpAccentColor;
-            int tintR = dark ? Math.min(48, 22 + Color.red(ac) / 14) : Math.max(242, 255 - (255 - Color.red(ac)) / 24);
-            int tintG = dark ? Math.min(48, 24 + Color.green(ac) / 14) : Math.max(242, 255 - (255 - Color.green(ac)) / 24);
-            int tintB = dark ? Math.min(58, 32 + Color.blue(ac) / 12) : Math.max(245, 255 - (255 - Color.blue(ac)) / 22);
-            int cTop = dark ? (amoled ? Color.argb(242, 18, 20, 28) : Color.argb(236, tintR + 4, tintG + 4, tintB + 6)) : Color.argb(244, 255, 255, 255);
-            int cBot = dark ? (amoled ? Color.argb(246, 12, 14, 20) : Color.argb(242, tintR, tintG, tintB)) : Color.argb(238, tintR, tintG, tintB);
-            v.setBackground(makeLiquidGlassSurface(cTop, cBot, 22, Color.TRANSPARENT, 0, Color.TRANSPARENT));
-            applyLiquidElevation(v, 16, dark ? Color.argb(240, 0, 0, 0) : Color.argb(185, 22, 25, 38));
+            v.setBackground(makeRoundBg(cardBg, 22, dark ? darkRim : cardStrk, 1));
+            if (Build.VERSION.SDK_INT >= 21) {
+                v.setElevation(solid ? dpToPx(2) : 0f);
+            }
         } else if ("nhQpTile".equals(tag)) {
             v.setBackground(null);
             if (Build.VERSION.SDK_INT >= 21) v.setElevation(0f);
         } else if ("nhQpAddTile".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 14, Color.TRANSPARENT, 0));
         } else if ("nhChromeSearchBar".equals(tag)) {
-            int sbTop = dark ? (amoled ? Color.argb(244, 20, 22, 32) : Color.argb(238, 28, 33, 48)) : Color.argb(246, 255, 255, 255);
-            int sbBot = dark ? (amoled ? Color.argb(248, 14, 16, 24) : Color.argb(242, 22, 26, 38)) : Color.argb(240, 248, 250, 255);
-            v.setBackground(makeLiquidGlassSurface(sbTop, sbBot, 99, Color.TRANSPARENT, 0, Color.TRANSPARENT));
-            applyLiquidElevation(v, 14, dark ? Color.argb(240, 0, 0, 0) : Color.argb(175, 22, 25, 38));
+            v.setBackground(makeRoundBg(cardBg, 99, dark ? darkRim : cardStrk, 1));
+            if (Build.VERSION.SDK_INT >= 21) {
+                v.setElevation(solid ? dpToPx(2) : 0f);
+            }
         } else if ("nhChromeCircle".equals(tag)) {
-            v.setBackground(makeRoundBg(dark ? Color.argb(235, 30, 35, 52) : Color.argb(244, 255, 255, 255), 99, Color.TRANSPARENT, 0));
-            applyLiquidElevation(v, 10, dark ? Color.argb(220, 0, 0, 0) : Color.argb(150, 22, 25, 38));
+            v.setBackground(makeRoundBg(pillBg, 99, dark ? darkRim : cardStrk, 1));
+            if (Build.VERSION.SDK_INT >= 21) {
+                v.setElevation(solid ? dpToPx(2) : 0f);
+            }
         } else if ("nhNewsThumbSoft".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#111114") : Color.parseColor("#222226")) : Color.parseColor("#E5E7EB"), 14, 0, 0));
         } else if ("nhDivider".equals(tag)) {
