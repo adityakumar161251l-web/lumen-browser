@@ -220,7 +220,7 @@ public class MainActivity extends Activity {
         boolean canGoForward = false;
         GeckoTabState(org.mozilla.geckoview.GeckoSession s) { this.session = s; }
     }
-    private final Map<String, GeckoTabState> geckoTabs = new HashMap<>();
+    private final Map<String, GeckoTabState> geckoTabs = new java.util.HashMap<>();
     private GeckoTabState activeGeckoTab = null;
 
     private boolean isGeckoEngineEnabled() {
