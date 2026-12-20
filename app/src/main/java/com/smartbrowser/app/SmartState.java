@@ -616,7 +616,7 @@ public class SmartState {
         if (raw == null) return "https://www.google.com";
         String q = raw.trim();
         if (q.isEmpty()) return "https://www.google.com";
-        if (q.startsWith("http://") || q.startsWith("https://") || q.startsWith("file://") || q.startsWith("content://")) {
+        if (q.startsWith("http://") || q.startsWith("https://") || q.startsWith("file://") || q.startsWith("content://") || q.startsWith("about:")) {
             return q;
         }
         if (!q.contains(" ") && q.contains(".") && !q.startsWith(".") && !q.endsWith(".")) {
