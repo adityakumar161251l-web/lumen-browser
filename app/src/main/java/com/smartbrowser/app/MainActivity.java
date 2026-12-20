@@ -956,7 +956,7 @@ public class MainActivity extends Activity {
                             isCurrentDark() ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
                         if (prompt.title != null && !prompt.title.isEmpty()) b.setTitle(prompt.title);
                         if (prompt.message != null && !prompt.message.isEmpty()) b.setMessage(prompt.message);
-                        final EditText et = new EditText(MainActivity.this);
+                        final android.widget.EditText et = new android.widget.EditText(MainActivity.this);
                         et.setText(prompt.defaultValue != null ? prompt.defaultValue : "");
                         int pad = dp(16);
                         et.setPadding(pad, dp(10), pad, dp(10));
