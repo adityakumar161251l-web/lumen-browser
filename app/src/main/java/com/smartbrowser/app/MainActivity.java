@@ -221,8 +221,12 @@ public class MainActivity extends Activity {
         GeckoTabState(org.mozilla.geckoview.GeckoSession s) { this.session = s; }
     }
     private final Map<String, GeckoTabState> geckoTabs = new java.util.HashMap<>();
+    private static final int REQ_GECKO_FILE_CHOOSER = 1011;
     private final Map<String, org.mozilla.geckoview.WebExtension.Action> geckoExtActions = new java.util.HashMap<>();
     private GeckoTabState activeGeckoTab = null;
+    private android.app.Dialog activeGeckoExtPopupDialog = null;
+    private org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt pendingGeckoFilePrompt = null;
+    private org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> pendingGeckoFileResult = null;
 
     private boolean isGeckoEngineEnabled() {
         return getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getBoolean("use_gecko_engine", true);
@@ -387,6 +391,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        session.setPromptDelegate(createGeckoPromptDelegate());
         session.open(ensureGeckoRuntime());
         geckoTabs.put(tabKey, st);
         return st;
@@ -677,6 +682,9 @@ public class MainActivity extends Activity {
                         new org.mozilla.geckoview.GeckoResult<>();
                     runOnUiThread(() -> {
                         try {
+                            if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
+                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable ignored) {}
+                            }
                             String newKey = "ext_" + System.currentTimeMillis();
                             onHomeScreen = false;
                             updateContentHostMargins();
@@ -703,12 +711,53 @@ public class MainActivity extends Activity {
                 final boolean isDark = isCurrentDark();
                 String title = (ext != null && ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
                     ? ext.metaData.name : "Extension";
+                if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
+                    try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable ignored) {}
+                }
                 final org.mozilla.geckoview.GeckoSession popupSession = new org.mozilla.geckoview.GeckoSession();
-                popupSession.open(ensureGeckoRuntime());
+                popupSession.setPromptDelegate(createGeckoPromptDelegate());
 
                 final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
                 final android.app.Dialog popupDlg = createLiquidNativeSheet(isDark, title, null, 0, null, "Close", false, 0f, bodyRef);
                 final android.widget.LinearLayout body = bodyRef[0];
+                activeGeckoExtPopupDialog = popupDlg;
+
+                popupSession.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
+                    @Override
+                    public void onCloseRequest(org.mozilla.geckoview.GeckoSession s) {
+                        runOnUiThread(() -> {
+                            try {
+                                if (popupDlg.isShowing()) popupDlg.dismiss();
+                            } catch (Throwable ignored) {}
+                        });
+                    }
+                });
+
+                popupSession.setNavigationDelegate(new org.mozilla.geckoview.GeckoSession.NavigationDelegate() {
+                    @Override
+                    public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onNewSession(
+                            org.mozilla.geckoview.GeckoSession s, String uri) {
+                        final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> nr =
+                            new org.mozilla.geckoview.GeckoResult<>();
+                        runOnUiThread(() -> {
+                            try {
+                                if (popupDlg.isShowing()) popupDlg.dismiss();
+                                String newKey = "ext_pop_" + System.currentTimeMillis();
+                                onHomeScreen = false;
+                                updateContentHostMargins();
+                                switchActiveGeckoTab(newKey);
+                                if (contentHost != null) contentHost.setVisibility(View.VISIBLE);
+                                updateUiOverlayBounds(false);
+                                nr.complete(activeGeckoTab != null ? activeGeckoTab.session : null);
+                            } catch (Throwable t) {
+                                nr.complete(null);
+                            }
+                        });
+                        return nr;
+                    }
+                });
+
+                popupSession.open(ensureGeckoRuntime());
 
                 final org.mozilla.geckoview.GeckoView popupView = new org.mozilla.geckoview.GeckoView(this);
                 int popupH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.62f);
@@ -717,6 +766,7 @@ public class MainActivity extends Activity {
                 popupView.setSession(popupSession);
 
                 popupDlg.setOnDismissListener(d -> {
+                    if (activeGeckoExtPopupDialog == popupDlg) activeGeckoExtPopupDialog = null;
                     try {
                         if (popupView.getSession() != null) popupView.releaseSession();
                         popupSession.close();
@@ -729,6 +779,205 @@ public class MainActivity extends Activity {
             }
         });
         return res;
+    }
+
+    private org.mozilla.geckoview.GeckoSession.PromptDelegate createGeckoPromptDelegate() {
+        return new org.mozilla.geckoview.GeckoSession.PromptDelegate() {
+            @Override
+            public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onChoicePrompt(
+                    org.mozilla.geckoview.GeckoSession session,
+                    final org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt prompt) {
+                final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> res =
+                    new org.mozilla.geckoview.GeckoResult<>();
+                runOnUiThread(() -> {
+                    try {
+                        if (prompt == null || prompt.choices == null || prompt.choices.length == 0) {
+                            if (prompt != null && !prompt.isComplete()) res.complete(prompt.dismiss());
+                            else res.complete(null);
+                            return;
+                        }
+                        final java.util.ArrayList<org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice> flat = new java.util.ArrayList<>();
+                        final java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+                        int selIdx = -1;
+                        for (org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice c : prompt.choices) {
+                            if (c == null) continue;
+                            if (c.items != null && c.items.length > 0) {
+                                for (org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice sub : c.items) {
+                                    if (sub == null) continue;
+                                    if (sub.selected) selIdx = flat.size();
+                                    flat.add(sub);
+                                    labels.add(sub.label != null ? sub.label : "");
+                                }
+                            } else {
+                                if (c.selected) selIdx = flat.size();
+                                flat.add(c);
+                                labels.add(c.label != null ? c.label : "");
+                            }
+                        }
+                        if (flat.isEmpty()) {
+                            if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                            return;
+                        }
+                        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
+                            MainActivity.this,
+                            isCurrentDark() ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
+                        if (prompt.title != null && !prompt.title.isEmpty()) b.setTitle(prompt.title);
+                        CharSequence[] arr = labels.toArray(new CharSequence[0]);
+                        b.setSingleChoiceItems(arr, selIdx, (d, which) -> {
+                            try {
+                                if (!prompt.isComplete() && which >= 0 && which < flat.size()) {
+                                    res.complete(prompt.confirm(flat.get(which)));
+                                }
+                            } catch (Throwable ignored) {}
+                            d.dismiss();
+                        });
+                        b.setOnCancelListener(d -> {
+                            try {
+                                if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                            } catch (Throwable ignored) {}
+                        });
+                        b.show();
+                    } catch (Throwable t) {
+                        try {
+                            if (prompt != null && !prompt.isComplete()) res.complete(prompt.dismiss());
+                            else res.complete(null);
+                        } catch (Throwable ignored) {}
+                    }
+                });
+                return res;
+            }
+
+            @Override
+            public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onFilePrompt(
+                    org.mozilla.geckoview.GeckoSession session,
+                    final org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt prompt) {
+                final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> res =
+                    new org.mozilla.geckoview.GeckoResult<>();
+                runOnUiThread(() -> {
+                    try {
+                        if (pendingGeckoFilePrompt != null && pendingGeckoFileResult != null && !pendingGeckoFilePrompt.isComplete()) {
+                            try { pendingGeckoFileResult.complete(pendingGeckoFilePrompt.dismiss()); } catch (Throwable ignored) {}
+                        }
+                        pendingGeckoFilePrompt = prompt;
+                        pendingGeckoFileResult = res;
+                        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        String mime = "*/*";
+                        if (prompt.mimeTypes != null && prompt.mimeTypes.length == 1 && prompt.mimeTypes[0] != null && !prompt.mimeTypes[0].isEmpty()) {
+                            mime = prompt.mimeTypes[0];
+                        }
+                        intent.setType(mime);
+                        if (prompt.mimeTypes != null && prompt.mimeTypes.length > 1) {
+                            intent.putExtra(Intent.EXTRA_MIME_TYPES, prompt.mimeTypes);
+                        }
+                        if (prompt.type == org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt.Type.MULTIPLE) {
+                            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        }
+                        startActivityForResult(Intent.createChooser(intent, "Select File"), REQ_GECKO_FILE_CHOOSER);
+                    } catch (Throwable t) {
+                        pendingGeckoFilePrompt = null;
+                        pendingGeckoFileResult = null;
+                        try {
+                            if (prompt != null && !prompt.isComplete()) res.complete(prompt.dismiss());
+                            else res.complete(null);
+                        } catch (Throwable ignored) {}
+                    }
+                });
+                return res;
+            }
+
+            @Override
+            public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onAlertPrompt(
+                    org.mozilla.geckoview.GeckoSession session,
+                    final org.mozilla.geckoview.GeckoSession.PromptDelegate.AlertPrompt prompt) {
+                final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> res =
+                    new org.mozilla.geckoview.GeckoResult<>();
+                runOnUiThread(() -> {
+                    try {
+                        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
+                            MainActivity.this,
+                            isCurrentDark() ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
+                        if (prompt.title != null && !prompt.title.isEmpty()) b.setTitle(prompt.title);
+                        if (prompt.message != null) b.setMessage(prompt.message);
+                        b.setPositiveButton("OK", (d, w) -> {
+                            if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                        });
+                        b.setOnCancelListener(d -> {
+                            if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                        });
+                        b.show();
+                    } catch (Throwable t) {
+                        if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                    }
+                });
+                return res;
+            }
+
+            @Override
+            public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onButtonPrompt(
+                    org.mozilla.geckoview.GeckoSession session,
+                    final org.mozilla.geckoview.GeckoSession.PromptDelegate.ButtonPrompt prompt) {
+                final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> res =
+                    new org.mozilla.geckoview.GeckoResult<>();
+                runOnUiThread(() -> {
+                    try {
+                        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
+                            MainActivity.this,
+                            isCurrentDark() ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
+                        if (prompt.title != null && !prompt.title.isEmpty()) b.setTitle(prompt.title);
+                        if (prompt.message != null) b.setMessage(prompt.message);
+                        b.setPositiveButton("OK", (d, w) -> {
+                            if (!prompt.isComplete()) res.complete(prompt.confirm(org.mozilla.geckoview.GeckoSession.PromptDelegate.ButtonPrompt.Type.POSITIVE));
+                        });
+                        b.setNegativeButton("Cancel", (d, w) -> {
+                            if (!prompt.isComplete()) res.complete(prompt.confirm(org.mozilla.geckoview.GeckoSession.PromptDelegate.ButtonPrompt.Type.NEGATIVE));
+                        });
+                        b.setOnCancelListener(d -> {
+                            if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                        });
+                        b.show();
+                    } catch (Throwable t) {
+                        if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                    }
+                });
+                return res;
+            }
+
+            @Override
+            public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onTextPrompt(
+                    org.mozilla.geckoview.GeckoSession session,
+                    final org.mozilla.geckoview.GeckoSession.PromptDelegate.TextPrompt prompt) {
+                final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> res =
+                    new org.mozilla.geckoview.GeckoResult<>();
+                runOnUiThread(() -> {
+                    try {
+                        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
+                            MainActivity.this,
+                            isCurrentDark() ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
+                        if (prompt.title != null && !prompt.title.isEmpty()) b.setTitle(prompt.title);
+                        if (prompt.message != null && !prompt.message.isEmpty()) b.setMessage(prompt.message);
+                        final EditText et = new EditText(MainActivity.this);
+                        et.setText(prompt.defaultValue != null ? prompt.defaultValue : "");
+                        int pad = dp(16);
+                        et.setPadding(pad, dp(10), pad, dp(10));
+                        b.setView(et);
+                        b.setPositiveButton("OK", (d, w) -> {
+                            if (!prompt.isComplete()) res.complete(prompt.confirm(et.getText().toString()));
+                        });
+                        b.setNegativeButton("Cancel", (d, w) -> {
+                            if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                        });
+                        b.setOnCancelListener(d -> {
+                            if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                        });
+                        b.show();
+                    } catch (Throwable t) {
+                        if (!prompt.isComplete()) res.complete(prompt.dismiss());
+                    }
+                });
+                return res;
+            }
+        };
     }
 
     private void loadRemoteIconInto(final String iconUrl, final android.widget.ImageView iv) {
@@ -4275,7 +4524,34 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_FILE_CHOOSER) {
+        if (requestCode == REQ_GECKO_FILE_CHOOSER) {
+            if (pendingGeckoFilePrompt != null && pendingGeckoFileResult != null) {
+                org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt fp = pendingGeckoFilePrompt;
+                org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> fr = pendingGeckoFileResult;
+                pendingGeckoFilePrompt = null;
+                pendingGeckoFileResult = null;
+                try {
+                    if (!fp.isComplete()) {
+                        if (resultCode == RESULT_OK && data != null) {
+                            ClipData clip = data.getClipData();
+                            if (clip != null && clip.getItemCount() > 0) {
+                                Uri[] uris = new Uri[clip.getItemCount()];
+                                for (int i = 0; i < clip.getItemCount(); i++) uris[i] = clip.getItemAt(i).getUri();
+                                fr.complete(fp.confirm(this, uris));
+                            } else if (data.getData() != null) {
+                                fr.complete(fp.confirm(this, data.getData()));
+                            } else {
+                                fr.complete(fp.dismiss());
+                            }
+                        } else {
+                            fr.complete(fp.dismiss());
+                        }
+                    }
+                } catch (Throwable t) {
+                    try { if (!fp.isComplete()) fr.complete(fp.dismiss()); } catch (Throwable ignored) {}
+                }
+            }
+        } else if (requestCode == REQ_FILE_CHOOSER) {
             if (fileUploadCallback != null) {
                 Uri[] results = null;
                 if (resultCode == RESULT_OK && data != null) {
