@@ -391,7 +391,15 @@ public class MainActivity extends Activity {
             geckoViewSurface.setVisibility(View.VISIBLE);
             geckoViewSurface.bringToFront();
         }
+        GeckoTabState prevGecko = activeGeckoTab;
         activeGeckoTab = target;
+        try {
+            org.mozilla.geckoview.WebExtensionController wec = ensureGeckoRuntime().getWebExtensionController();
+            if (prevGecko != null && prevGecko != target) {
+                wec.setTabActive(prevGecko.session, false);
+            }
+            wec.setTabActive(target.session, true);
+        } catch (Throwable ignored) {}
         pushGeckoNavState(target);
         if (loadingScrim != null && loadingScrim.getVisibility() == View.VISIBLE) loadingScrim.bringToFront();
     }
@@ -476,39 +484,67 @@ public class MainActivity extends Activity {
     private void registerGeckoExtensionActionDelegate(final org.mozilla.geckoview.WebExtension ext) {
         if (ext == null) return;
         try {
-            ext.setActionDelegate(new org.mozilla.geckoview.WebExtension.ActionDelegate() {
-                @Override
-                public void onBrowserAction(
-                        org.mozilla.geckoview.WebExtension extension,
-                        org.mozilla.geckoview.GeckoSession session,
-                        org.mozilla.geckoview.WebExtension.Action action) {
-                    if (extension != null && action != null) {
-                        geckoExtActions.put(extension.id, action);
+            final org.mozilla.geckoview.WebExtension.ActionDelegate actDel =
+                new org.mozilla.geckoview.WebExtension.ActionDelegate() {
+                    @Override
+                    public void onBrowserAction(
+                            org.mozilla.geckoview.WebExtension extension,
+                            org.mozilla.geckoview.GeckoSession session,
+                            org.mozilla.geckoview.WebExtension.Action action) {
+                        if (extension != null && action != null) {
+                            geckoExtActions.put(extension.id, action);
+                        }
                     }
-                }
 
-                @Override
-                public void onPageAction(
-                        org.mozilla.geckoview.WebExtension extension,
-                        org.mozilla.geckoview.GeckoSession session,
-                        org.mozilla.geckoview.WebExtension.Action action) {
-                    if (extension != null && action != null) {
-                        geckoExtActions.put(extension.id, action);
+                    @Override
+                    public void onPageAction(
+                            org.mozilla.geckoview.WebExtension extension,
+                            org.mozilla.geckoview.GeckoSession session,
+                            org.mozilla.geckoview.WebExtension.Action action) {
+                        if (extension != null && action != null) {
+                            geckoExtActions.put(extension.id, action);
+                        }
                     }
-                }
 
-                @Override
-                public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onTogglePopup(
-                        org.mozilla.geckoview.WebExtension extension,
-                        org.mozilla.geckoview.WebExtension.Action action) {
-                    return openGeckoExtensionPopupSession(extension);
-                }
+                    @Override
+                    public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onTogglePopup(
+                            org.mozilla.geckoview.WebExtension extension,
+                            org.mozilla.geckoview.WebExtension.Action action) {
+                        return openGeckoExtensionPopupSession(extension);
+                    }
 
+                    @Override
+                    public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onOpenPopup(
+                            org.mozilla.geckoview.WebExtension extension,
+                            org.mozilla.geckoview.WebExtension.Action action) {
+                        return openGeckoExtensionPopupSession(extension);
+                    }
+                };
+            ext.setActionDelegate(actDel);
+            if (activeGeckoTab != null && activeGeckoTab.session != null) {
+                activeGeckoTab.session.getWebExtensionController().setActionDelegate(ext, actDel);
+            }
+            ext.setTabDelegate(new org.mozilla.geckoview.WebExtension.TabDelegate() {
                 @Override
-                public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onOpenPopup(
-                        org.mozilla.geckoview.WebExtension extension,
-                        org.mozilla.geckoview.WebExtension.Action action) {
-                    return openGeckoExtensionPopupSession(extension);
+                public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onNewTab(
+                        org.mozilla.geckoview.WebExtension source,
+                        org.mozilla.geckoview.WebExtension.CreateTabDetails createDetails) {
+                    final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> res =
+                        new org.mozilla.geckoview.GeckoResult<>();
+                    runOnUiThread(() -> {
+                        try {
+                            String newKey = "ext_" + System.currentTimeMillis();
+                            onHomeScreen = false;
+                            updateContentHostMargins();
+                            switchActiveGeckoTab(newKey);
+                            if (contentHost != null) contentHost.setVisibility(View.VISIBLE);
+                            updateUiOverlayBounds(false);
+                            res.complete(activeGeckoTab != null ? activeGeckoTab.session : null);
+                        } catch (Throwable t) {
+                            res.complete(null);
+                        }
+                    });
+                    return res;
                 }
             });
         } catch (Throwable ignored) {}
@@ -640,10 +676,20 @@ public class MainActivity extends Activity {
                             openBtn.setBackground(obBg);
                             openBtn.setPadding(dpToPx(11), dpToPx(6), dpToPx(11), dpToPx(6));
                             openBtn.setOnClickListener(v -> {
-                                org.mozilla.geckoview.WebExtension.Action act = geckoExtActions.get(ext.id);
+                                try {
+                                    if (activeGeckoTab == null && activeTabKey != null) {
+                                        switchActiveGeckoTab(activeTabKey);
+                                    }
+                                    if (activeGeckoTab != null) {
+                                        ensureGeckoRuntime().getWebExtensionController().setTabActive(activeGeckoTab.session, true);
+                                    }
+                                } catch (Throwable ignored) {}
+                                final org.mozilla.geckoview.WebExtension.Action act = geckoExtActions.get(ext.id);
                                 if (act != null) {
                                     dlg.dismiss();
-                                    act.click();
+                                    mainHandler.postDelayed(() -> {
+                                        try { act.click(); } catch (Throwable ignored) {}
+                                    }, 140L);
                                 } else if (ext.metaData != null && ext.metaData.optionsPageUrl != null && !ext.metaData.optionsPageUrl.isEmpty()) {
                                     dlg.dismiss();
                                     nativeBridge.loadUrl(ext.metaData.optionsPageUrl, activeTabKey);
