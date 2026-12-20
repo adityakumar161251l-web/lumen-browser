@@ -4297,14 +4297,14 @@ public class MainActivity extends Activity {
         return fallback;
     }
 
-    /** v131: Crisp Circular Pod matching the Home Search Bar's white Google 'G' pod */
+    /** v133: Crisp White Rounded-Square Pod (Settings Design 2) */
     private android.graphics.drawable.Drawable makeWhiteCirclePodBg(boolean isDark) {
         if (isDark) {
-            return makeHairlineBg(Color.parseColor("#1F283D"), 99, Color.argb(46, 255, 255, 255));
+            return makeHairlineBg(Color.parseColor("#1F283D"), 12, Color.argb(46, 255, 255, 255));
         }
         return makeLiquidGlassSurface(
             Color.argb(255, 255, 255, 255), Color.argb(252, 248, 250, 255),
-            99, Color.argb(24, 15, 23, 42), 1, Color.argb(230, 255, 255, 255));
+            12, Color.argb(24, 15, 23, 42), 1, Color.argb(230, 255, 255, 255));
     }
 
     private int podIconColor(boolean isDark, int col) {
@@ -6465,8 +6465,10 @@ public class MainActivity extends Activity {
             win.setGravity(android.view.Gravity.BOTTOM);
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             win.setDimAmount(0.42f);
-            win.getAttributes().windowAnimations = 0;
+            win.setWindowAnimations(0);
         }
+        sheet.setAlpha(0f);
+        sheet.setTranslationY(dpToPx(52));
         dlg.setOnShowListener(di -> animateIosSheetEnter(sheet));
         outBody[0] = body;
         activeNativeSheetDialog = dlg;
@@ -8224,142 +8226,32 @@ public class MainActivity extends Activity {
             final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Customisation", null, 0, null, "Done", false, 0.72f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
+            final Runnable[] refreshCustRows = new Runnable[1];
+
             // 0A. UI & Colour Style (Android Eye-Comfort Material vs iOS Liquid Glass)
             body.addView(makeSectionHdr(isDark, "UI & COLOUR STYLE"));
-            android.widget.LinearLayout uiStyleRow = new android.widget.LinearLayout(this);
+            final android.widget.LinearLayout uiStyleRow = new android.widget.LinearLayout(this);
             uiStyleRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            String curUiStyle = smartState != null ? smartState.uiStyle : "ios";
-            String[][] uiDefs = new String[][]{
-                {"android", "Android Style", "Material You Dynamic"},
-                {"ios",     "iOS Style",     "Liquid Glass"}
-            };
-            int curActC0 = getActiveAccentColor(isDark);
-            for (int ui = 0; ui < uiDefs.length; ui++) {
-                final String uk = uiDefs[ui][0];
-                final String uLbl = uiDefs[ui][1];
-                boolean sel = uk.equals(curUiStyle);
-                android.widget.LinearLayout uc = new android.widget.LinearLayout(this);
-                uc.setOrientation(android.widget.LinearLayout.VERTICAL);
-                uc.setGravity(android.view.Gravity.CENTER);
-                uc.setBackground(makeRoundBg(sel ? Color.argb(isDark ? 42 : 24, Color.red(curActC0), Color.green(curActC0), Color.blue(curActC0)) : cardBg, 16, sel ? curActC0 : cardStroke, sel ? 2 : 1));
-                uc.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
-                TextView ut1 = new TextView(this); ut1.setText((sel ? "✓ " : "") + uiDefs[ui][1]); ut1.setTextColor(sel ? curActC0 : ink1); ut1.setTextSize(13.2f); ut1.setTypeface(null, android.graphics.Typeface.BOLD); ut1.setGravity(android.view.Gravity.CENTER);
-                TextView ut2 = new TextView(this); ut2.setText(uiDefs[ui][2]); ut2.setTextColor(ink2); ut2.setTextSize(10.8f); ut2.setGravity(android.view.Gravity.CENTER);
-                uc.addView(ut1); uc.addView(ut2);
-                uc.setOnClickListener(v -> {
-                    emitSheetAction("setUiStyle", uk);
-                    Toast.makeText(MainActivity.this, "UI Style: " + uLbl, Toast.LENGTH_SHORT).show();
-                    dlg.dismiss();
-                    openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
-                });
-                android.widget.LinearLayout.LayoutParams uLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (ui > 0) uLp.leftMargin = dpToPx(8);
-                uiStyleRow.addView(uc, uLp);
-            }
             addSpacedRow(body, uiStyleRow);
 
             // 0B. Home Page Layout (Chrome Home vs Smart Home)
             body.addView(makeSectionHdr(isDark, "HOME PAGE LAYOUT"));
-            android.widget.LinearLayout hlRow = new android.widget.LinearLayout(this);
+            final android.widget.LinearLayout hlRow = new android.widget.LinearLayout(this);
             hlRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            String curHomeL = smartState != null ? smartState.homeLayout : "smart";
-            String[][] hlDefs = new String[][]{
-                {"chrome", "Chrome Home", "Clean Search + Shortcuts"},
-                {"smart",  "Smart Home",  "Your Day Dashboard"}
-            };
-            for (int hi = 0; hi < hlDefs.length; hi++) {
-                final String hk = hlDefs[hi][0];
-                final String hLbl = hlDefs[hi][1];
-                boolean sel = hk.equals(curHomeL);
-                android.widget.LinearLayout hc = new android.widget.LinearLayout(this);
-                hc.setOrientation(android.widget.LinearLayout.VERTICAL);
-                hc.setGravity(android.view.Gravity.CENTER);
-                hc.setBackground(makeRoundBg(sel ? Color.argb(isDark ? 42 : 24, Color.red(curActC0), Color.green(curActC0), Color.blue(curActC0)) : cardBg, 16, sel ? curActC0 : cardStroke, sel ? 2 : 1));
-                hc.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
-                TextView ht1 = new TextView(this); ht1.setText((sel ? "✓ " : "") + hlDefs[hi][1]); ht1.setTextColor(sel ? curActC0 : ink1); ht1.setTextSize(13.2f); ht1.setTypeface(null, android.graphics.Typeface.BOLD); ht1.setGravity(android.view.Gravity.CENTER);
-                TextView ht2 = new TextView(this); ht2.setText(hlDefs[hi][2]); ht2.setTextColor(ink2); ht2.setTextSize(10.8f); ht2.setGravity(android.view.Gravity.CENTER);
-                hc.addView(ht1); hc.addView(ht2);
-                hc.setOnClickListener(v -> {
-                    emitSheetAction("setHomeLayout", hk);
-                    Toast.makeText(MainActivity.this, "Home Layout: " + hLbl, Toast.LENGTH_SHORT).show();
-                    dlg.dismiss();
-                    openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
-                });
-                android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (hi > 0) hLp.leftMargin = dpToPx(8);
-                hlRow.addView(hc, hLp);
-            }
             addSpacedRow(body, hlRow);
 
             // 0C. Home Cards Appearance (Solid vs Transparent)
             body.addView(makeSectionHdr(isDark, "HOME CARDS APPEARANCE"));
-            android.widget.LinearLayout hcRow = new android.widget.LinearLayout(this);
+            final android.widget.LinearLayout hcRow = new android.widget.LinearLayout(this);
             hcRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            String curCardS = smartState != null ? smartState.homeCardStyle : "transparent";
-            String[][] hcDefs = new String[][]{
-                {"solid",       "Solid Cards",       "Clean opaque cards"},
-                {"transparent", "Transparent Cards", "Frosted glass look"}
-            };
-            for (int ci = 0; ci < hcDefs.length; ci++) {
-                final String ck = hcDefs[ci][0];
-                final String cLbl = hcDefs[ci][1];
-                boolean sel = ck.equals(curCardS);
-                android.widget.LinearLayout cc = new android.widget.LinearLayout(this);
-                cc.setOrientation(android.widget.LinearLayout.VERTICAL);
-                cc.setGravity(android.view.Gravity.CENTER);
-                cc.setBackground(makeRoundBg(sel ? Color.argb(isDark ? 42 : 24, Color.red(curActC0), Color.green(curActC0), Color.blue(curActC0)) : cardBg, 16, sel ? curActC0 : cardStroke, sel ? 2 : 1));
-                cc.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
-                TextView ct1 = new TextView(this); ct1.setText((sel ? "✓ " : "") + hcDefs[ci][1]); ct1.setTextColor(sel ? curActC0 : ink1); ct1.setTextSize(13.2f); ct1.setTypeface(null, android.graphics.Typeface.BOLD); ct1.setGravity(android.view.Gravity.CENTER);
-                TextView ct2 = new TextView(this); ct2.setText(hcDefs[ci][2]); ct2.setTextColor(ink2); ct2.setTextSize(10.8f); ct2.setGravity(android.view.Gravity.CENTER);
-                cc.addView(ct1); cc.addView(ct2);
-                cc.setOnClickListener(v -> {
-                    emitSheetAction("setHomeCardStyle", ck);
-                    Toast.makeText(MainActivity.this, cLbl, Toast.LENGTH_SHORT).show();
-                    dlg.dismiss();
-                    openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
-                });
-                android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (ci > 0) cLp.leftMargin = dpToPx(8);
-                hcRow.addView(cc, cLp);
-            }
             addSpacedRow(body, hcRow);
 
             // 1. Global Accent Theme Picker (Material You + 6 Palettes)
             body.addView(makeSectionHdr(isDark, "ACCENT COLOUR THEME"));
             android.widget.HorizontalScrollView accHsv = new android.widget.HorizontalScrollView(this);
             accHsv.setHorizontalScrollBarEnabled(false);
-            android.widget.LinearLayout accRow = new android.widget.LinearLayout(this);
+            final android.widget.LinearLayout accRow = new android.widget.LinearLayout(this);
             accRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            String[][] accDefs = new String[][]{
-                {"dynamic", "Dynamic", "#3B82F6"},
-                {"ocean",   "Ocean",   "#0A84FF"},
-                {"emerald", "Emerald", "#10B981"},
-                {"coral",   "Coral",   "#F97316"},
-                {"violet",  "Violet",  "#6366F1"},
-                {"rose",    "Rose",    "#EC4899"},
-                {"mono",    "Mono",    "#334155"}
-            };
-            String curAcc = getAccentThemeKey();
-            for (final String[] ad : accDefs) {
-                boolean sel = ad[0].equals(curAcc);
-                int swCol = Color.parseColor(ad[2]);
-                TextView pill = new TextView(this);
-                pill.setText((sel ? "✓ " : "") + ad[1]);
-                pill.setTextSize(12.2f);
-                pill.setTypeface(null, android.graphics.Typeface.BOLD);
-                pill.setTextColor(sel ? Color.WHITE : ink1);
-                pill.setBackground(makeRoundBg(sel ? swCol : cardBg, 99, sel ? 0 : swCol, sel ? 0 : 1));
-                pill.setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8));
-                pill.setOnClickListener(v -> {
-                    setAccentThemeKey(ad[0]);
-                    Toast.makeText(MainActivity.this, "Accent: " + ad[1], Toast.LENGTH_SHORT).show();
-                    dlg.dismiss();
-                    openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
-                });
-                android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                pLp.rightMargin = dpToPx(8);
-                accRow.addView(pill, pLp);
-            }
             accHsv.addView(accRow);
             addSpacedRow(body, accHsv);
 
@@ -8374,44 +8266,162 @@ public class MainActivity extends Activity {
 
             // 3. Home Screen 3 Layout Presets (Minimal / Balanced / Full Portal)
             body.addView(makeSectionHdr(isDark, "HOME SCREEN PRESET"));
-            android.content.SharedPreferences pSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
-            String curPreset = pSp.getString("home_preset", "full");
-            android.widget.LinearLayout preRow = new android.widget.LinearLayout(this);
+            final android.content.SharedPreferences pSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            final android.widget.LinearLayout preRow = new android.widget.LinearLayout(this);
             preRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            String[][] preDefs = new String[][]{
+            addSpacedRow(body, preRow);
+
+            final String[][] uiDefs = new String[][]{
+                {"android", "Android Style", "Material You Dynamic"},
+                {"ios",     "iOS Style",     "Liquid Glass"}
+            };
+            final String[][] hlDefs = new String[][]{
+                {"chrome", "Chrome Home", "Clean Search + Shortcuts"},
+                {"smart",  "Smart Home",  "Your Day Dashboard"}
+            };
+            final String[][] hcDefs = new String[][]{
+                {"solid",       "Solid Cards",       "Clean opaque cards"},
+                {"transparent", "Transparent Cards", "Frosted glass look"}
+            };
+            final String[][] accDefs = new String[][]{
+                {"dynamic", "Dynamic", "#3B82F6"},
+                {"ocean",   "Ocean",   "#0A84FF"},
+                {"emerald", "Emerald", "#10B981"},
+                {"coral",   "Coral",   "#F97316"},
+                {"violet",  "Violet",  "#6366F1"},
+                {"rose",    "Rose",    "#EC4899"},
+                {"mono",    "Mono",    "#334155"}
+            };
+            final String[][] preDefs = new String[][]{
                 {"minimal",  "Minimal",  "Clean Focus"},
                 {"balanced", "Balanced", "+ Your Day"},
                 {"full",     "Full",     "All Feeds"}
             };
-            int curActCol = getActiveAccentColor(isDark);
-            for (int pi = 0; pi < preDefs.length; pi++) {
-                final String pk = preDefs[pi][0];
-                final String pLabel = preDefs[pi][1];
-                boolean sel = pk.equals(curPreset);
-                android.widget.LinearLayout pc = new android.widget.LinearLayout(this);
-                pc.setOrientation(android.widget.LinearLayout.VERTICAL);
-                pc.setGravity(android.view.Gravity.CENTER);
-                pc.setBackground(makeRoundBg(sel ? Color.argb(isDark ? 42 : 24, Color.red(curActCol), Color.green(curActCol), Color.blue(curActCol)) : cardBg, 16, sel ? curActCol : cardStroke, sel ? 2 : 1));
-                pc.setPadding(dpToPx(8), dpToPx(11), dpToPx(8), dpToPx(11));
-                TextView pt1 = new TextView(this); pt1.setText(preDefs[pi][1]); pt1.setTextColor(sel ? curActCol : ink1); pt1.setTextSize(13f); pt1.setTypeface(null, android.graphics.Typeface.BOLD); pt1.setGravity(android.view.Gravity.CENTER);
-                TextView pt2 = new TextView(this); pt2.setText(preDefs[pi][2]); pt2.setTextColor(ink2); pt2.setTextSize(10.5f); pt2.setGravity(android.view.Gravity.CENTER);
-                pc.addView(pt1); pc.addView(pt2);
-                pc.setOnClickListener(v -> {
-                    boolean yd = !"minimal".equals(pk);
-                    boolean feed = "full".equals(pk);
-                    pSp.edit().putString("home_preset", pk)
-                        .putBoolean("sec_yd", yd).putBoolean("sec_tr", feed)
-                        .putBoolean("sec_rd", feed).putBoolean("sec_wt", feed).apply();
-                    applyHomeSectionVisibility();
-                    Toast.makeText(MainActivity.this, "Home Preset: " + pLabel, Toast.LENGTH_SHORT).show();
-                    dlg.dismiss();
-                    openNativeCustomisationDialog(isDark, initialTopBar, initialFlt, initialShowMenuZ);
-                });
-                android.widget.LinearLayout.LayoutParams pcLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (pi > 0) pcLp.leftMargin = dpToPx(8);
-                preRow.addView(pc, pcLp);
-            }
-            addSpacedRow(body, preRow);
+
+            refreshCustRows[0] = () -> {
+                int actC = getActiveAccentColor(isDark);
+                int selFill = Color.argb(isDark ? 42 : 24, Color.red(actC), Color.green(actC), Color.blue(actC));
+
+                uiStyleRow.removeAllViews();
+                String curUiStyle = smartState != null ? smartState.uiStyle : "ios";
+                for (int ui = 0; ui < uiDefs.length; ui++) {
+                    final String uk = uiDefs[ui][0], uLbl = uiDefs[ui][1];
+                    boolean sel = uk.equals(curUiStyle);
+                    android.widget.LinearLayout uc = new android.widget.LinearLayout(this);
+                    uc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    uc.setGravity(android.view.Gravity.CENTER);
+                    uc.setBackground(makeRoundBg(sel ? selFill : cardBg, 16, sel ? actC : cardStroke, sel ? 2 : 1));
+                    uc.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
+                    TextView ut1 = new TextView(this); ut1.setText((sel ? "✓ " : "") + uiDefs[ui][1]); ut1.setTextColor(sel ? actC : ink1); ut1.setTextSize(13.2f); ut1.setTypeface(null, android.graphics.Typeface.BOLD); ut1.setGravity(android.view.Gravity.CENTER);
+                    TextView ut2 = new TextView(this); ut2.setText(uiDefs[ui][2]); ut2.setTextColor(ink2); ut2.setTextSize(10.8f); ut2.setGravity(android.view.Gravity.CENTER);
+                    uc.addView(ut1); uc.addView(ut2);
+                    uc.setOnClickListener(v -> {
+                        emitSheetAction("setUiStyle", uk);
+                        Toast.makeText(MainActivity.this, "UI Style: " + uLbl, Toast.LENGTH_SHORT).show();
+                        refreshCustRows[0].run();
+                    });
+                    android.widget.LinearLayout.LayoutParams uLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (ui > 0) uLp.leftMargin = dpToPx(8);
+                    uiStyleRow.addView(uc, uLp);
+                }
+
+                hlRow.removeAllViews();
+                String curHomeL = smartState != null ? smartState.homeLayout : "smart";
+                for (int hi = 0; hi < hlDefs.length; hi++) {
+                    final String hk = hlDefs[hi][0], hLbl = hlDefs[hi][1];
+                    boolean sel = hk.equals(curHomeL);
+                    android.widget.LinearLayout hc = new android.widget.LinearLayout(this);
+                    hc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    hc.setGravity(android.view.Gravity.CENTER);
+                    hc.setBackground(makeRoundBg(sel ? selFill : cardBg, 16, sel ? actC : cardStroke, sel ? 2 : 1));
+                    hc.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
+                    TextView ht1 = new TextView(this); ht1.setText((sel ? "✓ " : "") + hlDefs[hi][1]); ht1.setTextColor(sel ? actC : ink1); ht1.setTextSize(13.2f); ht1.setTypeface(null, android.graphics.Typeface.BOLD); ht1.setGravity(android.view.Gravity.CENTER);
+                    TextView ht2 = new TextView(this); ht2.setText(hlDefs[hi][2]); ht2.setTextColor(ink2); ht2.setTextSize(10.8f); ht2.setGravity(android.view.Gravity.CENTER);
+                    hc.addView(ht1); hc.addView(ht2);
+                    hc.setOnClickListener(v -> {
+                        emitSheetAction("setHomeLayout", hk);
+                        Toast.makeText(MainActivity.this, "Home Layout: " + hLbl, Toast.LENGTH_SHORT).show();
+                        refreshCustRows[0].run();
+                    });
+                    android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (hi > 0) hLp.leftMargin = dpToPx(8);
+                    hlRow.addView(hc, hLp);
+                }
+
+                hcRow.removeAllViews();
+                String curCardS = smartState != null ? smartState.homeCardStyle : "transparent";
+                for (int ci = 0; ci < hcDefs.length; ci++) {
+                    final String ck = hcDefs[ci][0], cLbl = hcDefs[ci][1];
+                    boolean sel = ck.equals(curCardS);
+                    android.widget.LinearLayout cc = new android.widget.LinearLayout(this);
+                    cc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    cc.setGravity(android.view.Gravity.CENTER);
+                    cc.setBackground(makeRoundBg(sel ? selFill : cardBg, 16, sel ? actC : cardStroke, sel ? 2 : 1));
+                    cc.setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12));
+                    TextView ct1 = new TextView(this); ct1.setText((sel ? "✓ " : "") + hcDefs[ci][1]); ct1.setTextColor(sel ? actC : ink1); ct1.setTextSize(13.2f); ct1.setTypeface(null, android.graphics.Typeface.BOLD); ct1.setGravity(android.view.Gravity.CENTER);
+                    TextView ct2 = new TextView(this); ct2.setText(hcDefs[ci][2]); ct2.setTextColor(ink2); ct2.setTextSize(10.8f); ct2.setGravity(android.view.Gravity.CENTER);
+                    cc.addView(ct1); cc.addView(ct2);
+                    cc.setOnClickListener(v -> {
+                        emitSheetAction("setHomeCardStyle", ck);
+                        Toast.makeText(MainActivity.this, cLbl, Toast.LENGTH_SHORT).show();
+                        refreshCustRows[0].run();
+                    });
+                    android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (ci > 0) cLp.leftMargin = dpToPx(8);
+                    hcRow.addView(cc, cLp);
+                }
+
+                accRow.removeAllViews();
+                String curAcc = getAccentThemeKey();
+                for (final String[] ad : accDefs) {
+                    boolean sel = ad[0].equals(curAcc);
+                    int swCol = Color.parseColor(ad[2]);
+                    TextView pill = new TextView(this);
+                    pill.setText((sel ? "✓ " : "") + ad[1]);
+                    pill.setTextSize(12.2f);
+                    pill.setTypeface(null, android.graphics.Typeface.BOLD);
+                    pill.setTextColor(sel ? Color.WHITE : ink1);
+                    pill.setBackground(makeRoundBg(sel ? swCol : cardBg, 99, sel ? 0 : swCol, sel ? 0 : 1));
+                    pill.setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8));
+                    pill.setOnClickListener(v -> {
+                        setAccentThemeKey(ad[0]);
+                        Toast.makeText(MainActivity.this, "Accent: " + ad[1], Toast.LENGTH_SHORT).show();
+                        refreshCustRows[0].run();
+                    });
+                    android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    pLp.rightMargin = dpToPx(8);
+                    accRow.addView(pill, pLp);
+                }
+
+                preRow.removeAllViews();
+                String curPreset = pSp.getString("home_preset", "full");
+                for (int pi = 0; pi < preDefs.length; pi++) {
+                    final String pk = preDefs[pi][0], pLabel = preDefs[pi][1];
+                    boolean sel = pk.equals(curPreset);
+                    android.widget.LinearLayout pc = new android.widget.LinearLayout(this);
+                    pc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    pc.setGravity(android.view.Gravity.CENTER);
+                    pc.setBackground(makeRoundBg(sel ? selFill : cardBg, 16, sel ? actC : cardStroke, sel ? 2 : 1));
+                    pc.setPadding(dpToPx(8), dpToPx(11), dpToPx(8), dpToPx(11));
+                    TextView pt1 = new TextView(this); pt1.setText(preDefs[pi][1]); pt1.setTextColor(sel ? actC : ink1); pt1.setTextSize(13f); pt1.setTypeface(null, android.graphics.Typeface.BOLD); pt1.setGravity(android.view.Gravity.CENTER);
+                    TextView pt2 = new TextView(this); pt2.setText(preDefs[pi][2]); pt2.setTextColor(ink2); pt2.setTextSize(10.5f); pt2.setGravity(android.view.Gravity.CENTER);
+                    pc.addView(pt1); pc.addView(pt2);
+                    pc.setOnClickListener(v -> {
+                        boolean yd = !"minimal".equals(pk);
+                        boolean feed = "full".equals(pk);
+                        pSp.edit().putString("home_preset", pk)
+                            .putBoolean("sec_yd", yd).putBoolean("sec_tr", feed)
+                            .putBoolean("sec_rd", feed).putBoolean("sec_wt", feed).apply();
+                        applyHomeSectionVisibility();
+                        Toast.makeText(MainActivity.this, "Home Preset: " + pLabel, Toast.LENGTH_SHORT).show();
+                        refreshCustRows[0].run();
+                    });
+                    android.widget.LinearLayout.LayoutParams pcLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (pi > 0) pcLp.leftMargin = dpToPx(8);
+                    preRow.addView(pc, pcLp);
+                }
+            };
+            refreshCustRows[0].run();
 
             body.addView(makeSectionHdr(isDark, "SEARCH BAR LAYOUT"));
 
