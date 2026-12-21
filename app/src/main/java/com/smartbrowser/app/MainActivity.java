@@ -21490,27 +21490,61 @@ public class MainActivity extends Activity {
             final boolean isDark = isCurrentDark();
             final String enc = java.net.URLEncoder.encode(imgUrl, "UTF-8");
             final String[][] engines = new String[][]{
-                {"All Search Engines (5 Tabs)", "ALL"},
-                {"Google Lens", "https://lens.google.com/uploadbyurl?url=" + enc},
-                {"Yandex Images", "https://yandex.com/images/search?rpt=imageview&url=" + enc},
-                {"Bing Visual Search", "https://www.bing.com/images/search?view=detailv2&iss=sbi&form=SBIIRP&q=imgurl:" + enc},
-                {"TinEye", "https://tineye.com/search?url=" + enc},
-                {"Lenso.ai", "https://lenso.ai/en/search-by-image?url=" + enc}
+                {"✦", "All Search Engines (5 Tabs)", "ALL"},
+                {"🔍", "Google Lens", "https://lens.google.com/uploadbyurl?url=" + enc},
+                {"🟥", "Yandex Images", "https://yandex.com/images/search?rpt=imageview&url=" + enc},
+                {"🔷", "Bing Visual Search", "https://www.bing.com/images/search?view=detailv2&iss=sbi&form=SBIIRP&q=imgurl:" + enc},
+                {"🤖", "TinEye", "https://tineye.com/search?url=" + enc},
+                {"⚡", "Lenso.ai", "https://lenso.ai/en/search-by-image?url=" + enc}
             };
-            String[] labels = new String[engines.length];
-            for (int i = 0; i < engines.length; i++) labels[i] = engines[i][0];
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Search by Image")
-                .setItems(labels, (d, which) -> {
-                    if (which == 0) {
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog eDlg = createLiquidNativeSheet(
+                isDark, "Search by Image", null, 0, null, "Close", false, 0f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+            final int accent = getActiveAccentColor(isDark);
+
+            for (int i = 0; i < engines.length; i++) {
+                final int idx = i;
+                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                android.graphics.drawable.GradientDrawable rbg = new android.graphics.drawable.GradientDrawable();
+                rbg.setColor(idx == 0 ? accent : cardBg);
+                rbg.setCornerRadius(dpToPx(15));
+                row.setBackground(rbg);
+                row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+
+                TextView ico = new TextView(this);
+                ico.setText(engines[idx][0]);
+                ico.setTextSize(17f);
+                ico.setTextColor(idx == 0 ? Color.WHITE : ink1);
+                ico.setPadding(0, 0, dpToPx(12), 0);
+                row.addView(ico);
+
+                TextView tv = new TextView(this);
+                tv.setText(engines[idx][1]);
+                tv.setTextColor(idx == 0 ? Color.WHITE : ink1);
+                tv.setTextSize(14.5f);
+                tv.setTypeface(null, idx == 0 ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                row.addView(tv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                row.setOnClickListener(v -> {
+                    eDlg.dismiss();
+                    if (idx == 0) {
                         launchAllReverseImageSearch(imgUrl);
                     } else {
                         smartState.createTab(smartState.activeIncognito);
-                        navigateNative(engines[which][1]);
+                        navigateNative(engines[idx][2]);
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
+                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = dpToPx(8);
+                body.addView(row, rlp);
+            }
+            eDlg.show();
         } catch (Throwable t) {
             android.util.Log.w("SmartAddons", "openReverseImageEngineSheet failed", t);
         }
@@ -21533,21 +21567,46 @@ public class MainActivity extends Activity {
             {"Spanish (Español)", "es"},
             {"Arabic (العربية)", "ar"}
         };
-        String[] labels = new String[langs.length];
-        for (int i = 0; i < langs.length; i++) labels[i] = langs[i][0];
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("Translate Page To")
-            .setItems(labels, (d, which) -> {
-                try {
-                    String tUrl = "https://translate.google.com/translate?sl=auto&tl=" + langs[which][1]
-                        + "&u=" + java.net.URLEncoder.encode(curUrl, "UTF-8");
-                    navigateNative(tUrl);
-                } catch (Throwable t) {
-                    android.util.Log.w("SmartAddons", "Translate failed", t);
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
+        try {
+            final boolean isDark = isCurrentDark();
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog tDlg = createLiquidNativeSheet(
+                isDark, "Translate Page", null, 0, null, "Close", false, 0f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+            for (int i = 0; i < langs.length; i++) {
+                final String langCode = langs[i][1];
+                final String langLabel = langs[i][0];
+                TextView row = new TextView(this);
+                row.setText(langLabel);
+                row.setTextColor(ink1);
+                row.setTextSize(14.5f);
+                row.setTypeface(null, android.graphics.Typeface.BOLD);
+                android.graphics.drawable.GradientDrawable rbg = new android.graphics.drawable.GradientDrawable();
+                rbg.setColor(cardBg);
+                rbg.setCornerRadius(dpToPx(14));
+                row.setBackground(rbg);
+                row.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
+                row.setOnClickListener(v -> {
+                    tDlg.dismiss();
+                    try {
+                        String tUrl = "https://translate.google.com/translate?sl=auto&tl=" + langCode
+                            + "&u=" + java.net.URLEncoder.encode(curUrl, "UTF-8");
+                        navigateNative(tUrl);
+                    } catch (Throwable t) {
+                        android.util.Log.w("SmartAddons", "Translate failed", t);
+                    }
+                });
+                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = dpToPx(8);
+                body.addView(row, rlp);
+            }
+            tDlg.show();
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "Translate sheet failed", t);
+        }
     }
 
     private void openNativeMediaSnifferDialog(final boolean isDark) {
@@ -21576,24 +21635,98 @@ public class MainActivity extends Activity {
                     android.widget.Toast.makeText(this, "No downloadable media found on this page", android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
-                final String[] labels = new String[arr.length()];
-                final String[] urls = new String[arr.length()];
+                final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+                final android.app.Dialog mDlg = createLiquidNativeSheet(
+                    isDark, "Media Sniffer (" + arr.length() + ")", null, 0, null, "Done", false, 0.72f, bodyRef);
+                final android.widget.LinearLayout body = bodyRef[0];
+                final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+                final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+                final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+                final int accent = getActiveAccentColor(isDark);
+
                 for (int i = 0; i < arr.length(); i++) {
                     org.json.JSONObject o = arr.getJSONObject(i);
-                    String type = o.optString("t", "MEDIA");
-                    String u = o.optString("u", "");
-                    urls[i] = u;
-                    String shortU = u.length() > 52 ? (u.substring(0, 49) + "...") : u;
-                    labels[i] = "[" + type + "] " + shortU;
+                    final String type = o.optString("t", "MEDIA");
+                    final String u = o.optString("u", "");
+                    String fname = u;
+                    try {
+                        String path = android.net.Uri.parse(u).getLastPathSegment();
+                        if (path != null && !path.trim().isEmpty()) fname = path;
+                    } catch (Throwable ignored) {}
+                    String host = "";
+                    try {
+                        String h = android.net.Uri.parse(u).getHost();
+                        if (h != null) host = h;
+                    } catch (Throwable ignored) {}
+
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    android.graphics.drawable.GradientDrawable rbg = new android.graphics.drawable.GradientDrawable();
+                    rbg.setColor(cardBg);
+                    rbg.setCornerRadius(dpToPx(15));
+                    row.setBackground(rbg);
+                    row.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+
+                    TextView badge = new TextView(this);
+                    badge.setText(type);
+                    badge.setTextColor(Color.WHITE);
+                    badge.setTextSize(10.5f);
+                    badge.setTypeface(null, android.graphics.Typeface.BOLD);
+                    android.graphics.drawable.GradientDrawable bbg = new android.graphics.drawable.GradientDrawable();
+                    bbg.setColor("VIDEO".equals(type) ? Color.parseColor("#EF4444") : ("AUDIO".equals(type) ? Color.parseColor("#8B5CF6") : Color.parseColor("#0EA5E9")));
+                    bbg.setCornerRadius(dpToPx(8));
+                    badge.setBackground(bbg);
+                    badge.setPadding(dpToPx(7), dpToPx(4), dpToPx(7), dpToPx(4));
+                    android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    blp.rightMargin = dpToPx(10);
+                    row.addView(badge, blp);
+
+                    android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+                    col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    TextView t1 = new TextView(this);
+                    t1.setText(fname);
+                    t1.setTextColor(ink1);
+                    t1.setTextSize(13.5f);
+                    t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                    t1.setMaxLines(1);
+                    t1.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                    TextView t2 = new TextView(this);
+                    t2.setText(host);
+                    t2.setTextColor(ink2);
+                    t2.setTextSize(11.5f);
+                    t2.setMaxLines(1);
+                    col.addView(t1);
+                    col.addView(t2);
+                    row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView dlBtn = new TextView(this);
+                    dlBtn.setText("⬇");
+                    dlBtn.setTextColor(Color.WHITE);
+                    dlBtn.setTextSize(14f);
+                    dlBtn.setGravity(android.view.Gravity.CENTER);
+                    android.graphics.drawable.GradientDrawable dbg = new android.graphics.drawable.GradientDrawable();
+                    dbg.setColor(accent);
+                    dbg.setCornerRadius(dpToPx(12));
+                    dlBtn.setBackground(dbg);
+                    android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(32));
+                    dlp.leftMargin = dpToPx(8);
+                    row.addView(dlBtn, dlp);
+
+                    View.OnClickListener doDl = v -> {
+                        nativeBridge.downloadUrl(u, "");
+                        android.widget.Toast.makeText(this, "Downloading " + fname, android.widget.Toast.LENGTH_SHORT).show();
+                    };
+                    dlBtn.setOnClickListener(doDl);
+                    row.setOnClickListener(doDl);
+
+                    android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rlp.bottomMargin = dpToPx(8);
+                    body.addView(row, rlp);
                 }
-                new android.app.AlertDialog.Builder(this)
-                    .setTitle("Media Sniffer (" + arr.length() + " found)")
-                    .setItems(labels, (d, which) -> {
-                        nativeBridge.downloadUrl(urls[which], "");
-                        android.widget.Toast.makeText(this, "Starting download...", android.widget.Toast.LENGTH_SHORT).show();
-                    })
-                    .setNegativeButton("Close", null)
-                    .show();
+                mDlg.show();
             } catch (Throwable t) {
                 android.util.Log.w("SmartAddons", "Media sniffer parse failed", t);
                 android.widget.Toast.makeText(this, "No downloadable media found", android.widget.Toast.LENGTH_SHORT).show();
@@ -21605,7 +21738,7 @@ public class MainActivity extends Activity {
         try {
             final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog uDlg = createLiquidNativeSheet(
-                isDark, "Userscripts", "Run custom JavaScript on websites", 0, null, "Done", false, 0f, bodyRef);
+                isDark, "Userscripts", null, 0, null, "Done", false, 0f, bodyRef);
             final android.widget.LinearLayout body = bodyRef[0];
             final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
             final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
@@ -21748,7 +21881,7 @@ public class MainActivity extends Activity {
         try {
             final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog hubDlg = createLiquidNativeSheet(
-                isDark, "Smart Add-ons", "Built-in native extensions · Zero bloat", 0, null, "Done", false, 0f, bodyRef);
+                isDark, "Smart Add-ons", null, 0, null, "Done", false, 0f, bodyRef);
             final android.widget.LinearLayout body = bodyRef[0];
             final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
             final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
