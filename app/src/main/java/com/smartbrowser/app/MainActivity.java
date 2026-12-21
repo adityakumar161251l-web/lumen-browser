@@ -4749,22 +4749,6 @@ public class MainActivity extends Activity {
                     c.drawPath(vp, p);
                     break;
                 }
-                case "music": {
-                    c.drawCircle(8.4f * s, 17.2f * s, 2.5f * s, p);
-                    c.drawLine(10.8f * s, 17.0f * s, 10.8f * s, 5.4f * s, p);
-                    c.drawLine(10.8f * s, 5.4f * s, 18.2f * s, 7.6f * s, p);
-                    c.drawLine(10.8f * s, 9.2f * s, 18.2f * s, 11.4f * s, p);
-                    break;
-                }
-                case "sliders": {
-                    c.drawLine(4f * s, 7f * s, 20f * s, 7f * s, p);
-                    c.drawLine(4f * s, 12f * s, 20f * s, 12f * s, p);
-                    c.drawLine(4f * s, 17f * s, 20f * s, 17f * s, p);
-                    c.drawCircle(9.0f * s, 7f * s, 1.8f * s, fillP);
-                    c.drawCircle(15.2f * s, 12f * s, 1.8f * s, fillP);
-                    c.drawCircle(10.5f * s, 17f * s, 1.8f * s, fillP);
-                    break;
-                }
                 case "grid": {
                     c.drawRoundRect(new android.graphics.RectF(4f*s, 4f*s, 10.5f*s, 10.5f*s), 2f*s, 2f*s, p);
                     c.drawRoundRect(new android.graphics.RectF(13.5f*s, 4f*s, 20f*s, 10.5f*s), 2f*s, 2f*s, p);
