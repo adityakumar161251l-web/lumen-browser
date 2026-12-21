@@ -2995,11 +2995,11 @@ public class MainActivity extends Activity {
                                 }
                             } else {
                                 // blob: / DASH video (e.g. Instagram Reels): open Media Sniffer showing captured CDN streams!
-                                openNativeMediaSnifferDialog();
+                                openNativeMediaSnifferDialog(isCurrentDark());
                             }
                         } catch (Throwable t) {
                             android.util.Log.w("SmartVA", "downloadActiveVideo failed", t);
-                            openNativeMediaSnifferDialog();
+                            openNativeMediaSnifferDialog(isCurrentDark());
                         }
                     });
                 }
