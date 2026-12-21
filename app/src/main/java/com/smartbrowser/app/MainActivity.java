@@ -215,6 +215,16 @@ public class MainActivity extends Activity {
 
     private final LinkedHashMap<String, WebView> tabWebViews = new LinkedHashMap<>(8, 0.75f, true);
     private final java.util.HashMap<String, android.graphics.Bitmap> tabThumbnails = new java.util.HashMap<>();
+    private final java.util.LinkedHashMap<String, String> sniffedNetworkMedia = new java.util.LinkedHashMap<String, String>(64, 0.75f, false) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+            return size() > 40;
+        }
+    };
+    private final java.util.LinkedHashMap<String, android.graphics.Bitmap> dlThumbCache = new java.util.LinkedHashMap<String, android.graphics.Bitmap>(48, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, android.graphics.Bitmap> eldest) {
+            return size() > 36;
+        }
+    };
     private final Set<String> sessionMediaAllowedOrigins = new HashSet<>();
 
     private boolean adBlockEnabled = true;
@@ -2231,16 +2241,21 @@ public class MainActivity extends Activity {
                 c.translate(-sourceView.getScrollX(), -sourceView.getScrollY());
             }
             sourceView.draw(c);
-            // v111: Reject completely solid/blank captures so tab cards never show a blank white box
-            int firstPx = bmp.getPixel(targetW / 5, targetH / 5);
-            boolean allSame = true;
-            for (int sy = 1; sy <= 5 && allSame; sy++) {
-                for (int sx = 1; sx <= 5 && allSame; sx++) {
-                    int px = bmp.getPixel((targetW * sx) / 6, (targetH * sy) / 6);
-                    if (px != firstPx) allSame = false;
+            // v150: Reject solid/blank or mostly-white partial WebView captures
+            int centerPx = bmp.getPixel(targetW / 2, targetH / 2);
+            int totalSamples = 0, sameSamples = 0;
+            for (int sy = 1; sy <= 6; sy++) {
+                for (int sx = 1; sx <= 6; sx++) {
+                    int px = bmp.getPixel((targetW * sx) / 7, (targetH * sy) / 7);
+                    totalSamples++;
+                    if (Math.abs(Color.red(px) - Color.red(centerPx)) < 6
+                        && Math.abs(Color.green(px) - Color.green(centerPx)) < 6
+                        && Math.abs(Color.blue(px) - Color.blue(centerPx)) < 6) {
+                        sameSamples++;
+                    }
                 }
             }
-            if (allSame) {
+            if (sameSamples >= Math.round(totalSamples * 0.88f)) {
                 bmp.recycle();
                 return;
             }
@@ -2530,6 +2545,12 @@ public class MainActivity extends Activity {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    try {
+                        String reqUrl = request.getUrl().toString();
+                        recordNetworkMediaIfMatch(reqUrl);
+                    } catch (Throwable ignored) {}
+                }
                 if (adBlockEnabled && !isCurrentSiteAdWhitelisted() && request != null && request.getUrl() != null) {
                     String url = request.getUrl().toString();
                     AdBlockEngine.BlockType type = AdBlockEngine.classify(url, true, blockTrackers);
@@ -2556,6 +2577,7 @@ public class MainActivity extends Activity {
                     hasActiveAudibleMedia = false;
                     stopBgService();
                     updateLoadingBar(12);
+                    synchronized (sniffedNetworkMedia) { sniffedNetworkMedia.clear(); }
                 }
             }
 
@@ -4603,10 +4625,22 @@ public class MainActivity extends Activity {
                     c.drawLine(12*s, 12*s, 15.2f*s, 14*s, p);
                     break;
                 case "download":
-                    c.drawLine(12*s, 4*s, 12*s, 15*s, p);
-                    c.drawLine(8*s, 11.5f*s, 12*s, 15.5f*s, p);
-                    c.drawLine(16*s, 11.5f*s, 12*s, 15.5f*s, p);
-                    c.drawLine(5*s, 19*s, 19*s, 19*s, p);
+                    // v150: Modern rounded-tray download icon with crisp arrow & chevron
+                    p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                    c.drawLine(12*s, 3.8f*s, 12*s, 14.5f*s, p);
+                    path.moveTo(7.2f*s, 10.2f*s);
+                    path.lineTo(12*s, 15.0f*s);
+                    path.lineTo(16.8f*s, 10.2f*s);
+                    c.drawPath(path, p);
+                    path.reset();
+                    path.moveTo(4.2f*s, 15.0f*s);
+                    path.lineTo(4.2f*s, 17.8f*s);
+                    path.quadTo(4.2f*s, 20.0f*s, 6.4f*s, 20.0f*s);
+                    path.lineTo(17.6f*s, 20.0f*s);
+                    path.quadTo(19.8f*s, 20.0f*s, 19.8f*s, 17.8f*s);
+                    path.lineTo(19.8f*s, 15.0f*s);
+                    c.drawPath(path, p);
                     break;
                 case "compass":
                     c.drawCircle(12*s, 12*s, 8.5f*s, p);
@@ -5340,7 +5374,11 @@ public class MainActivity extends Activity {
                 activeNativeMenuDialog.dismiss();
             }
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-            mS = dm.widthPixels / 450f;
+            int menuBaseW = dm.widthPixels;
+            if (dm.widthPixels > dm.heightPixels) {
+                menuBaseW = Math.min(dm.widthPixels, Math.max(dpToPx(420), Math.round(dm.heightPixels * 0.78f)));
+            }
+            mS = Math.min(menuBaseW / 450f, dm.density * 1.15f);
 
             org.json.JSONObject st = new org.json.JSONObject(stateJson != null && !stateJson.isEmpty() ? stateJson : "{}");
             final boolean isDark  = st.optBoolean("dark", smartAdLastDark);
@@ -5729,8 +5767,11 @@ public class MainActivity extends Activity {
             wrap.setClipChildren(false);
             wrap.setClipToPadding(false);
             wrap.setPadding(mp(12f), mp(8f), mp(12f), mp(24f));
-            wrap.addView(sheet, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            FrameLayout.LayoutParams menuSlp = new FrameLayout.LayoutParams(
+                dm.widthPixels > dm.heightPixels ? Math.min(dm.widthPixels - dpToPx(32), dpToPx(500)) : ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            menuSlp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
+            wrap.addView(sheet, menuSlp);
 
             dlg.setContentView(wrap);
             android.view.Window win = dlg.getWindow();
@@ -5958,10 +5999,18 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
             captureCurrentTabThumbnail();
             sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
-            sheet.setClipChildren(false);
-            sheet.setClipToPadding(false);
+            sheet.setClipChildren(true);
+            sheet.setClipToPadding(true);
             sheet.setBackground(makeLiquidSheetSurface(isDark, 32));
             sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(14));
+            if (Build.VERSION.SDK_INT >= 21) {
+                sheet.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(32));
+                    }
+                });
+                sheet.setClipToOutline(true);
+            }
             applyLiquidElevation(sheet, 14, isDark ? Color.argb(120, 0, 0, 0) : Color.argb(46, 15, 23, 42));
 
             View grabber = new View(this);
@@ -6064,8 +6113,9 @@ public class MainActivity extends Activity {
             sv.addView(gridHost);
             final int tabsScreenH = getResources().getDisplayMetrics().heightPixels;
             int initTabCnt = showInc[0] ? incCount : normCount;
-            int initSvH = initTabCnt <= 2 ? Math.min(dpToPx(235), Math.round(tabsScreenH * 0.34f))
-                : (initTabCnt <= 4 ? Math.round(tabsScreenH * 0.50f) : Math.round(tabsScreenH * 0.62f));
+            int maxTabsSvH = Math.max(dpToPx(180), tabsScreenH - dpToPx(260));
+            int initSvH = Math.min(maxTabsSvH, initTabCnt <= 2 ? Math.min(dpToPx(235), Math.round(tabsScreenH * 0.34f))
+                : (initTabCnt <= 4 ? Math.round(tabsScreenH * 0.46f) : Math.round(tabsScreenH * 0.54f)));
             final android.widget.LinearLayout.LayoutParams svLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, initSvH);
             svLp.bottomMargin = dpToPx(14);
@@ -6251,10 +6301,13 @@ public class MainActivity extends Activity {
                                 if (!cleanHost.isEmpty() && cleanHost.contains(".")) {
                                     android.widget.ImageView bigFav = new android.widget.ImageView(this);
                                     bigFav.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                                    FrameLayout.LayoutParams bfLp = new FrameLayout.LayoutParams(dpToPx(26), dpToPx(26));
+                                    bigFav.setVisibility(View.INVISIBLE);
+                                    bigFav.setBackground(makeRoundBg(isDark ? Color.parseColor("#182032") : Color.WHITE, 8, 0, 0));
+                                    bigFav.setPadding(dpToPx(2), dpToPx(2), dpToPx(2), dpToPx(2));
+                                    FrameLayout.LayoutParams bfLp = new FrameLayout.LayoutParams(dpToPx(32), dpToPx(32));
                                     bfLp.gravity = android.view.Gravity.CENTER;
                                     centerBadge.addView(bigFav, bfLp);
-                                    loadImageAsync("https://www.google.com/s2/favicons?domain=" + cleanHost + "&sz=64", bigFav);
+                                    loadImageAsync("https://www.google.com/s2/favicons?domain=" + cleanHost + "&sz=128", bigFav);
                                 }
                             }
                             FrameLayout.LayoutParams cbCenterLp = new FrameLayout.LayoutParams(dpToPx(48), dpToPx(48));
@@ -7532,7 +7585,10 @@ public class MainActivity extends Activity {
                                 String cat = SmartDownloadManager.getCategory(it);
                                 String icName = "video".equals(cat) ? "play_filled" : ("audio".equals(cat) ? "music" : ("image".equals(cat) ? "image" : ("doc".equals(cat) ? "file_doc" : ("apk".equals(cat) ? "file_apk" : "download"))));
                                 int icCol = "video".equals(cat) ? Color.parseColor("#2563EB") : ("audio".equals(cat) ? Color.parseColor("#F59E0B") : ("image".equals(cat) ? Color.parseColor("#14B8A6") : ("doc".equals(cat) ? Color.parseColor("#EF4444") : ("apk".equals(cat) ? Color.parseColor("#10B981") : Color.parseColor("#2563EB")))));
-                                FrameLayout fic = makeIconBox(icName, icCol, Color.argb(30, Color.red(icCol), Color.green(icCol), Color.blue(icCol)), 34, 17, 10);
+                                FrameLayout fic = makeIconBox(icName, icCol, Color.argb(30, Color.red(icCol), Color.green(icCol), Color.blue(icCol)), 36, 18, 10);
+                                if (("image".equals(cat) || "video".equals(cat)) && it.status == SmartDownloadManager.STATUS_COMPLETED) {
+                                    attachDownloadThumbnail(fic, it, "video".equals(cat), 10);
+                                }
                                 top.addView(fic);
                                 View sp = new View(MainActivity.this);
                                 top.addView(sp, new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
@@ -7609,8 +7665,14 @@ public class MainActivity extends Activity {
                         else if ("image".equals(cat)) { icKind = "image";       icCol = Color.parseColor("#14B8A6"); }
                         else if ("doc".equals(cat))   { icKind = "file_doc";    icCol = Color.parseColor("#EF4444"); }
                         else if ("apk".equals(cat))   { icKind = "file_apk";    icCol = Color.parseColor("#10B981"); }
-                        FrameLayout ic = makeIconBox(icKind, icCol, Color.argb(34, Color.red(icCol), Color.green(icCol), Color.blue(icCol)), 40, 19, 99);
-                        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
+                        boolean showThumb = ("image".equals(cat) || "video".equals(cat)) && it.status == SmartDownloadManager.STATUS_COMPLETED;
+                        int boxSize = showThumb ? 48 : 42;
+                        int boxRad = showThumb ? 12 : 99;
+                        FrameLayout ic = makeIconBox(icKind, icCol, Color.argb(34, Color.red(icCol), Color.green(icCol), Color.blue(icCol)), boxSize, 20, boxRad);
+                        if (showThumb) {
+                            attachDownloadThumbnail(ic, it, "video".equals(cat), boxRad);
+                        }
+                        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(boxSize), dpToPx(boxSize));
                         ilp.rightMargin = dpToPx(11);
                         row.addView(ic, ilp);
 
@@ -21609,6 +21671,183 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void recordNetworkMediaIfMatch(String rawUrl) {
+        if (rawUrl == null || rawUrl.length() < 12) return;
+        String low = rawUrl.toLowerCase(java.util.Locale.US);
+        if (!low.startsWith("http://") && !low.startsWith("https://")) return;
+        if (low.contains(".ts") || low.contains(".m4s") || low.contains("bytestart=") || low.contains("byteend=")) return;
+        String type = null;
+        if (low.contains(".mp4") || low.contains(".m4v") || low.contains(".webm") || low.contains(".m3u8")
+            || low.contains("mime=video") || (low.contains("cdninstagram.com") && low.contains("video"))
+            || (low.contains("fbcdn.net") && (low.contains("video") || low.contains("efg=")) && !low.contains(".jpg") && !low.contains(".webp") && !low.contains(".png"))) {
+            type = "VIDEO";
+        } else if (low.contains(".mp3") || low.contains(".m4a") || low.contains(".aac") || low.contains(".ogg") || low.contains("mime=audio")) {
+            type = "AUDIO";
+        }
+        if (type != null) {
+            synchronized (sniffedNetworkMedia) {
+                sniffedNetworkMedia.put(rawUrl, type);
+            }
+        }
+    }
+
+    private void attachDownloadThumbnail(final FrameLayout container, final SmartDownloadManager.DownloadItem item, final boolean isVideo, final int radiusDp) {
+        if (container == null || item == null) return;
+        final String key = (item.savedUri != null && !item.savedUri.isEmpty()) ? item.savedUri : (item.tempPath != null ? item.tempPath : "");
+        if (key.isEmpty()) return;
+        if (Build.VERSION.SDK_INT >= 21) {
+            container.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(radiusDp));
+                }
+            });
+            container.setClipToOutline(true);
+        }
+        final android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setVisibility(View.GONE);
+        container.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        final View playBadge;
+        if (isVideo) {
+            FrameLayout pb = new FrameLayout(this);
+            pb.setBackground(makeRoundBg(Color.argb(145, 0, 0, 0), 99, 0, 0));
+            NativeLineIconView pv = new NativeLineIconView(this, "play_filled", Color.WHITE, 2f);
+            FrameLayout.LayoutParams pvl = new FrameLayout.LayoutParams(dpToPx(12), dpToPx(12));
+            pvl.gravity = android.view.Gravity.CENTER;
+            pb.addView(pv, pvl);
+            FrameLayout.LayoutParams pbl = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
+            pbl.gravity = android.view.Gravity.CENTER;
+            pb.setVisibility(View.GONE);
+            container.addView(pb, pbl);
+            playBadge = pb;
+        } else {
+            playBadge = null;
+        }
+
+        final android.graphics.Bitmap cached;
+        synchronized (dlThumbCache) { cached = dlThumbCache.get(key); }
+        if (cached != null && !cached.isRecycled()) {
+            iv.setImageBitmap(cached);
+            iv.setVisibility(View.VISIBLE);
+            if (playBadge != null) playBadge.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
+        if (pool == null || pool.isShutdown()) return;
+        pool.execute(() -> {
+            android.graphics.Bitmap bmp = null;
+            try {
+                android.net.Uri uri = key.startsWith("content://") || key.startsWith("file://")
+                    ? android.net.Uri.parse(key)
+                    : android.net.Uri.fromFile(new java.io.File(key));
+                if (isVideo) {
+                    android.media.MediaMetadataRetriever mmr = new android.media.MediaMetadataRetriever();
+                    try {
+                        mmr.setDataSource(MainActivity.this, uri);
+                        android.graphics.Bitmap frame = mmr.getFrameAtTime(1000000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                        if (frame == null) frame = mmr.getFrameAtTime(0L);
+                        if (frame != null) {
+                            bmp = android.graphics.Bitmap.createScaledBitmap(frame, 144, 144, true);
+                            if (bmp != frame) frame.recycle();
+                        }
+                    } finally {
+                        try { mmr.release(); } catch (Throwable ignored) {}
+                    }
+                } else {
+                    android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                    opts.inJustDecodeBounds = true;
+                    java.io.InputStream is1 = getContentResolver().openInputStream(uri);
+                    if (is1 != null) {
+                        android.graphics.BitmapFactory.decodeStream(is1, null, opts);
+                        try { is1.close(); } catch (Throwable ignored) {}
+                    }
+                    int sample = 1;
+                    while (opts.outWidth / sample > 240 || opts.outHeight / sample > 240) sample *= 2;
+                    android.graphics.BitmapFactory.Options dOpts = new android.graphics.BitmapFactory.Options();
+                    dOpts.inSampleSize = Math.max(1, sample);
+                    java.io.InputStream is2 = getContentResolver().openInputStream(uri);
+                    if (is2 != null) {
+                        bmp = android.graphics.BitmapFactory.decodeStream(is2, null, dOpts);
+                        try { is2.close(); } catch (Throwable ignored) {}
+                    }
+                }
+            } catch (Throwable ignored) {}
+            if (bmp != null) {
+                synchronized (dlThumbCache) { dlThumbCache.put(key, bmp); }
+                final android.graphics.Bitmap showBmp = bmp;
+                runOnUiThread(() -> {
+                    iv.setImageBitmap(showBmp);
+                    iv.setVisibility(View.VISIBLE);
+                    if (playBadge != null) playBadge.setVisibility(View.VISIBLE);
+                });
+            }
+        });
+    }
+
+    private void fetchMediaSizeAsync(final String url, final String baseMeta, final TextView target) {
+        if (url == null || !url.startsWith("http") || target == null) return;
+        ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
+        if (pool == null || pool.isShutdown()) return;
+        pool.execute(() -> {
+            long len = -1L;
+            java.net.HttpURLConnection conn = null;
+            try {
+                conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                conn.setRequestMethod("HEAD");
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(3500);
+                conn.setReadTimeout(3500);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                len = conn.getContentLengthLong();
+            } catch (Throwable ignored) {
+            } finally {
+                if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
+            }
+            if (len > 0) {
+                final String sz = SmartDownloadManager.formatSize(len);
+                final String txt = (baseMeta != null && !baseMeta.isEmpty()) ? (baseMeta + " · " + sz) : sz;
+                runOnUiThread(() -> {
+                    try { target.setText(txt); } catch (Throwable ignored) {}
+                });
+            }
+        });
+    }
+
+    private void loadRemoteVideoThumbAsync(final String url, final android.widget.ImageView target) {
+        if (url == null || !url.startsWith("http") || target == null) return;
+        ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
+        if (pool == null || pool.isShutdown()) return;
+        pool.execute(() -> {
+            android.media.MediaMetadataRetriever mmr = new android.media.MediaMetadataRetriever();
+            android.graphics.Bitmap bmp = null;
+            try {
+                java.util.HashMap<String, String> hdrs = new java.util.HashMap<>();
+                hdrs.put("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                mmr.setDataSource(url, hdrs);
+                android.graphics.Bitmap frame = mmr.getFrameAtTime(1000000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                if (frame == null) frame = mmr.getFrameAtTime(0L);
+                if (frame != null) {
+                    bmp = android.graphics.Bitmap.createScaledBitmap(frame, 144, 144, true);
+                    if (bmp != frame) frame.recycle();
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                try { mmr.release(); } catch (Throwable ignored) {}
+            }
+            if (bmp != null) {
+                final android.graphics.Bitmap showBmp = bmp;
+                runOnUiThread(() -> {
+                    try {
+                        target.setImageBitmap(showBmp);
+                        target.setVisibility(View.VISIBLE);
+                    } catch (Throwable ignored) {}
+                });
+            }
+        });
+    }
+
     private void openNativeMediaSnifferDialog(final boolean isDark) {
         if (activeContentWebView == null || onHomeScreen) {
             android.widget.Toast.makeText(this, "Open a webpage first to sniff media", android.widget.Toast.LENGTH_SHORT).show();
@@ -21617,116 +21856,261 @@ public class MainActivity extends Activity {
         String sniffJs =
             "(function(){"
             + "var out=[], seen={};"
-            + "function add(type,u){if(!u||u.indexOf('http')!==0||seen[u])return; seen[u]=1; out.push({t:type,u:u});}"
-            + "document.querySelectorAll('video,video source').forEach(function(e){add('VIDEO',e.currentSrc||e.src);});"
-            + "document.querySelectorAll('audio,audio source').forEach(function(e){add('AUDIO',e.currentSrc||e.src);});"
-            + "document.querySelectorAll('img').forEach(function(e){if((e.naturalWidth||e.width)>=180) add('IMAGE',e.currentSrc||e.src);});"
-            + "return JSON.stringify(out.slice(0,25));"
+            + "function add(type,u,w,h,p){if(!u||u.indexOf('http')!==0||seen[u])return; seen[u]=1; out.push({t:type,u:u,w:w||0,h:h||0,p:p||''});}"
+            + "document.querySelectorAll('video,video source').forEach(function(e){"
+            + "  var v=(e.tagName==='VIDEO')?e:e.parentElement;"
+            + "  add('VIDEO',e.currentSrc||e.src,v?(v.videoWidth||0):0,v?(v.videoHeight||0):0,v?(v.poster||''):'');"
+            + "});"
+            + "document.querySelectorAll('meta[property="og:video"],meta[property="og:video:secure_url"],meta[name="twitter:player:stream"]').forEach(function(m){"
+            + "  add('VIDEO',m.content,0,0,'');"
+            + "});"
+            + "try{"
+            + "  var html=document.documentElement?document.documentElement.innerHTML:'';"
+            + "  var re=/"(?:video_url|playable_url|playable_url_quality_hd)"\s*:\s*"(https:[^"]+)"/g, mt;"
+            + "  while((mt=re.exec(html))!==null){"
+            + "    var clean=mt[1].replace(/\\u0026/g,'&').replace(/\\\//g,'/').replace(/\\u0025/g,'%');"
+            + "    add('VIDEO',clean,0,0,'');"
+            + "  }"
+            + "}catch(e){}"
+            + "document.querySelectorAll('audio,audio source').forEach(function(e){add('AUDIO',e.currentSrc||e.src,0,0,'');});"
+            + "document.querySelectorAll('img').forEach(function(e){if((e.naturalWidth||e.width)>=180) add('IMAGE',e.currentSrc||e.src,e.naturalWidth||e.width||0,e.naturalHeight||e.height||0,'');});"
+            + "return JSON.stringify(out.slice(0,40));"
             + "})();";
         activeContentWebView.evaluateJavascript(sniffJs, raw -> runOnUiThread(() -> {
             try {
-                if (raw == null || "null".equals(raw)) {
-                    android.widget.Toast.makeText(this, "No downloadable media found on this page", android.widget.Toast.LENGTH_SHORT).show();
-                    return;
+                org.json.JSONArray arr = new org.json.JSONArray();
+                java.util.HashSet<String> seenUrls = new java.util.HashSet<>();
+                // First include any network-sniffed video/audio (captures Instagram/MSE MP4s!)
+                synchronized (sniffedNetworkMedia) {
+                    java.util.ArrayList<java.util.Map.Entry<String, String>> entries =
+                        new java.util.ArrayList<>(sniffedNetworkMedia.entrySet());
+                    for (int i = entries.size() - 1; i >= 0; i--) {
+                        String netU = entries.get(i).getKey();
+                        String netT = entries.get(i).getValue();
+                        if (seenUrls.add(netU)) {
+                            org.json.JSONObject jo = new org.json.JSONObject();
+                            jo.put("t", netT);
+                            jo.put("u", netU);
+                            jo.put("w", 0);
+                            jo.put("h", 0);
+                            jo.put("p", "");
+                            arr.put(jo);
+                        }
+                    }
                 }
-                String unq = new org.json.JSONArray("[" + raw + "]").optString(0, "[]");
-                org.json.JSONArray arr = new org.json.JSONArray(unq);
+                if (raw != null && !"null".equals(raw)) {
+                    String unq = new org.json.JSONArray("[" + raw + "]").optString(0, "[]");
+                    org.json.JSONArray domArr = new org.json.JSONArray(unq);
+                    for (int i = 0; i < domArr.length(); i++) {
+                        org.json.JSONObject o = domArr.getJSONObject(i);
+                        String u = o.optString("u", "");
+                        if (!u.isEmpty() && seenUrls.add(u)) {
+                            arr.put(o);
+                        }
+                    }
+                }
                 if (arr.length() == 0) {
                     android.widget.Toast.makeText(this, "No downloadable media found on this page", android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
+
+                final java.util.ArrayList<org.json.JSONObject> allItems = new java.util.ArrayList<>();
+                int vCnt = 0, iCnt = 0, aCnt = 0;
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject o = arr.getJSONObject(i);
+                    allItems.add(o);
+                    String t = o.optString("t", "MEDIA");
+                    if ("VIDEO".equals(t)) vCnt++;
+                    else if ("IMAGE".equals(t)) iCnt++;
+                    else if ("AUDIO".equals(t)) aCnt++;
+                }
+
                 final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
                 final android.app.Dialog mDlg = createLiquidNativeSheet(
-                    isDark, "Media Sniffer (" + arr.length() + ")", null, 0, null, "Done", false, 0.72f, bodyRef);
+                    isDark, "Media Sniffer (" + allItems.size() + ")", null, 0, null, "Done", false, 0.78f, bodyRef);
                 final android.widget.LinearLayout body = bodyRef[0];
                 final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
                 final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
                 final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
                 final int accent = getActiveAccentColor(isDark);
 
-                for (int i = 0; i < arr.length(); i++) {
-                    org.json.JSONObject o = arr.getJSONObject(i);
-                    final String type = o.optString("t", "MEDIA");
-                    final String u = o.optString("u", "");
-                    String fname = u;
-                    try {
-                        String path = android.net.Uri.parse(u).getLastPathSegment();
-                        if (path != null && !path.trim().isEmpty()) fname = path;
-                    } catch (Throwable ignored) {}
-                    String host = "";
-                    try {
-                        String h = android.net.Uri.parse(u).getHost();
-                        if (h != null) host = h;
-                    } catch (Throwable ignored) {}
+                // Filter pills row: All / Video / Image (+ Audio if present)
+                final String[] activeFilter = new String[]{ "ALL" };
+                final android.widget.HorizontalScrollView filterHsv = new android.widget.HorizontalScrollView(this);
+                filterHsv.setHorizontalScrollBarEnabled(false);
+                final android.widget.LinearLayout filterRow = new android.widget.LinearLayout(this);
+                filterRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                filterHsv.addView(filterRow);
+                android.widget.LinearLayout.LayoutParams flp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                flp.bottomMargin = dpToPx(12);
+                body.addView(filterHsv, flp);
 
-                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    android.graphics.drawable.GradientDrawable rbg = new android.graphics.drawable.GradientDrawable();
-                    rbg.setColor(cardBg);
-                    rbg.setCornerRadius(dpToPx(15));
-                    row.setBackground(rbg);
-                    row.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+                final android.widget.LinearLayout listBox = new android.widget.LinearLayout(this);
+                listBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+                body.addView(listBox, new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-                    TextView badge = new TextView(this);
-                    badge.setText(type);
-                    badge.setTextColor(Color.WHITE);
-                    badge.setTextSize(10.5f);
-                    badge.setTypeface(null, android.graphics.Typeface.BOLD);
-                    android.graphics.drawable.GradientDrawable bbg = new android.graphics.drawable.GradientDrawable();
-                    bbg.setColor("VIDEO".equals(type) ? Color.parseColor("#EF4444") : ("AUDIO".equals(type) ? Color.parseColor("#8B5CF6") : Color.parseColor("#0EA5E9")));
-                    bbg.setCornerRadius(dpToPx(8));
-                    badge.setBackground(bbg);
-                    badge.setPadding(dpToPx(7), dpToPx(4), dpToPx(7), dpToPx(4));
-                    android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    blp.rightMargin = dpToPx(10);
-                    row.addView(badge, blp);
+                final java.util.ArrayList<String[]> fDefs = new java.util.ArrayList<>();
+                fDefs.add(new String[]{ "ALL", "All (" + allItems.size() + ")" });
+                fDefs.add(new String[]{ "VIDEO", "Video (" + vCnt + ")" });
+                fDefs.add(new String[]{ "IMAGE", "Image (" + iCnt + ")" });
+                if (aCnt > 0) fDefs.add(new String[]{ "AUDIO", "Audio (" + aCnt + ")" });
 
-                    android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                    col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    TextView t1 = new TextView(this);
-                    t1.setText(fname);
-                    t1.setTextColor(ink1);
-                    t1.setTextSize(13.5f);
-                    t1.setTypeface(null, android.graphics.Typeface.BOLD);
-                    t1.setMaxLines(1);
-                    t1.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-                    TextView t2 = new TextView(this);
-                    t2.setText(host);
-                    t2.setTextColor(ink2);
-                    t2.setTextSize(11.5f);
-                    t2.setMaxLines(1);
-                    col.addView(t1);
-                    col.addView(t2);
-                    row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                final Runnable[] renderRef = new Runnable[1];
+                renderRef[0] = () -> {
+                    filterRow.removeAllViews();
+                    for (String[] fd : fDefs) {
+                        final String key = fd[0];
+                        boolean sel = key.equals(activeFilter[0]);
+                        TextView pill = new TextView(this);
+                        pill.setText(fd[1]);
+                        pill.setTextSize(12f);
+                        pill.setTypeface(null, android.graphics.Typeface.BOLD);
+                        pill.setTextColor(sel ? Color.WHITE : ink2);
+                        pill.setBackground(sel
+                            ? makeRoundBg(accent, 99, 0, 0)
+                            : makeRoundBg(cardBg, 99, isDark ? Color.argb(30, 255, 255, 255) : Color.argb(20, 15, 23, 42), 1));
+                        pill.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
+                        pill.setOnClickListener(v -> {
+                            activeFilter[0] = key;
+                            renderRef[0].run();
+                        });
+                        android.widget.LinearLayout.LayoutParams plp = new android.widget.LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        plp.rightMargin = dpToPx(8);
+                        filterRow.addView(pill, plp);
+                    }
 
-                    TextView dlBtn = new TextView(this);
-                    dlBtn.setText("⬇");
-                    dlBtn.setTextColor(Color.WHITE);
-                    dlBtn.setTextSize(14f);
-                    dlBtn.setGravity(android.view.Gravity.CENTER);
-                    android.graphics.drawable.GradientDrawable dbg = new android.graphics.drawable.GradientDrawable();
-                    dbg.setColor(accent);
-                    dbg.setCornerRadius(dpToPx(12));
-                    dlBtn.setBackground(dbg);
-                    android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(32));
-                    dlp.leftMargin = dpToPx(8);
-                    row.addView(dlBtn, dlp);
+                    listBox.removeAllViews();
+                    int shown = 0;
+                    for (org.json.JSONObject o : allItems) {
+                        final String type = o.optString("t", "MEDIA");
+                        if (!"ALL".equals(activeFilter[0]) && !type.equals(activeFilter[0])) continue;
+                        shown++;
+                        final String u = o.optString("u", "");
+                        final int w = o.optInt("w", 0);
+                        final int h = o.optInt("h", 0);
+                        final String poster = o.optString("p", "");
 
-                    final String dlName = fname;
-                    View.OnClickListener doDl = v -> {
-                        nativeBridge.downloadUrl(u, "");
-                        android.widget.Toast.makeText(this, "Downloading " + dlName, android.widget.Toast.LENGTH_SHORT).show();
-                    };
-                    dlBtn.setOnClickListener(doDl);
-                    row.setOnClickListener(doDl);
+                        String fname = u;
+                        try {
+                            String path = android.net.Uri.parse(u).getLastPathSegment();
+                            if (path != null && !path.trim().isEmpty()) fname = path;
+                        } catch (Throwable ignored) {}
+                        final String dlName = fname;
 
-                    android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    rlp.bottomMargin = dpToPx(8);
-                    body.addView(row, rlp);
-                }
+                        String resText = (w > 0 && h > 0) ? (w + "×" + h) : "";
+                        String metaInit = type + (resText.isEmpty() ? "" : (" · " + resText));
+
+                        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                        android.graphics.drawable.GradientDrawable rbg = new android.graphics.drawable.GradientDrawable();
+                        rbg.setColor(cardBg);
+                        rbg.setCornerRadius(dpToPx(16));
+                        row.setBackground(rbg);
+                        row.setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(9));
+
+                        // Real preview thumbnail box (48x48 rounded)
+                        FrameLayout thumbWrap = new FrameLayout(this);
+                        int badgeCol = "VIDEO".equals(type) ? Color.parseColor("#EF4444") : ("AUDIO".equals(type) ? Color.parseColor("#8B5CF6") : Color.parseColor("#0EA5E9"));
+                        thumbWrap.setBackground(makeRoundBg(Color.argb(38, Color.red(badgeCol), Color.green(badgeCol), Color.blue(badgeCol)), 12, 0, 0));
+                        if (Build.VERSION.SDK_INT >= 21) {
+                            thumbWrap.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                                @Override public void getOutline(View view, android.graphics.Outline outline) {
+                                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(12));
+                                }
+                            });
+                            thumbWrap.setClipToOutline(true);
+                        }
+                        NativeLineIconView fbIc = new NativeLineIconView(this,
+                            "VIDEO".equals(type) ? "play_filled" : ("AUDIO".equals(type) ? "music" : "image"),
+                            badgeCol, 2f);
+                        FrameLayout.LayoutParams fbLp = new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20));
+                        fbLp.gravity = android.view.Gravity.CENTER;
+                        thumbWrap.addView(fbIc, fbLp);
+
+                        android.widget.ImageView thumbIv = new android.widget.ImageView(this);
+                        thumbIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                        thumbIv.setVisibility(View.GONE);
+                        thumbWrap.addView(thumbIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                        if ("IMAGE".equals(type)) {
+                            loadImageAsync(u, thumbIv);
+                        } else if ("VIDEO".equals(type)) {
+                            if (poster != null && poster.startsWith("http")) {
+                                loadImageAsync(poster, thumbIv);
+                            } else {
+                                loadRemoteVideoThumbAsync(u, thumbIv);
+                            }
+                            FrameLayout playOv = new FrameLayout(this);
+                            playOv.setBackground(makeRoundBg(Color.argb(145, 0, 0, 0), 99, 0, 0));
+                            NativeLineIconView pIc = new NativeLineIconView(this, "play_filled", Color.WHITE, 2f);
+                            FrameLayout.LayoutParams pIcLp = new FrameLayout.LayoutParams(dpToPx(10), dpToPx(10));
+                            pIcLp.gravity = android.view.Gravity.CENTER;
+                            playOv.addView(pIc, pIcLp);
+                            FrameLayout.LayoutParams ovLp = new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20));
+                            ovLp.gravity = android.view.Gravity.CENTER;
+                            thumbWrap.addView(playOv, ovLp);
+                        }
+                        android.widget.LinearLayout.LayoutParams twLp = new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(48));
+                        twLp.rightMargin = dpToPx(11);
+                        row.addView(thumbWrap, twLp);
+
+                        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+                        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        TextView t1 = new TextView(this);
+                        t1.setText(dlName);
+                        t1.setTextColor(ink1);
+                        t1.setTextSize(13f);
+                        t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                        t1.setMaxLines(1);
+                        t1.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                        TextView t2 = new TextView(this);
+                        t2.setText(metaInit);
+                        t2.setTextColor(ink2);
+                        t2.setTextSize(11.3f);
+                        t2.setMaxLines(1);
+                        col.addView(t1);
+                        col.addView(t2);
+                        row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        fetchMediaSizeAsync(u, metaInit, t2);
+
+                        // Sleek rounded-tray Download icon button
+                        FrameLayout dlBtn = new FrameLayout(this);
+                        dlBtn.setBackground(makeRoundBg(accent, 12, 0, 0));
+                        NativeLineIconView dlIc = new NativeLineIconView(this, "download", Color.WHITE, 2.2f);
+                        FrameLayout.LayoutParams dicLp = new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18));
+                        dicLp.gravity = android.view.Gravity.CENTER;
+                        dlBtn.addView(dlIc, dicLp);
+                        android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(34));
+                        dlp.leftMargin = dpToPx(8);
+                        row.addView(dlBtn, dlp);
+
+                        View.OnClickListener doDl = v -> {
+                            nativeBridge.downloadUrl(u, "");
+                            android.widget.Toast.makeText(this, "Downloading " + dlName, android.widget.Toast.LENGTH_SHORT).show();
+                        };
+                        dlBtn.setOnClickListener(doDl);
+                        row.setOnClickListener(doDl);
+
+                        android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        rlp.bottomMargin = dpToPx(8);
+                        listBox.addView(row, rlp);
+                    }
+                    if (shown == 0) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No items in this filter");
+                        empty.setTextColor(ink2);
+                        empty.setTextSize(13f);
+                        empty.setGravity(android.view.Gravity.CENTER);
+                        empty.setPadding(0, dpToPx(24), 0, dpToPx(24));
+                        listBox.addView(empty);
+                    }
+                };
+                renderRef[0].run();
                 mDlg.show();
             } catch (Throwable t) {
                 android.util.Log.w("SmartAddons", "Media sniffer parse failed", t);
