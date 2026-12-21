@@ -218,11 +218,16 @@ public class MainActivity extends Activity {
         String title = "";
         boolean canGoBack = false;
         boolean canGoForward = false;
+        int lastScrollY = 0;
         GeckoTabState(org.mozilla.geckoview.GeckoSession s) { this.session = s; }
     }
     private final Map<String, GeckoTabState> geckoTabs = new java.util.HashMap<>();
     private static final int REQ_GECKO_FILE_CHOOSER = 1011;
     private final Map<String, org.mozilla.geckoview.WebExtension.Action> geckoExtActions = new java.util.HashMap<>();
+    private final Map<String, org.mozilla.geckoview.WebExtension> geckoRegisteredExts = new java.util.HashMap<>();
+    private final Map<String, org.mozilla.geckoview.WebExtension.ActionDelegate> geckoExtActionDelegates = new java.util.HashMap<>();
+    private final Map<String, org.mozilla.geckoview.WebExtension.SessionTabDelegate> geckoExtSessionTabDelegates = new java.util.HashMap<>();
+    private boolean geckoExtControllerInitialized = false;
     private GeckoTabState activeGeckoTab = null;
     private android.app.Dialog activeGeckoExtPopupDialog = null;
     private int geckoExtTabSeq = 100;
@@ -432,7 +437,36 @@ public class MainActivity extends Activity {
             }
         });
 
+        session.setScrollDelegate(new org.mozilla.geckoview.GeckoSession.ScrollDelegate() {
+            @Override
+            public void onScrollChanged(org.mozilla.geckoview.GeckoSession s, int scrollX, int scrollY) {
+                if (st == activeGeckoTab && !onHomeScreen && !floatModeActive) {
+                    long now = System.currentTimeMillis();
+                    int dy = scrollY - st.lastScrollY;
+                    st.lastScrollY = scrollY;
+                    if (now < ignoreScrollUntilMs) return;
+                    if (!topBarHidden && dy > dp(16) && scrollY > dp(48)) {
+                        ignoreScrollUntilMs = now + 450L;
+                        setNativeToolbarHidden(true);
+                    } else if (topBarHidden && (dy < -dp(14) || scrollY <= dp(6))) {
+                        ignoreScrollUntilMs = now + 450L;
+                        setNativeToolbarHidden(false);
+                    }
+                } else {
+                    st.lastScrollY = scrollY;
+                }
+            }
+        });
         session.setPromptDelegate(createGeckoPromptDelegate());
+        for (Map.Entry<String, org.mozilla.geckoview.WebExtension> e : geckoRegisteredExts.entrySet()) {
+            try {
+                org.mozilla.geckoview.WebExtension ex = e.getValue();
+                org.mozilla.geckoview.WebExtension.ActionDelegate ad = geckoExtActionDelegates.get(e.getKey());
+                org.mozilla.geckoview.WebExtension.SessionTabDelegate td = geckoExtSessionTabDelegates.get(e.getKey());
+                if (ex != null && ad != null) session.getWebExtensionController().setActionDelegate(ex, ad);
+                if (ex != null && td != null) session.getWebExtensionController().setTabDelegate(ex, td);
+            } catch (Throwable ignored) {}
+        }
         if (autoOpen) {
             session.open(ensureGeckoRuntime());
         }
@@ -486,7 +520,8 @@ public class MainActivity extends Activity {
     }
 
     private void attachGeckoExtensionPromptDelegate(final org.mozilla.geckoview.GeckoRuntime rt) {
-        if (rt == null) return;
+        if (rt == null || geckoExtControllerInitialized) return;
+        geckoExtControllerInitialized = true;
         try {
             rt.getWebExtensionController().setPromptDelegate(new org.mozilla.geckoview.WebExtensionController.PromptDelegate() {
                 @Override
@@ -675,7 +710,8 @@ public class MainActivity extends Activity {
     }
 
     private void registerGeckoExtensionActionDelegate(final org.mozilla.geckoview.WebExtension ext) {
-        if (ext == null) return;
+        if (ext == null || ext.id == null) return;
+        if (geckoRegisteredExts.containsKey(ext.id)) return;
         try {
             final org.mozilla.geckoview.WebExtension.ActionDelegate actDel =
                 new org.mozilla.geckoview.WebExtension.ActionDelegate() {
@@ -750,6 +786,9 @@ public class MainActivity extends Activity {
                         return org.mozilla.geckoview.GeckoResult.allow();
                     }
                 };
+            geckoRegisteredExts.put(ext.id, ext);
+            geckoExtActionDelegates.put(ext.id, actDel);
+            geckoExtSessionTabDelegates.put(ext.id, sessTabDel);
             for (GeckoTabState gts : geckoTabs.values()) {
                 if (gts != null && gts.session != null) {
                     try {
@@ -1565,9 +1604,6 @@ public class MainActivity extends Activity {
                                     mainHandler.postDelayed(() -> {
                                         try { act.click(); } catch (Throwable ignored) {}
                                     }, 140L);
-                                } else if (ext.metaData != null && ext.metaData.optionsPageUrl != null && !ext.metaData.optionsPageUrl.isEmpty()) {
-                                    dlg.dismiss();
-                                    nativeBridge.loadUrl(ext.metaData.optionsPageUrl, activeTabKey);
                                 } else {
                                     openGeckoExtensionDetailDialog(isDark, ext, controller, refreshInstalled[0]);
                                 }
