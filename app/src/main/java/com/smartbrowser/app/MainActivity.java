@@ -7367,7 +7367,7 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout root = new android.widget.LinearLayout(this);
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            root.setBackground(makeAmbientLiquidCanvas(isDark));
+            root.setBackground(makeLiquidBackdrop(isDark));
 
             // 1. Top Circular Glass Nav Bar: [<]   spacer   [🔍] [⋮]
             android.widget.LinearLayout navBar = new android.widget.LinearLayout(this);
@@ -22962,121 +22962,16 @@ public class MainActivity extends Activity {
 
     private void openQrToolsSheet(final boolean isDark) {
         try {
-            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog qDlg = createLiquidNativeSheet(
-                isDark, "QR Scanner & Code", null, 0, null, "Close", false, 0f, bodyRef);
-            final android.widget.LinearLayout body = bodyRef[0];
-            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
-            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
-            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
-            final int accent = getActiveAccentColor(isDark);
-
-            // 1. Scan QR Code action
-            android.widget.LinearLayout scanRow = new android.widget.LinearLayout(this);
-            scanRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            scanRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            scanRow.setBackground(makeRoundBg(accent, 16, 0, 0));
-            scanRow.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
-            FrameLayout sIc = makeIconBox("qr", Color.WHITE, Color.argb(46, 255, 255, 255), 36, 20, 10);
-            scanRow.addView(sIc);
-            android.widget.LinearLayout sCol = new android.widget.LinearLayout(this);
-            sCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-            sCol.setPadding(dpToPx(12), 0, 0, 0);
-            TextView st1 = new TextView(this); st1.setText("Scan QR Code"); st1.setTextColor(Color.WHITE); st1.setTextSize(14.5f); st1.setTypeface(null, android.graphics.Typeface.BOLD);
-            TextView st2 = new TextView(this); st2.setText("Open camera scanner (Google Lens / ZXing)"); st2.setTextColor(Color.argb(225, 255, 255, 255)); st2.setTextSize(11.8f);
-            sCol.addView(st1); sCol.addView(st2);
-            scanRow.addView(sCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            scanRow.setOnClickListener(v -> {
-                qDlg.dismiss();
-                try {
-                    Intent lens = getPackageManager().getLaunchIntentForPackage("com.google.ar.lens");
-                    if (lens != null) { startActivity(lens); return; }
-                    Intent zxing = new Intent("com.google.zxing.client.android.SCAN");
-                    if (zxing.resolveActivity(getPackageManager()) != null) { startActivity(zxing); return; }
-                    Intent cam = new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
-                    startActivity(cam);
-                    android.widget.Toast.makeText(this, "Point your camera at a QR code", android.widget.Toast.LENGTH_SHORT).show();
-                } catch (Throwable t) {
-                    android.widget.Toast.makeText(this, "No camera QR scanner app available", android.widget.Toast.LENGTH_SHORT).show();
-                }
-            });
-            android.widget.LinearLayout.LayoutParams slp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            slp.bottomMargin = dpToPx(14);
-            body.addView(scanRow, slp);
-
-            // 2. Generate QR for current page
-            final String curUrl = (nativeCurrentPageUrl != null && nativeCurrentPageUrl.startsWith("http"))
-                ? nativeCurrentPageUrl : "https://www.google.com";
-            final String qrImgUrl = "https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=" + java.net.URLEncoder.encode(curUrl, "UTF-8");
-
-            android.widget.LinearLayout qrCard = new android.widget.LinearLayout(this);
-            qrCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            qrCard.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            qrCard.setBackground(makeRoundBg(cardBg, 18, 0, 0));
-            qrCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
-
-            TextView qLbl = new TextView(this);
-            qLbl.setText("QR Code for Current Page");
-            qLbl.setTextColor(ink1);
-            qLbl.setTextSize(13.5f);
-            qLbl.setTypeface(null, android.graphics.Typeface.BOLD);
-            qLbl.setPadding(0, 0, 0, dpToPx(10));
-            qrCard.addView(qLbl);
-
-            android.widget.ImageView qrIv = new android.widget.ImageView(this);
-            qrIv.setBackground(makeRoundBg(Color.WHITE, 14, 0, 0));
-            qrIv.setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10));
-            qrIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-            qrCard.addView(qrIv, new android.widget.LinearLayout.LayoutParams(dpToPx(176), dpToPx(176)));
-            loadImageAsync(qrImgUrl, qrIv);
-
-            TextView uTv = new TextView(this);
-            uTv.setText(curUrl);
-            uTv.setTextColor(ink2);
-            uTv.setTextSize(11f);
-            uTv.setMaxLines(1);
-            uTv.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-            uTv.setPadding(0, dpToPx(8), 0, dpToPx(10));
-            qrCard.addView(uTv);
-
-            android.widget.LinearLayout qBtns = new android.widget.LinearLayout(this);
-            qBtns.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            TextView cpBtn = new TextView(this);
-            cpBtn.setText("Copy Link");
-            cpBtn.setTextColor(ink1);
-            cpBtn.setTextSize(13f);
-            cpBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            cpBtn.setGravity(android.view.Gravity.CENTER);
-            cpBtn.setBackground(makeRoundBg(isDark ? Color.argb(44, 255, 255, 255) : Color.WHITE, 12, 0, 0));
-            cpBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
-            cpBtn.setOnClickListener(v -> {
-                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", curUrl));
-                android.widget.Toast.makeText(this, "Copied link", android.widget.Toast.LENGTH_SHORT).show();
-            });
-            android.widget.LinearLayout.LayoutParams cbLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            cbLp.rightMargin = dpToPx(8);
-            qBtns.addView(cpBtn, cbLp);
-
-            TextView svBtn = new TextView(this);
-            svBtn.setText("Save QR");
-            svBtn.setTextColor(Color.WHITE);
-            svBtn.setTextSize(13f);
-            svBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            svBtn.setGravity(android.view.Gravity.CENTER);
-            svBtn.setBackground(makeRoundBg(accent, 12, 0, 0));
-            svBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
-            svBtn.setOnClickListener(v -> {
-                nativeBridge.downloadUrl(qrImgUrl, "");
-                android.widget.Toast.makeText(this, "Saving QR Code...", android.widget.Toast.LENGTH_SHORT).show();
-            });
-            qBtns.addView(svBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            qrCard.addView(qBtns, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            body.addView(qrCard);
-
-            qDlg.show();
+            Intent lens = getPackageManager().getLaunchIntentForPackage("com.google.ar.lens");
+            if (lens != null) { startActivity(lens); return; }
+            Intent zxing = new Intent("com.google.zxing.client.android.SCAN");
+            if (zxing.resolveActivity(getPackageManager()) != null) { startActivity(zxing); return; }
+            Intent cam = new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+            startActivity(cam);
+            android.widget.Toast.makeText(this, "Point your camera at a QR code", android.widget.Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
             android.util.Log.w("SmartAddons", "openQrToolsSheet failed", t);
+            android.widget.Toast.makeText(this, "No camera QR scanner app available", android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -23199,9 +23094,9 @@ public class MainActivity extends Activity {
                 () -> openListenToWebpageTtsSheet(isDark)
             );
 
-            // 1d. QR Code Scanner & Generator
+            // 1d. QR Code Scanner (Scanner only)
             addActionRow.accept(
-                new String[]{"📷", "QR Scanner & Code", "Scan QR codes or generate QR for this page"},
+                new String[]{"📷", "QR Code Scanner", "Scan QR codes with your camera"},
                 () -> openQrToolsSheet(isDark)
             );
 
