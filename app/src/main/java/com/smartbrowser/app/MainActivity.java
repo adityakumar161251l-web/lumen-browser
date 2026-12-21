@@ -325,6 +325,9 @@ public class MainActivity extends Activity {
                 if (url != null) {
                     st.url = url;
                     syncGeckoTabMetaToSmartState(tabKey, url, null);
+                    if (st == activeGeckoTab && !"about:blank".equals(url)) {
+                        runOnUiThread(() -> showLoadingCover(false));
+                    }
                     pushGeckoNavState(st);
                 }
             }
@@ -788,17 +791,25 @@ public class MainActivity extends Activity {
                                 newKey = "ext_" + (++geckoExtTabSeq);
                             }
                             GeckoTabState newSt = getOrCreateGeckoTab(newKey, true);
-                            try {
-                                newSt.session.getWebExtensionController().setActionDelegate(ext, actDel);
-                                newSt.session.getWebExtensionController().setTabDelegate(ext, sessTabDel);
-                            } catch (Throwable ignored) {}
+                            if (newSt != null) {
+                                if (createDetails != null && createDetails.url != null && !createDetails.url.isEmpty()) {
+                                    newSt.url = createDetails.url;
+                                }
+                                try {
+                                    newSt.session.setActive(true);
+                                    newSt.session.getWebExtensionController().setActionDelegate(ext, actDel);
+                                    newSt.session.getWebExtensionController().setTabDelegate(ext, sessTabDel);
+                                } catch (Throwable ignored) {}
+                            }
                             if (shouldActivate) {
                                 onHomeScreen = false;
                                 updateContentHostMargins();
                                 switchActiveGeckoTab(newKey);
+                                showLoadingCover(false);
                                 if (contentHost != null) contentHost.setVisibility(View.VISIBLE);
                                 updateUiOverlayBounds(false);
                             }
+                            syncNativeUiNow();
                             res.complete(newSt != null ? newSt.session : null);
                         } catch (Throwable t) {
                             res.complete(null);
@@ -19256,10 +19267,23 @@ public class MainActivity extends Activity {
         if (smartState == null) return;
         SmartState.TabItem cur = smartState.getActiveTab();
         nativeBridge.setIncognito(smartState.activeIncognito);
+        String targetKey = smartState.getActiveTabKey();
         if (cur.onHome || cur.url == null || cur.url.isEmpty()) {
             nativeBridge.showHome();
+        } else if (isGeckoEngineEnabled() && geckoTabs.containsKey(targetKey)) {
+            GeckoTabState existingSt = geckoTabs.get(targetKey);
+            if (existingSt != null && existingSt.url != null && !existingSt.url.isEmpty()) {
+                onHomeScreen = false;
+                updateContentHostMargins();
+                switchActiveGeckoTab(targetKey);
+                showLoadingCover(false);
+                if (contentHost != null) contentHost.setVisibility(View.VISIBLE);
+                updateUiOverlayBounds(false);
+            } else {
+                nativeBridge.loadUrl(cur.url, targetKey);
+            }
         } else {
-            nativeBridge.loadUrl(cur.url, smartState.getActiveTabKey());
+            nativeBridge.loadUrl(cur.url, targetKey);
         }
         syncNativeUiNow();
     }
@@ -20139,7 +20163,8 @@ public class MainActivity extends Activity {
                             showLoadingCover(true);
                         }
                         updateLoadingBar(10);
-                        String cleanNavUrl = stripTrackingParams(url);
+                        boolean isInternalScheme = (url.startsWith("moz-extension:") || url.startsWith("about:"));
+                        String cleanNavUrl = isInternalScheme ? url : stripTrackingParams(url);
                         activeGeckoTab.session.loadUri(cleanNavUrl != null ? cleanNavUrl : url);
                     } else {
                         showLoadingCover(false);
