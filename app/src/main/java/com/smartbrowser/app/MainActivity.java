@@ -7267,6 +7267,124 @@ public class MainActivity extends Activity {
     }
 
     /** Custom Opera-style Speedometer Gauge View (exact 15312.png match) */
+    private static class AnalogSpeedClock30View extends View {
+        private float targetRatio = 0f; // 0..1 mapped to 0..30 MB/s
+        private float currentRatio = 0f;
+        private boolean isDark = false;
+        private final android.graphics.Paint trackP  = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint arcP    = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint tickP   = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint txtP    = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint needleP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint pivotP  = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF oval    = new android.graphics.RectF();
+
+        public AnalogSpeedClock30View(android.content.Context ctx, boolean dark) {
+            super(ctx);
+            this.isDark = dark;
+            trackP.setStyle(android.graphics.Paint.Style.STROKE);
+            trackP.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            arcP.setStyle(android.graphics.Paint.Style.STROKE);
+            arcP.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            tickP.setStyle(android.graphics.Paint.Style.STROKE);
+            tickP.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            txtP.setTextAlign(android.graphics.Paint.Align.CENTER);
+            txtP.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            needleP.setStyle(android.graphics.Paint.Style.FILL);
+            pivotP.setStyle(android.graphics.Paint.Style.FILL);
+        }
+
+        public void setSpeedBytesPerSec(long bps) {
+            if (bps <= 0L) targetRatio = 0f;
+            else targetRatio = (float) Math.max(0.03, Math.min(1.0, (bps / (1024.0 * 1024.0)) / 30.0));
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            super.onDraw(c);
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+
+            if (Math.abs(currentRatio - targetRatio) > 0.008f) {
+                currentRatio += (targetRatio - currentRatio) * 0.24f;
+                postInvalidateOnAnimation();
+            } else {
+                currentRatio = targetRatio;
+            }
+
+            float sw = Math.max(6f, Math.min(w, h) * 0.11f);
+            float pad = sw * 0.72f;
+            float rad = Math.min((w - pad * 2f) * 0.5f, h - pad - sw * 0.58f);
+            float cx = w * 0.5f;
+            float cy = h - sw * 0.62f;
+            oval.set(cx - rad, cy - rad, cx + rad, cy + rad);
+
+            trackP.setStrokeWidth(sw);
+            trackP.setColor(isDark ? Color.argb(46, 255, 255, 255) : Color.argb(26, 15, 23, 42));
+            c.drawArc(oval, 180f, 180f, false, trackP);
+
+            if (currentRatio > 0.01f) {
+                arcP.setStrokeWidth(sw);
+                arcP.setShader(new android.graphics.LinearGradient(
+                    oval.left, cy, oval.right, cy,
+                    new int[]{ Color.parseColor("#0EA5E9"), Color.parseColor("#6366F1"), Color.parseColor("#EC4899") },
+                    null, android.graphics.Shader.TileMode.CLAMP));
+                c.drawArc(oval, 180f, 180f * currentRatio, false, arcP);
+            }
+
+            // Clock-dial ticks for 0, 10, 20, 30 MB/s (minor ticks at 5, 15, 25)
+            int[] majors = {0, 10, 20, 30};
+            tickP.setColor(isDark ? Color.argb(95, 255, 255, 255) : Color.argb(80, 15, 23, 42));
+            txtP.setColor(isDark ? Color.argb(175, 226, 232, 240) : Color.argb(150, 15, 23, 42));
+            txtP.setTextSize(Math.max(13f, rad * 0.19f));
+
+            float rOut = rad - sw * 0.85f;
+            float rInMaj = rad - sw * 1.42f;
+            float rInMin = rad - sw * 1.20f;
+            float rLbl = rad - sw * 2.25f;
+
+            for (int t = 0; t <= 30; t += 5) {
+                boolean isMaj = (t % 10 == 0);
+                double deg = 180.0 - (t / 30.0) * 180.0;
+                double radA = Math.toRadians(deg);
+                float cosA = (float) Math.cos(radA), sinA = (float) Math.sin(radA);
+                tickP.setStrokeWidth(isMaj ? Math.max(2f, sw * 0.19f) : Math.max(1.2f, sw * 0.11f));
+                float ri = isMaj ? rInMaj : rInMin;
+                c.drawLine(cx + cosA * ri, cy - sinA * ri, cx + cosA * rOut, cy - sinA * rOut, tickP);
+                if (isMaj) {
+                    double lDeg = (t == 0) ? 164.0 : ((t == 30) ? 16.0 : deg);
+                    double lRad = Math.toRadians(lDeg);
+                    float lx = cx + (float) Math.cos(lRad) * rLbl;
+                    float ly = cy - (float) Math.sin(lRad) * rLbl + txtP.getTextSize() * 0.34f;
+                    c.drawText(String.valueOf(t), lx, ly, txtP);
+                }
+            }
+
+            // Sleek clock needle
+            float needleDeg = 180f - (currentRatio * 180f);
+            float nLen = rad * 0.56f;
+            float nBase = Math.max(3f, sw * 0.25f);
+            c.save();
+            c.translate(cx, cy);
+            c.rotate(180f - needleDeg);
+            android.graphics.Path np = new android.graphics.Path();
+            np.moveTo(-nLen, 0f);
+            np.lineTo(0f, -nBase);
+            np.lineTo(nBase * 1.1f, 0f);
+            np.lineTo(0f, nBase);
+            np.close();
+            needleP.setColor(isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#111827"));
+            c.drawPath(np, needleP);
+            c.restore();
+
+            pivotP.setColor(isDark ? Color.argb(65, 56, 189, 248) : Color.argb(40, 37, 99, 235));
+            c.drawCircle(cx, cy, sw * 0.72f, pivotP);
+            pivotP.setColor(isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#2563EB"));
+            c.drawCircle(cx, cy, sw * 0.38f, pivotP);
+        }
+    }
+
     private static class SpeedRingView extends View {
         private float targetRatio = 0f;
         private float currentRatio = 0f;
@@ -7491,13 +7609,13 @@ public class MainActivity extends Activity {
         try {
             org.json.JSONObject obj = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark = obj.optBoolean("dark", nativeToolbarDark);
-            final int bgPage = isDark ? Color.parseColor("#0B1020") : Color.parseColor("#F5F7FA");
-            final int cardBg = isDark ? Color.parseColor("#161D31") : Color.WHITE;
-            final int cardStroke = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(14, 15, 23, 42);
-            final int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int bgPage = isDark ? Color.parseColor("#070B14") : Color.parseColor("#F2F4F8");
+            final int cardBg = isDark ? Color.argb(230, 20, 27, 45) : Color.argb(235, 255, 255, 255);
+            final int cardStroke = isDark ? Color.argb(34, 255, 255, 255) : Color.argb(20, 15, 23, 42);
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
             final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-            final int activeChipBg = isDark ? Color.parseColor("#2563EB") : Color.parseColor("#111827");
-            final int accent = Color.parseColor("#2563EB");
+            final int accent = Color.parseColor("#007AFF"); // Crisp iOS System Blue
+            final int activeChipBg = isDark ? accent : Color.parseColor("#0F172A");
 
             final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
             if (dlg.getWindow() != null) {
@@ -7519,13 +7637,15 @@ public class MainActivity extends Activity {
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
             root.setBackgroundColor(bgPage);
 
-            // 1. Minimal Top Bar: [<-]   spacer   [Search] [⋮]
+            // 1. iOS Clean Top Bar: [<]  spacer  [Search] [⋮]
             final android.widget.LinearLayout navBar = new android.widget.LinearLayout(this);
             navBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             navBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
             navBar.setPadding(dpToPx(14), statusH + dpToPx(10), dpToPx(14), dpToPx(4));
 
-            FrameLayout backBtn = makeIconBox("back", ink1, Color.TRANSPARENT, 40, 20, 99);
+            FrameLayout backBtn = makeIconBox("back", ink1, cardBg, 38, 19, 99);
+            backBtn.setBackground(makeRoundBg(cardBg, 99, cardStroke, 1));
+            applyLiquidElevation(backBtn, 3, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(18, 15, 23, 42));
             backBtn.setOnClickListener(v -> dlg.dismiss());
             navBar.addView(backBtn);
             navBar.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
@@ -7558,16 +7678,22 @@ public class MainActivity extends Activity {
                 });
             }
 
-            // 2. Bold "Downloads" Title
+            // 2. Large iOS Header ("Downloads" + live count & size subtitle)
             TextView titleTv = new TextView(this);
             titleTv.setText("Downloads");
             titleTv.setTextColor(ink1);
-            titleTv.setTextSize(28f);
+            titleTv.setTextSize(30f);
             titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            titleTv.setPadding(0, dpToPx(2), 0, dpToPx(12));
             body.addView(titleTv);
 
-            // Hidden expandable search bar (opens smoothly when Search icon is tapped)
+            final TextView subTv = new TextView(this);
+            subTv.setText("0 files · 0 B downloaded");
+            subTv.setTextColor(ink2);
+            subTv.setTextSize(13f);
+            subTv.setPadding(0, dpToPx(1), 0, dpToPx(12));
+            body.addView(subTv);
+
+            // Expandable frosted search bar
             final android.widget.LinearLayout searchWrap = new android.widget.LinearLayout(this);
             searchWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             searchWrap.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -7577,7 +7703,7 @@ public class MainActivity extends Activity {
             NativeLineIconView sIc = new NativeLineIconView(this, "search", ink2, 2f);
             searchWrap.addView(sIc, new android.widget.LinearLayout.LayoutParams(dpToPx(16), dpToPx(16)));
             final android.widget.EditText searchEt = new android.widget.EditText(this);
-            searchEt.setHint("Search downloads");
+            searchEt.setHint("Search files, images, videos...");
             searchEt.setHintTextColor(ink2); searchEt.setTextColor(ink1); searchEt.setTextSize(14f);
             searchEt.setSingleLine(true); searchEt.setBackground(null);
             searchEt.setPadding(dpToPx(8), dpToPx(9), dpToPx(8), dpToPx(9));
@@ -7597,39 +7723,13 @@ public class MainActivity extends Activity {
                 }
             });
 
-            // 3. TWO COMPACT SIDE-BY-SIDE BENTO CARDS (Left: Speed Ring | Right: Storage)
+            // 3. PREMIUM iOS DUAL BENTO HERO:
+            //    LEFT  -> Storage Details
+            //    RIGHT -> Analog Clock-Dial Speedometer (0–30 MB/s)
             android.widget.LinearLayout bentoRow = new android.widget.LinearLayout(this);
             bentoRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
 
-            // 3a. Left Bento Card — Speed Ring
-            android.widget.LinearLayout speedCard = new android.widget.LinearLayout(this);
-            speedCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            speedCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            speedCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
-            speedCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(12), dpToPx(14));
-            applyLiquidElevation(speedCard, 3, isDark ? Color.argb(80, 0, 0, 0) : Color.argb(14, 15, 23, 42));
-
-            final SpeedRingView ring = new SpeedRingView(this, isDark);
-            android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(dpToPx(56), dpToPx(56));
-            rLp.rightMargin = dpToPx(12);
-            speedCard.addView(ring, rLp);
-
-            android.widget.LinearLayout spCol = new android.widget.LinearLayout(this);
-            spCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-            TextView spLbl = new TextView(this);
-            spLbl.setText("Speed"); spLbl.setTextColor(ink2); spLbl.setTextSize(11.5f);
-            final TextView spVal = new TextView(this);
-            spVal.setText("0 KB/s"); spVal.setTextColor(ink1); spVal.setTextSize(15.5f); spVal.setTypeface(null, android.graphics.Typeface.BOLD);
-            final TextView spState = new TextView(this);
-            spState.setText("Idle"); spState.setTextColor(ink2); spState.setTextSize(11.2f);
-            spCol.addView(spLbl); spCol.addView(spVal); spCol.addView(spState);
-            speedCard.addView(spCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            android.widget.LinearLayout.LayoutParams scLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(104), 1f);
-            scLp.rightMargin = dpToPx(6);
-            bentoRow.addView(speedCard, scLp);
-
-            // 3b. Right Bento Card — Storage
+            // 3a. LEFT: Storage Details Card
             long freeBytes = 0L, totalBytes = 0L;
             try {
                 android.os.StatFs sf = new android.os.StatFs(android.os.Environment.getDataDirectory().getAbsolutePath());
@@ -7641,50 +7741,100 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout storCard = new android.widget.LinearLayout(this);
             storCard.setOrientation(android.widget.LinearLayout.VERTICAL);
             storCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            storCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
-            storCard.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            applyLiquidElevation(storCard, 3, isDark ? Color.argb(80, 0, 0, 0) : Color.argb(14, 15, 23, 42));
+            storCard.setBackground(makeRoundBg(cardBg, 24, cardStroke, 1));
+            storCard.setPadding(dpToPx(15), dpToPx(14), dpToPx(15), dpToPx(14));
+            applyLiquidElevation(storCard, 4, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(18, 15, 23, 42));
 
+            android.widget.LinearLayout stTop = new android.widget.LinearLayout(this);
+            stTop.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            stTop.setGravity(android.view.Gravity.CENTER_VERTICAL);
             NativeLineIconView driveIc = new NativeLineIconView(this, "storage", accent, 1.9f);
-            android.widget.LinearLayout.LayoutParams diLp = new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20));
-            diLp.bottomMargin = dpToPx(6);
-            storCard.addView(driveIc, diLp);
+            android.widget.LinearLayout.LayoutParams diLp = new android.widget.LinearLayout.LayoutParams(dpToPx(18), dpToPx(18));
+            diLp.rightMargin = dpToPx(6);
+            stTop.addView(driveIc, diLp);
+            TextView stLbl = new TextView(this);
+            stLbl.setText("Storage"); stLbl.setTextColor(ink2); stLbl.setTextSize(12f); stLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            stTop.addView(stLbl);
+            storCard.addView(stTop);
 
-            TextView stVal = new TextView(this);
-            stVal.setText(SmartDownloadManager.formatSize(freeBytes) + " free");
-            stVal.setTextColor(ink1); stVal.setTextSize(14.5f); stVal.setTypeface(null, android.graphics.Typeface.BOLD);
-            stVal.setMaxLines(1); stVal.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            storCard.addView(stVal);
+            TextView stFree = new TextView(this);
+            stFree.setText(SmartDownloadManager.formatSize(freeBytes));
+            stFree.setTextColor(ink1); stFree.setTextSize(19.5f); stFree.setTypeface(null, android.graphics.Typeface.BOLD);
+            stFree.setPadding(0, dpToPx(6), 0, 0);
+            stFree.setMaxLines(1);
+            storCard.addView(stFree);
+
+            TextView stFreeOf = new TextView(this);
+            stFreeOf.setText("free of " + SmartDownloadManager.formatSize(totalBytes));
+            stFreeOf.setTextColor(ink2); stFreeOf.setTextSize(11.3f);
+            stFreeOf.setMaxLines(1);
+            storCard.addView(stFreeOf);
 
             android.widget.LinearLayout stTrack = new android.widget.LinearLayout(this);
             stTrack.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            stTrack.setBackground(makeRoundBg(isDark ? Color.argb(40, 255, 255, 255) : Color.parseColor("#E2E8F0"), 99, 0, 0));
+            stTrack.setBackground(makeRoundBg(isDark ? Color.argb(42, 255, 255, 255) : Color.parseColor("#E5EAF2"), 99, 0, 0));
             View stFill = new View(this);
-            stFill.setBackground(makeRoundBg(usedPct >= 88 ? Color.parseColor("#EF4444") : accent, 99, 0, 0));
+            android.graphics.drawable.GradientDrawable stGd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                usedPct >= 88 ? new int[]{ Color.parseColor("#EF4444"), Color.parseColor("#F97316") }
+                              : new int[]{ Color.parseColor("#007AFF"), Color.parseColor("#6366F1") });
+            stGd.setCornerRadius(dpToPx(99));
+            stFill.setBackground(stGd);
             stTrack.addView(stFill, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Math.max(4, usedPct)));
             stTrack.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, 100 - Math.max(4, usedPct))));
-            android.widget.LinearLayout.LayoutParams stbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(5));
-            stbLp.topMargin = dpToPx(7); stbLp.bottomMargin = dpToPx(4);
+            android.widget.LinearLayout.LayoutParams stbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(6));
+            stbLp.topMargin = dpToPx(10); stbLp.bottomMargin = dpToPx(5);
             storCard.addView(stTrack, stbLp);
 
-            TextView stSub = new TextView(this);
-            stSub.setText(usedPct + "% used");
-            stSub.setTextColor(ink2); stSub.setTextSize(11.2f);
-            storCard.addView(stSub);
+            final TextView stFoot = new TextView(this);
+            stFoot.setText(usedPct + "% used");
+            stFoot.setTextColor(ink2); stFoot.setTextSize(11.2f); stFoot.setTypeface(null, android.graphics.Typeface.BOLD);
+            storCard.addView(stFoot);
 
-            android.widget.LinearLayout.LayoutParams stcLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(104), 1f);
-            stcLp.leftMargin = dpToPx(6);
-            bentoRow.addView(storCard, stcLp);
+            android.widget.LinearLayout.LayoutParams leftLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(134), 1f);
+            leftLp.rightMargin = dpToPx(6);
+            bentoRow.addView(storCard, leftLp);
+
+            // 3b. RIGHT: Analog Clock-Dial Speedometer (0–30 MB/s)
+            android.widget.LinearLayout dialCard = new android.widget.LinearLayout(this);
+            dialCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            dialCard.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            dialCard.setBackground(makeRoundBg(cardBg, 24, cardStroke, 1));
+            dialCard.setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10));
+            applyLiquidElevation(dialCard, 4, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(18, 15, 23, 42));
+
+            android.widget.LinearLayout dTop = new android.widget.LinearLayout(this);
+            dTop.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            dTop.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView dLbl = new TextView(this);
+            dLbl.setText("Speed · MB/s"); dLbl.setTextColor(ink2); dLbl.setTextSize(11f); dLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            dTop.addView(dLbl);
+            dialCard.addView(dTop);
+
+            final AnalogSpeedClock30View dial = new AnalogSpeedClock30View(this, isDark);
+            dialCard.addView(dial, new android.widget.LinearLayout.LayoutParams(dpToPx(132), dpToPx(72)));
+
+            final TextView spVal = new TextView(this);
+            spVal.setText("0 KB/s"); spVal.setTextColor(ink1); spVal.setTextSize(15f); spVal.setTypeface(null, android.graphics.Typeface.BOLD);
+            dialCard.addView(spVal);
+
+            final TextView spState = new TextView(this);
+            spState.setText("Idle · max 30 MB/s"); spState.setTextColor(ink2); spState.setTextSize(10.5f);
+            dialCard.addView(spState);
+
+            android.widget.LinearLayout.LayoutParams rightLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(134), 1f);
+            rightLp.leftMargin = dpToPx(6);
+            bentoRow.addView(dialCard, rightLp);
 
             android.widget.LinearLayout.LayoutParams brLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             brLp.bottomMargin = dpToPx(16);
             body.addView(bentoRow, brLp);
 
-            // 4. Category Pills ("All 8" active dark navy pill)
+            // 4. Category Chips WITH "Other" RIGHT NEXT TO "Apps"!
             final String[] selectedCat = new String[]{"all"};
             final String[][] catDefs = new String[][]{
                 {"all", "All"}, {"video", "Videos"}, {"audio", "Audio"},
-                {"image", "Images"}, {"doc", "Docs"}, {"apk", "Apps"}
+                {"image", "Images"}, {"doc", "Docs"}, {"apk", "Apps"}, {"other", "Other"}
             };
             android.widget.HorizontalScrollView catScroll = new android.widget.HorizontalScrollView(this);
             catScroll.setHorizontalScrollBarEnabled(false);
@@ -7693,25 +7843,25 @@ public class MainActivity extends Activity {
             catRow.setPadding(0, dpToPx(2), 0, dpToPx(4));
             catScroll.addView(catRow);
             android.widget.LinearLayout.LayoutParams csLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            csLp.bottomMargin = dpToPx(16);
+            csLp.bottomMargin = dpToPx(15);
             body.addView(catScroll, csLp);
 
-            // 5. "Recent" Header + Working Grid / List Toggle
+            // 5. "Recent" Header + Crisp iOS Grid / List Toggle
             final boolean[] gridMode = new boolean[]{ true };
             android.widget.LinearLayout recHdr = new android.widget.LinearLayout(this);
             recHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             recHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
             TextView recTitle = new TextView(this);
             recTitle.setText("Recent");
-            recTitle.setTextColor(ink1); recTitle.setTextSize(18f); recTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            recTitle.setTextColor(ink1); recTitle.setTextSize(18.5f); recTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             recHdr.addView(recTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             android.widget.LinearLayout togglePill = new android.widget.LinearLayout(this);
             togglePill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            togglePill.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E293B") : Color.parseColor("#E9EEF5"), 10, 0, 0));
+            togglePill.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E293B") : Color.parseColor("#E5EAF2"), 12, 0, 0));
             togglePill.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
-            final FrameLayout gridBtn = makeIconBox("grid", ink1, cardBg, 30, 15, 8);
-            final FrameLayout listBtn = makeIconBox("list", ink2, Color.TRANSPARENT, 30, 15, 8);
+            final FrameLayout gridBtn = makeIconBox("grid", ink1, cardBg, 32, 16, 9);
+            final FrameLayout listBtn = makeIconBox("list", ink2, Color.TRANSPARENT, 32, 16, 9);
             togglePill.addView(gridBtn);
             togglePill.addView(listBtn);
             recHdr.addView(togglePill);
@@ -7729,17 +7879,18 @@ public class MainActivity extends Activity {
             dlg.setContentView(root);
 
             final SmartDownloadManager mgr = SmartDownloadManager.getInstance(this);
+            final long[] peakRef = new long[]{0L};
             final Runnable[] refreshRef = new Runnable[1];
 
             gridBtn.setOnClickListener(v -> {
                 gridMode[0] = true;
-                gridBtn.setBackground(makeRoundBg(cardBg, 8, 0, 0));
+                gridBtn.setBackground(makeRoundBg(cardBg, 9, 0, 0));
                 listBtn.setBackground(null);
                 if (refreshRef[0] != null) refreshRef[0].run();
             });
             listBtn.setOnClickListener(v -> {
                 gridMode[0] = false;
-                listBtn.setBackground(makeRoundBg(cardBg, 8, 0, 0));
+                listBtn.setBackground(makeRoundBg(cardBg, 9, 0, 0));
                 gridBtn.setBackground(null);
                 if (refreshRef[0] != null) refreshRef[0].run();
             });
@@ -7747,10 +7898,13 @@ public class MainActivity extends Activity {
             moreBtn.setOnClickListener(v -> {
                 android.widget.PopupMenu pm = new android.widget.PopupMenu(MainActivity.this, moreBtn);
                 pm.getMenu().add(0, 1, 0, "Clear Completed");
-                pm.getMenu().add(0, 2, 1, "Refresh");
+                pm.getMenu().add(0, 2, 1, "Delete All");
+                pm.getMenu().add(0, 3, 2, "Refresh");
                 pm.setOnMenuItemClickListener(mi -> {
-                    if (mi.getItemId() == 1) { mgr.clearCompleted(); if (refreshRef[0] != null) refreshRef[0].run(); }
-                    else if (mi.getItemId() == 2) { if (refreshRef[0] != null) refreshRef[0].run(); }
+                    int mid = mi.getItemId();
+                    if (mid == 1) { mgr.clearCompleted(); if (refreshRef[0] != null) refreshRef[0].run(); }
+                    else if (mid == 2) { mgr.clearAll(); if (refreshRef[0] != null) refreshRef[0].run(); }
+                    else if (mid == 3) { if (refreshRef[0] != null) refreshRef[0].run(); }
                     return true;
                 });
                 pm.show();
@@ -7761,18 +7915,30 @@ public class MainActivity extends Activity {
                     java.util.List<SmartDownloadManager.DownloadItem> all = mgr.getAllItems();
                     long totalSpeed = mgr.getTotalActiveSpeedBytesPerSec();
                     int activeCnt = mgr.getActiveCount();
+                    long totalDlBytes = 0L;
                     int[] counts = new int[catDefs.length];
                     counts[0] = all.size();
                     for (SmartDownloadManager.DownloadItem d : all) {
+                        totalDlBytes += Math.max(d.totalBytes, d.downloadedBytes);
                         String c = SmartDownloadManager.getCategory(d);
-                        for (int ci = 1; ci < catDefs.length; ci++) if (catDefs[ci][0].equals(c)) counts[ci]++;
+                        boolean matched = false;
+                        for (int ci = 1; ci < catDefs.length - 1; ci++) {
+                            if (catDefs[ci][0].equals(c)) { counts[ci]++; matched = true; break; }
+                        }
+                        if (!matched) counts[catDefs.length - 1]++;
                     }
 
-                    ring.setSpeedBytesPerSec(totalSpeed);
-                    spVal.setText(totalSpeed > 0 ? SmartDownloadManager.formatSpeed(totalSpeed) : "0 KB/s");
-                    spState.setText(activeCnt > 0 ? (activeCnt + " active") : (all.isEmpty() ? "Idle" : "Idle"));
+                    if (totalSpeed > peakRef[0]) peakRef[0] = totalSpeed;
+                    subTv.setText(all.size() + (all.size() == 1 ? " file · " : " files · ") + SmartDownloadManager.formatSize(totalDlBytes) + " saved");
+                    stFoot.setText(usedPct + "% used");
 
-                    // Category chips
+                    dial.setSpeedBytesPerSec(totalSpeed);
+                    spVal.setText(totalSpeed > 0 ? SmartDownloadManager.formatSpeed(totalSpeed) : "0 KB/s");
+                    if (activeCnt > 0) spState.setText(activeCnt + " downloading");
+                    else if (peakRef[0] > 0L) spState.setText("Peak " + SmartDownloadManager.formatSpeed(peakRef[0]));
+                    else spState.setText("Idle · 0–30 MB/s");
+
+                    // Category Chips
                     catRow.removeAllViews();
                     for (int ci = 0; ci < catDefs.length; ci++) {
                         final String cKey = catDefs[ci][0];
@@ -7780,24 +7946,29 @@ public class MainActivity extends Activity {
                         final int cCnt = counts[ci];
                         boolean act = cKey.equals(selectedCat[0]);
                         TextView chip = new TextView(MainActivity.this);
-                        chip.setText(act ? (cLbl + "  " + cCnt) : cLbl);
-                        chip.setTextSize(13f);
+                        chip.setText(cLbl + (cCnt > 0 || act ? ("  " + cCnt) : ""));
+                        chip.setTextSize(12.8f);
                         chip.setTypeface(null, android.graphics.Typeface.BOLD);
                         chip.setTextColor(act ? Color.WHITE : ink1);
                         chip.setBackground(makeRoundBg(act ? activeChipBg : cardBg, 99, act ? 0 : cardStroke, act ? 0 : 1));
-                        chip.setPadding(dpToPx(15), dpToPx(8), dpToPx(15), dpToPx(8));
+                        chip.setPadding(dpToPx(14), dpToPx(8), dpToPx(14), dpToPx(8));
                         chip.setOnClickListener(v -> { selectedCat[0] = cKey; if (refreshRef[0] != null) refreshRef[0].run(); });
                         android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                         clp.rightMargin = dpToPx(8);
                         catRow.addView(chip, clp);
                     }
 
-                    // Filter items
+                    // Filter items (supports "other")
                     String q = searchEt.getText() != null ? searchEt.getText().toString().trim().toLowerCase(java.util.Locale.US) : "";
                     java.util.ArrayList<SmartDownloadManager.DownloadItem> filtered = new java.util.ArrayList<>();
                     for (SmartDownloadManager.DownloadItem it : all) {
                         String cat = SmartDownloadManager.getCategory(it);
-                        if (!"all".equals(selectedCat[0]) && !selectedCat[0].equals(cat)) continue;
+                        boolean known = "video".equals(cat) || "audio".equals(cat) || "image".equals(cat) || "doc".equals(cat) || "apk".equals(cat);
+                        if ("other".equals(selectedCat[0])) {
+                            if (known) continue;
+                        } else if (!"all".equals(selectedCat[0]) && !selectedCat[0].equals(cat)) {
+                            continue;
+                        }
                         if (!q.isEmpty() && (it.fileName == null || !it.fileName.toLowerCase(java.util.Locale.US).contains(q))) continue;
                         filtered.add(it);
                     }
@@ -7813,7 +7984,6 @@ public class MainActivity extends Activity {
                     }
 
                     if (gridMode[0]) {
-                        // 2-COLUMN BENTO THUMBNAIL GRID
                         for (int i = 0; i < filtered.size(); i += 2) {
                             android.widget.LinearLayout gRow = new android.widget.LinearLayout(MainActivity.this);
                             gRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -7827,14 +7997,14 @@ public class MainActivity extends Activity {
 
                                     android.widget.LinearLayout card = new android.widget.LinearLayout(MainActivity.this);
                                     card.setOrientation(android.widget.LinearLayout.VERTICAL);
-                                    card.setBackground(makeRoundBg(cardBg, 18, cardStroke, 1));
+                                    card.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
                                     card.setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(10));
                                     applyLiquidElevation(card, 3, isDark ? Color.argb(75, 0, 0, 0) : Color.argb(14, 15, 23, 42));
 
-                                    FrameLayout thumb = makeGradientFileTile(cat, 118);
-                                    android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(112));
-                                    if ("image".equals(cat) || "video".equals(cat)) {
-                                        attachDownloadThumbnail(thumb, it, "video".equals(cat), 12);
+                                    FrameLayout thumb = makeGradientFileTile(cat, 114);
+                                    android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(110));
+                                    if ("image".equals(cat) || "video".equals(cat) || "apk".equals(cat)) {
+                                        attachDownloadThumbnail(thumb, it, "video".equals(cat), 13);
                                     }
                                     card.addView(thumb, thLp);
 
@@ -7850,12 +8020,12 @@ public class MainActivity extends Activity {
                                     bot.setGravity(android.view.Gravity.CENTER_VERTICAL);
                                     bot.setPadding(dpToPx(2), 0, dpToPx(2), 0);
                                     TextView sz = new TextView(MainActivity.this);
-                                    sz.setTextSize(11.3f); sz.setTextColor(ink2);
+                                    sz.setTextSize(11.2f); sz.setTextColor(ink2);
                                     sz.setText(isRun ? (it.getProgressPercent() + "% · " + SmartDownloadManager.formatSpeed(it.speedBytesPerSec))
                                                      : SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes)));
                                     bot.addView(sz, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                                     TextView tick = new TextView(MainActivity.this);
-                                    tick.setText(isDone ? "✓" : (isRun ? "••" : "⏸"));
+                                    tick.setText(isDone ? "✓" : (isRun ? "↓" : "⏸"));
                                     tick.setTextColor(isRun ? accent : ink2); tick.setTextSize(11.5f);
                                     bot.addView(tick);
                                     card.addView(bot);
@@ -7871,14 +8041,20 @@ public class MainActivity extends Activity {
                                         if (isRun) pm.getMenu().add(0, 2, 1, "Pause");
                                         else if (!isDone) pm.getMenu().add(0, 3, 1, "Resume");
                                         pm.getMenu().add(0, 4, 2, "Share");
-                                        pm.getMenu().add(0, 5, 3, "Delete");
+                                        pm.getMenu().add(0, 5, 3, "Copy Link");
+                                        pm.getMenu().add(0, 6, 4, "Delete");
                                         pm.setOnMenuItemClickListener(mi -> {
                                             int mid = mi.getItemId();
                                             if (mid == 1) openDownloadedItemSmart(it);
                                             else if (mid == 2) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                             else if (mid == 3) { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                             else if (mid == 4) mgr.shareFile(MainActivity.this, it);
-                                            else if (mid == 5) { mgr.delete(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
+                                            else if (mid == 5) {
+                                                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                                if (cm != null && it.url != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", it.url));
+                                                android.widget.Toast.makeText(MainActivity.this, "Copied link", android.widget.Toast.LENGTH_SHORT).show();
+                                            }
+                                            else if (mid == 6) { mgr.delete(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                             return true;
                                         });
                                         pm.show();
@@ -7900,7 +8076,6 @@ public class MainActivity extends Activity {
                             itemsContainer.addView(gRow, grLp);
                         }
                     } else {
-                        // CLEAN SINGLE-COLUMN LIST VIEW
                         for (final SmartDownloadManager.DownloadItem it : filtered) {
                             final String cat = SmartDownloadManager.getCategory(it);
                             final boolean isDone = it.status == SmartDownloadManager.STATUS_COMPLETED;
@@ -7914,7 +8089,7 @@ public class MainActivity extends Activity {
                             applyLiquidElevation(row, 2, isDark ? Color.argb(65, 0, 0, 0) : Color.argb(12, 15, 23, 42));
 
                             FrameLayout tile = makeGradientFileTile(cat, 44);
-                            if ("image".equals(cat) || "video".equals(cat)) {
+                            if ("image".equals(cat) || "video".equals(cat) || "apk".equals(cat)) {
                                 attachDownloadThumbnail(tile, it, "video".equals(cat), 12);
                             }
                             android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
@@ -7944,14 +8119,20 @@ public class MainActivity extends Activity {
                                 if (isRun) pm.getMenu().add(0, 2, 1, "Pause");
                                 else if (!isDone) pm.getMenu().add(0, 3, 1, "Resume");
                                 pm.getMenu().add(0, 4, 2, "Share");
-                                pm.getMenu().add(0, 5, 3, "Delete");
+                                pm.getMenu().add(0, 5, 3, "Copy Link");
+                                pm.getMenu().add(0, 6, 4, "Delete");
                                 pm.setOnMenuItemClickListener(mi -> {
                                     int mid = mi.getItemId();
                                     if (mid == 1) openDownloadedItemSmart(it);
                                     else if (mid == 2) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                     else if (mid == 3) { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                     else if (mid == 4) mgr.shareFile(MainActivity.this, it);
-                                    else if (mid == 5) { mgr.delete(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
+                                    else if (mid == 5) {
+                                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                        if (cm != null && it.url != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", it.url));
+                                        android.widget.Toast.makeText(MainActivity.this, "Copied link", android.widget.Toast.LENGTH_SHORT).show();
+                                    }
+                                    else if (mid == 6) { mgr.delete(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                     return true;
                                 });
                                 pm.show();
@@ -22025,10 +22206,13 @@ public class MainActivity extends Activity {
 
     private void attachDownloadThumbnail(final FrameLayout container, final SmartDownloadManager.DownloadItem item, final boolean isVideo, final int radiusDp) {
         if (container == null || item == null) return;
+        final String cat = SmartDownloadManager.getCategory(item);
+        final boolean isApk = "apk".equals(cat);
         final String key = (item.savedUri != null && !item.savedUri.isEmpty())
             ? item.savedUri
-            : (item.tempPath != null && !item.tempPath.isEmpty() ? item.tempPath : (item.url != null ? item.url : ""));
+            : (item.tempPath != null && !item.tempPath.isEmpty() ? item.tempPath : (item.fileName != null ? item.fileName : (item.url != null ? item.url : "")));
         if (key.isEmpty()) return;
+
         if (Build.VERSION.SDK_INT >= 21) {
             container.setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override public void getOutline(View view, android.graphics.Outline outline) {
@@ -22037,20 +22221,22 @@ public class MainActivity extends Activity {
             });
             container.setClipToOutline(true);
         }
+
         final android.widget.ImageView iv = new android.widget.ImageView(this);
-        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setScaleType(isApk ? android.widget.ImageView.ScaleType.FIT_CENTER : android.widget.ImageView.ScaleType.CENTER_CROP);
+        if (isApk) iv.setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(6));
         iv.setVisibility(View.GONE);
         container.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         final View playBadge;
         if (isVideo) {
             FrameLayout pb = new FrameLayout(this);
-            pb.setBackground(makeRoundBg(Color.argb(145, 0, 0, 0), 99, 0, 0));
+            pb.setBackground(makeRoundBg(Color.argb(150, 0, 0, 0), 99, 0, 0));
             NativeLineIconView pv = new NativeLineIconView(this, "play_filled", Color.WHITE, 2f);
             FrameLayout.LayoutParams pvl = new FrameLayout.LayoutParams(dpToPx(12), dpToPx(12));
             pvl.gravity = android.view.Gravity.CENTER;
             pb.addView(pv, pvl);
-            FrameLayout.LayoutParams pbl = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
+            FrameLayout.LayoutParams pbl = new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24));
             pbl.gravity = android.view.Gravity.CENTER;
             pb.setVisibility(View.GONE);
             container.addView(pb, pbl);
@@ -22073,70 +22259,120 @@ public class MainActivity extends Activity {
         pool.execute(() -> {
             android.graphics.Bitmap bmp = null;
             try {
-                boolean isLocal = key.startsWith("content://") || key.startsWith("file://") || key.startsWith("/");
-                android.net.Uri uri = isLocal
-                    ? (key.startsWith("content://") || key.startsWith("file://") ? android.net.Uri.parse(key) : android.net.Uri.fromFile(new java.io.File(key)))
-                    : null;
+                java.io.File pubFile = null;
+                if (item.fileName != null && !item.fileName.isEmpty()) {
+                    java.io.File dlDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    java.io.File cand = new java.io.File(dlDir, item.fileName);
+                    if (cand.exists() && cand.length() > 64) pubFile = cand;
+                }
+                boolean isLocal = (item.savedUri != null && (item.savedUri.startsWith("content://") || item.savedUri.startsWith("file://") || item.savedUri.startsWith("/")));
+                android.net.Uri uri = null;
+                if (isLocal) {
+                    uri = item.savedUri.startsWith("content://") || item.savedUri.startsWith("file://")
+                        ? android.net.Uri.parse(item.savedUri)
+                        : android.net.Uri.fromFile(new java.io.File(item.savedUri));
+                } else if (pubFile != null) {
+                    uri = android.net.Uri.fromFile(pubFile);
+                }
 
-                if (isVideo && uri != null) {
+                if (isApk) {
+                    String apkPath = (pubFile != null) ? pubFile.getAbsolutePath()
+                        : ((item.tempPath != null && !item.tempPath.isEmpty() && new java.io.File(item.tempPath).exists()) ? item.tempPath : null);
+                    if (apkPath != null) {
+                        android.content.pm.PackageManager pm = getPackageManager();
+                        android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(apkPath, 0);
+                        if (pi != null && pi.applicationInfo != null) {
+                            pi.applicationInfo.sourceDir = apkPath;
+                            pi.applicationInfo.publicSourceDir = apkPath;
+                            android.graphics.drawable.Drawable dr = pi.applicationInfo.loadIcon(pm);
+                            if (dr != null) {
+                                bmp = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888);
+                                android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
+                                dr.setBounds(0, 0, 128, 128);
+                                dr.draw(cv);
+                            }
+                        }
+                    }
+                } else if (isVideo && uri != null) {
                     android.media.MediaMetadataRetriever mmr = new android.media.MediaMetadataRetriever();
                     try {
                         mmr.setDataSource(MainActivity.this, uri);
                         android.graphics.Bitmap frame = mmr.getFrameAtTime(1000000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
                         if (frame == null) frame = mmr.getFrameAtTime(0L);
                         if (frame != null) {
-                            bmp = android.graphics.Bitmap.createScaledBitmap(frame, 144, 144, true);
+                            bmp = android.graphics.Bitmap.createScaledBitmap(frame, 180, 180, true);
                             if (bmp != frame) frame.recycle();
                         }
                     } finally {
                         try { mmr.release(); } catch (Throwable ignored) {}
                     }
-                } else if (!isVideo) {
-                    // 1. Inspect bounds first to detect very tall full-page screenshots (SmartPage_*.png)
+                } else {
+                    // 1. Tall screenshot crop first (SmartPage_*.png)
                     if (uri != null) {
                         android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
                         opts.inJustDecodeBounds = true;
                         try (java.io.InputStream is1 = getContentResolver().openInputStream(uri)) {
                             if (is1 != null) android.graphics.BitmapFactory.decodeStream(is1, null, opts);
                         } catch (Throwable ignored) {}
-
-                        if (opts.outWidth > 0 && opts.outHeight > 0) {
-                            if (opts.outHeight > opts.outWidth * 2.2) {
-                                // Tall screenshot: crop TOP square using BitmapRegionDecoder so preview isn't blank white center
-                                try (java.io.InputStream isR = getContentResolver().openInputStream(uri)) {
-                                    if (isR != null) {
-                                        android.graphics.BitmapRegionDecoder brd = android.graphics.BitmapRegionDecoder.newInstance(isR, false);
-                                        int cropH = Math.min(opts.outHeight, (int) (opts.outWidth * 1.15f));
-                                        android.graphics.BitmapFactory.Options rOpts = new android.graphics.BitmapFactory.Options();
-                                        int s = 1;
-                                        while (opts.outWidth / s > 240) s *= 2;
-                                        rOpts.inSampleSize = Math.max(1, s);
-                                        bmp = brd.decodeRegion(new android.graphics.Rect(0, 0, opts.outWidth, cropH), rOpts);
-                                        brd.recycle();
-                                    }
-                                } catch (Throwable ignored) {}
-                            }
-                            if (bmp == null) {
-                                int minSide = Math.min(opts.outWidth, opts.outHeight);
-                                int sample = 1;
-                                while (minSide / sample > 240) sample *= 2;
-                                android.graphics.BitmapFactory.Options dOpts = new android.graphics.BitmapFactory.Options();
-                                dOpts.inSampleSize = Math.max(1, sample);
-                                try (java.io.InputStream is2 = getContentResolver().openInputStream(uri)) {
-                                    if (is2 != null) bmp = android.graphics.BitmapFactory.decodeStream(is2, null, dOpts);
-                                } catch (Throwable ignored) {}
-                            }
-                        }
-
-                        // 2. Android 10+ native MediaStore loadThumbnail fallback (very reliable for content:// downloads)
-                        if (bmp == null && Build.VERSION.SDK_INT >= 29 && key.startsWith("content://")) {
-                            try {
-                                bmp = getContentResolver().loadThumbnail(uri, new android.util.Size(200, 200), null);
+                        if (opts.outWidth > 0 && opts.outHeight > opts.outWidth * 2.1) {
+                            try (java.io.InputStream isR = getContentResolver().openInputStream(uri)) {
+                                if (isR != null) {
+                                    android.graphics.BitmapRegionDecoder brd = android.graphics.BitmapRegionDecoder.newInstance(isR, false);
+                                    int cropH = Math.min(opts.outHeight, (int) (opts.outWidth * 1.15f));
+                                    android.graphics.BitmapFactory.Options rOpts = new android.graphics.BitmapFactory.Options();
+                                    int s = 1;
+                                    while (opts.outWidth / s > 260) s *= 2;
+                                    rOpts.inSampleSize = Math.max(1, s);
+                                    bmp = brd.decodeRegion(new android.graphics.Rect(0, 0, opts.outWidth, cropH), rOpts);
+                                    brd.recycle();
+                                }
                             } catch (Throwable ignored) {}
                         }
                     }
 
-                    // 3. tempPath local file fallback
+                    // 2. Android 9+ ImageDecoder (supports JPG, PNG, WebP, GIF, HEIC, HEIF, AVIF!)
+                    if (bmp == null && Build.VERSION.SDK_INT >= 28 && uri != null) {
+                        try {
+                            android.graphics.ImageDecoder.Source imgSrc = android.graphics.ImageDecoder.createSource(getContentResolver(), uri);
+                            bmp = android.graphics.ImageDecoder.decodeBitmap(imgSrc, (decoder, info, source) -> {
+                                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                                if (w > 0 && h > 0) {
+                                    float sc = Math.min(1f, 260f / Math.max(1, Math.min(w, h)));
+                                    decoder.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)));
+                                }
+                                decoder.setMutableRequired(false);
+                            });
+                        } catch (Throwable ignored) {}
+                    }
+
+                    // 3. Direct public Downloads file fallback
+                    if (bmp == null && pubFile != null) {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 28) {
+                                android.graphics.ImageDecoder.Source fs = android.graphics.ImageDecoder.createSource(pubFile);
+                                bmp = android.graphics.ImageDecoder.decodeBitmap(fs, (decoder, info, source) -> {
+                                    int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                                    if (w > 0 && h > 0) {
+                                        float sc = Math.min(1f, 260f / Math.max(1, Math.min(w, h)));
+                                        decoder.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)));
+                                    }
+                                });
+                            } else {
+                                android.graphics.BitmapFactory.Options dOpts = new android.graphics.BitmapFactory.Options();
+                                dOpts.inSampleSize = 4;
+                                bmp = android.graphics.BitmapFactory.decodeFile(pubFile.getAbsolutePath(), dOpts);
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+
+                    // 4. Android 10+ MediaStore loadThumbnail fallback
+                    if (bmp == null && Build.VERSION.SDK_INT >= 29 && uri != null && uri.toString().startsWith("content://")) {
+                        try {
+                            bmp = getContentResolver().loadThumbnail(uri, new android.util.Size(220, 220), null);
+                        } catch (Throwable ignored) {}
+                    }
+
+                    // 5. tempPath fallback
                     if (bmp == null && item.tempPath != null && !item.tempPath.isEmpty()) {
                         try {
                             java.io.File tf = new java.io.File(item.tempPath);
@@ -22148,7 +22384,7 @@ public class MainActivity extends Activity {
                         } catch (Throwable ignored) {}
                     }
 
-                    // 4. Direct remote HTTP/HTTPS fallback (decoded on this worker thread so iv.setVisibility(VISIBLE) runs!)
+                    // 6. HTTP/HTTPS fallback WITH Referer + Cookie headers
                     if (bmp == null && item.url != null && item.url.startsWith("http")) {
                         java.net.HttpURLConnection conn = null;
                         try {
@@ -22156,13 +22392,15 @@ public class MainActivity extends Activity {
                             conn.setConnectTimeout(4500);
                             conn.setReadTimeout(6000);
                             conn.setInstanceFollowRedirects(true);
-                            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                            conn.setRequestProperty("User-Agent", (item.userAgent != null && !item.userAgent.isEmpty()) ? item.userAgent : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                            if (item.referer != null && !item.referer.isEmpty()) conn.setRequestProperty("Referer", item.referer);
+                            if (item.cookies != null && !item.cookies.isEmpty()) conn.setRequestProperty("Cookie", item.cookies);
                             if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
                                 try (java.io.InputStream nis = conn.getInputStream()) {
                                     android.graphics.Bitmap raw = android.graphics.BitmapFactory.decodeStream(nis);
                                     if (raw != null) {
-                                        int tw = 160, th = Math.max(1, (int) (160f * raw.getHeight() / Math.max(1, raw.getWidth())));
-                                        bmp = android.graphics.Bitmap.createScaledBitmap(raw, tw, Math.min(240, th), true);
+                                        int tw = 200, th = Math.max(1, (int) (200f * raw.getHeight() / Math.max(1, raw.getWidth())));
+                                        bmp = android.graphics.Bitmap.createScaledBitmap(raw, tw, Math.min(280, th), true);
                                         if (bmp != raw) raw.recycle();
                                     }
                                 }
