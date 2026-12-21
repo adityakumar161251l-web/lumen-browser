@@ -7439,50 +7439,63 @@ public class MainActivity extends Activity {
             float ir = Math.max(4.2f, rad * 0.092f);
             double mbps = speedBytesPerSec / (1024.0 * 1024.0);
 
+            // Always draw subtle White Light Glass bulb housing underneath so OFF phase looks like an unlit glass lens
+            indP.setColor(isDark ? Color.argb(42, 255, 255, 255) : Color.argb(38, 148, 163, 184));
+            c.drawCircle(ix, iy, ir * 1.48f, indP);
+            indP.setColor(isDark ? Color.argb(210, 241, 245, 249) : Color.argb(245, 255, 255, 255));
+            c.drawCircle(ix, iy, ir, indP);
+            indRing.setStrokeWidth(Math.max(1.2f, ir * 0.24f));
+            indRing.setColor(isDark ? Color.argb(130, 255, 255, 255) : Color.argb(135, 148, 163, 184));
+            c.drawCircle(ix, iy, ir, indRing);
+
             if (activeCount > 0) {
                 if (mbps >= 50.0) {
-                    // Red Blink
-                    double phase = (System.currentTimeMillis() % 460L) / 460.0;
-                    float pulse = (float) (0.28 + 0.72 * (0.5 + 0.5 * Math.sin(phase * Math.PI * 2.0)));
-                    indP.setColor(Color.argb((int) (105 * pulse), 239, 68, 68));
-                    c.drawCircle(ix, iy, ir * 1.95f, indP);
-                    indP.setColor(Color.argb((int) (80 + 175 * pulse), 239, 68, 68));
-                    c.drawCircle(ix, iy, ir, indP);
+                    // Car-indicator style slow ON -> fade OFF -> pause OFF -> ramp ON (Red, 0.92s cycle)
+                    double ph = (System.currentTimeMillis() % 920L) / 920.0;
+                    float lvl;
+                    if (ph < 0.18) lvl = (float) (ph / 0.18);
+                    else if (ph < 0.52) lvl = 1f;
+                    else if (ph < 0.72) lvl = (float) ((0.72 - ph) / 0.20);
+                    else lvl = 0f;
+                    if (lvl > 0.01f) {
+                        indP.setColor(Color.argb((int) (115 * lvl), 239, 68, 68));
+                        c.drawCircle(ix, iy, ir * 2.0f, indP);
+                        indP.setColor(Color.argb((int) (255 * lvl), 239, 68, 68));
+                        c.drawCircle(ix, iy, ir, indP);
+                    }
                     needsAnim = true;
                 } else if (mbps >= 30.0) {
-                    // Green Blink
-                    double phase = (System.currentTimeMillis() % 560L) / 560.0;
-                    float pulse = (float) (0.28 + 0.72 * (0.5 + 0.5 * Math.sin(phase * Math.PI * 2.0)));
-                    indP.setColor(Color.argb((int) (100 * pulse), 34, 197, 94));
-                    c.drawCircle(ix, iy, ir * 1.9f, indP);
-                    indP.setColor(Color.argb((int) (80 + 175 * pulse), 34, 197, 94));
-                    c.drawCircle(ix, iy, ir, indP);
+                    // Car-indicator style slow ON -> fade OFF -> pause OFF -> ramp ON (Green, 1.35s cycle)
+                    double ph = (System.currentTimeMillis() % 1350L) / 1350.0;
+                    float lvl;
+                    if (ph < 0.20) lvl = (float) (ph / 0.20);
+                    else if (ph < 0.52) lvl = 1f;
+                    else if (ph < 0.74) lvl = (float) ((0.74 - ph) / 0.22);
+                    else lvl = 0f;
+                    if (lvl > 0.01f) {
+                        indP.setColor(Color.argb((int) (110 * lvl), 34, 197, 94));
+                        c.drawCircle(ix, iy, ir * 1.95f, indP);
+                        indP.setColor(Color.argb((int) (255 * lvl), 34, 197, 94));
+                        c.drawCircle(ix, iy, ir, indP);
+                    }
                     needsAnim = true;
                 } else {
                     // Steady Green
-                    indP.setColor(Color.argb(64, 34, 197, 94));
+                    indP.setColor(Color.argb(68, 34, 197, 94));
                     c.drawCircle(ix, iy, ir * 1.75f, indP);
                     indP.setColor(Color.parseColor("#22C55E"));
                     c.drawCircle(ix, iy, ir, indP);
                 }
             } else if (pausedCount > 0) {
                 // Steady Yellow (paused files only, no active downloads)
-                indP.setColor(Color.argb(68, 250, 204, 21));
+                indP.setColor(Color.argb(72, 250, 204, 21));
                 c.drawCircle(ix, iy, ir * 1.75f, indP);
                 indP.setColor(Color.parseColor("#EAB308"));
                 c.drawCircle(ix, iy, ir, indP);
-            } else {
-                // Normal Idle: White Light Glass jewel
-                indP.setColor(isDark ? Color.argb(45, 255, 255, 255) : Color.argb(42, 148, 163, 184));
-                c.drawCircle(ix, iy, ir * 1.55f, indP);
-                indP.setColor(isDark ? Color.argb(215, 241, 245, 249) : Color.argb(245, 255, 255, 255));
-                c.drawCircle(ix, iy, ir, indP);
-                indRing.setStrokeWidth(Math.max(1.2f, ir * 0.24f));
-                indRing.setColor(isDark ? Color.argb(130, 255, 255, 255) : Color.argb(135, 148, 163, 184));
-                c.drawCircle(ix, iy, ir, indRing);
-                indP.setColor(Color.argb(220, 255, 255, 255));
-                c.drawCircle(ix - ir * 0.28f, iy - ir * 0.28f, ir * 0.28f, indP);
             }
+            // Glass specular highlight dot on top-left of bulb
+            indP.setColor(Color.argb(200, 255, 255, 255));
+            c.drawCircle(ix - ir * 0.28f, iy - ir * 0.28f, ir * 0.26f, indP);
 
             if (needsAnim) {
                 postInvalidateOnAnimation();
