@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
                     break;
                 }
             }
-        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 292", t); }
+        } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 292", smartExtErr); }
     }
 
     private void refreshNativeTabCountBadges() {
@@ -304,7 +304,7 @@ public class MainActivity extends Activity {
             String cntStr = String.valueOf(Math.max(1, cnt));
             if (nativeTabsCountTv != null) nativeTabsCountTv.setText(cntStr);
             if (nativeTopTabsCountTv != null) nativeTopTabsCountTv.setText(cntStr);
-        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 302", t); }
+        } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 302", smartExtErr); }
     }
 
     private GeckoTabState getOrCreateGeckoTab(final String tabKey) {
@@ -471,7 +471,7 @@ public class MainActivity extends Activity {
                 org.mozilla.geckoview.WebExtension.SessionTabDelegate td = geckoExtSessionTabDelegates.get(e.getKey());
                 if (ex != null && ad != null) session.getWebExtensionController().setActionDelegate(ex, ad);
                 if (ex != null && td != null) session.getWebExtensionController().setTabDelegate(ex, td);
-            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 468", t); }
+            } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 468", smartExtErr); }
         }
         if (autoOpen) {
             session.open(ensureGeckoRuntime());
@@ -506,7 +506,7 @@ public class MainActivity extends Activity {
             }
             target.session.setActive(true);
             wec.setTabActive(target.session, true);
-        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 503", t); }
+        } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 503", smartExtErr); }
         pushGeckoNavState(target);
         if (loadingScrim != null && loadingScrim.getVisibility() == View.VISIBLE) loadingScrim.bringToFront();
     }
@@ -521,7 +521,7 @@ public class MainActivity extends Activity {
                 }
                 activeGeckoTab = null;
             }
-            try { old.session.close(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 518", t); }
+            try { old.session.close(); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 518", smartExtErr); }
         }
     }
 
@@ -1014,7 +1014,7 @@ public class MainActivity extends Activity {
                                             break;
                                         }
                                     }
-                                } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 939", t); }
+                                } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 939", smartExtErr); }
                             });
                         }
                         return org.mozilla.geckoview.GeckoResult.allow();
@@ -1084,7 +1084,7 @@ public class MainActivity extends Activity {
                     try {
                         gts.session.getWebExtensionController().setActionDelegate(ext, actDel);
                         gts.session.getWebExtensionController().setTabDelegate(ext, sessTabDel);
-                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1009", t); }
+                    } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1009", smartExtErr); }
                 }
             }
             ext.setTabDelegate(new org.mozilla.geckoview.WebExtension.TabDelegate() {
@@ -1099,7 +1099,7 @@ public class MainActivity extends Activity {
                                 return;
                             }
                             if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
-                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Dismiss popup failed", t); }
+                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Dismiss popup failed", smartExtErr); }
                             }
                             String newKey;
                             if (smartState != null) {
@@ -1144,7 +1144,7 @@ public class MainActivity extends Activity {
                         try {
                             boolean shouldActivate = (createDetails == null || createDetails.active == null || createDetails.active.booleanValue());
                             if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
-                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1023", t); }
+                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1023", smartExtErr); }
                             }
                             String newKey;
                             if (smartState != null) {
@@ -1213,7 +1213,7 @@ public class MainActivity extends Activity {
                     return res;
                 }
             });
-        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1092", t); }
+        } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1092", smartExtErr); }
     }
 
     private org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> openGeckoExtensionPopupSession(
@@ -1226,7 +1226,7 @@ public class MainActivity extends Activity {
                 String title = (ext != null && ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
                     ? ext.metaData.name : "Extension";
                 if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
-                    try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1105", t); }
+                    try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1105", smartExtErr); }
                 }
                 android.util.Log.i("SmartExt", "Opening popup for ext=" + (ext != null ? ext.id : "null"));
                 final org.mozilla.geckoview.GeckoSession popupSession = new org.mozilla.geckoview.GeckoSession();
@@ -1244,7 +1244,7 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> {
                             try {
                                 if (popupDlg.isShowing()) popupDlg.dismiss();
-                            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1121", t); }
+                            } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1121", smartExtErr); }
                         });
                     }
                 });
@@ -1266,7 +1266,7 @@ public class MainActivity extends Activity {
                                 updateUiOverlayBounds(false);
                                 nr.complete(newSt.session);
                                 mainHandler.postDelayed(() -> {
-                                    try { switchActiveGeckoTab(newKey); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1143", t); }
+                                    try { switchActiveGeckoTab(newKey); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1143", smartExtErr); }
                                 }, 60L);
                             } catch (Throwable t) {
                                 nr.complete(null);
@@ -1284,26 +1284,26 @@ public class MainActivity extends Activity {
                                     org.mozilla.geckoview.WebExtension e,
                                     org.mozilla.geckoview.GeckoSession s) {
                                 runOnUiThread(() -> {
-                                    try { if (popupDlg.isShowing()) popupDlg.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1161", t); }
+                                    try { if (popupDlg.isShowing()) popupDlg.dismiss(); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1161", smartExtErr); }
                                 });
                                 return org.mozilla.geckoview.GeckoResult.allow();
                             }
                         });
-                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1166", t); }
+                    } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1166", smartExtErr); }
                 }
                 popupSession.open(ensureGeckoRuntime());
 
                 final org.mozilla.geckoview.GeckoView popupView = new org.mozilla.geckoview.GeckoView(this);
                 try {
                     popupView.setViewBackend(org.mozilla.geckoview.GeckoView.BACKEND_TEXTURE_VIEW);
-                } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1173", t); }
+                } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1173", smartExtErr); }
                 popupView.setFocusable(true);
                 popupView.setFocusableInTouchMode(true);
                 int popupH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.56f);
                 body.addView(popupView, new android.widget.LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, popupH));
                 popupView.setSession(popupSession);
-                try { popupSession.setActive(true); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1180", t); }
+                try { popupSession.setActive(true); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1180", smartExtErr); }
                 popupView.requestFocus();
 
                 popupDlg.setOnDismissListener(d -> {
@@ -1311,7 +1311,7 @@ public class MainActivity extends Activity {
                     try {
                         if (popupView.getSession() != null) popupView.releaseSession();
                         popupSession.close();
-                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1188", t); }
+                    } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1188", smartExtErr); }
                     try {
                         if (activeGeckoTab != null && activeGeckoTab.session != null) {
                             activeGeckoTab.session.setActive(true);
@@ -1322,7 +1322,7 @@ public class MainActivity extends Activity {
                             geckoViewSurface.requestLayout();
                             geckoViewSurface.invalidate();
                         }
-                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1199", t); }
+                    } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1199", smartExtErr); }
                 });
                 popupDlg.show();
                 res.complete(popupSession);
@@ -1524,20 +1524,20 @@ public class MainActivity extends Activity {
                                 if (!prompt.isComplete() && which >= 0 && which < flat.size()) {
                                     res.complete(prompt.confirm(flat.get(which)));
                                 }
-                            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1257", t); }
+                            } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1257", smartExtErr); }
                             d.dismiss();
                         });
                         b.setOnCancelListener(d -> {
                             try {
                                 if (!prompt.isComplete()) res.complete(prompt.dismiss());
-                            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1263", t); }
+                            } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1263", smartExtErr); }
                         });
                         b.show();
                     } catch (Throwable t) {
                         try {
                             if (prompt != null && !prompt.isComplete()) res.complete(prompt.dismiss());
                             else res.complete(null);
-                        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1270", t); }
+                        } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1270", smartExtErr); }
                     }
                 });
                 return res;
@@ -1552,7 +1552,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     try {
                         if (pendingGeckoFilePrompt != null && pendingGeckoFileResult != null && !pendingGeckoFilePrompt.isComplete()) {
-                            try { pendingGeckoFileResult.complete(pendingGeckoFilePrompt.dismiss()); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1285", t); }
+                            try { pendingGeckoFileResult.complete(pendingGeckoFilePrompt.dismiss()); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1285", smartExtErr); }
                         }
                         pendingGeckoFilePrompt = prompt;
                         pendingGeckoFileResult = res;
@@ -1576,7 +1576,7 @@ public class MainActivity extends Activity {
                         try {
                             if (prompt != null && !prompt.isComplete()) res.complete(prompt.dismiss());
                             else res.complete(null);
-                        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1309", t); }
+                        } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1309", smartExtErr); }
                     }
                 });
                 return res;
@@ -1919,7 +1919,7 @@ public class MainActivity extends Activity {
                 dw.setWindowAnimations(android.R.style.Animation_InputMethod);
             }
             dDlg.show();
-        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1626", t); }
+        } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1626", smartExtErr); }
     }
 
     private void openGeckoExtensionsDialog(final boolean isDark) {
@@ -2134,12 +2134,12 @@ public class MainActivity extends Activity {
                                 try {
                                     if (activeGeckoTab == null && activeTabKey != null) switchActiveGeckoTab(activeTabKey);
                                     if (activeGeckoTab != null) ensureGeckoRuntime().getWebExtensionController().setTabActive(activeGeckoTab.session, true);
-                                } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1841", t); }
+                                } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1841", smartExtErr); }
                                 final org.mozilla.geckoview.WebExtension.Action act = geckoExtActions.get(ext.id);
                                 if (act != null) {
                                     dlg.dismiss();
                                     mainHandler.postDelayed(() -> {
-                                        try { act.click(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1846", t); }
+                                        try { act.click(); } catch (Throwable smartExtErr) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1846", smartExtErr); }
                                     }, 140L);
                                 } else {
                                     openGeckoExtensionDetailDialog(isDark, ext, controller, refreshInstalled[0]);
