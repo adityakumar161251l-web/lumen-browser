@@ -223,6 +223,9 @@ public class MainActivity extends Activity {
     }
     private final Map<String, GeckoTabState> geckoTabs = new java.util.HashMap<>();
     private static final int REQ_GECKO_FILE_CHOOSER = 1011;
+    private static final int REQ_GECKO_ANDROID_PERM = 2003;
+    private org.mozilla.geckoview.GeckoSession.PermissionDelegate.Callback pendingGeckoPermCallback = null;
+    private Runnable activeGeckoExtRefreshCallback = null;
     private final Map<String, org.mozilla.geckoview.WebExtension.Action> geckoExtActions = new java.util.HashMap<>();
     private final Map<String, org.mozilla.geckoview.WebExtension> geckoRegisteredExts = new java.util.HashMap<>();
     private final Map<String, org.mozilla.geckoview.WebExtension.ActionDelegate> geckoExtActionDelegates = new java.util.HashMap<>();
@@ -247,7 +250,9 @@ public class MainActivity extends Activity {
             org.mozilla.geckoview.GeckoRuntimeSettings rs =
                 new org.mozilla.geckoview.GeckoRuntimeSettings.Builder()
                     .contentBlocking(cb)
-                    .aboutConfigEnabled(true)
+                    .aboutConfigEnabled(BuildConfig.DEBUG)
+                    .remoteDebuggingEnabled(BuildConfig.DEBUG)
+                    .extensionsWebAPIEnabled(true)
                     .build();
             sGeckoRuntime = org.mozilla.geckoview.GeckoRuntime.create(getApplicationContext(), rs);
         }
@@ -289,7 +294,7 @@ public class MainActivity extends Activity {
                     break;
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 292", t); }
     }
 
     private void refreshNativeTabCountBadges() {
@@ -299,7 +304,7 @@ public class MainActivity extends Activity {
             String cntStr = String.valueOf(Math.max(1, cnt));
             if (nativeTabsCountTv != null) nativeTabsCountTv.setText(cntStr);
             if (nativeTopTabsCountTv != null) nativeTopTabsCountTv.setText(cntStr);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 302", t); }
     }
 
     private GeckoTabState getOrCreateGeckoTab(final String tabKey) {
@@ -458,6 +463,7 @@ public class MainActivity extends Activity {
             }
         });
         session.setPromptDelegate(createGeckoPromptDelegate());
+        session.setPermissionDelegate(createGeckoPermissionDelegate());
         for (Map.Entry<String, org.mozilla.geckoview.WebExtension> e : geckoRegisteredExts.entrySet()) {
             try {
                 org.mozilla.geckoview.WebExtension ex = e.getValue();
@@ -465,7 +471,7 @@ public class MainActivity extends Activity {
                 org.mozilla.geckoview.WebExtension.SessionTabDelegate td = geckoExtSessionTabDelegates.get(e.getKey());
                 if (ex != null && ad != null) session.getWebExtensionController().setActionDelegate(ex, ad);
                 if (ex != null && td != null) session.getWebExtensionController().setTabDelegate(ex, td);
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 468", t); }
         }
         if (autoOpen) {
             session.open(ensureGeckoRuntime());
@@ -500,7 +506,7 @@ public class MainActivity extends Activity {
             }
             target.session.setActive(true);
             wec.setTabActive(target.session, true);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 503", t); }
         pushGeckoNavState(target);
         if (loadingScrim != null && loadingScrim.getVisibility() == View.VISIBLE) loadingScrim.bringToFront();
     }
@@ -515,13 +521,12 @@ public class MainActivity extends Activity {
                 }
                 activeGeckoTab = null;
             }
-            try { old.session.close(); } catch (Throwable ignored) {}
+            try { old.session.close(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 518", t); }
         }
     }
 
     private void attachGeckoExtensionPromptDelegate(final org.mozilla.geckoview.GeckoRuntime rt) {
         if (rt == null || geckoExtControllerInitialized) return;
-        geckoExtControllerInitialized = true;
         try {
             rt.getWebExtensionController().setPromptDelegate(new org.mozilla.geckoview.WebExtensionController.PromptDelegate() {
                 @Override
@@ -684,7 +689,8 @@ public class MainActivity extends Activity {
                         String[] newPermissions,
                         String[] newOrigins,
                         String[] newDataCollectionPermissions) {
-                    return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.ALLOW);
+                    return showGeckoExtensionAllowDenySheet(
+                        extension, "Update ", "New permissions requested:", newPermissions, newOrigins);
                 }
 
                 @Override
@@ -693,7 +699,55 @@ public class MainActivity extends Activity {
                         String[] permissions,
                         String[] origins,
                         String[] dataCollectionPermissions) {
-                    return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.ALLOW);
+                    return showGeckoExtensionAllowDenySheet(
+                        extension, "Allow ", "Optional permissions requested:", permissions, origins);
+                }
+            });
+            rt.getWebExtensionController().setAddonManagerDelegate(new org.mozilla.geckoview.WebExtensionController.AddonManagerDelegate() {
+                @Override
+                public void onInstalled(final org.mozilla.geckoview.WebExtension extension) {
+                    if (extension == null) return;
+                    android.util.Log.i("SmartExt", "AddonManagerDelegate.onInstalled: " + extension.id);
+                    runOnUiThread(() -> {
+                        registerGeckoExtensionActionDelegate(extension);
+                        if (activeGeckoExtRefreshCallback != null) activeGeckoExtRefreshCallback.run();
+                    });
+                }
+
+                @Override
+                public void onEnabled(final org.mozilla.geckoview.WebExtension extension) {
+                    if (extension == null) return;
+                    android.util.Log.i("SmartExt", "AddonManagerDelegate.onEnabled: " + extension.id);
+                    runOnUiThread(() -> {
+                        registerGeckoExtensionActionDelegate(extension);
+                        if (activeGeckoExtRefreshCallback != null) activeGeckoExtRefreshCallback.run();
+                    });
+                }
+
+                @Override
+                public void onDisabled(final org.mozilla.geckoview.WebExtension extension) {
+                    if (extension == null || extension.id == null) return;
+                    android.util.Log.i("SmartExt", "AddonManagerDelegate.onDisabled: " + extension.id);
+                    runOnUiThread(() -> {
+                        geckoRegisteredExts.remove(extension.id);
+                        geckoExtActions.remove(extension.id);
+                        geckoExtActionDelegates.remove(extension.id);
+                        geckoExtSessionTabDelegates.remove(extension.id);
+                        if (activeGeckoExtRefreshCallback != null) activeGeckoExtRefreshCallback.run();
+                    });
+                }
+
+                @Override
+                public void onUninstalled(final org.mozilla.geckoview.WebExtension extension) {
+                    if (extension == null || extension.id == null) return;
+                    android.util.Log.i("SmartExt", "AddonManagerDelegate.onUninstalled: " + extension.id);
+                    runOnUiThread(() -> {
+                        geckoRegisteredExts.remove(extension.id);
+                        geckoExtActions.remove(extension.id);
+                        geckoExtActionDelegates.remove(extension.id);
+                        geckoExtSessionTabDelegates.remove(extension.id);
+                        if (activeGeckoExtRefreshCallback != null) activeGeckoExtRefreshCallback.run();
+                    });
                 }
             });
             rt.getWebExtensionController().list().accept(
@@ -702,16 +756,203 @@ public class MainActivity extends Activity {
                         for (org.mozilla.geckoview.WebExtension ext : exts) {
                             registerGeckoExtensionActionDelegate(ext);
                         }
+                        try {
+                            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+                            long lastChk = sp.getLong("gecko_ext_last_update_check_ms", 0L);
+                            long nowMs = System.currentTimeMillis();
+                            if (nowMs - lastChk > 86400000L && !exts.isEmpty()) {
+                                sp.edit().putLong("gecko_ext_last_update_check_ms", nowMs).apply();
+                                for (final org.mozilla.geckoview.WebExtension ext : exts) {
+                                    if (ext == null) continue;
+                                    rt.getWebExtensionController().update(ext).accept(
+                                        updated -> {
+                                            if (updated != null) {
+                                                android.util.Log.i("SmartExt", "Auto-updated extension: " + updated.id);
+                                                runOnUiThread(() -> registerGeckoExtensionActionDelegate(updated));
+                                            }
+                                        },
+                                        err -> android.util.Log.w("SmartExt", "Auto-update check failed for " + ext.id, err)
+                                    );
+                                }
+                            }
+                        } catch (Throwable t) {
+                            android.util.Log.w("SmartExt", "Scheduled extension update check failed", t);
+                        }
                     }
                 },
-                err -> {}
+                err -> android.util.Log.w("SmartExt", "attachGeckoExtensionPromptDelegate list() failed", err)
             );
-        } catch (Throwable ignored) {}
+            geckoExtControllerInitialized = true;
+        } catch (Throwable t) {
+            android.util.Log.w("SmartExt", "attachGeckoExtensionPromptDelegate failed", t);
+        }
+    }
+
+    private org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> showGeckoExtensionAllowDenySheet(
+            final org.mozilla.geckoview.WebExtension extension,
+            final String titlePrefix,
+            final String permHeaderText,
+            final String[] permissions,
+            final String[] origins) {
+        final org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> res =
+            new org.mozilla.geckoview.GeckoResult<>();
+        runOnUiThread(() -> {
+            final boolean[] completed = {false};
+            try {
+                final boolean dark = isCurrentDark();
+                final String extName = (extension != null && extension.metaData != null && extension.metaData.name != null)
+                    ? extension.metaData.name : "Firefox Extension";
+                final int bgCol = dark ? Color.parseColor("#1C1B22") : Color.WHITE;
+                final int ink1 = dark ? Color.WHITE : Color.parseColor("#0F172A");
+                final int ink2 = dark ? Color.parseColor("#CFCFD8") : Color.parseColor("#475569");
+                final int pillBg = dark ? Color.parseColor("#CCB7FF") : Color.parseColor("#6D28D9");
+                final int pillTxt = dark ? Color.parseColor("#1C1B22") : Color.WHITE;
+
+                final android.app.Dialog pDlg = new android.app.Dialog(MainActivity.this, android.R.style.Theme_Translucent_NoTitleBar);
+                pDlg.setCancelable(true);
+                android.widget.LinearLayout sheet = new android.widget.LinearLayout(MainActivity.this);
+                sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+                android.graphics.drawable.GradientDrawable sBg = new android.graphics.drawable.GradientDrawable();
+                sBg.setColor(bgCol);
+                sBg.setCornerRadii(new float[]{dpToPx(24), dpToPx(24), dpToPx(24), dpToPx(24), 0, 0, 0, 0});
+                sheet.setBackground(sBg);
+                sheet.setPadding(dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(22));
+
+                android.widget.LinearLayout hdr = new android.widget.LinearLayout(MainActivity.this);
+                hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                final android.widget.ImageView icoIv = new android.widget.ImageView(MainActivity.this);
+                icoIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                android.widget.LinearLayout.LayoutParams icoLp = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28));
+                icoLp.rightMargin = dpToPx(12);
+                hdr.addView(icoIv, icoLp);
+                if (extension != null && extension.metaData != null && extension.metaData.icon != null) {
+                    extension.metaData.icon.getBitmap(96).accept(bmp -> runOnUiThread(() -> {
+                        if (bmp != null) icoIv.setImageBitmap(bmp);
+                    }), err -> {});
+                }
+                TextView titleTv = new TextView(MainActivity.this);
+                titleTv.setText(titlePrefix + extName);
+                titleTv.setTextColor(ink1);
+                titleTv.setTextSize(17.5f);
+                titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                hdr.addView(titleTv);
+                sheet.addView(hdr);
+
+                TextView permHdr = new TextView(MainActivity.this);
+                permHdr.setText(permHeaderText);
+                permHdr.setTextColor(ink1);
+                permHdr.setTextSize(14f);
+                permHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+                permHdr.setPadding(0, dpToPx(16), 0, dpToPx(6));
+                sheet.addView(permHdr);
+
+                StringBuilder permBuf = new StringBuilder();
+                if (origins != null && origins.length > 0) {
+                    permBuf.append("•  Access your data for websites (").append(origins.length).append(")\n");
+                    int maxO = Math.min(origins.length, 3);
+                    for (int i = 0; i < maxO; i++) {
+                        permBuf.append("   - ").append(origins[i]).append("\n");
+                    }
+                }
+                if (permissions != null) {
+                    int maxP = Math.min(permissions.length, 6);
+                    for (int i = 0; i < maxP; i++) {
+                        permBuf.append("•  ").append(permissions[i]).append("\n");
+                    }
+                }
+                if (permBuf.length() == 0) {
+                    permBuf.append("•  No additional permissions specified\n");
+                }
+                TextView permList = new TextView(MainActivity.this);
+                permList.setText(permBuf.toString().trim());
+                permList.setTextColor(ink2);
+                permList.setTextSize(13.2f);
+                permList.setLineSpacing(dpToPx(3), 1f);
+                sheet.addView(permList);
+
+                android.widget.LinearLayout btnRow = new android.widget.LinearLayout(MainActivity.this);
+                btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                btnRow.setGravity(android.view.Gravity.END);
+                btnRow.setPadding(0, dpToPx(20), 0, 0);
+
+                TextView cancelBtn = new TextView(MainActivity.this);
+                cancelBtn.setText("Cancel");
+                cancelBtn.setTextSize(14f);
+                cancelBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                cancelBtn.setTextColor(ink1);
+                android.graphics.drawable.GradientDrawable cBg = new android.graphics.drawable.GradientDrawable();
+                cBg.setColor(dark ? Color.parseColor("#2B2A33") : Color.parseColor("#E2E8F0"));
+                cBg.setCornerRadius(dpToPx(22));
+                cancelBtn.setBackground(cBg);
+                cancelBtn.setPadding(dpToPx(22), dpToPx(10), dpToPx(22), dpToPx(10));
+                cancelBtn.setOnClickListener(v -> {
+                    if (!completed[0]) {
+                        completed[0] = true;
+                        res.complete(org.mozilla.geckoview.AllowOrDeny.DENY);
+                    }
+                    pDlg.dismiss();
+                });
+                android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cLp.rightMargin = dpToPx(12);
+                btnRow.addView(cancelBtn, cLp);
+
+                TextView allowBtn = new TextView(MainActivity.this);
+                allowBtn.setText("Allow");
+                allowBtn.setTextSize(14f);
+                allowBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                allowBtn.setTextColor(pillTxt);
+                android.graphics.drawable.GradientDrawable aBg = new android.graphics.drawable.GradientDrawable();
+                aBg.setColor(pillBg);
+                aBg.setCornerRadius(dpToPx(22));
+                allowBtn.setBackground(aBg);
+                allowBtn.setPadding(dpToPx(26), dpToPx(10), dpToPx(26), dpToPx(10));
+                allowBtn.setOnClickListener(v -> {
+                    if (!completed[0]) {
+                        completed[0] = true;
+                        res.complete(org.mozilla.geckoview.AllowOrDeny.ALLOW);
+                    }
+                    pDlg.dismiss();
+                });
+                btnRow.addView(allowBtn);
+                sheet.addView(btnRow);
+
+                pDlg.setOnDismissListener(d -> {
+                    if (!completed[0]) {
+                        completed[0] = true;
+                        res.complete(org.mozilla.geckoview.AllowOrDeny.DENY);
+                    }
+                });
+
+                pDlg.setContentView(sheet);
+                android.view.Window pw = pDlg.getWindow();
+                if (pw != null) {
+                    pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                    pw.setGravity(android.view.Gravity.BOTTOM);
+                    pw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    pw.setDimAmount(0.55f);
+                    pw.setWindowAnimations(android.R.style.Animation_InputMethod);
+                }
+                pDlg.show();
+            } catch (Throwable t) {
+                android.util.Log.w("SmartExt", "showGeckoExtensionAllowDenySheet failed", t);
+                if (!completed[0]) {
+                    completed[0] = true;
+                    res.complete(org.mozilla.geckoview.AllowOrDeny.DENY);
+                }
+            }
+        });
+        return res;
     }
 
     private void registerGeckoExtensionActionDelegate(final org.mozilla.geckoview.WebExtension ext) {
         if (ext == null || ext.id == null) return;
-        if (geckoRegisteredExts.containsKey(ext.id)) return;
+        org.mozilla.geckoview.WebExtension prev = geckoRegisteredExts.get(ext.id);
+        if (prev == ext) return;
+        android.util.Log.i("SmartExt", "Registering delegates for ext=" + ext.id
+            + " name=" + (ext.metaData != null ? ext.metaData.name : "null")
+            + " ver=" + (ext.metaData != null ? ext.metaData.version : "null"));
         try {
             final org.mozilla.geckoview.WebExtension.ActionDelegate actDel =
                 new org.mozilla.geckoview.WebExtension.ActionDelegate() {
@@ -757,7 +998,7 @@ public class MainActivity extends Activity {
                             org.mozilla.geckoview.WebExtension extension,
                             org.mozilla.geckoview.GeckoSession session,
                             org.mozilla.geckoview.WebExtension.UpdateTabDetails details) {
-                        if (details != null && details.active == Boolean.TRUE) {
+                        if (details != null && (details.active == Boolean.TRUE || details.highlighted == Boolean.TRUE)) {
                             runOnUiThread(() -> {
                                 try {
                                     if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
@@ -773,7 +1014,7 @@ public class MainActivity extends Activity {
                                             break;
                                         }
                                     }
-                                } catch (Throwable ignored) {}
+                                } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 939", t); }
                             });
                         }
                         return org.mozilla.geckoview.GeckoResult.allow();
@@ -783,6 +1024,55 @@ public class MainActivity extends Activity {
                     public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> onCloseTab(
                             org.mozilla.geckoview.WebExtension extension,
                             org.mozilla.geckoview.GeckoSession session) {
+                        runOnUiThread(() -> {
+                            try {
+                                String foundKey = null;
+                                for (Map.Entry<String, GeckoTabState> e : geckoTabs.entrySet()) {
+                                    if (e.getValue() != null && e.getValue().session == session) {
+                                        foundKey = e.getKey();
+                                        break;
+                                    }
+                                }
+                                if (foundKey != null) {
+                                    boolean isInc = foundKey.startsWith("inc_");
+                                    String tabId = foundKey.replaceFirst("^(reg_|inc_)", "");
+                                    if (smartState != null && (foundKey.startsWith("reg_") || isInc)) {
+                                        java.util.List<SmartState.TabItem> list = isInc ? smartState.incTabs : smartState.normalTabs;
+                                        SmartState.TabItem rem = smartState.findTab(list, tabId);
+                                        if (rem != null) {
+                                            int remIdx = list.indexOf(rem);
+                                            list.remove(rem);
+                                            nativeBridge.destroyTab(foundKey);
+                                            if (isInc) {
+                                                if (smartState.incTabs.isEmpty()) {
+                                                    smartState.activeIncognito = false;
+                                                } else if (rem.id.equals(smartState.activeIncTabId)) {
+                                                    smartState.activeIncTabId = smartState.incTabs.get(Math.min(remIdx, smartState.incTabs.size() - 1)).id;
+                                                }
+                                            } else {
+                                                if (smartState.normalTabs.isEmpty()) {
+                                                    smartState.createTab(false);
+                                                } else if (rem.id.equals(smartState.activeNormalTabId)) {
+                                                    smartState.activeNormalTabId = smartState.normalTabs.get(Math.min(remIdx, smartState.normalTabs.size() - 1)).id;
+                                                }
+                                            }
+                                            smartState.saveTabs();
+                                            renderActiveTabNative();
+                                        } else {
+                                            nativeBridge.destroyTab(foundKey);
+                                            renderActiveTabNative();
+                                        }
+                                    } else {
+                                        nativeBridge.destroyTab(foundKey);
+                                        renderActiveTabNative();
+                                    }
+                                    refreshNativeTabCountBadges();
+                                    syncNativeUiNow();
+                                }
+                            } catch (Throwable t) {
+                                android.util.Log.w("SmartExt", "SessionTabDelegate.onCloseTab failed", t);
+                            }
+                        });
                         return org.mozilla.geckoview.GeckoResult.allow();
                     }
                 };
@@ -794,10 +1084,56 @@ public class MainActivity extends Activity {
                     try {
                         gts.session.getWebExtensionController().setActionDelegate(ext, actDel);
                         gts.session.getWebExtensionController().setTabDelegate(ext, sessTabDel);
-                    } catch (Throwable ignored) {}
+                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1009", t); }
                 }
             }
             ext.setTabDelegate(new org.mozilla.geckoview.WebExtension.TabDelegate() {
+                @Override
+                public void onOpenOptionsPage(final org.mozilla.geckoview.WebExtension source) {
+                    runOnUiThread(() -> {
+                        try {
+                            String optUrl = (source != null && source.metaData != null) ? source.metaData.optionsPageUrl : null;
+                            android.util.Log.i("SmartExt", "onOpenOptionsPage ext=" + (source != null ? source.id : "null") + " url=" + optUrl);
+                            if (optUrl == null || optUrl.isEmpty()) {
+                                android.widget.Toast.makeText(MainActivity.this, "This extension has no options page", android.widget.Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
+                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Dismiss popup failed", t); }
+                            }
+                            String newKey;
+                            if (smartState != null) {
+                                boolean inc = smartState.activeIncognito;
+                                SmartState.TabItem item = smartState.createTab(inc);
+                                item.onHome = false;
+                                item.url = optUrl;
+                                smartState.saveTabs();
+                                newKey = (inc ? "inc_" : "reg_") + item.id;
+                                refreshNativeTabCountBadges();
+                            } else {
+                                newKey = "ext_opt_" + (++geckoExtTabSeq);
+                            }
+                            GeckoTabState newSt = getOrCreateGeckoTab(newKey, false);
+                            if (newSt != null) {
+                                newSt.url = optUrl;
+                                if (!newSt.session.isOpen()) {
+                                    newSt.session.open(ensureGeckoRuntime());
+                                }
+                                newSt.session.loadUri(optUrl);
+                            }
+                            onHomeScreen = false;
+                            updateContentHostMargins();
+                            switchActiveGeckoTab(newKey);
+                            showLoadingCover(false);
+                            if (contentHost != null) contentHost.setVisibility(View.VISIBLE);
+                            updateUiOverlayBounds(false);
+                            syncNativeUiNow();
+                        } catch (Throwable t) {
+                            android.util.Log.w("SmartExt", "onOpenOptionsPage failed", t);
+                        }
+                    });
+                }
+
                 @Override
                 public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onNewTab(
                         org.mozilla.geckoview.WebExtension source,
@@ -808,7 +1144,7 @@ public class MainActivity extends Activity {
                         try {
                             boolean shouldActivate = (createDetails == null || createDetails.active == null || createDetails.active.booleanValue());
                             if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
-                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable ignored) {}
+                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1023", t); }
                             }
                             String newKey;
                             if (smartState != null) {
@@ -829,35 +1165,55 @@ public class MainActivity extends Activity {
                             } else {
                                 newKey = "ext_" + (++geckoExtTabSeq);
                             }
-                            GeckoTabState newSt = getOrCreateGeckoTab(newKey, true);
+                            GeckoTabState newSt = getOrCreateGeckoTab(newKey, false);
                             if (newSt != null) {
                                 if (createDetails != null && createDetails.url != null && !createDetails.url.isEmpty()) {
                                     newSt.url = createDetails.url;
                                 }
                                 try {
-                                    newSt.session.setActive(true);
                                     newSt.session.getWebExtensionController().setActionDelegate(ext, actDel);
                                     newSt.session.getWebExtensionController().setTabDelegate(ext, sessTabDel);
-                                } catch (Throwable ignored) {}
+                                } catch (Throwable t) {
+                                    android.util.Log.w("SmartExt", "onNewTab set delegates failed", t);
+                                }
                             }
                             if (shouldActivate) {
                                 onHomeScreen = false;
                                 updateContentHostMargins();
-                                switchActiveGeckoTab(newKey);
-                                showLoadingCover(false);
                                 if (contentHost != null) contentHost.setVisibility(View.VISIBLE);
                                 updateUiOverlayBounds(false);
                             }
                             syncNativeUiNow();
                             res.complete(newSt != null ? newSt.session : null);
+                            if (shouldActivate && newSt != null) {
+                                final String keyFinal = newKey;
+                                final org.mozilla.geckoview.GeckoSession sessFinal = newSt.session;
+                                final int[] attempts = {0};
+                                final Runnable[] pollOpen = new Runnable[1];
+                                pollOpen[0] = () -> {
+                                    try {
+                                        if (sessFinal.isOpen() || attempts[0] >= 35) {
+                                            switchActiveGeckoTab(keyFinal);
+                                            showLoadingCover(false);
+                                        } else {
+                                            attempts[0]++;
+                                            mainHandler.postDelayed(pollOpen[0], 30L);
+                                        }
+                                    } catch (Throwable t) {
+                                        android.util.Log.w("SmartExt", "onNewTab delayed switchActiveGeckoTab failed", t);
+                                    }
+                                };
+                                mainHandler.postDelayed(pollOpen[0], 30L);
+                            }
                         } catch (Throwable t) {
+                            android.util.Log.w("SmartExt", "onNewTab failed", t);
                             res.complete(null);
                         }
                     });
                     return res;
                 }
             });
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1092", t); }
     }
 
     private org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> openGeckoExtensionPopupSession(
@@ -870,10 +1226,12 @@ public class MainActivity extends Activity {
                 String title = (ext != null && ext.metaData != null && ext.metaData.name != null && !ext.metaData.name.isEmpty())
                     ? ext.metaData.name : "Extension";
                 if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
-                    try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable ignored) {}
+                    try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1105", t); }
                 }
+                android.util.Log.i("SmartExt", "Opening popup for ext=" + (ext != null ? ext.id : "null"));
                 final org.mozilla.geckoview.GeckoSession popupSession = new org.mozilla.geckoview.GeckoSession();
                 popupSession.setPromptDelegate(createGeckoPromptDelegate());
+                popupSession.setPermissionDelegate(createGeckoPermissionDelegate());
 
                 final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
                 final android.app.Dialog popupDlg = createLiquidNativeSheet(isDark, title, null, 0, null, "Close", false, 0f, bodyRef);
@@ -886,7 +1244,7 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> {
                             try {
                                 if (popupDlg.isShowing()) popupDlg.dismiss();
-                            } catch (Throwable ignored) {}
+                            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1121", t); }
                         });
                     }
                 });
@@ -908,7 +1266,7 @@ public class MainActivity extends Activity {
                                 updateUiOverlayBounds(false);
                                 nr.complete(newSt.session);
                                 mainHandler.postDelayed(() -> {
-                                    try { switchActiveGeckoTab(newKey); } catch (Throwable ignored) {}
+                                    try { switchActiveGeckoTab(newKey); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1143", t); }
                                 }, 60L);
                             } catch (Throwable t) {
                                 nr.complete(null);
@@ -926,26 +1284,26 @@ public class MainActivity extends Activity {
                                     org.mozilla.geckoview.WebExtension e,
                                     org.mozilla.geckoview.GeckoSession s) {
                                 runOnUiThread(() -> {
-                                    try { if (popupDlg.isShowing()) popupDlg.dismiss(); } catch (Throwable ignored) {}
+                                    try { if (popupDlg.isShowing()) popupDlg.dismiss(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1161", t); }
                                 });
                                 return org.mozilla.geckoview.GeckoResult.allow();
                             }
                         });
-                    } catch (Throwable ignored) {}
+                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1166", t); }
                 }
                 popupSession.open(ensureGeckoRuntime());
 
                 final org.mozilla.geckoview.GeckoView popupView = new org.mozilla.geckoview.GeckoView(this);
                 try {
                     popupView.setViewBackend(org.mozilla.geckoview.GeckoView.BACKEND_TEXTURE_VIEW);
-                } catch (Throwable ignored) {}
+                } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1173", t); }
                 popupView.setFocusable(true);
                 popupView.setFocusableInTouchMode(true);
                 int popupH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.56f);
                 body.addView(popupView, new android.widget.LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, popupH));
                 popupView.setSession(popupSession);
-                try { popupSession.setActive(true); } catch (Throwable ignored) {}
+                try { popupSession.setActive(true); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1180", t); }
                 popupView.requestFocus();
 
                 popupDlg.setOnDismissListener(d -> {
@@ -953,7 +1311,7 @@ public class MainActivity extends Activity {
                     try {
                         if (popupView.getSession() != null) popupView.releaseSession();
                         popupSession.close();
-                    } catch (Throwable ignored) {}
+                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1188", t); }
                     try {
                         if (activeGeckoTab != null && activeGeckoTab.session != null) {
                             activeGeckoTab.session.setActive(true);
@@ -964,7 +1322,7 @@ public class MainActivity extends Activity {
                             geckoViewSurface.requestLayout();
                             geckoViewSurface.invalidate();
                         }
-                    } catch (Throwable ignored) {}
+                    } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1199", t); }
                 });
                 popupDlg.show();
                 res.complete(popupSession);
@@ -973,6 +1331,150 @@ public class MainActivity extends Activity {
             }
         });
         return res;
+    }
+
+    private org.mozilla.geckoview.GeckoSession.PermissionDelegate createGeckoPermissionDelegate() {
+        return new org.mozilla.geckoview.GeckoSession.PermissionDelegate() {
+            @Override
+            public void onAndroidPermissionsRequest(
+                    org.mozilla.geckoview.GeckoSession session,
+                    String[] permissions,
+                    org.mozilla.geckoview.GeckoSession.PermissionDelegate.Callback callback) {
+                if (permissions == null || permissions.length == 0) {
+                    callback.grant();
+                    return;
+                }
+                runOnUiThread(() -> {
+                    try {
+                        if (pendingGeckoPermCallback != null) {
+                            try { pendingGeckoPermCallback.reject(); } catch (Throwable ignored) {}
+                        }
+                        pendingGeckoPermCallback = callback;
+                        requestPermissions(permissions, REQ_GECKO_ANDROID_PERM);
+                    } catch (Throwable t) {
+                        android.util.Log.w("SmartExt", "onAndroidPermissionsRequest failed", t);
+                        pendingGeckoPermCallback = null;
+                        callback.reject();
+                    }
+                });
+            }
+
+            @Override
+            public org.mozilla.geckoview.GeckoResult<Integer> onContentPermissionRequest(
+                    org.mozilla.geckoview.GeckoSession session,
+                    final org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission perm) {
+                if (perm == null) {
+                    return org.mozilla.geckoview.GeckoResult.fromValue(
+                        org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY);
+                }
+                if (perm.permission == PERMISSION_AUTOPLAY_INAUDIBLE) {
+                    return org.mozilla.geckoview.GeckoResult.fromValue(
+                        org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW);
+                }
+                final org.mozilla.geckoview.GeckoResult<Integer> res = new org.mozilla.geckoview.GeckoResult<>();
+                runOnUiThread(() -> {
+                    final boolean[] done = {false};
+                    try {
+                        String host = perm.uri != null ? perm.uri : "This site";
+                        try {
+                            String h = android.net.Uri.parse(perm.uri).getHost();
+                            if (h != null && !h.isEmpty()) host = h;
+                        } catch (Throwable ignored) {}
+                        String pLabel;
+                        if (perm.permission == PERMISSION_GEOLOCATION) pLabel = "your location";
+                        else if (perm.permission == PERMISSION_DESKTOP_NOTIFICATION) pLabel = "notifications";
+                        else if (perm.permission == PERMISSION_PERSISTENT_STORAGE) pLabel = "persistent storage";
+                        else if (perm.permission == PERMISSION_XR) pLabel = "VR / XR devices";
+                        else if (perm.permission == PERMISSION_MEDIA_KEY_SYSTEM_ACCESS) pLabel = "DRM protected media";
+                        else if (perm.permission == PERMISSION_AUTOPLAY_AUDIBLE) pLabel = "audio autoplay";
+                        else if (perm.permission == PERMISSION_STORAGE_ACCESS) pLabel = "cross-site cookies";
+                        else pLabel = "site permission";
+
+                        android.app.AlertDialog d = new android.app.AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Permission Request")
+                            .setMessage("Allow " + host + " to use " + pLabel + "?")
+                            .setPositiveButton("Allow", (di, w) -> {
+                                if (!done[0]) {
+                                    done[0] = true;
+                                    res.complete(org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW);
+                                }
+                            })
+                            .setNegativeButton("Block", (di, w) -> {
+                                if (!done[0]) {
+                                    done[0] = true;
+                                    res.complete(org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY);
+                                }
+                            })
+                            .setOnDismissListener(di -> {
+                                if (!done[0]) {
+                                    done[0] = true;
+                                    res.complete(org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY);
+                                }
+                            })
+                            .create();
+                        d.show();
+                    } catch (Throwable t) {
+                        android.util.Log.w("SmartExt", "onContentPermissionRequest dialog failed", t);
+                        if (!done[0]) {
+                            done[0] = true;
+                            res.complete(org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY);
+                        }
+                    }
+                });
+                return res;
+            }
+
+            @Override
+            public void onMediaPermissionRequest(
+                    org.mozilla.geckoview.GeckoSession session,
+                    final String uri,
+                    final org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaSource[] video,
+                    final org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaSource[] audio,
+                    final org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaCallback callback) {
+                runOnUiThread(() -> {
+                    final boolean[] done = {false};
+                    try {
+                        String host = uri != null ? uri : "This site";
+                        try {
+                            String h = android.net.Uri.parse(uri).getHost();
+                            if (h != null && !h.isEmpty()) host = h;
+                        } catch (Throwable ignored) {}
+                        boolean hasV = video != null && video.length > 0;
+                        boolean hasA = audio != null && audio.length > 0;
+                        String what = (hasV && hasA) ? "camera and microphone" : (hasV ? "camera" : "microphone");
+                        android.app.AlertDialog d = new android.app.AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Media Permission")
+                            .setMessage("Allow " + host + " to use your " + what + "?")
+                            .setPositiveButton("Allow", (di, w) -> {
+                                if (!done[0]) {
+                                    done[0] = true;
+                                    callback.grant(hasV ? video[0] : null, hasA ? audio[0] : null);
+                                }
+                            })
+                            .setNegativeButton("Deny", (di, w) -> {
+                                if (!done[0]) {
+                                    done[0] = true;
+                                    callback.reject();
+                                }
+                            })
+                            .setOnDismissListener(di -> {
+                                if (!done[0]) {
+                                    done[0] = true;
+                                    callback.reject();
+                                }
+                            })
+                            .create();
+                        d.show();
+                    } catch (Throwable t) {
+                        android.util.Log.w("SmartExt", "onMediaPermissionRequest failed", t);
+                        if (!done[0]) {
+                            done[0] = true;
+                            callback.reject();
+                        }
+                    }
+                });
+            }
+        };
     }
 
     private org.mozilla.geckoview.GeckoSession.PromptDelegate createGeckoPromptDelegate() {
@@ -1022,20 +1524,20 @@ public class MainActivity extends Activity {
                                 if (!prompt.isComplete() && which >= 0 && which < flat.size()) {
                                     res.complete(prompt.confirm(flat.get(which)));
                                 }
-                            } catch (Throwable ignored) {}
+                            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1257", t); }
                             d.dismiss();
                         });
                         b.setOnCancelListener(d -> {
                             try {
                                 if (!prompt.isComplete()) res.complete(prompt.dismiss());
-                            } catch (Throwable ignored) {}
+                            } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1263", t); }
                         });
                         b.show();
                     } catch (Throwable t) {
                         try {
                             if (prompt != null && !prompt.isComplete()) res.complete(prompt.dismiss());
                             else res.complete(null);
-                        } catch (Throwable ignored) {}
+                        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1270", t); }
                     }
                 });
                 return res;
@@ -1050,7 +1552,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     try {
                         if (pendingGeckoFilePrompt != null && pendingGeckoFileResult != null && !pendingGeckoFilePrompt.isComplete()) {
-                            try { pendingGeckoFileResult.complete(pendingGeckoFilePrompt.dismiss()); } catch (Throwable ignored) {}
+                            try { pendingGeckoFileResult.complete(pendingGeckoFilePrompt.dismiss()); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1285", t); }
                         }
                         pendingGeckoFilePrompt = prompt;
                         pendingGeckoFileResult = res;
@@ -1074,7 +1576,7 @@ public class MainActivity extends Activity {
                         try {
                             if (prompt != null && !prompt.isComplete()) res.complete(prompt.dismiss());
                             else res.complete(null);
-                        } catch (Throwable ignored) {}
+                        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1309", t); }
                     }
                 });
                 return res;
@@ -1267,10 +1769,16 @@ public class MainActivity extends Activity {
             enSw.setOnCheckedChangeListener((b, on) -> {
                 if (on) {
                     controller.enable(ext, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
-                        .accept(r -> runOnUiThread(onChanged), err -> {});
+                        .accept(r -> runOnUiThread(() -> {
+                            if (r != null) registerGeckoExtensionActionDelegate(r);
+                            onChanged.run();
+                        }), err -> android.util.Log.w("SmartExt", "enable extension failed", err));
                 } else {
                     controller.disable(ext, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
-                        .accept(r -> runOnUiThread(onChanged), err -> {});
+                        .accept(r -> runOnUiThread(() -> {
+                            if (r != null) registerGeckoExtensionActionDelegate(r);
+                            onChanged.run();
+                        }), err -> android.util.Log.w("SmartExt", "disable extension failed", err));
                 }
             });
             rEn.addView(enSw);
@@ -1290,7 +1798,10 @@ public class MainActivity extends Activity {
             android.widget.Switch privSw = new android.widget.Switch(this);
             privSw.setChecked(curPriv);
             privSw.setOnCheckedChangeListener((b, on) -> controller.setAllowedInPrivateBrowsing(ext, on)
-                .accept(r -> runOnUiThread(onChanged), err -> {}));
+                .accept(r -> runOnUiThread(() -> {
+                    if (r != null) registerGeckoExtensionActionDelegate(r);
+                    onChanged.run();
+                }), err -> android.util.Log.w("SmartExt", "setAllowedInPrivateBrowsing failed", err)));
             rPriv.addView(privSw);
             list.addView(rPriv);
 
@@ -1327,6 +1838,32 @@ public class MainActivity extends Activity {
                     .show();
             });
             list.addView(detRow);
+
+            // Row 4b: Check for updates
+            TextView updRow = new TextView(this);
+            updRow.setText("↻   Check for updates");
+            updRow.setTextSize(15.5f);
+            updRow.setTextColor(ink1);
+            updRow.setPadding(0, dpToPx(16), 0, dpToPx(16));
+            updRow.setOnClickListener(v -> {
+                android.widget.Toast.makeText(this, "Checking for updates...", android.widget.Toast.LENGTH_SHORT).show();
+                controller.update(ext).accept(
+                    updated -> runOnUiThread(() -> {
+                        if (updated != null) {
+                            registerGeckoExtensionActionDelegate(updated);
+                            android.widget.Toast.makeText(this, "Updated " + eName, android.widget.Toast.LENGTH_SHORT).show();
+                            onChanged.run();
+                        } else {
+                            android.widget.Toast.makeText(this, eName + " is up to date", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }),
+                    err -> runOnUiThread(() -> {
+                        android.util.Log.w("SmartExt", "Manual update failed for " + ext.id, err);
+                        android.widget.Toast.makeText(this, "Update check failed", android.widget.Toast.LENGTH_SHORT).show();
+                    })
+                );
+            });
+            list.addView(updRow);
 
             // Row 5: Permissions
             TextView permRow = new TextView(this);
@@ -1382,7 +1919,7 @@ public class MainActivity extends Activity {
                 dw.setWindowAnimations(android.R.style.Animation_InputMethod);
             }
             dDlg.show();
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1626", t); }
     }
 
     private void openGeckoExtensionsDialog(final boolean isDark) {
@@ -1597,12 +2134,12 @@ public class MainActivity extends Activity {
                                 try {
                                     if (activeGeckoTab == null && activeTabKey != null) switchActiveGeckoTab(activeTabKey);
                                     if (activeGeckoTab != null) ensureGeckoRuntime().getWebExtensionController().setTabActive(activeGeckoTab.session, true);
-                                } catch (Throwable ignored) {}
+                                } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1841", t); }
                                 final org.mozilla.geckoview.WebExtension.Action act = geckoExtActions.get(ext.id);
                                 if (act != null) {
                                     dlg.dismiss();
                                     mainHandler.postDelayed(() -> {
-                                        try { act.click(); } catch (Throwable ignored) {}
+                                        try { act.click(); } catch (Throwable t) { android.util.Log.w("SmartExt", "Gecko extension op failed at line 1846", t); }
                                     }, 140L);
                                 } else {
                                     openGeckoExtensionDetailDialog(isDark, ext, controller, refreshInstalled[0]);
@@ -1623,6 +2160,12 @@ public class MainActivity extends Activity {
                     err -> {}
                 );
             };
+            activeGeckoExtRefreshCallback = refreshInstalled[0];
+            dlg.setOnDismissListener(d -> {
+                if (activeGeckoExtRefreshCallback == refreshInstalled[0]) {
+                    activeGeckoExtRefreshCallback = null;
+                }
+            });
             refreshInstalled[0].run();
 
             // Helper to render Firefox-style AMO rows (icon + title + desc + purple stars + Reviews count + '+' button)
@@ -1694,8 +2237,10 @@ public class MainActivity extends Activity {
                     // Title + summary + purple stars & Reviews count
                     android.widget.LinearLayout col = new android.widget.LinearLayout(this);
                     col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    org.json.JSONObject compatObj = curVer != null ? curVer.optJSONObject("compatibility") : null;
+                    boolean isAndroidCompat = (compatObj == null || compatObj.has("android"));
                     TextView t1 = new TextView(this);
-                    t1.setText(fName);
+                    t1.setText(isAndroidCompat ? fName : (fName + " (Desktop only)"));
                     t1.setTextColor(ink1);
                     t1.setTextSize(15.5f);
                     t1.setMaxLines(2);
@@ -1766,7 +2311,8 @@ public class MainActivity extends Activity {
                         org.json.JSONArray arr = new org.json.JSONObject(sb.toString()).optJSONArray("results");
                         runOnUiThread(() -> renderAmoRows.accept(recBox, arr));
                     }
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    android.util.Log.w("SmartExt", "AMO recommended fetch failed", t);
                 } finally {
                     if (conn != null) conn.disconnect();
                 }
@@ -1792,8 +2338,7 @@ public class MainActivity extends Activity {
                     try {
                         String enc = java.net.URLEncoder.encode(q, "UTF-8");
                         String[] apis = new String[]{
-                            "https://addons.mozilla.org/api/v5/addons/search/?q=" + enc + "&type=extension&app=android&sort=users&page_size=12&lang=en-US",
-                            "https://addons.mozilla.org/api/v5/addons/search/?q=" + enc + "&type=extension&app=firefox&sort=users&page_size=12&lang=en-US"
+                            "https://addons.mozilla.org/api/v5/addons/search/?q=" + enc + "&type=extension&app=android&sort=users&page_size=15&lang=en-US"
                         };
                         org.json.JSONArray found = null;
                         for (String u : apis) {
@@ -1819,7 +2364,9 @@ public class MainActivity extends Activity {
                         }
                         final org.json.JSONArray finalFound = found;
                         runOnUiThread(() -> renderAmoRows.accept(searchResultsWrap, finalFound));
-                    } catch (Throwable ignored) {}
+                    } catch (Throwable t) {
+                        android.util.Log.w("SmartExt", "AMO search failed", t);
+                    }
                 }).start();
             };
             goSearchBtn.setOnClickListener(v -> runSearch.run());
@@ -4709,6 +5256,15 @@ public class MainActivity extends Activity {
             }
             pendingMediaRequest = null;
             pendingMediaGrantList = null;
+        } else if (requestCode == REQ_GECKO_ANDROID_PERM && pendingGeckoPermCallback != null) {
+            org.mozilla.geckoview.GeckoSession.PermissionDelegate.Callback cb = pendingGeckoPermCallback;
+            pendingGeckoPermCallback = null;
+            boolean allGranted = grantResults.length > 0;
+            for (int r : grantResults) {
+                if (r != PackageManager.PERMISSION_GRANTED) { allGranted = false; break; }
+            }
+            if (allGranted) cb.grant();
+            else cb.reject();
         }
     }
 
