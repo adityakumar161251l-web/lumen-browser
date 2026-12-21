@@ -215,6 +215,9 @@ public class MainActivity extends Activity {
 
     private final LinkedHashMap<String, WebView> tabWebViews = new LinkedHashMap<>(8, 0.75f, true);
     private final java.util.HashMap<String, android.graphics.Bitmap> tabThumbnails = new java.util.HashMap<>();
+    private static final int REQ_REVERSE_IMAGE_UPLOAD = 2005;
+    private android.speech.tts.TextToSpeech activeWebTts = null;
+    private android.widget.FrameLayout nativeDockQrBtn = null;
     private final java.util.LinkedHashMap<String, String> sniffedNetworkMedia = new java.util.LinkedHashMap<String, String>(64, 0.75f, false) {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
             return size() > 40;
@@ -1874,6 +1877,7 @@ public class MainActivity extends Activity {
         }
         tabWebViews.clear();
         // v85: no hidden uiWebView to destroy
+        stopActiveWebTts();
         if (globalDownloadListener != null) {
             try { SmartDownloadManager.getInstance(this).removeListener(globalDownloadListener); } catch (Throwable ignored) {}
             globalDownloadListener = null;
@@ -3109,6 +3113,10 @@ public class MainActivity extends Activity {
                     final String spoken = matches.get(0);
                     navigateNative(spoken);
                 }
+            }
+        } else if (requestCode == REQ_REVERSE_IMAGE_UPLOAD) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                handleUploadedImageForReverseSearch(data.getData());
             }
         }
     }
@@ -4641,6 +4649,16 @@ public class MainActivity extends Activity {
                     path.quadTo(19.8f*s, 20.0f*s, 19.8f*s, 17.8f*s);
                     path.lineTo(19.8f*s, 15.0f*s);
                     c.drawPath(path, p);
+                    break;
+                case "qr":
+                    // v151: Clean vector QR code scanner icon
+                    c.drawRoundRect(new android.graphics.RectF(4f*s, 4f*s, 9.8f*s, 9.8f*s), 1.4f*s, 1.4f*s, p);
+                    c.drawRoundRect(new android.graphics.RectF(14.2f*s, 4f*s, 20f*s, 9.8f*s), 1.4f*s, 1.4f*s, p);
+                    c.drawRoundRect(new android.graphics.RectF(4f*s, 14.2f*s, 9.8f*s, 20f*s), 1.4f*s, 1.4f*s, p);
+                    c.drawRect(new android.graphics.RectF(14.5f*s, 14.5f*s, 16.8f*s, 16.8f*s), fillP);
+                    c.drawRect(new android.graphics.RectF(17.8f*s, 17.8f*s, 20.2f*s, 20.2f*s), fillP);
+                    c.drawLine(14.5f*s, 19.6f*s, 16.8f*s, 19.6f*s, p);
+                    c.drawLine(19.4f*s, 14.5f*s, 19.4f*s, 16.8f*s, p);
                     break;
                 case "compass":
                     c.drawCircle(12*s, 12*s, 8.5f*s, p);
@@ -7368,31 +7386,113 @@ public class MainActivity extends Activity {
             body.setOrientation(android.widget.LinearLayout.VERTICAL);
             body.setPadding(dpToPx(16), dpToPx(6), dpToPx(16), dpToPx(24));
 
-            // 2. Speedometer Hero Row: [Speed]  [SpeedGaugeView]  [Time left]
+            // 2. v151 Dual Hero Row: [Left: Analog Speed Meter] | [Right: Device Storage]
             android.widget.LinearLayout gaugeRow = new android.widget.LinearLayout(this);
             gaugeRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            gaugeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            gaugeRow.setBackground(makeLiquidGlassCard(isDark, 24));
-            gaugeRow.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
-            applyLiquidElevation(gaugeRow, 6, isDark ? Color.argb(105, 0, 0, 0) : Color.argb(36, 15, 23, 42));
+            gaugeRow.setBaselineAligned(false);
 
-            android.widget.LinearLayout speedCol = new android.widget.LinearLayout(this);
-            speedCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-            TextView spLbl = new TextView(this); spLbl.setText("Speed"); spLbl.setTextColor(ink2); spLbl.setTextSize(12f);
-            final TextView spVal = new TextView(this); spVal.setText("0 KB/s"); spVal.setTextColor(ink1); spVal.setTextSize(15.5f); spVal.setTypeface(null, android.graphics.Typeface.BOLD);
-            speedCol.addView(spLbl); speedCol.addView(spVal);
-            gaugeRow.addView(speedCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // LEFT CARD: Analog Speed Meter
+            android.widget.LinearLayout speedCard = new android.widget.LinearLayout(this);
+            speedCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            speedCard.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            speedCard.setBackground(makeLiquidGlassCard(isDark, 22));
+            speedCard.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12));
+            applyLiquidElevation(speedCard, 5, isDark ? Color.argb(100, 0, 0, 0) : Color.argb(32, 15, 23, 42));
 
             final SpeedGaugeView gaugeView = new SpeedGaugeView(this, isDark);
-            gaugeRow.addView(gaugeView, new android.widget.LinearLayout.LayoutParams(dpToPx(132), dpToPx(74)));
+            speedCard.addView(gaugeView, new android.widget.LinearLayout.LayoutParams(dpToPx(112), dpToPx(64)));
 
-            android.widget.LinearLayout etaCol = new android.widget.LinearLayout(this);
-            etaCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-            etaCol.setGravity(android.view.Gravity.END);
-            TextView etaLbl = new TextView(this); etaLbl.setText("Time left"); etaLbl.setTextColor(ink2); etaLbl.setTextSize(12f); etaLbl.setGravity(android.view.Gravity.END);
-            final TextView etaVal = new TextView(this); etaVal.setText("--"); etaVal.setTextColor(ink1); etaVal.setTextSize(15.5f); etaVal.setTypeface(null, android.graphics.Typeface.BOLD); etaVal.setGravity(android.view.Gravity.END);
-            etaCol.addView(etaLbl); etaCol.addView(etaVal);
-            gaugeRow.addView(etaCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.LinearLayout spMeta = new android.widget.LinearLayout(this);
+            spMeta.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            spMeta.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            final TextView spVal = new TextView(this);
+            spVal.setText("0 KB/s");
+            spVal.setTextColor(ink1);
+            spVal.setTextSize(13.5f);
+            spVal.setTypeface(null, android.graphics.Typeface.BOLD);
+            spMeta.addView(spVal, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            final TextView etaVal = new TextView(this);
+            etaVal.setText("--");
+            etaVal.setTextColor(ink2);
+            etaVal.setTextSize(11.5f);
+            etaVal.setTypeface(null, android.graphics.Typeface.BOLD);
+            spMeta.addView(etaVal);
+            android.widget.LinearLayout.LayoutParams smLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            smLp.topMargin = dpToPx(4);
+            speedCard.addView(spMeta, smLp);
+
+            android.widget.LinearLayout.LayoutParams scLp = new android.widget.LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            scLp.rightMargin = dpToPx(8);
+            gaugeRow.addView(speedCard, scLp);
+
+            // RIGHT CARD: Device Storage
+            android.widget.LinearLayout storCard = new android.widget.LinearLayout(this);
+            storCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            storCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            storCard.setBackground(makeLiquidGlassCard(isDark, 22));
+            storCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
+            applyLiquidElevation(storCard, 5, isDark ? Color.argb(100, 0, 0, 0) : Color.argb(32, 15, 23, 42));
+
+            long totalStor = 1L, availStor = 0L;
+            try {
+                android.os.StatFs sf = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+                totalStor = Math.max(1L, sf.getTotalBytes());
+                availStor = Math.max(0L, sf.getAvailableBytes());
+            } catch (Throwable ignored) {}
+            long usedStor = Math.max(0L, totalStor - availStor);
+            int usedPct = (int) Math.max(0, Math.min(100, Math.round((usedStor * 100.0) / totalStor)));
+            double freeGb = availStor / (1024.0 * 1024.0 * 1024.0);
+            double totalGb = totalStor / (1024.0 * 1024.0 * 1024.0);
+
+            android.widget.LinearLayout stHead = new android.widget.LinearLayout(this);
+            stHead.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            stHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView stLbl = new TextView(this);
+            stLbl.setText("Storage");
+            stLbl.setTextColor(ink2);
+            stLbl.setTextSize(12f);
+            stLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            stHead.addView(stLbl, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView stPctTv = new TextView(this);
+            stPctTv.setText(usedPct + "%");
+            stPctTv.setTextColor(usedPct >= 90 ? Color.parseColor("#EF4444") : (usedPct >= 75 ? Color.parseColor("#F59E0B") : accent));
+            stPctTv.setTextSize(12f);
+            stPctTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            stHead.addView(stPctTv);
+            storCard.addView(stHead);
+
+            TextView stFreeTv = new TextView(this);
+            stFreeTv.setText(String.format(java.util.Locale.US, "%.1f GB free", freeGb));
+            stFreeTv.setTextColor(ink1);
+            stFreeTv.setTextSize(14.5f);
+            stFreeTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            stFreeTv.setPadding(0, dpToPx(6), 0, dpToPx(2));
+            storCard.addView(stFreeTv);
+
+            TextView stTotTv = new TextView(this);
+            stTotTv.setText(String.format(java.util.Locale.US, "of %.0f GB total", totalGb));
+            stTotTv.setTextColor(ink2);
+            stTotTv.setTextSize(11f);
+            stTotTv.setPadding(0, 0, 0, dpToPx(8));
+            storCard.addView(stTotTv);
+
+            android.widget.ProgressBar stBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            stBar.setMax(100);
+            stBar.setProgress(usedPct);
+            int barCol = usedPct >= 90 ? Color.parseColor("#EF4444") : (usedPct >= 75 ? Color.parseColor("#F59E0B") : accent);
+            if (Build.VERSION.SDK_INT >= 21) {
+                stBar.setProgressTintList(android.content.res.ColorStateList.valueOf(barCol));
+                stBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(isDark ? Color.argb(45, 255, 255, 255) : Color.argb(24, 15, 23, 42)));
+            }
+            storCard.addView(stBar, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(7)));
+
+            android.widget.LinearLayout.LayoutParams stcLp = new android.widget.LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            stcLp.leftMargin = dpToPx(2);
+            gaugeRow.addView(storCard, stcLp);
+
             android.widget.LinearLayout.LayoutParams gRowLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             gRowLp.bottomMargin = dpToPx(16);
             body.addView(gaugeRow, gRowLp);
@@ -8921,6 +9021,10 @@ public class MainActivity extends Activity {
         nativeDockMicBtn = makeIconBox("mic", Color.parseColor("#475569"), Color.TRANSPARENT, 34, 18, 99);
         nativeDockMicBtn.setOnClickListener(v -> new LumenBridge().startVoiceSearch());
         nativeOmniPill.addView(nativeDockMicBtn);
+
+        nativeDockQrBtn = makeIconBox("qr", Color.parseColor("#475569"), Color.TRANSPARENT, 32, 17, 99);
+        nativeDockQrBtn.setOnClickListener(v -> openQrToolsSheet(isCurrentDark()));
+        nativeOmniPill.addView(nativeDockQrBtn);
 
         nativeDockReloadBtn = makeIconBox("reload", Color.parseColor("#64748B"), Color.TRANSPARENT, 32, 16, 99);
         nativeDockReloadBtn.setOnClickListener(v -> emitToolbarAction("reload", ""));
@@ -21772,8 +21876,23 @@ public class MainActivity extends Activity {
                         bmp = android.graphics.BitmapFactory.decodeStream(is2, null, dOpts);
                         try { is2.close(); } catch (Throwable ignored) {}
                     }
+                    if (bmp == null && item.tempPath != null && !item.tempPath.isEmpty()) {
+                        try {
+                            java.io.File tf = new java.io.File(item.tempPath);
+                            if (tf.exists() && tf.length() > 64) {
+                                bmp = android.graphics.BitmapFactory.decodeFile(tf.getAbsolutePath(), dOpts);
+                            }
+                        } catch (Throwable ignored) {}
+                    }
                 }
             } catch (Throwable ignored) {}
+            if (bmp == null && !isVideo && item.url != null && item.url.startsWith("http")) {
+                final String fbUrl = item.url;
+                runOnUiThread(() -> {
+                    try { loadImageAsync(fbUrl, iv); } catch (Throwable ignored) {}
+                });
+                return;
+            }
             if (bmp != null) {
                 synchronized (dlThumbCache) { dlThumbCache.put(key, bmp); }
                 final android.graphics.Bitmap showBmp = bmp;
@@ -21857,13 +21976,15 @@ public class MainActivity extends Activity {
             "(function(){"
             + "var out=[], seen={};"
             + "function add(type,u,w,h,p){if(!u||u.indexOf('http')!==0||seen[u])return; seen[u]=1; out.push({t:type,u:u,w:w||0,h:h||0,p:p||''});}"
-            + "document.querySelectorAll('video,video source').forEach(function(e){"
+            + "try{document.querySelectorAll('video,video source').forEach(function(e){"
             + "  var v=(e.tagName==='VIDEO')?e:e.parentElement;"
             + "  add('VIDEO',e.currentSrc||e.src,v?(v.videoWidth||0):0,v?(v.videoHeight||0):0,v?(v.poster||''):'');"
-            + "});"
-            + "document.querySelectorAll('meta[property=og\\:video],meta[property=og\\:video\\:secure_url],meta[name=twitter\\:player\\:stream]').forEach(function(m){"
-            + "  add('VIDEO',m.content,0,0,'');"
-            + "});"
+            + "});}catch(e){}"
+            + "try{document.querySelectorAll('meta').forEach(function(m){"
+            + "  var pr=(m.getAttribute('property')||'').toLowerCase();"
+            + "  var nm=(m.getAttribute('name')||'').toLowerCase();"
+            + "  if(pr==='og:video'||pr==='og:video:secure_url'||nm==='twitter:player:stream'){add('VIDEO',m.getAttribute('content')||'',0,0,'');}"
+            + "});}catch(e){}"
             + "try{"
             + "  var html=document.documentElement?document.documentElement.innerHTML:'';"
             + "  var re=new RegExp('(?:video_url|playable_url|playable_url_quality_hd)\\x22\\s*:\\s*\\x22(https:[^\\x22]+)','g'), mt;"
@@ -21872,9 +21993,9 @@ public class MainActivity extends Activity {
             + "    add('VIDEO',clean,0,0,'');"
             + "  }"
             + "}catch(e){}"
-            + "document.querySelectorAll('audio,audio source').forEach(function(e){add('AUDIO',e.currentSrc||e.src,0,0,'');});"
-            + "document.querySelectorAll('img').forEach(function(e){if((e.naturalWidth||e.width)>=180) add('IMAGE',e.currentSrc||e.src,e.naturalWidth||e.width||0,e.naturalHeight||e.height||0,'');});"
-            + "return JSON.stringify(out.slice(0,40));"
+            + "try{document.querySelectorAll('audio,audio source').forEach(function(e){add('AUDIO',e.currentSrc||e.src,0,0,'');});}catch(e){}"
+            + "try{document.querySelectorAll('img').forEach(function(e){if((e.naturalWidth||e.width)>=180) add('IMAGE',e.currentSrc||e.src,e.naturalWidth||e.width||0,e.naturalHeight||e.height||0,'');});}catch(e){}"
+            + "return JSON.stringify(out.slice(0,60));"
             + "})();";
         activeContentWebView.evaluateJavascript(sniffJs, raw -> runOnUiThread(() -> {
             try {
@@ -22262,6 +22383,435 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void openSearchByImageModesSheet(final boolean isDark) {
+        try {
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(
+                isDark, "Search by Image", null, 0, null, "Close", false, 0f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+
+            String[][] modes = new String[][]{
+                {"👆", "Tap Image", "Pick any image directly from the current webpage"},
+                {"🖼️", "Upload Image", "Choose a photo from your Gallery or Files"},
+                {"🔗", "Type Link", "Paste or type an image URL to search across engines"}
+            };
+            for (int i = 0; i < modes.length; i++) {
+                final int idx = i;
+                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setBackground(makeRoundBg(cardBg, 16, 0, 0));
+                row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+
+                TextView ico = new TextView(this);
+                ico.setText(modes[idx][0]);
+                ico.setTextSize(20f);
+                ico.setPadding(0, 0, dpToPx(12), 0);
+                row.addView(ico);
+
+                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+                col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                TextView t1 = new TextView(this);
+                t1.setText(modes[idx][1]);
+                t1.setTextColor(ink1);
+                t1.setTextSize(14.5f);
+                t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                TextView t2 = new TextView(this);
+                t2.setText(modes[idx][2]);
+                t2.setTextColor(ink2);
+                t2.setTextSize(12f);
+                col.addView(t1);
+                col.addView(t2);
+                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                TextView arr = new TextView(this);
+                arr.setText("›");
+                arr.setTextColor(ink2);
+                arr.setTextSize(20f);
+                row.addView(arr);
+
+                row.setOnClickListener(v -> {
+                    dlg.dismiss();
+                    if (idx == 0) {
+                        startNativeImagePickerSearch();
+                    } else if (idx == 1) {
+                        try {
+                            Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                            pick.setType("image/*");
+                            pick.addCategory(Intent.CATEGORY_OPENABLE);
+                            startActivityForResult(Intent.createChooser(pick, "Select Image"), REQ_REVERSE_IMAGE_UPLOAD);
+                        } catch (Throwable t) {
+                            android.widget.Toast.makeText(this, "Could not open gallery picker", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    } else {
+                        final android.widget.EditText et = new android.widget.EditText(this);
+                        et.setHint("https://example.com/photo.jpg");
+                        et.setSingleLine(true);
+                        int pad = dpToPx(16);
+                        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+                        box.setPadding(pad, dpToPx(8), pad, dpToPx(4));
+                        box.addView(et);
+                        new android.app.AlertDialog.Builder(this)
+                            .setTitle("Paste Image Link")
+                            .setView(box)
+                            .setPositiveButton("Search", (d, w) -> {
+                                String u = et.getText().toString().trim();
+                                if (u.startsWith("http://") || u.startsWith("https://")) {
+                                    openReverseImageEngineSheet(u);
+                                } else {
+                                    android.widget.Toast.makeText(this, "Enter a valid http/https image URL", android.widget.Toast.LENGTH_SHORT).show();
+                                }
+                            })
+                            .setNegativeButton("Cancel", null)
+                            .show();
+                    }
+                });
+                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = dpToPx(10);
+                body.addView(row, rlp);
+            }
+            dlg.show();
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "openSearchByImageModesSheet failed", t);
+        }
+    }
+
+    private void handleUploadedImageForReverseSearch(final android.net.Uri uri) {
+        try {
+            // Try Google Lens share intent directly if available on device
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType("image/*");
+            share.putExtra(Intent.EXTRA_STREAM, uri);
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            share.setPackage("com.google.ar.lens");
+            if (share.resolveActivity(getPackageManager()) != null) {
+                startActivity(share);
+                return;
+            }
+            // Fallback to general visual search chooser (Google Photos / Lens / Browser)
+            Intent generic = new Intent(Intent.ACTION_SEND);
+            generic.setType("image/*");
+            generic.putExtra(Intent.EXTRA_STREAM, uri);
+            generic.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(generic, "Search image with..."));
+        } catch (Throwable t) {
+            smartState.createTab(smartState.activeIncognito);
+            navigateNative("https://lens.google.com/");
+            android.widget.Toast.makeText(this, "Opened Google Lens — tap the camera icon to upload", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void captureFullPageScreenshot() {
+        if (activeContentWebView == null || onHomeScreen) {
+            android.widget.Toast.makeText(this, "Open a webpage first to capture screenshot", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.widget.Toast.makeText(this, "Capturing full page screenshot...", android.widget.Toast.LENGTH_SHORT).show();
+        final WebView wv = activeContentWebView;
+        final int vw = Math.max(1, wv.getWidth());
+        final float scale = wv.getScale();
+        final int contentH = Math.round(wv.getContentHeight() * (scale > 0 ? scale : getResources().getDisplayMetrics().density));
+        final int targetH = Math.max(wv.getHeight(), Math.min(10000, contentH));
+        final int origScrollX = wv.getScrollX();
+        final int origScrollY = wv.getScrollY();
+        try {
+            final android.graphics.Bitmap fullBmp = android.graphics.Bitmap.createBitmap(vw, targetH, android.graphics.Bitmap.Config.RGB_565);
+            final android.graphics.Canvas canvas = new android.graphics.Canvas(fullBmp);
+            canvas.drawColor(isCurrentDark() ? Color.parseColor("#111827") : Color.WHITE);
+            wv.scrollTo(0, 0);
+            wv.draw(canvas);
+            wv.scrollTo(origScrollX, origScrollY);
+
+            final String fName = "SmartPage_" + System.currentTimeMillis() + ".png";
+            ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
+            pool.execute(() -> {
+                try {
+                    java.io.File tmp = new java.io.File(getCacheDir(), fName);
+                    java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp);
+                    fullBmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 92, fos);
+                    fos.flush();
+                    fos.close();
+                    fullBmp.recycle();
+                    SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(tmp, fName, "image/png");
+                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Saved screenshot: " + fName, android.widget.Toast.LENGTH_LONG).show());
+                } catch (Throwable err) {
+                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Screenshot save failed", android.widget.Toast.LENGTH_SHORT).show());
+                }
+            });
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "captureFullPageScreenshot failed", t);
+            android.widget.Toast.makeText(this, "Could not capture full page (page too large)", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void stopActiveWebTts() {
+        try {
+            if (activeWebTts != null) {
+                activeWebTts.stop();
+                activeWebTts.shutdown();
+                activeWebTts = null;
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void openListenToWebpageTtsSheet(final boolean isDark) {
+        if (activeContentWebView == null || onHomeScreen) {
+            android.widget.Toast.makeText(this, "Open an article or webpage first", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String js = "(function(){try{return (document.body&&document.body.innerText?document.body.innerText:'').replace(/\\s+/g,' ').trim().slice(0,3800);}catch(e){return '';}})();";
+        activeContentWebView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
+            try {
+                String txt = "";
+                if (raw != null && !"null".equals(raw)) {
+                    txt = new org.json.JSONArray("[" + raw + "]").optString(0, "");
+                }
+                if (txt == null || txt.trim().isEmpty()) {
+                    android.widget.Toast.makeText(this, "No readable text found on this page", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                final String articleText = txt.trim();
+                stopActiveWebTts();
+
+                final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+                final android.app.Dialog tDlg = createLiquidNativeSheet(
+                    isDark, "Listen to Webpage", null, 0, null, "Close", false, 0f, bodyRef);
+                final android.widget.LinearLayout body = bodyRef[0];
+                final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+                final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+                final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+                final int accent = getActiveAccentColor(isDark);
+
+                final TextView statusTv = new TextView(this);
+                statusTv.setText("Ready to read (" + articleText.length() + " chars)");
+                statusTv.setTextColor(ink2);
+                statusTv.setTextSize(12.5f);
+                statusTv.setPadding(0, 0, 0, dpToPx(10));
+                body.addView(statusTv);
+
+                final float[] speedRef = new float[]{ 1.0f };
+                final boolean[] useHindiRef = new boolean[]{ true };
+
+                final Runnable startSpeak = () -> {
+                    stopActiveWebTts();
+                    statusTv.setText("Speaking (" + (useHindiRef[0] ? "Hindi" : "English") + " · " + speedRef[0] + "×)...");
+                    activeWebTts = new android.speech.tts.TextToSpeech(MainActivity.this, status -> {
+                        if (status == android.speech.tts.TextToSpeech.SUCCESS && activeWebTts != null) {
+                            try {
+                                java.util.Locale loc = useHindiRef[0] ? new java.util.Locale("hi", "IN") : java.util.Locale.ENGLISH;
+                                activeWebTts.setLanguage(loc);
+                                activeWebTts.setSpeechRate(speedRef[0]);
+                                activeWebTts.speak(articleText, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "smart_tts");
+                            } catch (Throwable ignored) {}
+                        } else {
+                            runOnUiThread(() -> statusTv.setText("TTS voice engine unavailable"));
+                        }
+                    });
+                };
+
+                // Language & Speed row
+                android.widget.LinearLayout optRow = new android.widget.LinearLayout(this);
+                optRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                final TextView langBtn = new TextView(this);
+                langBtn.setText("Voice: Hindi");
+                langBtn.setTextColor(ink1);
+                langBtn.setTextSize(13f);
+                langBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                langBtn.setGravity(android.view.Gravity.CENTER);
+                langBtn.setBackground(makeRoundBg(cardBg, 14, 0, 0));
+                langBtn.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+                langBtn.setOnClickListener(v -> {
+                    useHindiRef[0] = !useHindiRef[0];
+                    langBtn.setText("Voice: " + (useHindiRef[0] ? "Hindi" : "English"));
+                    if (activeWebTts != null) startSpeak.run();
+                });
+                android.widget.LinearLayout.LayoutParams lLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                lLp.rightMargin = dpToPx(8);
+                optRow.addView(langBtn, lLp);
+
+                final TextView spdBtn = new TextView(this);
+                spdBtn.setText("Speed: 1.0×");
+                spdBtn.setTextColor(ink1);
+                spdBtn.setTextSize(13f);
+                spdBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                spdBtn.setGravity(android.view.Gravity.CENTER);
+                spdBtn.setBackground(makeRoundBg(cardBg, 14, 0, 0));
+                spdBtn.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+                spdBtn.setOnClickListener(v -> {
+                    speedRef[0] = speedRef[0] == 1.0f ? 1.25f : (speedRef[0] == 1.25f ? 1.5f : 1.0f);
+                    spdBtn.setText("Speed: " + speedRef[0] + "×");
+                    if (activeWebTts != null) {
+                        try { activeWebTts.setSpeechRate(speedRef[0]); } catch (Throwable ignored) {}
+                    }
+                });
+                optRow.addView(spdBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                android.widget.LinearLayout.LayoutParams orLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                orLp.bottomMargin = dpToPx(12);
+                body.addView(optRow, orLp);
+
+                // Play & Stop buttons
+                android.widget.LinearLayout ctrlRow = new android.widget.LinearLayout(this);
+                ctrlRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                TextView playBtn = new TextView(this);
+                playBtn.setText("▶  Read Aloud");
+                playBtn.setTextColor(Color.WHITE);
+                playBtn.setTextSize(14f);
+                playBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                playBtn.setGravity(android.view.Gravity.CENTER);
+                playBtn.setBackground(makeRoundBg(accent, 14, 0, 0));
+                playBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                playBtn.setOnClickListener(v -> startSpeak.run());
+                android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f);
+                pLp.rightMargin = dpToPx(8);
+                ctrlRow.addView(playBtn, pLp);
+
+                TextView stopBtn = new TextView(this);
+                stopBtn.setText("■  Stop");
+                stopBtn.setTextColor(Color.parseColor("#EF4444"));
+                stopBtn.setTextSize(14f);
+                stopBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                stopBtn.setGravity(android.view.Gravity.CENTER);
+                stopBtn.setBackground(makeRoundBg(Color.argb(isDark ? 40 : 28, 239, 68, 68), 14, 0, 0));
+                stopBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                stopBtn.setOnClickListener(v -> {
+                    stopActiveWebTts();
+                    statusTv.setText("Stopped");
+                });
+                ctrlRow.addView(stopBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                body.addView(ctrlRow);
+
+                tDlg.setOnDismissListener(d -> stopActiveWebTts());
+                tDlg.show();
+            } catch (Throwable t) {
+                android.util.Log.w("SmartAddons", "openListenToWebpageTtsSheet failed", t);
+            }
+        }));
+    }
+
+    private void openQrToolsSheet(final boolean isDark) {
+        try {
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog qDlg = createLiquidNativeSheet(
+                isDark, "QR Scanner & Code", null, 0, null, "Close", false, 0f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+            final int accent = getActiveAccentColor(isDark);
+
+            // 1. Scan QR Code action
+            android.widget.LinearLayout scanRow = new android.widget.LinearLayout(this);
+            scanRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            scanRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            scanRow.setBackground(makeRoundBg(accent, 16, 0, 0));
+            scanRow.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+            FrameLayout sIc = makeIconBox("qr", Color.WHITE, Color.argb(46, 255, 255, 255), 36, 20, 10);
+            scanRow.addView(sIc);
+            android.widget.LinearLayout sCol = new android.widget.LinearLayout(this);
+            sCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sCol.setPadding(dpToPx(12), 0, 0, 0);
+            TextView st1 = new TextView(this); st1.setText("Scan QR Code"); st1.setTextColor(Color.WHITE); st1.setTextSize(14.5f); st1.setTypeface(null, android.graphics.Typeface.BOLD);
+            TextView st2 = new TextView(this); st2.setText("Open camera scanner (Google Lens / ZXing)"); st2.setTextColor(Color.argb(225, 255, 255, 255)); st2.setTextSize(11.8f);
+            sCol.addView(st1); sCol.addView(st2);
+            scanRow.addView(sCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            scanRow.setOnClickListener(v -> {
+                qDlg.dismiss();
+                try {
+                    Intent lens = getPackageManager().getLaunchIntentForPackage("com.google.ar.lens");
+                    if (lens != null) { startActivity(lens); return; }
+                    Intent zxing = new Intent("com.google.zxing.client.android.SCAN");
+                    if (zxing.resolveActivity(getPackageManager()) != null) { startActivity(zxing); return; }
+                    Intent cam = new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+                    startActivity(cam);
+                    android.widget.Toast.makeText(this, "Point your camera at a QR code", android.widget.Toast.LENGTH_SHORT).show();
+                } catch (Throwable t) {
+                    android.widget.Toast.makeText(this, "No camera QR scanner app available", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+            android.widget.LinearLayout.LayoutParams slp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.bottomMargin = dpToPx(14);
+            body.addView(scanRow, slp);
+
+            // 2. Generate QR for current page
+            final String curUrl = (nativeCurrentPageUrl != null && nativeCurrentPageUrl.startsWith("http"))
+                ? nativeCurrentPageUrl : "https://www.google.com";
+            final String qrImgUrl = "https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=" + java.net.URLEncoder.encode(curUrl, "UTF-8");
+
+            android.widget.LinearLayout qrCard = new android.widget.LinearLayout(this);
+            qrCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            qrCard.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            qrCard.setBackground(makeRoundBg(cardBg, 18, 0, 0));
+            qrCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
+
+            TextView qLbl = new TextView(this);
+            qLbl.setText("QR Code for Current Page");
+            qLbl.setTextColor(ink1);
+            qLbl.setTextSize(13.5f);
+            qLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            qLbl.setPadding(0, 0, 0, dpToPx(10));
+            qrCard.addView(qLbl);
+
+            android.widget.ImageView qrIv = new android.widget.ImageView(this);
+            qrIv.setBackground(makeRoundBg(Color.WHITE, 14, 0, 0));
+            qrIv.setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10));
+            qrIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            qrCard.addView(qrIv, new android.widget.LinearLayout.LayoutParams(dpToPx(176), dpToPx(176)));
+            loadImageAsync(qrImgUrl, qrIv);
+
+            TextView uTv = new TextView(this);
+            uTv.setText(curUrl);
+            uTv.setTextColor(ink2);
+            uTv.setTextSize(11f);
+            uTv.setMaxLines(1);
+            uTv.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            uTv.setPadding(0, dpToPx(8), 0, dpToPx(10));
+            qrCard.addView(uTv);
+
+            android.widget.LinearLayout qBtns = new android.widget.LinearLayout(this);
+            qBtns.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            TextView cpBtn = new TextView(this);
+            cpBtn.setText("Copy Link");
+            cpBtn.setTextColor(ink1);
+            cpBtn.setTextSize(13f);
+            cpBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            cpBtn.setGravity(android.view.Gravity.CENTER);
+            cpBtn.setBackground(makeRoundBg(isDark ? Color.argb(44, 255, 255, 255) : Color.WHITE, 12, 0, 0));
+            cpBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
+            cpBtn.setOnClickListener(v -> {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", curUrl));
+                android.widget.Toast.makeText(this, "Copied link", android.widget.Toast.LENGTH_SHORT).show();
+            });
+            android.widget.LinearLayout.LayoutParams cbLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            cbLp.rightMargin = dpToPx(8);
+            qBtns.addView(cpBtn, cbLp);
+
+            TextView svBtn = new TextView(this);
+            svBtn.setText("Save QR");
+            svBtn.setTextColor(Color.WHITE);
+            svBtn.setTextSize(13f);
+            svBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            svBtn.setGravity(android.view.Gravity.CENTER);
+            svBtn.setBackground(makeRoundBg(accent, 12, 0, 0));
+            svBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
+            svBtn.setOnClickListener(v -> {
+                nativeBridge.downloadUrl(qrImgUrl, "");
+                android.widget.Toast.makeText(this, "Saving QR Code...", android.widget.Toast.LENGTH_SHORT).show();
+            });
+            qBtns.addView(svBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            qrCard.addView(qBtns, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            body.addView(qrCard);
+
+            qDlg.show();
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "openQrToolsSheet failed", t);
+        }
+    }
+
     private void openSmartAddonsHubDialog(final boolean isDark) {
         try {
             final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
@@ -22363,10 +22913,28 @@ public class MainActivity extends Activity {
                 body.addView(row, rlp);
             };
 
-            // 1. Search by Image (All Engines)
+            // 1. Search by Image (3 Modes: Tap Image / Upload Image / Type Link)
             addActionRow.accept(
-                new String[]{"🔍", "Search by Image", "Tap any image on page → Google, Yandex, Bing, TinEye, Lenso"},
-                () -> startNativeImagePickerSearch()
+                new String[]{"🔍", "Search by Image", "Tap Image, Upload Image, or Type Link"},
+                () -> openSearchByImageModesSheet(isDark)
+            );
+
+            // 1b. Full Page Screenshot
+            addActionRow.accept(
+                new String[]{"📸", "Full Page Screenshot", "Save the entire scrolling webpage as PNG"},
+                () -> captureFullPageScreenshot()
+            );
+
+            // 1c. Listen to Webpage (TTS)
+            addActionRow.accept(
+                new String[]{"🔊", "Listen to Webpage", "Read current page aloud in Hindi or English"},
+                () -> openListenToWebpageTtsSheet(isDark)
+            );
+
+            // 1d. QR Code Scanner & Generator
+            addActionRow.accept(
+                new String[]{"📷", "QR Scanner & Code", "Scan QR codes or generate QR for this page"},
+                () -> openQrToolsSheet(isDark)
             );
 
             // 2. One-Tap Page Translator
