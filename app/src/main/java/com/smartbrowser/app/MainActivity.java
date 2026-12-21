@@ -21714,9 +21714,10 @@ public class MainActivity extends Activity {
                     dlp.leftMargin = dpToPx(8);
                     row.addView(dlBtn, dlp);
 
+                    final String dlName = fname;
                     View.OnClickListener doDl = v -> {
                         nativeBridge.downloadUrl(u, "");
-                        android.widget.Toast.makeText(this, "Downloading " + fname, android.widget.Toast.LENGTH_SHORT).show();
+                        android.widget.Toast.makeText(this, "Downloading " + dlName, android.widget.Toast.LENGTH_SHORT).show();
                     };
                     dlBtn.setOnClickListener(doDl);
                     row.setOnClickListener(doDl);
