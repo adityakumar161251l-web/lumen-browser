@@ -225,6 +225,7 @@ public class MainActivity extends Activity {
     private final Map<String, org.mozilla.geckoview.WebExtension.Action> geckoExtActions = new java.util.HashMap<>();
     private GeckoTabState activeGeckoTab = null;
     private android.app.Dialog activeGeckoExtPopupDialog = null;
+    private int geckoExtTabSeq = 100;
     private org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt pendingGeckoFilePrompt = null;
     private org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> pendingGeckoFileResult = null;
 
@@ -265,6 +266,37 @@ public class MainActivity extends Activity {
         onNativeNavStateDirect(st.url, st.title, st.canGoBack, st.canGoForward);
     }
 
+    private void syncGeckoTabMetaToSmartState(String tabKey, String url, String title) {
+        if (smartState == null || tabKey == null) return;
+        try {
+            boolean inc = tabKey.startsWith("inc_");
+            String id = tabKey.replaceFirst("^(reg_|inc_)", "");
+            java.util.List<SmartState.TabItem> list = inc ? smartState.incTabs : smartState.normalTabs;
+            for (SmartState.TabItem t : list) {
+                if (t != null && id.equals(t.id)) {
+                    if (url != null && !url.isEmpty() && !"about:blank".equals(url)) {
+                        t.url = url;
+                        t.onHome = false;
+                    }
+                    if (title != null && !title.isEmpty()) {
+                        t.title = title;
+                    }
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void refreshNativeTabCountBadges() {
+        if (smartState == null) return;
+        try {
+            int cnt = smartState.activeIncognito ? smartState.incTabs.size() : smartState.normalTabs.size();
+            String cntStr = String.valueOf(Math.max(1, cnt));
+            if (nativeTabsCountTv != null) nativeTabsCountTv.setText(cntStr);
+            if (nativeTopTabsCountTv != null) nativeTopTabsCountTv.setText(cntStr);
+        } catch (Throwable ignored) {}
+    }
+
     private GeckoTabState getOrCreateGeckoTab(final String tabKey) {
         return getOrCreateGeckoTab(tabKey, true);
     }
@@ -292,6 +324,7 @@ public class MainActivity extends Activity {
                     Boolean hasUserGesture) {
                 if (url != null) {
                     st.url = url;
+                    syncGeckoTabMetaToSmartState(tabKey, url, null);
                     pushGeckoNavState(st);
                 }
             }
@@ -371,6 +404,7 @@ public class MainActivity extends Activity {
             public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String title) {
                 if (title != null && !title.isEmpty()) {
                     st.title = title;
+                    syncGeckoTabMetaToSmartState(tabKey, null, title);
                     pushGeckoNavState(st);
                 }
             }
@@ -677,8 +711,49 @@ public class MainActivity extends Activity {
                     }
                 };
             ext.setActionDelegate(actDel);
-            if (activeGeckoTab != null && activeGeckoTab.session != null) {
-                activeGeckoTab.session.getWebExtensionController().setActionDelegate(ext, actDel);
+            final org.mozilla.geckoview.WebExtension.SessionTabDelegate sessTabDel =
+                new org.mozilla.geckoview.WebExtension.SessionTabDelegate() {
+                    @Override
+                    public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> onUpdateTab(
+                            org.mozilla.geckoview.WebExtension extension,
+                            org.mozilla.geckoview.GeckoSession session,
+                            org.mozilla.geckoview.WebExtension.UpdateTabDetails details) {
+                        if (details != null && details.active == Boolean.TRUE) {
+                            runOnUiThread(() -> {
+                                try {
+                                    if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
+                                        activeGeckoExtPopupDialog.dismiss();
+                                    }
+                                    for (Map.Entry<String, GeckoTabState> e : geckoTabs.entrySet()) {
+                                        if (e.getValue() != null && e.getValue().session == session) {
+                                            onHomeScreen = false;
+                                            updateContentHostMargins();
+                                            switchActiveGeckoTab(e.getKey());
+                                            if (contentHost != null) contentHost.setVisibility(View.VISIBLE);
+                                            updateUiOverlayBounds(false);
+                                            break;
+                                        }
+                                    }
+                                } catch (Throwable ignored) {}
+                            });
+                        }
+                        return org.mozilla.geckoview.GeckoResult.allow();
+                    }
+
+                    @Override
+                    public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> onCloseTab(
+                            org.mozilla.geckoview.WebExtension extension,
+                            org.mozilla.geckoview.GeckoSession session) {
+                        return org.mozilla.geckoview.GeckoResult.allow();
+                    }
+                };
+            for (GeckoTabState gts : geckoTabs.values()) {
+                if (gts != null && gts.session != null) {
+                    try {
+                        gts.session.getWebExtensionController().setActionDelegate(ext, actDel);
+                        gts.session.getWebExtensionController().setTabDelegate(ext, sessTabDel);
+                    } catch (Throwable ignored) {}
+                }
             }
             ext.setTabDelegate(new org.mozilla.geckoview.WebExtension.TabDelegate() {
                 @Override
@@ -690,12 +765,34 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         try {
                             boolean shouldActivate = (createDetails == null || createDetails.active == null || createDetails.active.booleanValue());
-                            String newKey = "ext_" + System.currentTimeMillis();
-                            GeckoTabState newSt = getOrCreateGeckoTab(newKey, true);
-                            if (shouldActivate) {
-                                if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
-                                    try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable ignored) {}
+                            if (activeGeckoExtPopupDialog != null && activeGeckoExtPopupDialog.isShowing()) {
+                                try { activeGeckoExtPopupDialog.dismiss(); } catch (Throwable ignored) {}
+                            }
+                            String newKey;
+                            if (smartState != null) {
+                                boolean inc = smartState.activeIncognito;
+                                String prevId = inc ? smartState.activeIncTabId : smartState.activeNormalTabId;
+                                SmartState.TabItem item = smartState.createTab(inc);
+                                item.onHome = false;
+                                if (createDetails != null && createDetails.url != null && !createDetails.url.isEmpty()) {
+                                    item.url = createDetails.url;
                                 }
+                                if (!shouldActivate && prevId != null) {
+                                    if (inc) smartState.activeIncTabId = prevId;
+                                    else smartState.activeNormalTabId = prevId;
+                                }
+                                smartState.saveTabs();
+                                newKey = (inc ? "inc_" : "reg_") + item.id;
+                                refreshNativeTabCountBadges();
+                            } else {
+                                newKey = "ext_" + (++geckoExtTabSeq);
+                            }
+                            GeckoTabState newSt = getOrCreateGeckoTab(newKey, true);
+                            try {
+                                newSt.session.getWebExtensionController().setActionDelegate(ext, actDel);
+                                newSt.session.getWebExtensionController().setTabDelegate(ext, sessTabDel);
+                            } catch (Throwable ignored) {}
+                            if (shouldActivate) {
                                 onHomeScreen = false;
                                 updateContentHostMargins();
                                 switchActiveGeckoTab(newKey);
@@ -771,16 +868,35 @@ public class MainActivity extends Activity {
                     }
                 });
 
+                if (ext != null) {
+                    try {
+                        popupSession.getWebExtensionController().setTabDelegate(ext, new org.mozilla.geckoview.WebExtension.SessionTabDelegate() {
+                            @Override
+                            public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> onCloseTab(
+                                    org.mozilla.geckoview.WebExtension e,
+                                    org.mozilla.geckoview.GeckoSession s) {
+                                runOnUiThread(() -> {
+                                    try { if (popupDlg.isShowing()) popupDlg.dismiss(); } catch (Throwable ignored) {}
+                                });
+                                return org.mozilla.geckoview.GeckoResult.allow();
+                            }
+                        });
+                    } catch (Throwable ignored) {}
+                }
                 popupSession.open(ensureGeckoRuntime());
 
                 final org.mozilla.geckoview.GeckoView popupView = new org.mozilla.geckoview.GeckoView(this);
                 try {
                     popupView.setViewBackend(org.mozilla.geckoview.GeckoView.BACKEND_TEXTURE_VIEW);
                 } catch (Throwable ignored) {}
-                int popupH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.62f);
+                popupView.setFocusable(true);
+                popupView.setFocusableInTouchMode(true);
+                int popupH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.56f);
                 body.addView(popupView, new android.widget.LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, popupH));
                 popupView.setSession(popupSession);
+                try { popupSession.setActive(true); } catch (Throwable ignored) {}
+                popupView.requestFocus();
 
                 popupDlg.setOnDismissListener(d -> {
                     if (activeGeckoExtPopupDialog == popupDlg) activeGeckoExtPopupDialog = null;
