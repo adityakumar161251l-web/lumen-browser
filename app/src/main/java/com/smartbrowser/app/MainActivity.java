@@ -4699,16 +4699,16 @@ public class MainActivity extends Activity {
                     break;
                 case "storage": {
                     // Clean vector hard-drive / storage icon
-                    android.graphics.RectF drv = new android.graphics.RectF(u * 3f, u * 13.2f, u * 21f, u * 19.8f);
-                    c.drawRoundRect(drv, u * 2.2f, u * 2.2f, p);
+                    android.graphics.RectF drv = new android.graphics.RectF(s * 3f, s * 13.2f, s * 21f, s * 19.8f);
+                    c.drawRoundRect(drv, s * 2.2f, s * 2.2f, p);
                     android.graphics.Path topP = new android.graphics.Path();
-                    topP.moveTo(u * 3.4f, u * 14.0f);
-                    topP.lineTo(u * 6.0f, u * 5.8f);
-                    topP.lineTo(u * 18.0f, u * 5.8f);
-                    topP.lineTo(u * 20.6f, u * 14.0f);
+                    topP.moveTo(s * 3.4f, s * 14.0f);
+                    topP.lineTo(s * 6.0f, s * 5.8f);
+                    topP.lineTo(s * 18.0f, s * 5.8f);
+                    topP.lineTo(s * 20.6f, s * 14.0f);
                     c.drawPath(topP, p);
-                    c.drawLine(u * 6.5f, u * 16.5f, u * 9.5f, u * 16.5f, p);
-                    c.drawCircle(u * 17.4f, u * 16.5f, u * 0.9f, p);
+                    c.drawLine(s * 6.5f, s * 16.5f, s * 9.5f, s * 16.5f, p);
+                    c.drawCircle(s * 17.4f, s * 16.5f, s * 0.9f, p);
                     break;
                 }
                 case "qr":
