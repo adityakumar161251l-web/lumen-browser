@@ -7399,7 +7399,6 @@ public class MainActivity extends Activity {
                 }
             }
 
-            // Compute safe status bar & nav bar heights so top bar NEVER overlaps clock/battery
             int statusH = dpToPx(32);
             int resSt = getResources().getIdentifier("status_bar_height", "dimen", "android");
             if (resSt > 0) statusH = Math.max(dpToPx(24), getResources().getDimensionPixelSize(resSt));
@@ -7411,7 +7410,7 @@ public class MainActivity extends Activity {
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
             root.setBackground(makeDownloadsAuroraBackdrop(isDark));
 
-            // 1. Top Circular Frosted Glass Nav Bar: [<]   spacer   [⋮] (no duplicate search icon!)
+            // 1. Top Circular Frosted Glass Nav Bar: [<]   spacer   [⋮]
             final android.widget.LinearLayout navBar = new android.widget.LinearLayout(this);
             navBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             navBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -7445,7 +7444,6 @@ public class MainActivity extends Activity {
             scrollBody.setOrientation(android.widget.LinearLayout.VERTICAL);
             scrollBody.setPadding(dpToPx(16), dpToPx(4), dpToPx(16), navH + dpToPx(24));
 
-            // Dynamic WindowInsets listener for Android 11–16+ edge-to-edge precision
             if (Build.VERSION.SDK_INT >= 30) {
                 root.setOnApplyWindowInsetsListener((v, insets) -> {
                     android.graphics.Insets sys = insets.getInsets(android.view.WindowInsets.Type.systemBars());
@@ -7455,7 +7453,7 @@ public class MainActivity extends Activity {
                 });
             }
 
-            // 2. Title + Device summary ("Downloads" / "N files · X MB on this device")
+            // 2. Title + Device summary
             TextView titleTv = new TextView(this);
             titleTv.setText("Downloads");
             titleTv.setTextColor(ink1);
@@ -7477,7 +7475,6 @@ public class MainActivity extends Activity {
             heroCard.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
             applyLiquidElevation(heroCard, 10, isDark ? Color.argb(120, 0, 0, 0) : Color.argb(42, 60, 80, 160));
 
-            // 3a. Top row: Status pill + Peak speed (hidden when 0)
             android.widget.LinearLayout hTop = new android.widget.LinearLayout(this);
             hTop.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             hTop.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -7510,7 +7507,6 @@ public class MainActivity extends Activity {
             hTop.addView(peakTv);
             heroCard.addView(hTop, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            // 3b. Compact Speedometer + Bold Status/Speed cleanly BELOW pivot
             android.widget.LinearLayout gaugeWrap = new android.widget.LinearLayout(this);
             gaugeWrap.setOrientation(android.widget.LinearLayout.VERTICAL);
             gaugeWrap.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
@@ -7529,7 +7525,6 @@ public class MainActivity extends Activity {
             gaugeWrap.addView(gaugeReadout);
             heroCard.addView(gaugeWrap, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            // 3c. Active / Latest File Block
             final android.widget.LinearLayout featuredBox = new android.widget.LinearLayout(this);
             featuredBox.setOrientation(android.widget.LinearLayout.VERTICAL);
             featuredBox.setPadding(0, dpToPx(4), 0, dpToPx(6));
@@ -7559,7 +7554,6 @@ public class MainActivity extends Activity {
             fRow.addView(fPct);
             featuredBox.addView(fRow, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            // Blue -> Purple -> Pink gradient progress bar
             FrameLayout progTrack = new FrameLayout(this);
             progTrack.setBackground(makeRoundBg(isDark ? Color.argb(38, 255, 255, 255) : Color.argb(22, 19, 26, 61), 99, 0, 0));
             final View progFill = new View(this);
@@ -7573,7 +7567,6 @@ public class MainActivity extends Activity {
             ptLp.topMargin = dpToPx(10); ptLp.bottomMargin = dpToPx(12);
             featuredBox.addView(progTrack, ptLp);
 
-            // Action pills: [✓ Open file]  [↻ Again]
             android.widget.LinearLayout fBtns = new android.widget.LinearLayout(this);
             fBtns.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             final TextView primaryBtn = new TextView(this);
@@ -7605,7 +7598,6 @@ public class MainActivity extends Activity {
             featuredBox.addView(fBtns, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             heroCard.addView(featuredBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            // 3d. Subtle divider + Compact Device Storage Bar with crisp Vector Storage icon
             View hDiv = new View(this);
             hDiv.setBackgroundColor(isDark ? Color.argb(26, 255, 255, 255) : Color.argb(18, 19, 26, 61));
             android.widget.LinearLayout.LayoutParams divLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(1));
@@ -7629,12 +7621,12 @@ public class MainActivity extends Activity {
             stRow.addView(stIc, stIcLp);
 
             TextView stFree = new TextView(this);
-            stFree.setText(SmartDownloadManager.formatBytes(freeBytes) + " free");
+            stFree.setText(SmartDownloadManager.formatSize(freeBytes) + " free");
             stFree.setTextColor(ink1); stFree.setTextSize(12.5f); stFree.setTypeface(null, android.graphics.Typeface.BOLD);
             stRow.addView(stFree);
 
             TextView stTot = new TextView(this);
-            stTot.setText(" of " + SmartDownloadManager.formatBytes(totalBytes));
+            stTot.setText(" of " + SmartDownloadManager.formatSize(totalBytes));
             stTot.setTextColor(ink2); stTot.setTextSize(12.5f);
             stRow.addView(stTot);
 
@@ -7678,11 +7670,11 @@ public class MainActivity extends Activity {
             sBarLp.bottomMargin = dpToPx(12);
             scrollBody.addView(searchBar, sBarLp);
 
-            // 5. Category Chips with Live Counts
-            final String[] selectedCat = new String[]{"ALL"};
+            // 5. Category Chips with Live Counts (exact lowercase keys from SmartDownloadManager.getCategory)
+            final String[] selectedCat = new String[]{"all"};
             final String[][] catDefs = new String[][]{
-                {"ALL", "All"}, {"VIDEO", "Videos"}, {"AUDIO", "Audio"},
-                {"IMAGE", "Images"}, {"DOC", "Docs"}, {"APK", "Apps"}
+                {"all", "All"}, {"video", "Videos"}, {"audio", "Audio"},
+                {"image", "Images"}, {"doc", "Docs"}, {"apk", "Apps"}
             };
             android.widget.HorizontalScrollView catScroll = new android.widget.HorizontalScrollView(this);
             catScroll.setHorizontalScrollBarEnabled(false);
@@ -7703,7 +7695,7 @@ public class MainActivity extends Activity {
             lhTitle.setTextColor(ink1); lhTitle.setTextSize(16.5f); lhTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             listHdr.addView(lhTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             TextView lhSort = new TextView(this);
-            lhSort.setText("🕒 Most recent");
+            lhSort.setText("Most recent");
             lhSort.setTextColor(ink2); lhSort.setTextSize(12f);
             listHdr.addView(lhSort);
             android.widget.LinearLayout.LayoutParams lhLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -7728,9 +7720,7 @@ public class MainActivity extends Activity {
                 pm.getMenu().add(0, 2, 1, "Refresh");
                 pm.setOnMenuItemClickListener(mi -> {
                     if (mi.getItemId() == 1) {
-                        for (SmartDownloadManager.DownloadItem d : mgr.getAll()) {
-                            if (d.status == SmartDownloadManager.Status.COMPLETED) mgr.delete(d.id, false);
-                        }
+                        mgr.clearCompleted();
                         if (refreshRef[0] != null) refreshRef[0].run();
                     } else if (mi.getItemId() == 2) {
                         if (refreshRef[0] != null) refreshRef[0].run();
@@ -7742,19 +7732,19 @@ public class MainActivity extends Activity {
 
             refreshRef[0] = () -> {
                 try {
-                    java.util.List<SmartDownloadManager.DownloadItem> all = mgr.getAll();
-                    long totalSpeed = 0L, totalBytesAll = 0L;
+                    java.util.List<SmartDownloadManager.DownloadItem> all = mgr.getAllItems();
+                    long totalSpeed = mgr.getTotalActiveSpeedBytesPerSec();
+                    long totalBytesAll = 0L;
                     SmartDownloadManager.DownloadItem featured = null;
                     int[] counts = new int[catDefs.length];
                     counts[0] = all.size();
 
                     for (SmartDownloadManager.DownloadItem d : all) {
                         totalBytesAll += Math.max(d.totalBytes, d.downloadedBytes);
-                        if (d.status == SmartDownloadManager.Status.DOWNLOADING) {
-                            totalSpeed += Math.max(0L, d.speedBytesPerSec);
-                            if (featured == null) featured = d;
+                        if (d.status == SmartDownloadManager.STATUS_RUNNING && featured == null) {
+                            featured = d;
                         }
-                        String cat = d.category();
+                        String cat = SmartDownloadManager.getCategory(d);
                         for (int ci = 1; ci < catDefs.length; ci++) {
                             if (catDefs[ci][0].equals(cat)) counts[ci]++;
                         }
@@ -7763,9 +7753,9 @@ public class MainActivity extends Activity {
                     if (totalSpeed > peakSpeedRef[0]) peakSpeedRef[0] = totalSpeed;
 
                     subSummaryTv.setText(all.size() + (all.size() == 1 ? " file · " : " files · ")
-                        + SmartDownloadManager.formatBytes(totalBytesAll) + " on this device");
+                        + SmartDownloadManager.formatSize(totalBytesAll) + " on this device");
                     if (peakSpeedRef[0] > 0L) {
-                        peakTv.setText("Peak " + SmartDownloadManager.formatBytes(peakSpeedRef[0]) + "/s");
+                        peakTv.setText("Peak " + SmartDownloadManager.formatSpeed(peakSpeedRef[0]));
                         peakTv.setVisibility(View.VISIBLE);
                     } else {
                         peakTv.setVisibility(View.GONE);
@@ -7775,12 +7765,12 @@ public class MainActivity extends Activity {
                     if (totalSpeed > 0L) {
                         statusLbl.setText("Downloading");
                         statusDot.setBackground(makeRoundBg(Color.parseColor("#0EA5E9"), 99, 0, 0));
-                        gaugeReadout.setText(SmartDownloadManager.formatBytes(totalSpeed) + "/s");
-                    } else if (featured != null && featured.status == SmartDownloadManager.Status.PAUSED) {
+                        gaugeReadout.setText(SmartDownloadManager.formatSpeed(totalSpeed));
+                    } else if (featured != null && featured.status == SmartDownloadManager.STATUS_PAUSED) {
                         statusLbl.setText("Paused");
                         statusDot.setBackground(makeRoundBg(Color.parseColor("#F59E0B"), 99, 0, 0));
                         gaugeReadout.setText("Paused");
-                    } else if (featured != null && featured.status == SmartDownloadManager.Status.COMPLETED) {
+                    } else if (featured != null && featured.status == SmartDownloadManager.STATUS_COMPLETED) {
                         statusLbl.setText("Complete");
                         statusDot.setBackground(makeRoundBg(accent, 99, 0, 0));
                         gaugeReadout.setText("Done");
@@ -7795,46 +7785,46 @@ public class MainActivity extends Activity {
                     } else {
                         featuredBox.setVisibility(View.VISIBLE);
                         final SmartDownloadManager.DownloadItem fItem = featured;
-                        String fCat = fItem.category();
+                        String fCat = SmartDownloadManager.getCategory(fItem);
                         fThumbHost.removeAllViews();
-                        FrameLayout ftile = makeGradientFileTile(fCat, 42, 13);
-                        if (("IMAGE".equals(fCat) || "VIDEO".equals(fCat)) && fItem.status == SmartDownloadManager.Status.COMPLETED) {
-                            attachDownloadThumbnail(ftile, fItem, "VIDEO".equals(fCat), 13);
+                        FrameLayout ftile = makeGradientFileTile(fCat, 42);
+                        if (("image".equals(fCat) || "video".equals(fCat)) && fItem.status == SmartDownloadManager.STATUS_COMPLETED) {
+                            attachDownloadThumbnail(ftile, fItem, "video".equals(fCat), 13);
                         }
                         fThumbHost.addView(ftile, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-                        fName.setText(fItem.filename != null ? fItem.filename : "Download");
-                        int pct = fItem.status == SmartDownloadManager.Status.COMPLETED ? 100 : fItem.progressPercent();
+                        fName.setText(fItem.fileName != null ? fItem.fileName : "Download");
+                        int pct = fItem.getProgressPercent();
                         fPct.setText(pct + "%");
-                        if (fItem.status == SmartDownloadManager.Status.COMPLETED) {
+                        if (fItem.status == SmartDownloadManager.STATUS_COMPLETED) {
                             long sz = Math.max(fItem.totalBytes, fItem.downloadedBytes);
-                            fSub.setText(SmartDownloadManager.formatBytes(sz) + " · saved to Downloads");
+                            fSub.setText(SmartDownloadManager.formatSize(sz) + " · saved to Downloads");
                             primaryBtn.setText("✓  Open file");
-                            primaryBtn.setOnClickListener(v -> mgr.openItem(MainActivity.this, fItem));
+                            primaryBtn.setOnClickListener(v -> openDownloadedItemSmart(fItem));
                             secondaryBtn.setText("↻  Again");
                             secondaryBtn.setOnClickListener(v -> {
                                 if (fItem.url != null && fItem.url.startsWith("http")) {
-                                    mgr.enqueue(fItem.url, fItem.filename, fItem.mimeType, null, null);
+                                    mgr.enqueue(fItem.url, fItem.userAgent, fItem.cookies, fItem.mimeType, fItem.fileName, -1L);
                                     android.widget.Toast.makeText(MainActivity.this, "Downloading again...", android.widget.Toast.LENGTH_SHORT).show();
                                     if (refreshRef[0] != null) refreshRef[0].run();
                                 } else {
                                     android.widget.Toast.makeText(MainActivity.this, "Local file cannot be re-downloaded", android.widget.Toast.LENGTH_SHORT).show();
                                 }
                             });
-                        } else if (fItem.status == SmartDownloadManager.Status.DOWNLOADING) {
-                            fSub.setText(SmartDownloadManager.formatBytes(fItem.downloadedBytes)
-                                + (fItem.totalBytes > 0 ? (" of " + SmartDownloadManager.formatBytes(fItem.totalBytes)) : "")
-                                + " · " + SmartDownloadManager.formatBytes(fItem.speedBytesPerSec) + "/s");
+                        } else if (fItem.status == SmartDownloadManager.STATUS_RUNNING) {
+                            fSub.setText(SmartDownloadManager.formatSize(fItem.downloadedBytes)
+                                + (fItem.totalBytes > 0 ? (" of " + SmartDownloadManager.formatSize(fItem.totalBytes)) : "")
+                                + " · " + SmartDownloadManager.formatSpeed(fItem.speedBytesPerSec));
                             primaryBtn.setText("⏸  Pause");
                             primaryBtn.setOnClickListener(v -> { mgr.pause(fItem.id); if (refreshRef[0] != null) refreshRef[0].run(); });
                             secondaryBtn.setText("✕  Cancel");
-                            secondaryBtn.setOnClickListener(v -> { mgr.delete(fItem.id, true); if (refreshRef[0] != null) refreshRef[0].run(); });
+                            secondaryBtn.setOnClickListener(v -> { mgr.cancel(fItem.id); if (refreshRef[0] != null) refreshRef[0].run(); });
                         } else {
-                            fSub.setText("Paused · " + SmartDownloadManager.formatBytes(fItem.downloadedBytes));
+                            fSub.setText("Paused · " + SmartDownloadManager.formatSize(fItem.downloadedBytes));
                             primaryBtn.setText("▶  Resume");
                             primaryBtn.setOnClickListener(v -> { mgr.resume(fItem.id); if (refreshRef[0] != null) refreshRef[0].run(); });
                             secondaryBtn.setText("✕  Remove");
-                            secondaryBtn.setOnClickListener(v -> { mgr.delete(fItem.id, true); if (refreshRef[0] != null) refreshRef[0].run(); });
+                            secondaryBtn.setOnClickListener(v -> { mgr.delete(fItem.id); if (refreshRef[0] != null) refreshRef[0].run(); });
                         }
                         progFill.post(() -> {
                             int pw = progTrack.getWidth();
@@ -7882,9 +7872,9 @@ public class MainActivity extends Activity {
                     String q = searchEt.getText() != null ? searchEt.getText().toString().trim().toLowerCase(java.util.Locale.US) : "";
                     int shown = 0;
                     for (final SmartDownloadManager.DownloadItem it : all) {
-                        String cat = it.category();
-                        if (!"ALL".equals(selectedCat[0]) && !selectedCat[0].equals(cat)) continue;
-                        if (!q.isEmpty() && (it.filename == null || !it.filename.toLowerCase(java.util.Locale.US).contains(q))) continue;
+                        String cat = SmartDownloadManager.getCategory(it);
+                        if (!"all".equals(selectedCat[0]) && !selectedCat[0].equals(cat)) continue;
+                        if (!q.isEmpty() && (it.fileName == null || !it.fileName.toLowerCase(java.util.Locale.US).contains(q))) continue;
                         shown++;
 
                         android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
@@ -7894,9 +7884,9 @@ public class MainActivity extends Activity {
                         row.setPadding(dpToPx(12), dpToPx(11), dpToPx(10), dpToPx(11));
                         applyLiquidElevation(row, 4, isDark ? Color.argb(65, 0, 0, 0) : Color.argb(24, 60, 80, 160));
 
-                        FrameLayout tile = makeGradientFileTile(cat, 44, 13);
-                        if (("IMAGE".equals(cat) || "VIDEO".equals(cat)) && it.status == SmartDownloadManager.Status.COMPLETED) {
-                            attachDownloadThumbnail(tile, it, "VIDEO".equals(cat), 13);
+                        FrameLayout tile = makeGradientFileTile(cat, 44);
+                        if (("image".equals(cat) || "video".equals(cat)) && it.status == SmartDownloadManager.STATUS_COMPLETED) {
+                            attachDownloadThumbnail(tile, it, "video".equals(cat), 13);
                         }
                         android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
                         tLp.rightMargin = dpToPx(12);
@@ -7905,23 +7895,23 @@ public class MainActivity extends Activity {
                         android.widget.LinearLayout meta = new android.widget.LinearLayout(MainActivity.this);
                         meta.setOrientation(android.widget.LinearLayout.VERTICAL);
                         TextView nm = new TextView(MainActivity.this);
-                        nm.setText(it.filename != null ? it.filename : "Download");
+                        nm.setText(it.fileName != null ? it.fileName : "Download");
                         nm.setTextColor(ink1); nm.setTextSize(14f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                         nm.setMaxLines(1); nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                         meta.addView(nm);
 
-                        boolean isRun = it.status == SmartDownloadManager.Status.DOWNLOADING;
-                        boolean isDone = it.status == SmartDownloadManager.Status.COMPLETED;
+                        boolean isRun = it.status == SmartDownloadManager.STATUS_RUNNING;
+                        boolean isDone = it.status == SmartDownloadManager.STATUS_COMPLETED;
                         TextView st = new TextView(MainActivity.this);
                         st.setTextSize(12f); st.setTextColor(ink2);
                         if (isRun) {
-                            st.setText(SmartDownloadManager.formatBytes(it.downloadedBytes)
-                                + (it.totalBytes > 0 ? (" / " + SmartDownloadManager.formatBytes(it.totalBytes)) : "")
-                                + " · " + SmartDownloadManager.formatBytes(it.speedBytesPerSec) + "/s");
+                            st.setText(SmartDownloadManager.formatSize(it.downloadedBytes)
+                                + (it.totalBytes > 0 ? (" / " + SmartDownloadManager.formatSize(it.totalBytes)) : "")
+                                + " · " + SmartDownloadManager.formatSpeed(it.speedBytesPerSec));
                         } else if (isDone) {
-                            st.setText(SmartDownloadManager.formatBytes(Math.max(it.totalBytes, it.downloadedBytes)) + " · " + formatRelativeAge(it.createdAt));
+                            st.setText(SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes)) + " · " + SmartDownloadManager.formatRelativeTime(it.createdAt));
                         } else {
-                            st.setText(it.status.name() + " · " + SmartDownloadManager.formatBytes(it.downloadedBytes));
+                            st.setText((it.status == SmartDownloadManager.STATUS_PAUSED ? "Paused" : "Stopped") + " · " + SmartDownloadManager.formatSize(it.downloadedBytes));
                         }
                         st.setPadding(0, dpToPx(2), 0, 0);
                         meta.addView(st);
@@ -7937,11 +7927,11 @@ public class MainActivity extends Activity {
                             pm.getMenu().add(0, 5, 3, "Delete");
                             pm.setOnMenuItemClickListener(mi -> {
                                 int mid = mi.getItemId();
-                                if (mid == 1) mgr.openItem(MainActivity.this, it);
+                                if (mid == 1) openDownloadedItemSmart(it);
                                 else if (mid == 2) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                 else if (mid == 3) { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
-                                else if (mid == 4) mgr.shareItem(MainActivity.this, it);
-                                else if (mid == 5) { mgr.delete(it.id, true); if (refreshRef[0] != null) refreshRef[0].run(); }
+                                else if (mid == 4) mgr.shareFile(MainActivity.this, it);
+                                else if (mid == 5) { mgr.delete(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                                 return true;
                             });
                             pm.show();
@@ -7949,7 +7939,7 @@ public class MainActivity extends Activity {
                         row.addView(rMenu);
 
                         row.setOnClickListener(v -> {
-                            if (isDone) mgr.openItem(MainActivity.this, it);
+                            if (isDone) openDownloadedItemSmart(it);
                             else if (isRun) mgr.pause(it.id);
                             else mgr.resume(it.id);
                         });
@@ -7975,9 +7965,13 @@ public class MainActivity extends Activity {
                 @Override public void afterTextChanged(android.text.Editable s) {}
             });
 
-            final SmartDownloadManager.Listener dlListener = () -> runOnUiThread(() -> {
-                if (dlg.isShowing() && refreshRef[0] != null) refreshRef[0].run();
-            });
+            final SmartDownloadManager.Listener dlListener = new SmartDownloadManager.Listener() {
+                private void poke() { runOnUiThread(() -> { if (dlg.isShowing() && refreshRef[0] != null) refreshRef[0].run(); }); }
+                @Override public void onDownloadsUpdated() { poke(); }
+                @Override public void onDownloadStarted(SmartDownloadManager.DownloadItem item) { poke(); }
+                @Override public void onDownloadCompleted(SmartDownloadManager.DownloadItem item) { poke(); }
+                @Override public void onDownloadFailed(SmartDownloadManager.DownloadItem item, String reason) { poke(); }
+            };
             mgr.addListener(dlListener);
             dlg.setOnDismissListener(di -> mgr.removeListener(dlListener));
             refreshRef[0].run();
