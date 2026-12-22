@@ -80,7 +80,11 @@ public class SmartFirebaseMessagingService extends FirebaseMessagingService {
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
 
-            nb.setSmallIcon(R.mipmap.ic_lumen_launcher)
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            nb.setSmallIcon(R.drawable.ic_stat_smart_browser)
               .setContentTitle(title)
               .setContentText(body)
               .setStyle(new Notification.BigTextStyle().bigText(body))

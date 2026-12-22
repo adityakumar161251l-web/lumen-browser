@@ -157,7 +157,11 @@ public class LumenDnsVpnService extends VpnService {
             b.addRoute("10.120.0.2", 32);
             try {
                 b.addAllowedApplication(getPackageName());
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                android.util.Log.e("LumenDnsVpn", "App-only VPN allowlist failed; aborting fail-closed", e);
+                stopSelf();
+                return;
+            }
 
             tunInterface = b.establish();
             if (tunInterface == null) {

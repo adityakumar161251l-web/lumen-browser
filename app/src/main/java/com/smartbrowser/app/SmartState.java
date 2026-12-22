@@ -151,7 +151,7 @@ public class SmartState {
         if (enc != null && !enc.isEmpty()) {
             ed.putString("pin_enc_v1", enc).remove("pinCode");
         } else {
-            ed.putString("pinCode", pin);
+            android.util.Log.w("SmartState", "Keystore unavailable; refusing plaintext PIN storage");
         }
     }
 
@@ -410,8 +410,7 @@ public class SmartState {
             if (enc != null && !enc.isEmpty()) {
                 prefs.edit().putString("pw_vault_enc_v1", enc).remove("pw_vault_b64").apply();
             } else {
-                String b64 = Base64.encodeToString(rawJson.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-                prefs.edit().putString("pw_vault_b64", b64).apply();
+                android.util.Log.w("SmartState", "Keystore unavailable; refusing unencrypted password vault write");
             }
         } catch (Throwable ignored) {}
     }
@@ -453,13 +452,53 @@ public class SmartState {
         savePasswords();
     }
 
+    public String encryptSecret(String plain) {
+        if (plain == null || plain.isEmpty()) return "";
+        String enc = encryptVaultString(plain);
+        return enc != null ? enc : "";
+    }
+
+    public String decryptSecret(String enc) {
+        if (enc == null || enc.isEmpty()) return "";
+        String dec = decryptVaultString(enc);
+        return dec != null ? dec : "";
+    }
+
+    private static boolean isPublicOrSharedSuffix(String host) {
+        if (host == null || host.isEmpty()) return true;
+        int dot = host.indexOf('.');
+        if (dot <= 0) return true; // bare TLD
+        String h = host.toLowerCase(java.util.Locale.US);
+        String[] shared = new String[]{
+            "co.uk", "org.uk", "ac.uk", "gov.uk",
+            "co.in", "org.in", "net.in", "gov.in", "ac.in", "nic.in",
+            "com.au", "com.br", "co.jp", "co.kr", "com.sg", "com.cn",
+            "github.io", "gitlab.io", "vercel.app", "netlify.app",
+            "blogspot.com", "pages.dev", "herokuapp.com", "firebaseapp.com",
+            "web.app", "azurewebsites.net", "cloudfront.net", "amazonaws.com"
+        };
+        for (String s : shared) {
+            if (h.equals(s)) return true;
+        }
+        return false;
+    }
+
+    public boolean isHostMatchForPassword(String currentRawHost, String savedRawHost) {
+        String h = normalizeHost(currentRawHost);
+        String ph = normalizeHost(savedRawHost);
+        if (h.isEmpty() || ph.isEmpty()) return false;
+        if (ph.equals(h)) return true;
+        if (isPublicOrSharedSuffix(ph)) return false;
+        // Only allow exact subdomain of saved host (never reverse-match parent or sibling)
+        return h.endsWith("." + ph);
+    }
+
     public List<PasswordItem> getPasswordsForHost(String rawHost) {
         List<PasswordItem> out = new ArrayList<>();
         String h = normalizeHost(rawHost);
         if (h.isEmpty()) return out;
         for (PasswordItem p : passwords) {
-            String ph = normalizeHost(p.host);
-            if (ph.equals(h) || h.endsWith("." + ph) || ph.endsWith("." + h)) {
+            if (isHostMatchForPassword(h, p.host)) {
                 out.add(p);
             }
         }

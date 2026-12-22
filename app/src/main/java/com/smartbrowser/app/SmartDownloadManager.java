@@ -421,6 +421,8 @@ public class SmartDownloadManager {
             try {
                 File f = new File(it.tempPath);
                 if (f.exists()) f.delete();
+                File meta = new File(it.tempPath + ".meta");
+                if (meta.exists()) meta.delete();
             } catch (Throwable ignored) {}
         }
     }
@@ -450,7 +452,9 @@ public class SmartDownloadManager {
             File parent = partFile.getParentFile();
             if (parent != null && !parent.exists()) parent.mkdirs();
 
-            long existingLen = partFile.exists() ? partFile.length() : 0L;
+            File metaFile = new File(item.tempPath + ".meta");
+            boolean hasMultiResumeMeta = metaFile.exists() && partFile.exists() && item.totalBytes > 0 && partFile.length() == item.totalBytes;
+            long existingLen = (!hasMultiResumeMeta && partFile.exists()) ? partFile.length() : 0L;
             String currentUrl = item.url;
 
             // Follow redirects manually (up to 6 hops) so headers/Range stay intact
@@ -530,25 +534,26 @@ public class SmartDownloadManager {
             }
 
             String acceptRanges = conn.getHeaderField("Accept-Ranges");
-            boolean canMulti = isFastDownloadEnabled()
+            long multiTotalLen = hasMultiResumeMeta ? item.totalBytes : contentLen;
+            boolean canMulti = (hasMultiResumeMeta && code == 200)
+                    || (isFastDownloadEnabled()
                     && !append
                     && code == 200
                     && contentLen >= (2L * 1024L * 1024L)
                     && acceptRanges != null
-                    && acceptRanges.toLowerCase(Locale.US).contains("bytes");
+                    && acceptRanges.toLowerCase(Locale.US).contains("bytes"));
 
             if (canMulti) {
                 try { conn.disconnect(); } catch (Throwable ignored) {}
                 conn = null;
-                boolean multiOk = runMultiConnectionDownload(item, currentUrl, partFile, contentLen);
+                boolean multiOk = runMultiConnectionDownload(item, currentUrl, partFile, multiTotalLen);
                 if (item.cancelRequested || item.pauseRequested) {
                     if (item.cancelRequested) {
                         item.status = STATUS_CANCELLED;
                         deleteTempFile(item);
                     } else {
                         item.status = STATUS_PAUSED;
-                        deleteTempFile(item);
-                        item.downloadedBytes = 0L;
+                        // Keep partFile + .meta so Resume continues from exact chunk offsets!
                     }
                     item.speedBytesPerSec = 0;
                     item.etaSeconds = -1;
@@ -608,7 +613,12 @@ public class SmartDownloadManager {
                 long dt = now - lastTickTime;
                 if (dt >= 400L) {
                     double instSpeed = (bytesSinceTick * 1000.0) / Math.max(1L, dt);
-                    emaSpeed = (emaSpeed <= 0.0) ? instSpeed : (emaSpeed * 0.55 + instSpeed * 0.45);
+                    if (bytesSinceTick == 0L) {
+                        emaSpeed = emaSpeed * 0.45;
+                        if (emaSpeed < 2048.0) emaSpeed = 0.0;
+                    } else {
+                        emaSpeed = (emaSpeed <= 0.0) ? instSpeed : (emaSpeed * 0.55 + instSpeed * 0.45);
+                    }
                     item.speedBytesPerSec = (long) emaSpeed;
                     if (item.totalBytes > item.downloadedBytes && item.speedBytesPerSec > 0) {
                         item.etaSeconds = Math.max(1L, (item.totalBytes - item.downloadedBytes) / item.speedBytesPerSec);
@@ -685,26 +695,84 @@ public class SmartDownloadManager {
         }
     }
 
+    private void writeChunkMeta(File metaFile, long totalLen, long[] chunkPos, long[] chunkEnd) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append(totalLen).append("\n");
+            for (int i = 0; i < chunkPos.length; i++) {
+                sb.append(chunkPos[i]).append(",").append(chunkEnd[i]).append("\n");
+            }
+            try (FileOutputStream out = new FileOutputStream(metaFile, false)) {
+                out.write(sb.toString().getBytes("UTF-8"));
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private boolean runMultiConnectionDownload(final DownloadItem item, final String resolvedUrl, final File partFile, final long totalLen) {
         final int threads = 4;
-        final java.util.concurrent.atomic.AtomicLong totalRead = new java.util.concurrent.atomic.AtomicLong(0L);
+        final File metaFile = new File(partFile.getPath() + ".meta");
+        final long[] chunkPos = new long[threads];
+        final long[] chunkEnd = new long[threads];
+        long resumedBytes = 0L;
+        boolean loadedMeta = false;
+
+        if (metaFile.exists() && partFile.exists() && partFile.length() == totalLen) {
+            try {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(metaFile));
+                String first = br.readLine();
+                long savedTotal = first != null ? Long.parseLong(first.trim()) : -1L;
+                if (savedTotal == totalLen) {
+                    long chunkSize = totalLen / threads;
+                    boolean ok = true;
+                    for (int i = 0; i < threads; i++) {
+                        String ln = br.readLine();
+                        if (ln == null || !ln.contains(",")) { ok = false; break; }
+                        String[] p = ln.trim().split(",");
+                        long pos = Long.parseLong(p[0]);
+                        long end = Long.parseLong(p[1]);
+                        long origStart = i * chunkSize;
+                        if (pos < origStart || pos > end + 1L) { ok = false; break; }
+                        chunkPos[i] = pos;
+                        chunkEnd[i] = end;
+                        resumedBytes += (pos - origStart);
+                    }
+                    loadedMeta = ok;
+                }
+                br.close();
+            } catch (Throwable ignored) { loadedMeta = false; }
+        }
+
+        if (!loadedMeta) {
+            resumedBytes = 0L;
+            long chunkSize = totalLen / threads;
+            for (int i = 0; i < threads; i++) {
+                chunkPos[i] = i * chunkSize;
+                chunkEnd[i] = (i == threads - 1) ? (totalLen - 1L) : ((i + 1) * chunkSize - 1L);
+            }
+        }
+
+        final java.util.concurrent.atomic.AtomicLong totalRead = new java.util.concurrent.atomic.AtomicLong(resumedBytes);
         final java.util.concurrent.atomic.AtomicLong tickRead = new java.util.concurrent.atomic.AtomicLong(0L);
         final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean(false);
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(threads);
         ExecutorService chunkPool = Executors.newFixedThreadPool(threads);
         try {
-            try (java.io.RandomAccessFile rafInit = new java.io.RandomAccessFile(partFile, "rw")) {
-                rafInit.setLength(totalLen);
+            if (!loadedMeta) {
+                try (java.io.RandomAccessFile rafInit = new java.io.RandomAccessFile(partFile, "rw")) {
+                    rafInit.setLength(totalLen);
+                }
+                writeChunkMeta(metaFile, totalLen, chunkPos, chunkEnd);
             }
-            long chunkSize = totalLen / threads;
             for (int i = 0; i < threads; i++) {
-                final long start = i * chunkSize;
-                final long end = (i == threads - 1) ? (totalLen - 1L) : ((i + 1) * chunkSize - 1L);
+                final int idx = i;
+                final long start = chunkPos[idx];
+                final long end = chunkEnd[idx];
                 chunkPool.execute(() -> {
                     HttpURLConnection c = null;
                     InputStream cis = null;
                     java.io.RandomAccessFile raf = null;
                     try {
+                        if (start > end) return; // Chunk already completed before pause
                         URL u = new URL(resolvedUrl);
                         c = (HttpURLConnection) u.openConnection();
                         c.setInstanceFollowRedirects(true);
@@ -724,11 +792,18 @@ public class SmartDownloadManager {
                         raf.seek(start);
                         byte[] b = new byte[32768];
                         int r;
+                        long cur = start;
                         while ((r = cis.read(b)) != -1) {
                             if (failed.get() || item.cancelRequested || item.pauseRequested) break;
-                            raf.write(b, 0, r);
-                            totalRead.addAndGet(r);
-                            tickRead.addAndGet(r);
+                            long remaining = (end - cur) + 1L;
+                            int toWrite = (int) Math.min(r, remaining);
+                            if (toWrite <= 0) break;
+                            raf.write(b, 0, toWrite);
+                            cur += toWrite;
+                            chunkPos[idx] = cur;
+                            totalRead.addAndGet(toWrite);
+                            tickRead.addAndGet(toWrite);
+                            if (cur > end) break;
                         }
                     } catch (Throwable t) {
                         failed.set(true);
@@ -742,6 +817,7 @@ public class SmartDownloadManager {
             }
 
             long lastTick = System.currentTimeMillis();
+            int tickCount = 0;
             double emaSpeed = 0.0;
             while (latch.getCount() > 0) {
                 try { Thread.sleep(400L); } catch (InterruptedException ignored) {}
@@ -749,7 +825,12 @@ public class SmartDownloadManager {
                 long dt = Math.max(1L, now - lastTick);
                 long delta = tickRead.getAndSet(0L);
                 double inst = (delta * 1000.0) / dt;
-                emaSpeed = (emaSpeed <= 0.0) ? inst : (emaSpeed * 0.55 + inst * 0.45);
+                if (delta == 0L) {
+                    emaSpeed = emaSpeed * 0.45;
+                    if (emaSpeed < 2048.0) emaSpeed = 0.0;
+                } else {
+                    emaSpeed = (emaSpeed <= 0.0) ? inst : (emaSpeed * 0.55 + inst * 0.45);
+                }
                 item.downloadedBytes = Math.min(totalLen, totalRead.get());
                 item.speedBytesPerSec = (long) emaSpeed;
                 if (item.totalBytes > item.downloadedBytes && item.speedBytesPerSec > 0) {
@@ -758,11 +839,15 @@ public class SmartDownloadManager {
                     item.etaSeconds = -1L;
                 }
                 lastTick = now;
+                if (++tickCount % 5 == 0) {
+                    writeChunkMeta(metaFile, totalLen, chunkPos, chunkEnd);
+                }
                 notifyUpdated();
                 SmartDownloadService.notifyProgress(appCtx);
                 if (failed.get() || item.cancelRequested || item.pauseRequested) break;
             }
             try { latch.await(15, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) {}
+            writeChunkMeta(metaFile, totalLen, chunkPos, chunkEnd);
             item.downloadedBytes = Math.min(totalLen, totalRead.get());
             return !failed.get() && !item.cancelRequested && !item.pauseRequested && totalRead.get() >= totalLen;
         } catch (Throwable t) {

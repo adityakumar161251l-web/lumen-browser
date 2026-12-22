@@ -143,12 +143,21 @@ public class MainActivity extends Activity {
     private volatile boolean isNetworkOnline = true;
 
     private FrameLayout rootLayout;
-    // Smart Browser Production AdMob Native Advanced & Interstitial Ad Unit IDs
-    private static final String ADMOB_NATIVE_TEST_UNIT_ID = "ca-app-pub-5893817975557872/5182633666";
-    private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = "ca-app-pub-5893817975557872/3510459342";
+    // Smart Browser AdMob Native Advanced & Interstitial Ad Unit IDs (official Google Test IDs in DEBUG builds)
+    private static final String ADMOB_NATIVE_TEST_UNIT_ID = BuildConfig.DEBUG
+        ? "ca-app-pub-3940256099942544/2247696110"
+        : "ca-app-pub-5893817975557872/5182633666";
+    private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = BuildConfig.DEBUG
+        ? "ca-app-pub-3940256099942544/1033173712"
+        : "ca-app-pub-5893817975557872/3510459342";
+    private volatile boolean activeTabShowingInternalError = false;
+    private final java.util.concurrent.atomic.AtomicInteger pendingBlockedDelta = new java.util.concurrent.atomic.AtomicInteger(0);
+    private volatile long lastBlockedUiFlushMs = 0L;
     private FirebaseAnalytics firebaseAnalytics = null;
     private FirebaseRemoteConfig firebaseRemoteConfig = null;
     private volatile boolean remoteAdsEnabled = true;
+    private com.google.android.ump.ConsentInformation umpConsentInformation = null;
+    private final java.util.concurrent.atomic.AtomicBoolean mobileAdsInitialized = new java.util.concurrent.atomic.AtomicBoolean(false);
     private InterstitialAd smartInterstitialAd = null;
     private String lastShortsUrl = "";
     private int shortsSwipeCount = 0;
@@ -2480,7 +2489,8 @@ public class MainActivity extends Activity {
         try {
             CookieManager cm = getCookieManagerForIncognito(isIncTab);
             cm.setAcceptCookie(true);
-            cm.setAcceptThirdPartyCookies(wv, true);
+            boolean block3p = isSmartAddonEnabled("addon_cookie_blocker", true);
+            cm.setAcceptThirdPartyCookies(wv, !block3p);
         } catch (Throwable ignored) {}
         wv.setBackgroundColor(Color.WHITE);
         syncWebViewColorScheme(wv);
@@ -2535,12 +2545,15 @@ public class MainActivity extends Activity {
                     try {
                         Intent intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
                         if (intent != null) {
+                            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                            intent.setComponent(null);
+                            if (Build.VERSION.SDK_INT >= 15) intent.setSelector(null);
                             if (intent.resolveActivity(getPackageManager()) != null) {
                                 startActivity(intent);
                                 return true;
                             }
                             String fallback = intent.getStringExtra("browser_fallback_url");
-                            if (fallback != null && !fallback.isEmpty()) {
+                            if (fallback != null && (fallback.startsWith("http://") || fallback.startsWith("https://"))) {
                                 view.loadUrl(fallback);
                                 return true;
                             }
@@ -2570,13 +2583,18 @@ public class MainActivity extends Activity {
                     String url = request.getUrl().toString();
                     AdBlockEngine.BlockType type = AdBlockEngine.classify(url, true, blockTrackers);
                     if (type != AdBlockEngine.BlockType.NONE) {
-                        final String host = request.getUrl().getHost();
-                        runOnUiThread(() -> {
-                            if (smartState != null) {
-                                smartState.blockedCount++;
-                                if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(smartState.blockedCount));
-                            }
-                        });
+                        int dCount = pendingBlockedDelta.incrementAndGet();
+                        long nowMs = System.currentTimeMillis();
+                        if (dCount == 1 || (nowMs - lastBlockedUiFlushMs) >= 450L) {
+                            lastBlockedUiFlushMs = nowMs;
+                            runOnUiThread(() -> {
+                                int add = pendingBlockedDelta.getAndSet(0);
+                                if (add > 0 && smartState != null) {
+                                    smartState.blockedCount += add;
+                                    if (nhShieldCntTv != null) nhShieldCntTv.setText(String.valueOf(smartState.blockedCount));
+                                }
+                            });
+                        }
                         return new WebResourceResponse("text/plain", "utf-8",
                             new ByteArrayInputStream("".getBytes(StandardCharsets.UTF_8)));
                     }
@@ -2589,6 +2607,9 @@ public class MainActivity extends Activity {
                 super.onPageStarted(view, url, favicon);
                 applySettingsToWebView(view);
                 if (view == activeContentWebView) {
+                    if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                        activeTabShowingInternalError = false;
+                    }
                     hasActiveAudibleMedia = false;
                     stopBgService();
                     updateLoadingBar(12);
@@ -2694,6 +2715,7 @@ public class MainActivity extends Activity {
                 final String safeDesc = desc.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
                 final String jsUrl = failingUrl.replace("\\", "\\\\").replace("'", "\\'");
                 String bodyHtml;
+                activeTabShowingInternalError = true;
                 if (isHttpsUpgradeFail) {
                     bodyHtml = "<div class='card'><div class='ico' style='background:rgba(245,158,11,.16);color:#F59E0B;'>🔒</div>"
                         + "<h2>HTTP-Only Website Blocked</h2>"
@@ -2872,13 +2894,13 @@ public class MainActivity extends Activity {
                 if ("allow".equals(locPerm)) {
                     grantWithRuntime.run();
                 } else {
-                    new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("Location Permission")
-                        .setMessage("Allow " + origin + " to access your location?")
-                        .setPositiveButton("Allow", (d, w) -> grantWithRuntime.run())
-                        .setNegativeButton("Block", (d, w) -> callback.invoke(origin, false, false))
-                        .setOnCancelListener(d -> callback.invoke(origin, false, false))
-                        .show();
+                    showIosConfirmSheet(
+                        "Location Permission",
+                        "Allow " + origin + " to access your location?",
+                        "Allow", "Block", false,
+                        grantWithRuntime,
+                        () -> callback.invoke(origin, false, false)
+                    );
                 }
             }
 
@@ -2928,20 +2950,52 @@ public class MainActivity extends Activity {
                 }
                 @JavascriptInterface public void retry(final String u) {
                     runOnUiThread(() -> {
-                        if (activeContentWebView != null && u != null && !u.isEmpty()) activeContentWebView.loadUrl(u);
+                        if (!activeTabShowingInternalError) return;
+                        if (activeContentWebView != null && u != null && (u.startsWith("http://") || u.startsWith("https://"))) {
+                            activeTabShowingInternalError = false;
+                            activeContentWebView.loadUrl(u);
+                        }
                     });
                 }
-                @JavascriptInterface public void onCredentialsCaptured(final String host, final String user, final String pass) {
-                    runOnUiThread(() -> handleCapturedCredentials(host, user, pass));
+                @JavascriptInterface public void onCredentialsCaptured(final String ignoredHost, final String user, final String pass) {
+                    runOnUiThread(() -> {
+                        String curUrl = activeContentWebView != null ? activeContentWebView.getUrl() : null;
+                        if (curUrl == null || (!curUrl.startsWith("http://") && !curUrl.startsWith("https://"))) return;
+                        String realHost = "";
+                        try {
+                            String h = Uri.parse(curUrl).getHost();
+                            if (h != null) realHost = h;
+                        } catch (Throwable ignored) {}
+                        if (!realHost.isEmpty()) handleCapturedCredentials(realHost, user, pass);
+                    });
                 }
                 @JavascriptInterface public void continueHttp(final String httpsUrl) {
                     runOnUiThread(() -> {
+                        if (!activeTabShowingInternalError) return;
                         try {
-                            String httpUrl = (httpsUrl != null && httpsUrl.startsWith("https://"))
+                            if (httpsUrl == null || (!httpsUrl.startsWith("http://") && !httpsUrl.startsWith("https://"))) return;
+                            String httpUrl = httpsUrl.startsWith("https://")
                                 ? ("http://" + httpsUrl.substring(8)) : httpsUrl;
                             Uri u = Uri.parse(httpUrl);
-                            if (u.getHost() != null) tempAllowHttpHosts.add(u.getHost().toLowerCase());
-                            if (activeContentWebView != null && httpUrl != null) activeContentWebView.loadUrl(httpUrl);
+                            if (u.getHost() != null) tempAllowHttpHosts.add(u.getHost().toLowerCase(Locale.US));
+                            activeTabShowingInternalError = false;
+                            if (activeContentWebView != null) activeContentWebView.loadUrl(httpUrl);
+                        } catch (Throwable ignored) {}
+                    });
+                }
+                @JavascriptInterface public void toggleReaderTts(final String text) {
+                    runOnUiThread(() -> MainActivity.this.toggleReaderTts(text));
+                }
+                @JavascriptInterface public void exitReaderMode() {
+                    runOnUiThread(() -> {
+                        try {
+                            stopReaderTtsNow();
+                            if (activeContentWebView != null) {
+                                activeContentWebView.evaluateJavascript(
+                                    "(function(){var a=document.getElementById('lumen_rdr_ov'),b=document.getElementById('lumen_rdr_bar'),c=document.getElementById('lumen_rdr_prog');if(a)a.remove();if(b)b.remove();if(c)c.remove();document.body.style.overflow='';document.documentElement.style.overflow='';})();",
+                                    null
+                                );
+                            }
                         } catch (Throwable ignored) {}
                     });
                 }
@@ -2953,7 +3007,14 @@ public class MainActivity extends Activity {
                     }
                 }
                 @JavascriptInterface public void saveBase64Download(final String dataUrlOrBase64, final String fileName, final String mimeType) {
-                    handleBase64OrDataDownload(dataUrlOrBase64, fileName, mimeType);
+                    final String safeName = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "download.bin";
+                    runOnUiThread(() -> showIosConfirmSheet(
+                        "Download File?",
+                        "This page wants to save '" + safeName + "' to your Downloads folder.",
+                        "Download", "Cancel", false,
+                        () -> handleBase64OrDataDownload(dataUrlOrBase64, safeName, mimeType),
+                        null
+                    ));
                 }
                 @JavascriptInterface public boolean beginChunkedDownload(final String token, final String fileName, final String mimeType, final long totalBytes) {
                     return handleBeginChunkedDownload(token, fileName, mimeType, totalBytes);
@@ -3150,13 +3211,13 @@ public class MainActivity extends Activity {
         };
 
         if (needAsk) {
-            new AlertDialog.Builder(this)
-                .setTitle("Site Permission")
-                .setMessage("Allow " + originKey + " to use Microphone / Camera?")
-                .setPositiveButton("Allow", (d, w) -> proceed.run())
-                .setNegativeButton("Block", (d, w) -> request.deny())
-                .setOnCancelListener(d -> request.deny())
-                .show();
+            showIosConfirmSheet(
+                "Site Permission",
+                "Allow " + originKey + " to use Microphone / Camera?",
+                "Allow", "Block", false,
+                proceed,
+                request::deny
+            );
         } else {
             proceed.run();
         }
@@ -3440,8 +3501,10 @@ public class MainActivity extends Activity {
         return new String[]{ name, mime };
     }
 
+    private static final long MAX_BLOB_DOWNLOAD_BYTES = 512L * 1024L * 1024L;
     private boolean handleBeginChunkedDownload(String token, String fileName, String mimeType, long totalBytes) {
         if (token == null || token.isEmpty()) return false;
+        if (activeBlobSessions.size() >= 4 || totalBytes > MAX_BLOB_DOWNLOAD_BYTES) return false;
         try {
             ensureGlobalDownloadListener();
             File cacheDir = new File(getCacheDir(), "blob_dl_tmp");
@@ -3473,6 +3536,10 @@ public class MainActivity extends Activity {
                         int copy = Math.min(sess.header.length - sess.headerLen, bytes.length);
                         System.arraycopy(bytes, 0, sess.header, sess.headerLen, copy);
                         sess.headerLen += copy;
+                    }
+                    if (sess.writtenBytes + bytes.length > MAX_BLOB_DOWNLOAD_BYTES) {
+                        handleAbortChunkedDownload(token, "size_limit");
+                        return false;
                     }
                     sess.out.write(bytes);
                     sess.writtenBytes += bytes.length;
@@ -4033,8 +4100,8 @@ public class MainActivity extends Activity {
             "  document.getElementById('lr_th').onclick=function(){thIdx=(thIdx+1)%themes.length;var t=themes[thIdx];ov.style.background=t.bg;ov.style.color=t.fg;var m=document.getElementById('lumen_rdr_meta');if(m)m.style.color=t.mu;};" +
             "  document.getElementById('lr_ff').onclick=function(){isSerif=!isSerif;ov.style.fontFamily=isSerif?'Georgia,\"Iowan Old Style\",serif':'-apple-system,BlinkMacSystemFont,Roboto,sans-serif';this.textContent=isSerif?'Serif':'Sans';};" +
             "  document.getElementById('lr_lh').onclick=function(){lhIdx=(lhIdx+1)%lhs.length;ov.style.lineHeight=lhs[lhIdx];};" +
-            "  document.getElementById('lr_tts').onclick=function(){var a=document.getElementById('lumen_rdr_art');if(window.LumenBridge&&LumenBridge.toggleReaderTts){LumenBridge.toggleReaderTts(a?a.innerText:'');}};" +
-            "  document.getElementById('lr_ex').onclick=function(){if(window.LumenBridge&&LumenBridge.exitReaderMode){LumenBridge.exitReaderMode();}else{ov.remove();bar.remove();prog.remove();document.body.style.overflow='';document.documentElement.style.overflow='';}};" +
+            "  document.getElementById('lr_tts').onclick=function(){var a=document.getElementById('lumen_rdr_art');if(window.SmartErr&&SmartErr.toggleReaderTts){SmartErr.toggleReaderTts(a?a.innerText:'');}};" +
+            "  document.getElementById('lr_ex').onclick=function(){if(window.SmartErr&&SmartErr.exitReaderMode){SmartErr.exitReaderMode();}else{ov.remove();bar.remove();prog.remove();document.body.style.overflow='';document.documentElement.style.overflow='';}};" +
             "}" +
             "ov.style.background='" + bg + "';ov.style.color='" + fg + "';ov.style.fontSize='" + safeFont + "px';" +
             "var meta=document.getElementById('lumen_rdr_meta');if(meta)meta.style.color='" + muted + "';" +
@@ -4102,7 +4169,7 @@ public class MainActivity extends Activity {
         try {
             FirebaseCrashlytics cr = FirebaseCrashlytics.getInstance();
             cr.setCrashlyticsCollectionEnabled(true);
-            cr.setCustomKey("app_version", "9.3.0");
+            cr.setCustomKey("app_version", BuildConfig.VERSION_NAME);
         } catch (Throwable ignored) {}
         try {
             FirebaseMessaging.getInstance().subscribeToTopic("all_users");
@@ -4131,32 +4198,45 @@ public class MainActivity extends Activity {
                     String updMsg = firebaseRemoteConfig.getString("update_message");
                     String updUrl = firebaseRemoteConfig.getString("update_url");
                     String updTitle = firebaseRemoteConfig.getString("update_title");
-                    if (minVer > 93L && updMsg != null && !updMsg.trim().isEmpty()) {
+                    if (minVer > (long) BuildConfig.VERSION_CODE && updMsg != null && !updMsg.trim().isEmpty()) {
                         final String ft = (updTitle != null && !updTitle.trim().isEmpty()) ? updTitle.trim() : "Update Available";
                         final String fm = updMsg.trim();
                         final String fu = updUrl != null ? updUrl.trim() : "";
-                        runOnUiThread(() -> {
-                            try {
-                                AlertDialog.Builder ab = new AlertDialog.Builder(MainActivity.this)
-                                    .setTitle(ft)
-                                    .setMessage(fm)
-                                    .setNegativeButton("Later", null);
-                                if (!fu.isEmpty()) {
-                                    ab.setPositiveButton("Update Now", (d, w) -> emitToolbarAction("navigate", fu));
-                                }
-                                ab.show();
-                            } catch (Throwable ignored) {}
-                        });
+                        runOnUiThread(() -> showIosConfirmSheet(
+                            ft, fm,
+                            !fu.isEmpty() ? "Update Now" : "OK",
+                            !fu.isEmpty() ? "Later" : null,
+                            false,
+                            !fu.isEmpty() ? () -> emitToolbarAction("navigate", fu) : null,
+                            null
+                        ));
                     }
                 } catch (Throwable ignored) {}
             });
         } catch (Throwable ignored) {}
     }
 
-    private void initSmartNativeAd() {
-        initFirebaseSuite();
-        new Thread(() -> {
+    private boolean isUmpPrivacyOptionsRequired() {
+        try {
+            return umpConsentInformation != null
+                && umpConsentInformation.getPrivacyOptionsRequirementStatus()
+                    == com.google.android.ump.ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void startMobileAdsIfAllowed() {
+        if (!remoteAdsEnabled || isFinishing() || isDestroyed()) return;
+        if (!mobileAdsInitialized.compareAndSet(false, true)) return;
+        suggestionExecutor.execute(() -> {
             try {
+                com.google.android.gms.ads.RequestConfiguration reqCfg =
+                    new com.google.android.gms.ads.RequestConfiguration.Builder()
+                        .setMaxAdContentRating(com.google.android.gms.ads.RequestConfiguration.MAX_AD_CONTENT_RATING_T)
+                        .setTagForChildDirectedTreatment(com.google.android.gms.ads.RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE)
+                        .build();
+                MobileAds.setRequestConfiguration(reqCfg);
                 MobileAds.initialize(MainActivity.this, status -> {
                     if (remoteAdsEnabled && !isFinishing() && !isDestroyed()) {
                         mainHandler.postDelayed(() -> {
@@ -4172,7 +4252,46 @@ public class MainActivity extends Activity {
                     }
                 });
             } catch (Throwable ignored) {}
-        }).start();
+        });
+    }
+
+    private void initSmartNativeAd() {
+        initFirebaseSuite();
+        try {
+            com.google.android.ump.ConsentRequestParameters params =
+                new com.google.android.ump.ConsentRequestParameters.Builder()
+                    .setTagForUnderAgeOfConsent(false)
+                    .build();
+            umpConsentInformation = com.google.android.ump.UserMessagingPlatform.getConsentInformation(this);
+            umpConsentInformation.requestConsentInfoUpdate(
+                this,
+                params,
+                () -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    com.google.android.ump.UserMessagingPlatform.loadAndShowConsentFormIfRequired(
+                        MainActivity.this,
+                        formError -> {
+                            if (umpConsentInformation != null && umpConsentInformation.canRequestAds()) {
+                                startMobileAdsIfAllowed();
+                            }
+                        }
+                    );
+                },
+                requestConsentError -> {
+                    android.util.Log.w("SmartUMP", "Consent update error: " + (requestConsentError != null ? requestConsentError.getMessage() : "unknown"));
+                    if (umpConsentInformation != null && umpConsentInformation.canRequestAds()) {
+                        startMobileAdsIfAllowed();
+                    }
+                }
+            );
+            // If consent was already granted in a previous session, initialize ads right away
+            if (umpConsentInformation.canRequestAds()) {
+                startMobileAdsIfAllowed();
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("SmartUMP", "UMP init fallback", t);
+            startMobileAdsIfAllowed();
+        }
     }
 
     private void loadSmartNativeAd() {
@@ -7439,14 +7558,35 @@ public class MainActivity extends Activity {
             oval.set(cx - rad, cy - rad, cx + rad, cy + rad);
 
             // 5 equal colored segments (240 deg / 5 = 48 deg each: Red -> Orange -> Yellow -> Light Green -> Deep Green)
-            arcP.setStrokeWidth(sw);
+            double liveMbps = speedBytesPerSec / (1024.0 * 1024.0);
+            int activeSeg = -1;
+            if (speedBytesPerSec > 0L) {
+                if (liveMbps < 2.0) activeSeg = 0;
+                else if (liveMbps < 5.0) activeSeg = 1;
+                else if (liveMbps < 10.0) activeSeg = 2;
+                else if (liveMbps < 25.0) activeSeg = 3;
+                else activeSeg = 4;
+            }
             float segSweep = 48f;
             float gap = 3.2f;
             for (int seg = 0; seg < 5; seg++) {
-                arcP.setColor(SEG_COLORS[seg]);
                 float stA = 150f + seg * segSweep + (seg == 0 ? 0f : gap * 0.5f);
                 float swA = segSweep - (seg == 0 || seg == 4 ? gap * 0.5f : gap);
-                c.drawArc(oval, stA, swA, false, arcP);
+                int baseCol = SEG_COLORS[seg];
+                if (activeSeg >= 0 && seg == activeSeg) {
+                    // Subtle outer glow on active speed zone
+                    arcP.setStrokeWidth(sw * 2.1f);
+                    arcP.setColor(Color.argb(58, Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
+                    c.drawArc(oval, stA, swA, false, arcP);
+                    arcP.setStrokeWidth(sw * 1.18f);
+                    arcP.setColor(baseCol);
+                    c.drawArc(oval, stA, swA, false, arcP);
+                } else {
+                    arcP.setStrokeWidth(sw);
+                    int alpha = (activeSeg >= 0) ? 105 : 225;
+                    arcP.setColor(Color.argb(alpha, Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
+                    c.drawArc(oval, stA, swA, false, arcP);
+                }
             }
 
             // Ticks (20 steps: 4 per segment) & 6 Major Labels (0, 2, 5, 10, 25, 50)
@@ -7481,10 +7621,15 @@ public class MainActivity extends Activity {
                 }
             }
 
-            // Small "MB/s" unit label inside lower-right
+            // Small "MB/s" unit label inside lower-right (+ "50+" badge when above 50 MB/s)
             unitP.setTextSize(Math.max(9.5f, rad * 0.145f));
-            unitP.setColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
-            c.drawText("MB/s", cx + rad * 0.34f, cy + rad * 0.22f, unitP);
+            if (liveMbps > 50.0) {
+                unitP.setColor(Color.parseColor("#168A4A"));
+                c.drawText("50+ MB/s", cx + rad * 0.30f, cy + rad * 0.22f, unitP);
+            } else {
+                unitP.setColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+                c.drawText("MB/s", cx + rad * 0.34f, cy + rad * 0.22f, unitP);
+            }
 
             // Sleek tapered needle pointing from 150 deg + currentRatio * 240 deg
             float needleAngle = 150f + currentRatio * 240f;
@@ -7499,7 +7644,8 @@ public class MainActivity extends Activity {
             np.lineTo(-nBase * 2.1f, 0f);
             np.lineTo(-nBase * 1.4f, nBase);
             np.close();
-            needleP.setColor(isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#334155"));
+            int idleNeedle = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#334155");
+            needleP.setColor(getZoneColorForSpeed(speedBytesPerSec, isDark, idleNeedle));
             c.drawPath(np, needleP);
             c.restore();
 
@@ -8984,7 +9130,7 @@ public class MainActivity extends Activity {
                 v -> { dlg.dismiss(); saveCurrentPageOfflineMht(); }));
             grp4.addView(makeGroupedDivider(isDark));
             String aiProv = v72Sp.getString("ai_provider_name", "");
-            String aiKey  = v72Sp.getString("ai_api_key", "");
+            String aiKey  = getDecryptedAiApiKey(v72Sp);
             String aiModel = v72Sp.getString("ai_active_model", "");
             String aiSub = (aiKey.isEmpty() || aiModel.isEmpty()) ? "Not configured · Tap to set Provider, URL & Key" : ((aiProv.isEmpty() ? "AI" : aiProv) + " · " + aiModel);
             grp4.addView(makeGroupedIconNavRow(isDark, "sparkle", "#8B5CF6", "#6D28D9", "AI", aiSub, 0, false,
@@ -8996,6 +9142,19 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp5 = makeGroupedCardContainer(isDark);
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
+            if (isUmpPrivacyOptionsRequired()) {
+                grp5.addView(makeGroupedIconNavRow(isDark, "shield_check", "#10B981", "#059669", "Ad Privacy Options", "Manage GDPR / regional ad consent preferences", 0, true,
+                    v -> {
+                        dlg.dismiss();
+                        try {
+                            com.google.android.ump.UserMessagingPlatform.showPrivacyOptionsForm(MainActivity.this, formError -> {
+                                if (formError != null) {
+                                    Toast.makeText(MainActivity.this, "Could not open privacy options", Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                        } catch (Throwable ignored) {}
+                    }));
+            }
             grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version " + getAppVersionName() + " · Permissions & data safety", 0, false,
                 v -> { dlg.dismiss(); openNativePrivacyAboutDialog(isDark); }));
             addSpacedRow(body, grp5);
@@ -13938,9 +14097,22 @@ public class MainActivity extends Activity {
     }
 
     private void fetchOnlineSuggestions(final String q, final int seq, final android.widget.EditText et, final boolean isTopBar) {
-        new Thread(() -> {
+        if (smartState != null && smartState.activeIncognito) return;
+        suggestionExecutor.execute(() -> {
             try {
-                String urlStr = "https://suggestqueries.google.com/complete/search?client=firefox&q=" + java.net.URLEncoder.encode(q, "UTF-8");
+                String eng = (smartState != null && smartState.searchEngine != null)
+                    ? smartState.searchEngine.toLowerCase(Locale.US) : "google";
+                String encQ = java.net.URLEncoder.encode(q, "UTF-8");
+                String urlStr;
+                if (eng.contains("duck") || eng.contains("ddg")) {
+                    urlStr = "https://duckduckgo.com/ac/?q=" + encQ + "&type=list";
+                } else if (eng.contains("bing")) {
+                    urlStr = "https://api.bing.com/osjson.aspx?query=" + encQ;
+                } else if (eng.contains("brave") || eng.contains("ecosia") || eng.contains("startpage") || eng.contains("custom")) {
+                    return; // Privacy-first engines: do not leak partial keystrokes to Google
+                } else {
+                    urlStr = "https://suggestqueries.google.com/complete/search?client=firefox&q=" + encQ;
+                }
                 java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
                 conn.setConnectTimeout(3500);
                 conn.setReadTimeout(3500);
@@ -13973,7 +14145,7 @@ public class MainActivity extends Activity {
                     showSearchSuggestionsOverlay(list, et, isTopBar);
                 });
             } catch (Throwable ignored) {}
-        }).start();
+        });
     }
 
     private void showSearchSuggestionsOverlay(final java.util.List<String> list, final android.widget.EditText et, final boolean isTopBar) {
@@ -14451,7 +14623,7 @@ public class MainActivity extends Activity {
             keyRow.setPadding(dpToPx(14), dpToPx(4), dpToPx(10), dpToPx(4));
             final android.widget.EditText keyEt = new android.widget.EditText(this);
             keyEt.setHint("Paste your API key here (key only, not cURL)");
-            keyEt.setText(sp.getString("ai_api_key", ""));
+            keyEt.setText(getDecryptedAiApiKey(sp));
             keyEt.setTextColor(ink1); keyEt.setHintTextColor(ink2); keyEt.setTextSize(13.5f); keyEt.setSingleLine(true);
             keyEt.setBackground(null);
             keyEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -14606,13 +14778,23 @@ public class MainActivity extends Activity {
                     if (i > 0) csv.append(",");
                     csv.append(models.get(i));
                 }
-                sp.edit()
+                String rawBase = urlEt.getText().toString().trim();
+                if (!rawBase.isEmpty() && !rawBase.startsWith("https://")
+                        && !rawBase.startsWith("http://localhost") && !rawBase.startsWith("http://127.0.0.1")) {
+                    Toast.makeText(MainActivity.this, "AI Base URL must use https:// for security", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String rawKey = keyEt.getText().toString().trim();
+                String encKey = (smartState != null && !rawKey.isEmpty()) ? smartState.encryptSecret(rawKey) : "";
+                android.content.SharedPreferences.Editor aiEd = sp.edit()
                     .putString("ai_provider_name", nameEt.getText().toString().trim())
-                    .putString("ai_base_url", urlEt.getText().toString().trim())
-                    .putString("ai_api_key", keyEt.getText().toString().trim())
+                    .putString("ai_base_url", rawBase)
                     .putString("ai_models_csv", csv.toString())
                     .putString("ai_active_model", activeModel[0])
-                    .apply();
+                    .remove("ai_api_key");
+                if (!encKey.isEmpty()) aiEd.putString("ai_api_key_enc_v1", encKey);
+                else aiEd.remove("ai_api_key_enc_v1");
+                aiEd.apply();
                 Toast.makeText(MainActivity.this, "AI Settings saved (" + activeModel[0] + ")", Toast.LENGTH_SHORT).show();
                 dlg.dismiss();
             });
@@ -14658,7 +14840,7 @@ public class MainActivity extends Activity {
     private void openNativeAiChatDialog() {
         try {
             final android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
-            final String apiKey = sp.getString("ai_api_key", "").trim();
+            final String apiKey = getDecryptedAiApiKey(sp);
             final String baseUrl = sp.getString("ai_base_url", "").trim().replaceAll("/+$", "");
             final String model = sp.getString("ai_active_model", "").trim();
             final String provRaw = sp.getString("ai_provider_name", "").trim();
@@ -19820,30 +20002,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void requestWebNotificationPermission(final String host) {
             runOnUiThread(() -> {
-                new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("Notifications")
-                    .setMessage("Allow " + (host != null && !host.isEmpty() ? host : "this site") + " to show notifications?")
-                    .setPositiveButton("Allow", (d, w) -> {
+                Runnable denyNotif = () -> {
+                    if (activeContentWebView != null) {
+                        activeContentWebView.evaluateJavascript("window.__lumenNotifResolve && window.__lumenNotifResolve('denied');", null);
+                    }
+                };
+                showIosConfirmSheet(
+                    "Notifications",
+                    "Allow " + (host != null && !host.isEmpty() ? host : "this site") + " to show notifications?",
+                    "Allow", "Block", false,
+                    () -> {
                         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 905);
                         }
                         if (activeContentWebView != null) {
                             activeContentWebView.evaluateJavascript("window.__lumenNotifResolve && window.__lumenNotifResolve('granted');", null);
                         }
-                        // v85: handled natively
-                    })
-                    .setNegativeButton("Block", (d, w) -> {
-                        if (activeContentWebView != null) {
-                            activeContentWebView.evaluateJavascript("window.__lumenNotifResolve && window.__lumenNotifResolve('denied');", null);
-                        }
-                        // v85: handled natively
-                    })
-                    .setOnCancelListener(d -> {
-                        if (activeContentWebView != null) {
-                            activeContentWebView.evaluateJavascript("window.__lumenNotifResolve && window.__lumenNotifResolve('default');", null);
-                        }
-                    })
-                    .show();
+                    },
+                    denyNotif
+                );
             });
         }
 
@@ -21669,18 +21846,16 @@ public class MainActivity extends Activity {
     private void showTabsQuickLongPressMenu() {
         try {
             String[] opts = new String[]{ "New Tab", "New Incognito Tab", "Reopen Closed Tab", "Close Current Tab" };
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Quick Tab Actions")
-                .setItems(opts, (d, which) -> {
-                    if (which == 0) emitMenuAction("mNewTab", 0);
-                    else if (which == 1) emitMenuAction("mIncognito", 0);
-                    else if (which == 2) emitToolbarAction("reopenClosedTab", "");
-                    else if (which == 3 && smartState != null) {
-                        SmartState.TabItem cur = smartState.getActiveTab();
-                        handleNativeTabsAction(smartState.activeIncognito ? "closeInc" : "closeNorm", cur.id);
-                    }
-                })
-                .show();
+            String[] icons = new String[]{ "plus", "incognito_hat", "reload", "close" };
+            showIosChoiceSheet("Quick Tab Actions", opts, icons, which -> {
+                if (which == 0) emitMenuAction("mNewTab", 0);
+                else if (which == 1) emitMenuAction("mIncognito", 0);
+                else if (which == 2) emitToolbarAction("reopenClosedTab", "");
+                else if (which == 3 && smartState != null) {
+                    SmartState.TabItem cur = smartState.getActiveTab();
+                    handleNativeTabsAction(smartState.activeIncognito ? "closeInc" : "closeNorm", cur.id);
+                }
+            });
         } catch (Throwable ignored) {}
     }
 
@@ -21771,7 +21946,7 @@ public class MainActivity extends Activity {
             "document.addEventListener('submit',function(e){capture(e.target);},true);" +
             "document.addEventListener('click',function(e){" +
             "  var b=e.target&&e.target.closest?e.target.closest('button,[type=\"submit\"]'):null;" +
-            "  if(b)capture(b.form||document);" +
+            "  if(b&&b.form&&b.form.querySelector('input[type=\"password\"]'))capture(b.form);" +
             "},true);" +
             "}catch(e){}})();";
         wv.evaluateJavascript(js, null);
@@ -21791,29 +21966,31 @@ public class MainActivity extends Activity {
         if (key.equals(lastPwPromptKey)) return;
         lastPwPromptKey = key;
         try {
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Save Password?")
-                .setMessage("Save login for " + cleanHost + (user != null && !user.isEmpty() ? ("\nAccount: " + user) : "") + " in Smart Browser Password Manager?")
-                .setPositiveButton("Save", (d, w) -> {
+            showIosConfirmSheet(
+                "Save Password?",
+                "Save login for " + cleanHost + (user != null && !user.isEmpty() ? ("\nAccount: " + user) : "") + " in Smart Browser Password Manager?",
+                "Save", "Not Now", false,
+                () -> {
                     smartState.saveOrUpdatePassword(cleanHost, user, pass);
                     Toast.makeText(this, "Password saved for " + cleanHost, Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("Not Now", null)
-                .show();
+                },
+                null
+            );
         } catch (Throwable ignored) {}
     }
 
     private void fillCredentialsIntoWebView(WebView wv, String username, String password) {
         if (wv == null) return;
-        String uEsc = (username == null ? "" : username).replace("\\", "\\\\").replace("'", "\\'");
-        String pEsc = (password == null ? "" : password).replace("\\", "\\\\").replace("'", "\\'");
+        String uJson = org.json.JSONObject.quote(username == null ? "" : username);
+        String pJson = org.json.JSONObject.quote(password == null ? "" : password);
         String js =
             "(function(){try{" +
             "function setVal(el,v){if(!el)return;var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(s)s.call(el,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}" +
+            "var uVal=" + uJson + ",pVal=" + pJson + ";" +
             "var pw=document.querySelector('input[type=\"password\"]');" +
             "var u=document.querySelector('input[type=\"email\"],input[name*=\"user\" i],input[name*=\"mail\" i],input[name*=\"login\" i],input[type=\"text\"]');" +
-            "if(u&&'" + uEsc + "')setVal(u,'" + uEsc + "');" +
-            "if(pw)setVal(pw,'" + pEsc + "');" +
+            "if(u&&uVal)setVal(u,uVal);" +
+            "if(pw)setVal(pw,pVal);" +
             "}catch(e){}})();";
         wv.evaluateJavascript(js, null);
     }
@@ -21966,9 +22143,29 @@ public class MainActivity extends Activity {
                         fillBtn.setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5));
                         fillBtn.setBackground(makeRoundBg(Color.parseColor("#10B981"), 99, 0, 0));
                         fillBtn.setOnClickListener(v -> {
-                            fillCredentialsIntoWebView(activeContentWebView, item.username, item.password);
-                            dlg.dismiss();
-                            Toast.makeText(this, "Auto-filled login for " + item.host, Toast.LENGTH_SHORT).show();
+                            String curUrl = activeContentWebView != null ? activeContentWebView.getUrl() : "";
+                            String curHost = "";
+                            try {
+                                String h = Uri.parse(curUrl).getHost();
+                                if (h != null) curHost = h;
+                            } catch (Throwable ignored) {}
+                            if (smartState != null && smartState.isHostMatchForPassword(curHost, item.host)) {
+                                fillCredentialsIntoWebView(activeContentWebView, item.username, item.password);
+                                dlg.dismiss();
+                                Toast.makeText(this, "Auto-filled login for " + item.host, Toast.LENGTH_SHORT).show();
+                            } else {
+                                showIosConfirmSheet(
+                                    "Domain Mismatch",
+                                    "This password belongs to '" + item.host + "', not '" + (curHost.isEmpty() ? "this page" : curHost) + "'. Fill anyway?",
+                                    "Fill Anyway", "Cancel", true,
+                                    () -> {
+                                        fillCredentialsIntoWebView(activeContentWebView, item.username, item.password);
+                                        dlg.dismiss();
+                                        Toast.makeText(this, "Auto-filled login for " + item.host, Toast.LENGTH_SHORT).show();
+                                    },
+                                    null
+                                );
+                            }
                         });
                         android.widget.LinearLayout.LayoutParams fLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                         fLp.leftMargin = dpToPx(6);
@@ -22205,7 +22402,9 @@ public class MainActivity extends Activity {
                     String match = sc.optString("match", "*").trim().toLowerCase(java.util.Locale.US);
                     String body = sc.optString("code", "");
                     if (body.isEmpty()) continue;
-                    boolean ok = match.isEmpty() || "*".equals(match) || (!host.isEmpty() && host.contains(match));
+                    String mClean = match.replaceFirst("^https?://", "").replaceFirst("/.*$", "").replaceFirst("^\\*\\.", "");
+                    boolean ok = match.isEmpty() || "*".equals(match)
+                        || (!host.isEmpty() && !mClean.isEmpty() && (host.equals(mClean) || host.endsWith("." + mClean)));
                     if (ok) {
                         view.evaluateJavascript("(function(){try{\n" + body + "\n}catch(e){}})();", null);
                     }
@@ -23192,28 +23391,23 @@ public class MainActivity extends Activity {
                 form.addView(nameEt);
                 form.addView(matchEt);
                 form.addView(codeEt);
-                new android.app.AlertDialog.Builder(this)
-                    .setTitle("Add Userscript")
-                    .setView(form)
-                    .setPositiveButton("Save", (di, w) -> {
-                        try {
-                            String raw = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("addon_userscripts_json", "[]");
-                            org.json.JSONArray arr = new org.json.JSONArray(raw);
-                            org.json.JSONObject obj = new org.json.JSONObject();
-                            String nm = nameEt.getText().toString().trim();
-                            obj.put("name", nm.isEmpty() ? ("Script " + (arr.length() + 1)) : nm);
-                            String mt = matchEt.getText().toString().trim();
-                            obj.put("match", mt.isEmpty() ? "*" : mt);
-                            obj.put("code", codeEt.getText().toString());
-                            obj.put("enabled", true);
-                            arr.put(obj);
-                            getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
-                                .putString("addon_userscripts_json", arr.toString()).apply();
-                            refreshList[0].run();
-                        } catch (Throwable ignored) {}
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
+                showIosFormSheet("Add Userscript", form, "Save", "Cancel", () -> {
+                    try {
+                        String raw = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("addon_userscripts_json", "[]");
+                        org.json.JSONArray arr = new org.json.JSONArray(raw);
+                        org.json.JSONObject obj = new org.json.JSONObject();
+                        String nm = nameEt.getText().toString().trim();
+                        obj.put("name", nm.isEmpty() ? ("Script " + (arr.length() + 1)) : nm);
+                        String mt = matchEt.getText().toString().trim();
+                        obj.put("match", mt.isEmpty() ? "*" : mt);
+                        obj.put("code", codeEt.getText().toString());
+                        obj.put("enabled", true);
+                        arr.put(obj);
+                        getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+                            .putString("addon_userscripts_json", arr.toString()).apply();
+                        refreshList[0].run();
+                    } catch (Throwable ignored) {}
+                });
             });
             body.addView(addBtn, alp);
             uDlg.show();
@@ -23225,34 +23419,38 @@ public class MainActivity extends Activity {
     private void injectVideoAssistantHook(final WebView wv) {
         if (wv == null || !isSmartAddonEnabled("addon_video_assistant", true)) return;
         String js =
-            "(function(){"
-            + "if(window.__smartVaInit)return; window.__smartVaInit=1;"
-            + "var activeV=null, inPlayer=false, lockOn=false, fitCover=false, ctrlVis=true, hideT=null, hudT=null, sleepT=null, sleepMins=0;"
+            "(function(){try{"
+            + "if(window.__smartVaInit){if(window.__smartVaScan)window.__smartVaScan();return;} window.__smartVaInit=1;"
+            + "var activeV=null, inPlayer=false, lockOn=false, fitCover=false, hideT=null, hudT=null, sleepT=null, sleepMins=0;"
             + "var origParent=null, origNext=null, origCss='', origControls=false;"
             + "var isYT=/youtube\\.com|youtu\\.be/i.test(location.hostname);"
+            + "var NS='http://www.w3.org/2000/svg';"
+            + "function clr(el){while(el&&el.firstChild)el.removeChild(el.firstChild);}"
+            + "function mkSvg(sz,shapes){var s=document.createElementNS(NS,'svg');s.setAttribute('width',String(sz||20));s.setAttribute('height',String(sz||20));s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');"
+            + "for(var i=0;i<shapes.length;i++){var sh=shapes[i];var el=document.createElementNS(NS,sh[0]);var attrs=sh[1];for(var k in attrs){el.setAttribute(k,attrs[k]);}s.appendChild(el);}return s;}"
+            + "function icBack(){return mkSvg(22,[['polyline',{points:'15 18 9 12 15 6'}]]);}"
+            + "function icMore(){return mkSvg(20,[['circle',{cx:'12',cy:'5',r:'1.5',fill:'currentColor'}],['circle',{cx:'12',cy:'12',r:'1.5',fill:'currentColor'}],['circle',{cx:'12',cy:'19',r:'1.5',fill:'currentColor'}]]);}"
+            + "function icPlay(){return mkSvg(34,[['polygon',{points:'6 4 20 12 6 20 6 4',fill:'currentColor'}]]);}"
+            + "function icPause(){return mkSvg(34,[['rect',{x:'6',y:'4',width:'4',height:'16',fill:'currentColor'}],['rect',{x:'14',y:'4',width:'4',height:'16',fill:'currentColor'}]]);}"
+            + "function icFwd(){return mkSvg(24,[['polygon',{points:'5 4 15 12 5 20 5 4',fill:'currentColor'}],['line',{x1:'19',y1:'5',x2:'19',y2:'19'}]]);}"
+            + "function icLockOpen(){return mkSvg(18,[['rect',{x:'3',y:'11',width:'18',height:'11',rx:'2'}],['path',{d:'M7 11V7a5 5 0 0 1 9.9-1'}]]);}"
+            + "function icLockClosed(){return mkSvg(18,[['rect',{x:'3',y:'11',width:'18',height:'11',rx:'2'}],['path',{d:'M7 11V7a5 5 0 0 1 10 0v4'}]]);}"
+            + "function icPip(){return mkSvg(19,[['rect',{x:'2',y:'4',width:'20',height:'16',rx:'2'}],['rect',{x:'12',y:'11',width:'8',height:'6',rx:'1',fill:'currentColor'}]]);}"
+            + "function icFit(){return mkSvg(19,[['rect',{x:'3',y:'5',width:'18',height:'14',rx:'2'}],['polyline',{points:'9 10 7 12 9 14'}],['polyline',{points:'15 10 17 12 15 14'}]]);}"
+            + "function icAudio(){return mkSvg(19,[['path',{d:'M3 18v-6a9 9 0 0 1 18 0v6'}],['path',{d:'M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z'}]]);}"
+            + "function icRot(){return mkSvg(19,[['polyline',{points:'23 4 23 10 17 10'}],['polyline',{points:'1 20 1 14 7 14'}],['path',{d:'M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15'}]]);}"
+            + "function icFull(){return mkSvg(18,[['polyline',{points:'15 3 21 3 21 9'}],['polyline',{points:'9 21 3 21 3 15'}],['line',{x1:'21',y1:'3',x2:'14',y2:'10'}],['line',{x1:'3',y1:'21',x2:'10',y2:'14'}]]);}"
+            + "function icDl(){return mkSvg(18,[['path',{d:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'}],['polyline',{points:'7 10 12 15 17 10'}],['line',{x1:'12',y1:'15',x2:'12',y2:'3'}]]);}"
+            + "function icSun(){return mkSvg(18,[['circle',{cx:'12',cy:'12',r:'4'}],['line',{x1:'12',y1:'2',x2:'12',y2:'5'}],['line',{x1:'12',y1:'19',x2:'12',y2:'22'}],['line',{x1:'4.2',y1:'4.2',x2:'6.3',y2:'6.3'}],['line',{x1:'17.7',y1:'17.7',x2:'19.8',y2:'19.8'}],['line',{x1:'2',y1:'12',x2:'5',y2:'12'}],['line',{x1:'19',y1:'12',x2:'22',y2:'12'}]]);}"
+            + "function icVol(){return mkSvg(18,[['polygon',{points:'11 5 6 9 2 9 2 15 6 15 11 19 11 5'}],['path',{d:'M15.54 8.46a5 5 0 0 1 0 7.07'}]]);}"
             + "function fmt(s){if(!isFinite(s)||s<0)return '00:00';var m=Math.floor(s/60),sc=Math.floor(s%60);return (m<10?'0':'')+m+':'+(sc<10?'0':'')+sc;}"
-            + "function svg(d,sz){return '<svg width=\"'+(sz||20)+'\" height=\"'+(sz||20)+'\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">'+d+'</svg>';}"
-            + "var icBack=svg('<polyline points=\"15 18 9 12 15 6\"/>',22);"
-            + "var icMore=svg('<circle cx=\"12\" cy=\"5\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"19\" r=\"1.4\" fill=\"currentColor\"/>',20);"
-            + "var icPlay=svg('<polygon points=\"6 4 20 12 6 20 6 4\" fill=\"currentColor\"/>',34);"
-            + "var icPause=svg('<rect x=\"6\" y=\"4\" width=\"4\" height=\"16\" fill=\"currentColor\"/><rect x=\"14\" y=\"4\" width=\"4\" height=\"16\" fill=\"currentColor\"/>',34);"
-            + "var icFwd=svg('<polygon points=\"5 4 15 12 5 20 5 4\" fill=\"currentColor\"/><line x1=\"19\" y1=\"5\" x2=\"19\" y2=\"19\"/>',24);"
-            + "var icLockOpen=svg('<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>',18);"
-            + "var icLockClosed=svg('<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>',18);"
-            + "var icPip=svg('<rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><rect x=\"12\" y=\"11\" width=\"8\" height=\"6\" rx=\"1\" fill=\"currentColor\"/>',19);"
-            + "var icFit=svg('<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><polyline points=\"9 10 7 12 9 14\"/><polyline points=\"15 10 17 12 15 14\"/>',19);"
-            + "var icAudio=svg('<path d=\"M3 18v-6a9 9 0 0 1 18 0v6\"/><path d=\"M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z\"/>',19);"
-            + "var icRot=svg('<polyline points=\"23 4 23 10 17 10\"/><polyline points=\"1 20 1 14 7 14\"/><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"/>',19);"
-            + "var icFull=svg('<polyline points=\"15 3 21 3 21 9\"/><polyline points=\"9 21 3 21 3 15\"/><line x1=\"21\" y1=\"3\" x2=\"14\" y2=\"10\"/><line x1=\"3\" y1=\"21\" x2=\"10\" y2=\"14\"/>',18);"
-            + "var icDl=svg('<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/>',18);"
-            + "var icSun=svg('<circle cx=\"12\" cy=\"12\" r=\"4\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"5\"/><line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"22\"/><line x1=\"4.2\" y1=\"4.2\" x2=\"6.3\" y2=\"6.3\"/><line x1=\"17.7\" y1=\"17.7\" x2=\"19.8\" y2=\"19.8\"/><line x1=\"2\" y1=\"12\" x2=\"5\" y2=\"12\"/><line x1=\"19\" y1=\"12\" x2=\"22\" y2=\"12\"/>',18);"
-            + "var icVol=svg('<polygon points=\"11 5 6 9 2 9 2 15 6 15 11 19 11 5\"/><path d=\"M15.54 8.46a5 5 0 0 1 0 7.07\"/>',18);"
+            + "function setIcon(el,svgNode){clr(el);el.appendChild(svgNode);}"
+            + "function mkPillBtn(svgFn,fn){var b=document.createElement('button');b.type='button';b.appendChild(svgFn());b.style.cssText='border:0;background:transparent;color:#fff;width:36px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:99px;padding:0;cursor:pointer;';b.onclick=function(e){e.stopPropagation();e.preventDefault();fn();};return b;}"
 
-            // 1. Compact Floating Dark-Glass Trigger Pill (938.jpg style)
+            // 1. Compact Floating Dark-Glass Trigger Pill (Trusted-Types safe!)
             + "var pill=document.createElement('div');"
             + "pill.id='__smart_va_pill';"
-            + "pill.style.cssText='position:fixed;right:12px;bottom:88px;z-index:2147483640;display:none;align-items:center;gap:4px;padding:5px 7px;border-radius:99px;background:rgba(15,23,42,0.78);backdrop-filter:blur(12px);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.16);user-select:none;';"
-            + "function mkPillBtn(html,fn){var b=document.createElement('button');b.innerHTML=html;b.style.cssText='border:0;background:transparent;color:#fff;width:34px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:99px;padding:0;';b.onclick=function(e){e.stopPropagation();fn();};return b;}"
+            + "pill.style.cssText='position:fixed;right:12px;bottom:92px;z-index:2147483640;display:none;align-items:center;gap:4px;padding:5px 7px;border-radius:99px;background:rgba(15,23,42,0.82);backdrop-filter:blur(12px);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.38);border:1px solid rgba(255,255,255,0.18);user-select:none;';"
             + "if(!isYT){pill.appendChild(mkPillBtn(icDl,function(){var s=activeV?(activeV.currentSrc||activeV.src||''):'';if(window.SmartErr&&window.SmartErr.downloadActiveVideo)window.SmartErr.downloadActiveVideo(s);}));}"
             + "pill.appendChild(mkPillBtn(icPip,function(){if(window.SmartErr&&window.SmartErr.triggerVideoPiP)window.SmartErr.triggerVideoPiP();}));"
             + "pill.appendChild(mkPillBtn(icFull,function(){openSmartPlayer();}));"
@@ -23265,19 +23463,19 @@ public class MainActivity extends Activity {
             + "stage.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;';"
             + "ov.appendChild(stage);"
 
-            // HUD Pill (Brightness / Volume bar + seek toast — 942/943.jpg style)
+            // HUD Pill (pure DOM, Trusted-Types safe)
             + "var hud=document.createElement('div');"
             + "hud.style.cssText='position:absolute;top:16%;left:50%;transform:translateX(-50%);z-index:20;display:none;align-items:center;gap:10px;padding:9px 16px;border-radius:12px;background:rgba(28,30,36,0.88);color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;min-width:148px;justify-content:center;';"
             + "ov.appendChild(hud);"
-            + "function showHudBar(iconHtml,pct){hud.innerHTML=iconHtml+'<div style=\"width:110px;height:4px;border-radius:99px;background:rgba(255,255,255,0.25);overflow:hidden;\"><div style=\"height:100%;width:'+Math.max(0,Math.min(100,pct))+'%;background:#fff;border-radius:99px;\"></div></div>';hud.style.display='flex';clearTimeout(hudT);hudT=setTimeout(function(){hud.style.display='none';},1000);}"
-            + "function showHudTxt(txt){hud.textContent=txt;hud.style.display='flex';clearTimeout(hudT);hudT=setTimeout(function(){hud.style.display='none';},1000);}"
+            + "function showHudBar(iconFn,pct){clr(hud);hud.appendChild(iconFn());var tr=document.createElement('div');tr.style.cssText='width:110px;height:4px;border-radius:99px;background:rgba(255,255,255,0.25);overflow:hidden;';var fl=document.createElement('div');fl.style.cssText='height:100%;width:'+Math.max(0,Math.min(100,pct))+'%;background:#fff;border-radius:99px;';tr.appendChild(fl);hud.appendChild(tr);hud.style.display='flex';clearTimeout(hudT);hudT=setTimeout(function(){hud.style.display='none';},1000);}"
+            + "function showHudTxt(txt){clr(hud);hud.textContent=txt;hud.style.display='flex';clearTimeout(hudT);hudT=setTimeout(function(){hud.style.display='none';},1000);}"
 
             // Controls layer
             + "var ui=document.createElement('div');"
             + "ui.style.cssText='position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,0.68) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 72%,rgba(0,0,0,0.76) 100%);transition:opacity 0.2s;';"
             + "ov.appendChild(ui);"
 
-            // Top bar: < Title ...
+            // Top bar
             + "var topBar=document.createElement('div');"
             + "topBar.style.cssText='display:flex;align-items:center;gap:10px;padding:14px 14px 8px 10px;';"
             + "var bBack=mkPillBtn(icBack,function(){closeSmartPlayer();});"
@@ -23287,26 +23485,26 @@ public class MainActivity extends Activity {
             + "topBar.appendChild(bBack);topBar.appendChild(titleEl);topBar.appendChild(bMenu);"
             + "ui.appendChild(topBar);"
 
-            // Center controls: Play/Pause + +10s
+            // Center controls
             + "var midBar=document.createElement('div');"
             + "midBar.style.cssText='display:flex;align-items:center;justify-content:center;gap:28px;';"
-            + "var bPlay=document.createElement('button');"
+            + "var bPlay=document.createElement('button');bPlay.type='button';"
             + "bPlay.style.cssText='border:0;background:rgba(0,0,0,0.35);color:#fff;width:58px;height:58px;border-radius:99px;display:flex;align-items:center;justify-content:center;';"
             + "bPlay.onclick=function(e){e.stopPropagation();if(!activeV)return;if(activeV.paused){window.__lumenManualPause=false;activeV.play();}else{window.__lumenManualPause=true;activeV.pause();}syncUi();resetHide();};"
-            + "var bFwd=document.createElement('button');"
-            + "bFwd.innerHTML=icFwd;bFwd.style.cssText='border:0;background:rgba(0,0,0,0.30);color:#fff;width:44px;height:44px;border-radius:99px;display:flex;align-items:center;justify-content:center;';"
+            + "var bFwd=document.createElement('button');bFwd.type='button';"
+            + "bFwd.appendChild(icFwd());bFwd.style.cssText='border:0;background:rgba(0,0,0,0.30);color:#fff;width:44px;height:44px;border-radius:99px;display:flex;align-items:center;justify-content:center;';"
             + "bFwd.onclick=function(e){e.stopPropagation();if(!activeV)return;activeV.currentTime=Math.min(activeV.duration||99999,activeV.currentTime+10);showHudTxt('+10s');resetHide();};"
             + "midBar.appendChild(bPlay);midBar.appendChild(bFwd);"
             + "ui.appendChild(midBar);"
 
-            // Right-edge Screen Lock button (940/941.jpg style — stays visible briefly on tap even when locked)
-            + "var bLock=document.createElement('button');"
-            + "bLock.innerHTML=icLockOpen;"
+            // Screen lock button
+            + "var bLock=document.createElement('button');bLock.type='button';"
+            + "bLock.appendChild(icLockOpen());"
             + "bLock.style.cssText='position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:15;width:40px;height:40px;border-radius:99px;border:1px solid rgba(255,255,255,0.22);background:rgba(0,0,0,0.45);color:#fff;display:flex;align-items:center;justify-content:center;';"
-            + "bLock.onclick=function(e){e.stopPropagation();lockOn=!lockOn;bLock.innerHTML=lockOn?icLockClosed:icLockOpen;ui.style.display=lockOn?'none':'flex';showHudTxt(lockOn?'Screen Locked':'Unlocked');if(!lockOn)resetHide();};"
+            + "bLock.onclick=function(e){e.stopPropagation();lockOn=!lockOn;setIcon(bLock,lockOn?icLockClosed():icLockOpen());ui.style.display=lockOn?'none':'flex';showHudTxt(lockOn?'Screen Locked':'Unlocked');if(!lockOn)resetHide();};"
             + "ov.appendChild(bLock);"
 
-            // Bottom bar: seek slider + time + 4 quick icons (PiP, Fit, Audio, Rotate)
+            // Bottom bar
             + "var botWrap=document.createElement('div');"
             + "botWrap.style.cssText='padding:8px 16px 18px 16px;display:flex;flex-direction:column;gap:8px;';"
             + "var seek=document.createElement('input');"
@@ -23328,7 +23526,7 @@ public class MainActivity extends Activity {
             + "botWrap.appendChild(seek);botWrap.appendChild(botRow);"
             + "ui.appendChild(botWrap);"
 
-            // 3. Side-Slide Settings Drawer (939.jpg Quetta Player style)
+            // 3. Side-Slide Settings Drawer
             + "var drawer=document.createElement('div');"
             + "drawer.style.cssText='position:absolute;top:0;right:0;bottom:0;width:min(310px,78vw);z-index:25;display:none;flex-direction:column;gap:14px;padding:18px 16px;background:rgba(12,15,22,0.88);backdrop-filter:blur(16px);border-left:1px solid rgba(255,255,255,0.12);overflow-y:auto;';"
             + "drawer.onclick=function(e){e.stopPropagation();};"
@@ -23338,14 +23536,12 @@ public class MainActivity extends Activity {
             + "var dTtl=document.createElement('span');dTtl.textContent='Smart Player';dHdr.appendChild(dTtl);"
             + "drawer.appendChild(dHdr);"
 
-            // Speed pills row
             + "var spLbl=document.createElement('div');spLbl.textContent='Playback Speed';spLbl.style.cssText='font:600 13px system-ui,sans-serif;color:rgba(255,255,255,0.75);';drawer.appendChild(spLbl);"
             + "var spRow=document.createElement('div');spRow.style.cssText='display:flex;flex-wrap:wrap;gap:6px;';"
             + "var spList=[0.5,1.0,1.25,1.5,2.0,2.5];"
-            + "function renderSpds(){spRow.innerHTML='';var cur=activeV?activeV.playbackRate:1;spList.forEach(function(v){var b=document.createElement('button');b.textContent=v+'x';var act=Math.abs(cur-v)<0.05;b.style.cssText='border:0;border-radius:99px;padding:6px 12px;font:600 12px system-ui,sans-serif;background:'+(act?'#38BDF8':'rgba(255,255,255,0.14)')+';color:'+(act?'#0F172A':'#fff')+';';b.onclick=function(){if(activeV){activeV.playbackRate=v;renderSpds();showHudTxt('Speed '+v+'x');}};spRow.appendChild(b);});}"
+            + "function renderSpds(){clr(spRow);var cur=activeV?activeV.playbackRate:1;spList.forEach(function(v){var b=document.createElement('button');b.type='button';b.textContent=v+'x';var act=Math.abs(cur-v)<0.05;b.style.cssText='border:0;border-radius:99px;padding:6px 12px;font:600 12px system-ui,sans-serif;background:'+(act?'#38BDF8':'rgba(255,255,255,0.14)')+';color:'+(act?'#0F172A':'#fff')+';';b.onclick=function(){if(activeV){activeV.playbackRate=v;renderSpds();showHudTxt('Speed '+v+'x');}};spRow.appendChild(b);});}"
             + "drawer.appendChild(spRow);"
 
-            // Repeat row
             + "function mkDrawerRow(lbl,valTxt,fn){var r=document.createElement('div');r.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,0.08);font:600 14px system-ui,sans-serif;';var s1=document.createElement('span');s1.textContent=lbl;var s2=document.createElement('span');s2.textContent=valTxt;s2.style.cssText='color:rgba(255,255,255,0.7);font-size:13px;';r.appendChild(s1);r.appendChild(s2);r.onclick=function(){fn(s2);};return r;}"
             + "drawer.appendChild(mkDrawerRow('Repeat','Turn off',function(vEl){if(!activeV)return;activeV.loop=!activeV.loop;vEl.textContent=activeV.loop?'On':'Turn off';showHudTxt(activeV.loop?'Repeat ON':'Repeat OFF');}));"
             + "var sleepOpts=[0,15,30,45,60];"
@@ -23354,34 +23550,40 @@ public class MainActivity extends Activity {
             + "if(!isYT){drawer.appendChild(mkDrawerRow('Save Video','Download ›',function(){var s=activeV?(activeV.currentSrc||activeV.src||''):'';if(window.SmartErr&&window.SmartErr.downloadActiveVideo)window.SmartErr.downloadActiveVideo(s);}));}"
             + "ov.appendChild(drawer);"
 
-            + "function syncUi(){if(!activeV)return;bPlay.innerHTML=activeV.paused?icPlay:icPause;if(isFinite(activeV.duration)&&activeV.duration>0){seek.value=Math.round((activeV.currentTime/activeV.duration)*1000);timeEl.textContent=fmt(activeV.currentTime)+' / '+fmt(activeV.duration);}}"
+            + "function syncUi(){if(!activeV)return;setIcon(bPlay,activeV.paused?icPlay():icPause());if(isFinite(activeV.duration)&&activeV.duration>0){seek.value=Math.round((activeV.currentTime/activeV.duration)*1000);timeEl.textContent=fmt(activeV.currentTime)+' / '+fmt(activeV.duration);}}"
             + "function resetHide(){clearTimeout(hideT);if(lockOn)return;ui.style.opacity='1';ui.style.pointerEvents='auto';bLock.style.opacity='1';hideT=setTimeout(function(){if(drawer.style.display==='none'){ui.style.opacity='0';ui.style.pointerEvents='none';bLock.style.opacity='0';}},3400);}"
 
-            + "function openSmartPlayer(){if(!activeV)return;if(inPlayer)return;inPlayer=true;lockOn=false;bLock.innerHTML=icLockOpen;ui.style.display='flex';drawer.style.display='none';pill.style.display='none';"
+            + "function openSmartPlayer(){if(!activeV)scanVideos();if(!activeV||inPlayer)return;inPlayer=true;lockOn=false;setIcon(bLock,icLockOpen());ui.style.display='flex';drawer.style.display='none';pill.style.display='none';"
             + "origParent=activeV.parentNode;origNext=activeV.nextSibling;origCss=activeV.style.cssText;origControls=activeV.controls;"
             + "activeV.controls=false;activeV.style.cssText='width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:'+(fitCover?'cover':'contain')+'!important;background:#000!important;';"
-            + "stage.innerHTML='';stage.appendChild(activeV);titleEl.textContent=document.title||'Smart Player';renderSpds();syncUi();ov.style.display='block';resetHide();"
+            + "clr(stage);stage.appendChild(activeV);titleEl.textContent=document.title||'Smart Player';renderSpds();syncUi();ov.style.display='block';resetHide();"
             + "if(window.SmartErr&&window.SmartErr.setVideoImmersive)window.SmartErr.setVideoImmersive(true);}"
 
             + "window.__smartClosePlayer=closeSmartPlayer;"
             + "function closeSmartPlayer(){if(!inPlayer)return;inPlayer=false;ov.style.display='none';drawer.style.display='none';"
             + "if(activeV&&origParent){activeV.style.cssText=origCss;activeV.controls=origControls;if(origNext&&origNext.parentNode===origParent)origParent.insertBefore(activeV,origNext);else origParent.appendChild(activeV);}"
             + "if(window.SmartErr&&window.SmartErr.setVideoImmersive)window.SmartErr.setVideoImmersive(false);"
-            + "if(activeV&&!activeV.paused)pill.style.display='flex';}"
+            + "if(activeV&&document.contains(activeV))pill.style.display='flex';}"
 
-            // Touch gestures inside Smart Player: tap toggle, double-tap +/-10s, left swipe brightness, right swipe volume
             + "var sy=0,sx=0,swiped=false,lastTap=0;"
             + "ov.addEventListener('touchstart',function(e){if(drawer.style.display!=='none'){drawer.style.display='none';return;}if(e.touches.length!==1)return;sy=e.touches[0].clientY;sx=e.touches[0].clientX;swiped=false;},true);"
             + "ov.addEventListener('touchmove',function(e){if(lockOn||drawer.style.display!=='none'||e.touches.length!==1)return;var dy=sy-e.touches[0].clientY;if(Math.abs(dy)<22)return;swiped=true;sy=e.touches[0].clientY;var isL=sx<(window.innerWidth*0.5);if(isL&&window.SmartErr&&window.SmartErr.adjustVideoBrightness){var bp=window.SmartErr.adjustVideoBrightness(dy>0?0.06:-0.06);showHudBar(icSun,bp);}else if(!isL&&window.SmartErr&&window.SmartErr.adjustVideoVolume){var vp=window.SmartErr.adjustVideoVolume(dy>0?1:-1);showHudBar(icVol,vp);}},true);"
             + "ov.addEventListener('touchend',function(e){if(swiped||drawer.style.display!=='none')return;if(lockOn){bLock.style.opacity='1';clearTimeout(hideT);hideT=setTimeout(function(){bLock.style.opacity='0';},2200);return;}var now=Date.now();if(now-lastTap<280&&activeV){var isL=sx<(window.innerWidth*0.5);activeV.currentTime=Math.max(0,Math.min(activeV.duration||99999,activeV.currentTime+(isL?-10:10)));showHudTxt(isL?'-10s':'+10s');lastTap=0;return;}lastTap=now;if(ui.style.opacity==='0')resetHide();else{ui.style.opacity='0';ui.style.pointerEvents='none';bLock.style.opacity='0';}},true);"
 
-            + "function mount(){if(!document.body)return;if(!pill.parentNode)document.body.appendChild(pill);if(!ov.parentNode)document.body.appendChild(ov);}"
-            + "var pillHideT=null;"
-            + "document.addEventListener('play',function(e){if(e.target&&e.target.tagName==='VIDEO'){clearTimeout(pillHideT);activeV=e.target;window.__smartActiveVideo=e.target;e.target.__lumenWasPlaying=true;mount();if(!inPlayer)pill.style.display='flex';syncUi();}},true);"
-            + "document.addEventListener('pause',function(e){if(e.target===activeV){syncUi();if(!inPlayer){clearTimeout(pillHideT);pillHideT=setTimeout(function(){if(activeV&&activeV.paused&&!inPlayer)pill.style.display='none';},2500);}}},true);"
+            + "function mount(){var root=document.body||document.documentElement;if(!root)return;if(!pill.parentNode)root.appendChild(pill);if(!ov.parentNode)root.appendChild(ov);}"
+            + "function bindVideo(v){if(!v)return;activeV=v;window.__smartActiveVideo=v;mount();if(!inPlayer)pill.style.display='flex';syncUi();}"
+            + "function scanVideos(){var vs=document.querySelectorAll('video');var best=null;for(var i=0;i<vs.length;i++){var v=vs[i];var r=v.getBoundingClientRect();if(r.width>=120&&r.height>=80){if(!v.paused){best=v;break;}if(!best)best=v;}}if(best){bindVideo(best);}else if(!inPlayer&&activeV&&!document.contains(activeV)){pill.style.display='none';activeV=null;}}"
+            + "window.__smartVaScan=scanVideos;"
+            + "window.__smartVaTeardown=function(){try{closeSmartPlayer();if(pill.parentNode)pill.parentNode.removeChild(pill);if(ov.parentNode)ov.parentNode.removeChild(ov);window.__smartVaInit=0;}catch(e){}};"
+            + "document.addEventListener('play',function(e){if(e.target&&e.target.tagName==='VIDEO'){e.target.__lumenWasPlaying=true;bindVideo(e.target);}},true);"
+            + "document.addEventListener('playing',function(e){if(e.target&&e.target.tagName==='VIDEO'){bindVideo(e.target);}},true);"
+            + "document.addEventListener('loadedmetadata',function(e){if(e.target&&e.target.tagName==='VIDEO'){scanVideos();}},true);"
+            + "document.addEventListener('pause',function(e){if(e.target===activeV){syncUi();}},true);"
             + "document.addEventListener('timeupdate',function(e){if(inPlayer&&e.target===activeV)syncUi();},true);"
-            + "document.addEventListener('ended',function(e){if(e.target===activeV){if(!inPlayer)pill.style.display='none';syncUi();}},true);"
-            + "})();";
+            + "document.addEventListener('ended',function(e){if(e.target===activeV){syncUi();}},true);"
+            + "scanVideos();"
+            + "setInterval(function(){if(window.__smartVaInit&&!inPlayer)scanVideos();},1800);"
+            + "}catch(e){}})();";
         try { wv.evaluateJavascript(js, null); } catch (Throwable ignored) {}
     }
 
@@ -23517,6 +23719,198 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String getDecryptedAiApiKey(android.content.SharedPreferences sp) {
+        if (sp == null) return "";
+        try {
+            String enc = sp.getString("ai_api_key_enc_v1", "");
+            if (enc != null && !enc.isEmpty() && smartState != null) {
+                return smartState.decryptSecret(enc).trim();
+            }
+            String legacy = sp.getString("ai_api_key", "");
+            if (legacy != null && !legacy.trim().isEmpty()) {
+                String clean = legacy.trim();
+                if (smartState != null) {
+                    String migrated = smartState.encryptSecret(clean);
+                    if (!migrated.isEmpty()) {
+                        sp.edit().putString("ai_api_key_enc_v1", migrated).remove("ai_api_key").apply();
+                    }
+                }
+                return clean;
+            }
+        } catch (Throwable ignored) {}
+        return "";
+    }
+
+    private void showIosConfirmSheet(
+            final String title, final String message,
+            final String posText, final String negText, final boolean destructive,
+            final Runnable onPos, final Runnable onNeg) {
+        try {
+            final boolean isDark = isCurrentDark();
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(
+                isDark, title, null, 0, null, null, false, 0f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink2 = isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155");
+            final int acc = destructive ? Color.parseColor("#EF4444") : getActiveAccentColor(isDark);
+            final boolean[] handled = new boolean[]{ false };
+
+            if (message != null && !message.isEmpty()) {
+                TextView msgTv = new TextView(this);
+                msgTv.setText(message);
+                msgTv.setTextColor(ink2);
+                msgTv.setTextSize(14f);
+                msgTv.setLineSpacing(dpToPx(3), 1.0f);
+                android.widget.LinearLayout.LayoutParams mlp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                mlp.bottomMargin = dpToPx(16);
+                body.addView(msgTv, mlp);
+            }
+
+            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(this);
+            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            if (negText != null && !negText.isEmpty()) {
+                TextView negBtn = new TextView(this);
+                negBtn.setText(negText);
+                negBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
+                negBtn.setTextSize(14.5f);
+                negBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                negBtn.setGravity(android.view.Gravity.CENTER);
+                negBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+                negBtn.setBackground(makeRoundBg(isDark ? Color.argb(34, 255, 255, 255) : Color.argb(18, 15, 23, 42), 14, 0, 0));
+                negBtn.setOnClickListener(v -> {
+                    handled[0] = true;
+                    dlg.dismiss();
+                    if (onNeg != null) onNeg.run();
+                });
+                android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                nlp.rightMargin = dpToPx(10);
+                btnRow.addView(negBtn, nlp);
+            }
+
+            TextView posBtn = new TextView(this);
+            posBtn.setText(posText != null ? posText : "OK");
+            posBtn.setTextColor(Color.WHITE);
+            posBtn.setTextSize(14.5f);
+            posBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            posBtn.setGravity(android.view.Gravity.CENTER);
+            posBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            posBtn.setBackground(makeRoundBg(acc, 14, 0, 0));
+            posBtn.setOnClickListener(v -> {
+                handled[0] = true;
+                dlg.dismiss();
+                if (onPos != null) onPos.run();
+            });
+            btnRow.addView(posBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            body.addView(btnRow);
+
+            dlg.setOnDismissListener(d -> {
+                if (!handled[0] && onNeg != null) onNeg.run();
+            });
+            dlg.show();
+        } catch (Throwable t) {
+            android.util.Log.w("SmartBrowser", "showIosConfirmSheet failed", t);
+            if (onNeg != null) onNeg.run();
+        }
+    }
+
+    private void showIosChoiceSheet(final String title, final String[] options, final String[] iconNames, final java.util.function.IntConsumer onPick) {
+        try {
+            final boolean isDark = isCurrentDark();
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(
+                isDark, title, null, 0, null, "Cancel", false, 0f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+            final int acc = getActiveAccentColor(isDark);
+
+            for (int i = 0; i < options.length; i++) {
+                final int idx = i;
+                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setBackground(makeRoundBg(cardBg, 15, 0, 0));
+                row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+                if (iconNames != null && idx < iconNames.length && iconNames[idx] != null) {
+                    boolean isDest = "close".equals(iconNames[idx]) || "trash".equals(iconNames[idx]);
+                    int icCol = isDest ? Color.parseColor("#EF4444") : acc;
+                    NativeLineIconView iv = new NativeLineIconView(this, iconNames[idx], icCol);
+                    android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(19), dpToPx(19));
+                    ilp.rightMargin = dpToPx(12);
+                    row.addView(iv, ilp);
+                }
+                TextView tv = new TextView(this);
+                tv.setText(options[idx]);
+                tv.setTextColor(ink1);
+                tv.setTextSize(14.5f);
+                tv.setTypeface(null, android.graphics.Typeface.BOLD);
+                row.addView(tv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.setOnClickListener(v -> {
+                    dlg.dismiss();
+                    if (onPick != null) onPick.accept(idx);
+                });
+                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = dpToPx(9);
+                body.addView(row, rlp);
+            }
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void showIosFormSheet(final String title, final View contentView, final String posText, final String negText, final Runnable onPos) {
+        try {
+            final boolean isDark = isCurrentDark();
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(
+                isDark, title, null, 0, null, null, false, 0f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int acc = getActiveAccentColor(isDark);
+
+            if (contentView != null) {
+                if (contentView.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) contentView.getParent()).removeView(contentView);
+                }
+                android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.bottomMargin = dpToPx(14);
+                body.addView(contentView, clp);
+            }
+
+            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(this);
+            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            TextView negBtn = new TextView(this);
+            negBtn.setText(negText != null ? negText : "Cancel");
+            negBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
+            negBtn.setTextSize(14.5f);
+            negBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            negBtn.setGravity(android.view.Gravity.CENTER);
+            negBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            negBtn.setBackground(makeRoundBg(isDark ? Color.argb(34, 255, 255, 255) : Color.argb(18, 15, 23, 42), 14, 0, 0));
+            negBtn.setOnClickListener(v -> dlg.dismiss());
+            android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            nlp.rightMargin = dpToPx(10);
+            btnRow.addView(negBtn, nlp);
+
+            TextView posBtn = new TextView(this);
+            posBtn.setText(posText != null ? posText : "Save");
+            posBtn.setTextColor(Color.WHITE);
+            posBtn.setTextSize(14.5f);
+            posBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            posBtn.setGravity(android.view.Gravity.CENTER);
+            posBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            posBtn.setBackground(makeRoundBg(acc, 14, 0, 0));
+            posBtn.setOnClickListener(v -> {
+                dlg.dismiss();
+                if (onPos != null) onPos.run();
+            });
+            btnRow.addView(posBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            body.addView(btnRow);
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
     private void openSearchByImageModesSheet(final boolean isDark) {
         try {
             final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
@@ -23528,9 +23922,12 @@ public class MainActivity extends Activity {
             final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
 
             String[][] modes = new String[][]{
-                {"👆", "Tap Image", "Pick any image directly from the current webpage"},
-                {"🖼️", "Upload Image", "Choose a photo from your Gallery or Files"},
-                {"🔗", "Type Link", "Paste or type an image URL to search across engines"}
+                {"search", "Tap Image", "Pick any image directly from the current webpage"},
+                {"image", "Upload Image", "Choose a photo from your Gallery or Files"},
+                {"link", "Type Link", "Paste or type an image URL to search across engines"}
+            };
+            int[] modeTints = new int[]{
+                Color.parseColor("#0A84FF"), Color.parseColor("#A855F7"), Color.parseColor("#10B981")
             };
             for (int i = 0; i < modes.length; i++) {
                 final int idx = i;
@@ -23540,11 +23937,15 @@ public class MainActivity extends Activity {
                 row.setBackground(makeRoundBg(cardBg, 16, 0, 0));
                 row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
 
-                TextView ico = new TextView(this);
-                ico.setText(modes[idx][0]);
-                ico.setTextSize(20f);
-                ico.setPadding(0, 0, dpToPx(12), 0);
-                row.addView(ico);
+                int tCol = modeTints[idx];
+                android.widget.FrameLayout icoBox = new android.widget.FrameLayout(this);
+                icoBox.setBackground(makeRoundBg(Color.argb(isDark ? 44 : 26, Color.red(tCol), Color.green(tCol), Color.blue(tCol)), 11, 0, 0));
+                NativeLineIconView ico = new NativeLineIconView(this, modes[idx][0], tCol);
+                android.widget.FrameLayout.LayoutParams icLp = new android.widget.FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), android.view.Gravity.CENTER);
+                icoBox.addView(ico, icLp);
+                android.widget.LinearLayout.LayoutParams ibLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+                ibLp.rightMargin = dpToPx(12);
+                row.addView(icoBox, ibLp);
 
                 android.widget.LinearLayout col = new android.widget.LinearLayout(this);
                 col.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -23588,19 +23989,14 @@ public class MainActivity extends Activity {
                         android.widget.FrameLayout box = new android.widget.FrameLayout(this);
                         box.setPadding(pad, dpToPx(8), pad, dpToPx(4));
                         box.addView(et);
-                        new android.app.AlertDialog.Builder(this)
-                            .setTitle("Paste Image Link")
-                            .setView(box)
-                            .setPositiveButton("Search", (d, w) -> {
-                                String u = et.getText().toString().trim();
-                                if (u.startsWith("http://") || u.startsWith("https://")) {
-                                    openReverseImageEngineSheet(u);
-                                } else {
-                                    android.widget.Toast.makeText(this, "Enter a valid http/https image URL", android.widget.Toast.LENGTH_SHORT).show();
-                                }
-                            })
-                            .setNegativeButton("Cancel", null)
-                            .show();
+                        showIosFormSheet("Paste Image Link", box, "Search", "Cancel", () -> {
+                            String u = et.getText().toString().trim();
+                            if (u.startsWith("http://") || u.startsWith("https://")) {
+                                openReverseImageEngineSheet(u);
+                            } else {
+                                android.widget.Toast.makeText(this, "Enter a valid http/https image URL", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        });
                     }
                 });
                 android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
@@ -24752,7 +25148,10 @@ public class MainActivity extends Activity {
                     String.valueOf(isSmartAddonEnabled("addon_video_assistant", true))},
                 on -> {
                     setSmartAddonEnabled("addon_video_assistant", on);
-                    if (on && activeContentWebView != null) injectVideoAssistantHook(activeContentWebView);
+                    if (activeContentWebView != null) {
+                        if (on) injectVideoAssistantHook(activeContentWebView);
+                        else activeContentWebView.evaluateJavascript("if(window.__smartVaTeardown)window.__smartVaTeardown();", null);
+                    }
                     android.widget.Toast.makeText(this, on ? "Video Assistant ON" : "Video Assistant OFF", android.widget.Toast.LENGTH_SHORT).show();
                 }
             );
