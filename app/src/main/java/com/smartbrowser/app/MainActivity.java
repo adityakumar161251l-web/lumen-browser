@@ -3003,19 +3003,59 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
+                private float lastBrightVal = 0.5f;
                 @JavascriptInterface public int adjustVideoBrightness(final float delta) {
-                    final int[] outPct = new int[]{ 50 };
+                    lastBrightVal = Math.max(0.05f, Math.min(1.0f, lastBrightVal + delta));
+                    final float applyVal = lastBrightVal;
                     runOnUiThread(() -> {
                         try {
                             android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
-                            float cur = lp.screenBrightness < 0 ? 0.5f : lp.screenBrightness;
-                            float nxt = Math.max(0.05f, Math.min(1.0f, cur + delta));
-                            lp.screenBrightness = nxt;
+                            lp.screenBrightness = applyVal;
                             getWindow().setAttributes(lp);
-                            outPct[0] = Math.round(nxt * 100f);
                         } catch (Throwable ignored) {}
                     });
-                    return outPct[0];
+                    return Math.round(applyVal * 100f);
+                }
+                @JavascriptInterface public void toggleVideoOrientation() {
+                    runOnUiThread(() -> {
+                        try {
+                            int cur = getResources().getConfiguration().orientation;
+                            if (cur == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+                                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                            } else {
+                                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                }
+                @JavascriptInterface public void setVideoImmersive(final boolean enter) {
+                    runOnUiThread(() -> {
+                        try {
+                            if (enter) {
+                                if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+                                    getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars());
+                                    getWindow().getInsetsController().setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                                }
+                            } else {
+                                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                                if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+                                    getWindow().getInsetsController().show(android.view.WindowInsets.Type.systemBars());
+                                }
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                }
+                @JavascriptInterface public void toggleBackgroundAudio(final String title) {
+                    runOnUiThread(() -> {
+                        try {
+                            Intent i = new Intent(MainActivity.this, BgMediaService.class);
+                            i.setAction(BgMediaService.ACTION_START);
+                            i.putExtra(BgMediaService.EXTRA_TITLE, (title != null && !title.isEmpty()) ? title : "Smart Player Audio");
+                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+                            else startService(i);
+                            android.widget.Toast.makeText(MainActivity.this, "Background Audio ON", android.widget.Toast.LENGTH_SHORT).show();
+                        } catch (Throwable ignored) {}
+                    });
                 }
                 @JavascriptInterface public int adjustVideoVolume(final float delta) {
                     try {
@@ -7283,9 +7323,9 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    /** v157: Rimless 0-50 MB/s Multi-Color Thin Arc Speedometer with Priority Indicator Light */
+    /** v159: Rimless 0-2-5-10-25-50 MB/s Red-to-Deep-Green 5-Equal-Segment Speedometer + Priority Indicator Light */
     private static class CleanArcSpeedometer50View extends View {
-        private float targetRatio = 0f; // 0..1 mapped to 0..50 MB/s
+        private float targetRatio = 0f; // 0..1 mapped non-linearly across [0, 2, 5, 10, 25, 50] MB/s
         private float currentRatio = 0f;
         private long speedBytesPerSec = 0L;
         private int activeCount = 0;
@@ -7300,6 +7340,15 @@ public class MainActivity extends Activity {
         private final android.graphics.Paint indP    = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Paint indRing = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RectF oval    = new android.graphics.RectF();
+
+        private static final int[] SEG_COLORS = new int[]{
+            0xFFE5484D, // 0-2 MB/s: Red (Slow)
+            0xFFF76B15, // 2-5 MB/s: Orange
+            0xFFF5B700, // 5-10 MB/s: Yellow
+            0xFF46B960, // 10-25 MB/s: Light Green
+            0xFF168A4A  // 25-50 MB/s: Deep Green (Fast)
+        };
+        private static final String[] SCALE_LABELS = new String[]{"0", "2", "5", "10", "25", "50"};
 
         public CleanArcSpeedometer50View(android.content.Context ctx, boolean dark) {
             super(ctx);
@@ -7317,20 +7366,33 @@ public class MainActivity extends Activity {
             indRing.setStyle(android.graphics.Paint.Style.STROKE);
         }
 
+        public static int getZoneColorForSpeed(long bps, boolean dark, int idleInk) {
+            if (bps <= 0L) return idleInk;
+            double mbps = bps / (1024.0 * 1024.0);
+            if (mbps < 2.0) return Color.parseColor("#E5484D");
+            if (mbps < 5.0) return Color.parseColor("#F76B15");
+            if (mbps < 10.0) return dark ? Color.parseColor("#F5B700") : Color.parseColor("#D99B00");
+            if (mbps < 25.0) return dark ? Color.parseColor("#46B960") : Color.parseColor("#2E9E4B");
+            return dark ? Color.parseColor("#22C55E") : Color.parseColor("#168A4A");
+        }
+
+        private static float mapMbpsToRatio(double mbps) {
+            if (mbps <= 0.0) return 0f;
+            if (mbps < 2.0) return (float) (0.20 * (mbps / 2.0));
+            if (mbps < 5.0) return (float) (0.20 + 0.20 * ((mbps - 2.0) / 3.0));
+            if (mbps < 10.0) return (float) (0.40 + 0.20 * ((mbps - 5.0) / 5.0));
+            if (mbps < 25.0) return (float) (0.60 + 0.20 * ((mbps - 10.0) / 15.0));
+            if (mbps < 50.0) return (float) (0.80 + 0.20 * ((mbps - 25.0) / 25.0));
+            return 1f;
+        }
+
         public void setDownloadState(long bps, int activeCnt, int pausedCnt) {
             this.speedBytesPerSec = Math.max(0L, bps);
             this.activeCount = Math.max(0, activeCnt);
             this.pausedCount = Math.max(0, pausedCnt);
             if (bps <= 0L) targetRatio = 0f;
-            else targetRatio = (float) Math.max(0.02, Math.min(1.0, (bps / (1024.0 * 1024.0)) / 50.0));
+            else targetRatio = Math.max(0.02f, mapMbpsToRatio(bps / (1024.0 * 1024.0)));
             invalidate();
-        }
-
-        private int segmentColor(int val) {
-            if (val < 20) return Color.parseColor("#3B82F6");      // 0-20: Cool Blue
-            if (val < 30) return Color.parseColor("#10B981");      // 20-30: Teal-Green
-            if (val < 40) return Color.parseColor("#F59E0B");      // 30-40: Amber-Orange
-            return Color.parseColor("#EF4444");                    // 40-50: Bright Red
         }
 
         @Override
@@ -7353,23 +7415,18 @@ public class MainActivity extends Activity {
             float sw = Math.max(3.2f, rad * 0.056f);
             oval.set(cx - rad, cy - rad, cx + rad, cy + rad);
 
-            // Thin multi-color segmented outer arc (240 deg sweep: 150 -> 390)
+            // 5 equal colored segments (240 deg / 5 = 48 deg each: Red -> Orange -> Yellow -> Light Green -> Deep Green)
             arcP.setStrokeWidth(sw);
-            float gap = 3.5f;
-            // 0..20 (96 deg)
-            arcP.setColor(Color.parseColor("#3B82F6"));
-            c.drawArc(oval, 150f, 96f - gap, false, arcP);
-            // 20..30 (48 deg)
-            arcP.setColor(Color.parseColor("#10B981"));
-            c.drawArc(oval, 246f + gap * 0.5f, 48f - gap, false, arcP);
-            // 30..40 (48 deg)
-            arcP.setColor(Color.parseColor("#F59E0B"));
-            c.drawArc(oval, 294f + gap * 0.5f, 48f - gap, false, arcP);
-            // 40..50 (48 deg)
-            arcP.setColor(Color.parseColor("#EF4444"));
-            c.drawArc(oval, 342f + gap * 0.5f, 48f - gap * 0.5f, false, arcP);
+            float segSweep = 48f;
+            float gap = 3.2f;
+            for (int seg = 0; seg < 5; seg++) {
+                arcP.setColor(SEG_COLORS[seg]);
+                float stA = 150f + seg * segSweep + (seg == 0 ? 0f : gap * 0.5f);
+                float swA = segSweep - (seg == 0 || seg == 4 ? gap * 0.5f : gap);
+                c.drawArc(oval, stA, swA, false, arcP);
+            }
 
-            // Ticks & Numbers (0, 10, 20, 30, 40, 50)
+            // Ticks (20 steps: 4 per segment) & 6 Major Labels (0, 2, 5, 10, 25, 50)
             txtP.setTextSize(Math.max(11f, rad * 0.20f));
             txtP.setColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
             float rOut = rad - sw * 1.15f;
@@ -7377,14 +7434,15 @@ public class MainActivity extends Activity {
             float rInMin = rad - sw * 2.15f;
             float rLbl = rad * 0.67f;
 
-            for (int t = 0; t <= 50; t += 2) {
-                boolean isMaj = (t % 10 == 0);
-                double aDeg = 150.0 + (t / 50.0) * 240.0;
+            for (int step = 0; step <= 20; step++) {
+                boolean isMaj = (step % 4 == 0);
+                double aDeg = 150.0 + (step / 20.0) * 240.0;
                 double aRad = Math.toRadians(aDeg);
                 float cosA = (float) Math.cos(aRad);
                 float sinA = (float) Math.sin(aRad);
+                int segIdx = Math.min(4, step / 4);
                 if (isMaj) {
-                    tickP.setColor(segmentColor(t == 50 ? 45 : t));
+                    tickP.setColor(SEG_COLORS[step == 20 ? 4 : segIdx]);
                     tickP.setStrokeWidth(Math.max(2.0f, sw * 0.50f));
                 } else {
                     tickP.setColor(isDark ? Color.argb(85, 226, 232, 240) : Color.argb(72, 100, 116, 139));
@@ -7393,9 +7451,10 @@ public class MainActivity extends Activity {
                 float ri = isMaj ? rInMaj : rInMin;
                 c.drawLine(cx + cosA * ri, cy + sinA * ri, cx + cosA * rOut, cy + sinA * rOut, tickP);
                 if (isMaj) {
+                    int lblIdx = step / 4;
                     float lx = cx + cosA * rLbl;
                     float ly = cy + sinA * rLbl + txtP.getTextSize() * 0.35f;
-                    c.drawText(String.valueOf(t), lx, ly, txtP);
+                    c.drawText(SCALE_LABELS[lblIdx], lx, ly, txtP);
                 }
             }
 
@@ -7417,7 +7476,7 @@ public class MainActivity extends Activity {
             np.lineTo(-nBase * 2.1f, 0f);
             np.lineTo(-nBase * 1.4f, nBase);
             np.close();
-            needleP.setColor(isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#475569"));
+            needleP.setColor(isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#334155"));
             c.drawPath(np, needleP);
             c.restore();
 
@@ -7429,17 +7488,16 @@ public class MainActivity extends Activity {
 
             // Single Priority Indicator Light directly below center pivot:
             // Priority 1: Active Downloading ->
-            //   >= 50 MB/s : Red Blink
-            //   >= 30 MB/s : Green Blink
-            //   <  30 MB/s : Steady Green
+            //   >= 25 MB/s : Deep Green Slow Car-Indicator ON->OFF Blink (1.25s cycle)
+            //   <  25 MB/s : Steady Green
             // Priority 2: No active downloads & paused files exist -> Steady Yellow
-            // Priority 3: Idle -> White Light Glass
+            // Priority 3: Idle -> White Light Glass jewel
             float ix = cx;
             float iy = cy + rad * 0.48f;
             float ir = Math.max(4.2f, rad * 0.092f);
             double mbps = speedBytesPerSec / (1024.0 * 1024.0);
 
-            // Always draw subtle White Light Glass bulb housing underneath so OFF phase looks like an unlit glass lens
+            // Always draw subtle White Light Glass bulb housing underneath
             indP.setColor(isDark ? Color.argb(42, 255, 255, 255) : Color.argb(38, 148, 163, 184));
             c.drawCircle(ix, iy, ir * 1.48f, indP);
             indP.setColor(isDark ? Color.argb(210, 241, 245, 249) : Color.argb(245, 255, 255, 255));
@@ -7449,33 +7507,18 @@ public class MainActivity extends Activity {
             c.drawCircle(ix, iy, ir, indRing);
 
             if (activeCount > 0) {
-                if (mbps >= 50.0) {
-                    // Car-indicator style slow ON -> fade OFF -> pause OFF -> ramp ON (Red, 0.92s cycle)
-                    double ph = (System.currentTimeMillis() % 920L) / 920.0;
-                    float lvl;
-                    if (ph < 0.18) lvl = (float) (ph / 0.18);
-                    else if (ph < 0.52) lvl = 1f;
-                    else if (ph < 0.72) lvl = (float) ((0.72 - ph) / 0.20);
-                    else lvl = 0f;
-                    if (lvl > 0.01f) {
-                        indP.setColor(Color.argb((int) (115 * lvl), 239, 68, 68));
-                        c.drawCircle(ix, iy, ir * 2.0f, indP);
-                        indP.setColor(Color.argb((int) (255 * lvl), 239, 68, 68));
-                        c.drawCircle(ix, iy, ir, indP);
-                    }
-                    needsAnim = true;
-                } else if (mbps >= 30.0) {
-                    // Car-indicator style slow ON -> fade OFF -> pause OFF -> ramp ON (Green, 1.35s cycle)
-                    double ph = (System.currentTimeMillis() % 1350L) / 1350.0;
+                if (mbps >= 25.0) {
+                    // High Speed (25+ MB/s): Deep Green Slow Car-Indicator ON -> fade OFF -> pause OFF -> ramp ON
+                    double ph = (System.currentTimeMillis() % 1250L) / 1250.0;
                     float lvl;
                     if (ph < 0.20) lvl = (float) (ph / 0.20);
                     else if (ph < 0.52) lvl = 1f;
                     else if (ph < 0.74) lvl = (float) ((0.74 - ph) / 0.22);
                     else lvl = 0f;
                     if (lvl > 0.01f) {
-                        indP.setColor(Color.argb((int) (110 * lvl), 34, 197, 94));
-                        c.drawCircle(ix, iy, ir * 1.95f, indP);
-                        indP.setColor(Color.argb((int) (255 * lvl), 34, 197, 94));
+                        indP.setColor(Color.argb((int) (118 * lvl), 22, 138, 74));
+                        c.drawCircle(ix, iy, ir * 2.0f, indP);
+                        indP.setColor(Color.argb((int) (255 * lvl), 22, 138, 74));
                         c.drawCircle(ix, iy, ir, indP);
                     }
                     needsAnim = true;
@@ -7886,14 +7929,19 @@ public class MainActivity extends Activity {
             hcLp.bottomMargin = dpToPx(14);
             body.addView(heroCard, hcLp);
 
-            // 3. Inline Rounded Search Bar ("Search downloads..." + Sort/Filter button)
+            // 3. Split Search Pill + Separate Elevated Filter/Sort Square Button (936.jpg style)
             final int[] sortMode = new int[]{0}; // 0=Newest, 1=Largest, 2=Name
+            final boolean[] activeOnly = new boolean[]{false};
+            android.widget.LinearLayout searchRow = new android.widget.LinearLayout(this);
+            searchRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            searchRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
             android.widget.LinearLayout searchWrap = new android.widget.LinearLayout(this);
             searchWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             searchWrap.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            searchWrap.setBackground(makeRoundBg(isDark ? Color.argb(215, 22, 30, 48) : Color.argb(235, 255, 255, 255), 99, cardStroke, 1));
-            searchWrap.setPadding(dpToPx(14), dpToPx(2), dpToPx(10), dpToPx(2));
-            applyLiquidElevation(searchWrap, 2, shadowCol);
+            searchWrap.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
+            searchWrap.setPadding(dpToPx(14), dpToPx(2), dpToPx(12), dpToPx(2));
+            applyLiquidElevation(searchWrap, 3, shadowCol);
 
             NativeLineIconView sIc = new NativeLineIconView(this, "search", ink2, 2f);
             searchWrap.addView(sIc, new android.widget.LinearLayout.LayoutParams(dpToPx(17), dpToPx(17)));
@@ -7904,13 +7952,18 @@ public class MainActivity extends Activity {
             searchEt.setSingleLine(true); searchEt.setBackground(null);
             searchEt.setPadding(dpToPx(10), dpToPx(10), dpToPx(8), dpToPx(10));
             searchWrap.addView(searchEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            searchRow.addView(searchWrap, new android.widget.LinearLayout.LayoutParams(0, dpToPx(44), 1f));
 
-            FrameLayout sortBtn = makeIconBox("sliders", ink2, Color.TRANSPARENT, 34, 17, 99);
-            searchWrap.addView(sortBtn);
+            FrameLayout sortBtn = makeIconBox("sliders", isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#1E3A8A"), cardBg, 44, 19, 14);
+            sortBtn.setBackground(makeRoundBg(cardBg, 14, cardStroke, 1));
+            applyLiquidElevation(sortBtn, 3, shadowCol);
+            android.widget.LinearLayout.LayoutParams sbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
+            sbLp.leftMargin = dpToPx(10);
+            searchRow.addView(sortBtn, sbLp);
 
             android.widget.LinearLayout.LayoutParams swLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             swLp.bottomMargin = dpToPx(16);
-            body.addView(searchWrap, swLp);
+            body.addView(searchRow, swLp);
 
             // 4. Grouped File Cards Container (Latest / Earlier)
             final android.widget.LinearLayout itemsContainer = new android.widget.LinearLayout(this);
@@ -7973,13 +8026,20 @@ public class MainActivity extends Activity {
 
             moreBtn.setOnClickListener(v -> {
                 android.widget.PopupMenu pm = new android.widget.PopupMenu(MainActivity.this, moreBtn);
-                pm.getMenu().add(0, 1, 0, "Media Sniffer");
-                pm.getMenu().add(0, 2, 1, "Clear Completed");
-                pm.getMenu().add(0, 3, 2, "Delete All");
-                pm.getMenu().add(0, 4, 3, "Refresh");
+                boolean fastOn = mgr.isFastDownloadEnabled();
+                pm.getMenu().add(0, 5, 0, fastOn ? "Fast Download (4x): ON" : "Fast Download (4x): OFF");
+                pm.getMenu().add(0, 1, 1, "Media Sniffer");
+                pm.getMenu().add(0, 2, 2, "Clear Completed");
+                pm.getMenu().add(0, 3, 3, "Delete All");
+                pm.getMenu().add(0, 4, 4, "Refresh");
                 pm.setOnMenuItemClickListener(mi -> {
                     int mid = mi.getItemId();
-                    if (mid == 1) { dlg.dismiss(); openNativeMediaSnifferDialog(isDark); }
+                    if (mid == 5) {
+                        boolean next = !mgr.isFastDownloadEnabled();
+                        mgr.setFastDownloadEnabled(next);
+                        android.widget.Toast.makeText(MainActivity.this, next ? "Fast Download (4x Multi-Connection) ON" : "Fast Download OFF", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                    else if (mid == 1) { dlg.dismiss(); openNativeMediaSnifferDialog(isDark); }
                     else if (mid == 2) { mgr.clearCompleted(); if (refreshRef[0] != null) refreshRef[0].run(); }
                     else if (mid == 3) { mgr.clearAll(); if (refreshRef[0] != null) refreshRef[0].run(); }
                     else if (mid == 4) { if (refreshRef[0] != null) refreshRef[0].run(); }
@@ -7998,9 +8058,10 @@ public class MainActivity extends Activity {
                         if (d.status == SmartDownloadManager.STATUS_PAUSED) pausedCnt++;
                     }
 
-                    // Update Speedometer & Single Priority Indicator Light
+                    // Update Speedometer, Single Priority Indicator Light & Zone-Colored Speed Text
                     dial.setDownloadState(totalSpeed, activeCnt, pausedCnt);
                     spVal.setText(totalSpeed > 0 ? SmartDownloadManager.formatSpeed(totalSpeed) : "0 KB/s");
+                    spVal.setTextColor(CleanArcSpeedometer50View.getZoneColorForSpeed(totalSpeed, isDark, ink1));
 
                     // Rebuild Floating Bottom Glass Dock tabs
                     glassDock.removeAllViews();
@@ -8050,6 +8111,7 @@ public class MainActivity extends Activity {
                         } else if (!"all".equals(selectedCat[0]) && !selectedCat[0].equals(cat)) {
                             continue;
                         }
+                        if (activeOnly[0] && it.status != SmartDownloadManager.STATUS_RUNNING && it.status != SmartDownloadManager.STATUS_PAUSED) continue;
                         if (!q.isEmpty() && (it.fileName == null || !it.fileName.toLowerCase(java.util.Locale.US).contains(q))) continue;
                         filtered.add(it);
                     }
@@ -8094,13 +8156,32 @@ public class MainActivity extends Activity {
                         java.util.ArrayList<SmartDownloadManager.DownloadItem> grp = groups[gIdx];
                         if (grp.isEmpty()) continue;
 
+                        android.widget.LinearLayout hdrRow = new android.widget.LinearLayout(MainActivity.this);
+                        hdrRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        hdrRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                        hdrRow.setPadding(dpToPx(2), gIdx == 0 ? dpToPx(2) : dpToPx(12), dpToPx(2), dpToPx(10));
+
                         TextView hdr = new TextView(MainActivity.this);
                         hdr.setText(groupTitles[gIdx]);
                         hdr.setTextColor(ink1);
                         hdr.setTextSize(16.5f);
                         hdr.setTypeface(null, android.graphics.Typeface.BOLD);
-                        hdr.setPadding(dpToPx(2), gIdx == 0 ? dpToPx(2) : dpToPx(12), 0, dpToPx(10));
-                        itemsContainer.addView(hdr);
+                        hdrRow.addView(hdr, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        if (gIdx == 0 && (activeCnt > 0 || activeOnly[0])) {
+                            TextView actFilter = new TextView(MainActivity.this);
+                            actFilter.setText(activeOnly[0] ? "Show all ⌄" : (activeCnt + " active ⌄"));
+                            actFilter.setTextColor(isDark ? Color.parseColor("#38BDF8") : accent);
+                            actFilter.setTextSize(13f);
+                            actFilter.setTypeface(null, android.graphics.Typeface.BOLD);
+                            actFilter.setPadding(dpToPx(6), dpToPx(2), dpToPx(2), dpToPx(2));
+                            actFilter.setOnClickListener(v -> {
+                                activeOnly[0] = !activeOnly[0];
+                                if (refreshRef[0] != null) refreshRef[0].run();
+                            });
+                            hdrRow.addView(actFilter);
+                        }
+                        itemsContainer.addView(hdrRow);
 
                         for (final SmartDownloadManager.DownloadItem it : grp) {
                             final String cat = SmartDownloadManager.getCategory(it);
@@ -8110,8 +8191,8 @@ public class MainActivity extends Activity {
 
                             android.widget.LinearLayout card = new android.widget.LinearLayout(MainActivity.this);
                             card.setOrientation(android.widget.LinearLayout.VERTICAL);
-                            card.setBackground(makeRoundBg(cardBg, 18, cardStroke, 1));
-                            card.setPadding(dpToPx(10), dpToPx(10), dpToPx(8), dpToPx(10));
+                            card.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
+                            card.setPadding(dpToPx(12), dpToPx(12), dpToPx(8), dpToPx(12));
                             applyLiquidElevation(card, 5, shadowCol);
 
                             android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
@@ -8131,28 +8212,47 @@ public class MainActivity extends Activity {
 
                             TextView nm = new TextView(MainActivity.this);
                             nm.setText(it.fileName != null ? it.fileName : "Download");
-                            nm.setTextColor(ink1); nm.setTextSize(13.8f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
+                            nm.setTextColor(ink1); nm.setTextSize(14f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                             nm.setMaxLines(1); nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                             meta.addView(nm);
 
                             android.widget.LinearLayout subRow = new android.widget.LinearLayout(MainActivity.this);
                             subRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                             subRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                            subRow.setPadding(0, dpToPx(3), 0, 0);
+                            subRow.setPadding(0, dpToPx(5), 0, 0);
 
-                            TextView st = new TextView(MainActivity.this);
-                            st.setTextSize(11.3f); st.setTextColor(ink2);
-                            st.setMaxLines(1);
                             if (isRun) {
-                                st.setText(it.getProgressPercent() + "% · " + SmartDownloadManager.formatSpeed(it.speedBytesPerSec));
-                                st.setTextColor(Color.parseColor("#16A34A"));
+                                TextView pctPill = new TextView(MainActivity.this);
+                                pctPill.setText(it.getProgressPercent() + "%");
+                                pctPill.setTextSize(10.5f); pctPill.setTypeface(null, android.graphics.Typeface.BOLD);
+                                pctPill.setTextColor(isDark ? Color.parseColor("#4ADE80") : Color.parseColor("#15803D"));
+                                pctPill.setBackground(makeRoundBg(isDark ? Color.argb(46, 34, 197, 94) : Color.parseColor("#DCFCE7"), 99, 0, 0));
+                                pctPill.setPadding(dpToPx(7), dpToPx(2), dpToPx(7), dpToPx(2));
+                                subRow.addView(pctPill);
+
+                                TextView spPill = new TextView(MainActivity.this);
+                                spPill.setText(SmartDownloadManager.formatSpeed(it.speedBytesPerSec));
+                                spPill.setTextSize(10.5f); spPill.setTypeface(null, android.graphics.Typeface.BOLD);
+                                spPill.setTextColor(isDark ? Color.parseColor("#4ADE80") : Color.parseColor("#15803D"));
+                                spPill.setBackground(makeRoundBg(isDark ? Color.argb(46, 34, 197, 94) : Color.parseColor("#DCFCE7"), 99, 0, 0));
+                                spPill.setPadding(dpToPx(7), dpToPx(2), dpToPx(7), dpToPx(2));
+                                android.widget.LinearLayout.LayoutParams spl = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                                spl.leftMargin = dpToPx(5);
+                                subRow.addView(spPill, spl);
                             } else if (isPaused) {
-                                st.setText("Paused · " + it.getProgressPercent() + "%");
-                                st.setTextColor(Color.parseColor("#CA8A04"));
+                                TextView pPill = new TextView(MainActivity.this);
+                                pPill.setText("Paused · " + it.getProgressPercent() + "%");
+                                pPill.setTextSize(10.5f); pPill.setTypeface(null, android.graphics.Typeface.BOLD);
+                                pPill.setTextColor(isDark ? Color.parseColor("#FDE047") : Color.parseColor("#A16207"));
+                                pPill.setBackground(makeRoundBg(isDark ? Color.argb(46, 234, 179, 8) : Color.parseColor("#FEF9C3"), 99, 0, 0));
+                                pPill.setPadding(dpToPx(7), dpToPx(2), dpToPx(7), dpToPx(2));
+                                subRow.addView(pPill);
                             } else {
+                                TextView st = new TextView(MainActivity.this);
+                                st.setTextSize(11.3f); st.setTextColor(ink2); st.setMaxLines(1);
                                 st.setText(SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes)) + " · " + SmartDownloadManager.formatRelativeTime(it.createdAt));
+                                subRow.addView(st);
                             }
-                            subRow.addView(st);
 
                             // Colored Type Pill Badge
                             String badgeTxt = "FILE";
@@ -8176,21 +8276,21 @@ public class MainActivity extends Activity {
                             }
                             TextView badge = new TextView(MainActivity.this);
                             badge.setText(badgeTxt);
-                            badge.setTextSize(9.5f);
+                            badge.setTextSize(9.8f);
                             badge.setTypeface(null, android.graphics.Typeface.BOLD);
                             badge.setTextColor(badgeFg);
                             badge.setBackground(makeRoundBg(badgeBg, 99, 0, 0));
                             badge.setPadding(dpToPx(7), dpToPx(2), dpToPx(7), dpToPx(2));
                             android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                            bLp.leftMargin = dpToPx(6);
+                            bLp.leftMargin = dpToPx(5);
                             subRow.addView(badge, bLp);
 
                             meta.addView(subRow);
                             row.addView(meta, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                            // Inline Action Pill Button ("Open" / "Pause" / "Resume")
+                            // Inline Action Pill Button ("Open" / "‖ Pause" / "Resume")
                             TextView actBtn = new TextView(MainActivity.this);
-                            actBtn.setText(isDone ? "Open" : (isRun ? "Pause" : "Resume"));
+                            actBtn.setText(isDone ? "Open" : (isRun ? "‖ Pause" : "Resume"));
                             actBtn.setTextSize(12f);
                             actBtn.setTypeface(null, android.graphics.Typeface.BOLD);
                             int actBg = isRun
@@ -8201,7 +8301,7 @@ public class MainActivity extends Activity {
                                 : (isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#0066CC"));
                             actBtn.setTextColor(actFg);
                             actBtn.setBackground(makeRoundBg(actBg, 99, 0, 0));
-                            actBtn.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+                            actBtn.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
                             actBtn.setOnClickListener(v -> {
                                 if (isDone) openDownloadedItemSmart(it);
                                 else if (isRun) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
@@ -8211,7 +8311,7 @@ public class MainActivity extends Activity {
                             aLp.leftMargin = dpToPx(6);
                             row.addView(actBtn, aLp);
 
-                            FrameLayout rMenu = makeIconBox("more_h", ink2, Color.TRANSPARENT, 30, 15, 10);
+                            FrameLayout rMenu = makeIconBox("more", ink2, Color.TRANSPARENT, 30, 15, 10);
                             rMenu.setOnClickListener(v -> {
                                 android.widget.PopupMenu pm = new android.widget.PopupMenu(MainActivity.this, rMenu);
                                 if (isDone) pm.getMenu().add(0, 1, 0, "Open");
@@ -8240,7 +8340,7 @@ public class MainActivity extends Activity {
 
                             card.addView(row);
 
-                            // Live progress bar when active or paused
+                            // Live progress bar + right-aligned "downloaded / total" counter (936.jpg style)
                             if (isRun || isPaused) {
                                 int pct = Math.max(2, Math.min(100, it.getProgressPercent()));
                                 android.widget.LinearLayout pTrack = new android.widget.LinearLayout(MainActivity.this);
@@ -8251,8 +8351,17 @@ public class MainActivity extends Activity {
                                 pTrack.addView(pFill, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, pct));
                                 pTrack.addView(new View(MainActivity.this), new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, 100 - pct)));
                                 android.widget.LinearLayout.LayoutParams ptLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(4));
-                                ptLp.topMargin = dpToPx(8);
+                                ptLp.topMargin = dpToPx(10);
                                 card.addView(pTrack, ptLp);
+
+                                TextView progSz = new TextView(MainActivity.this);
+                                String totStr = it.totalBytes > 0 ? SmartDownloadManager.formatSize(it.totalBytes) : "--";
+                                progSz.setText(SmartDownloadManager.formatSize(it.downloadedBytes) + " / " + totStr);
+                                progSz.setTextColor(ink2);
+                                progSz.setTextSize(11f);
+                                progSz.setGravity(android.view.Gravity.END);
+                                progSz.setPadding(0, dpToPx(5), dpToPx(2), 0);
+                                card.addView(progSz, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                             }
 
                             card.setOnClickListener(v -> {
@@ -23085,34 +23194,157 @@ public class MainActivity extends Activity {
         String js =
             "(function(){"
             + "if(window.__smartVaInit)return; window.__smartVaInit=1;"
-            + "var activeV=null, lockOn=false, fitCover=false, spdIdx=1, spds=[0.5,1,1.25,1.5,2];"
+            + "var activeV=null, inPlayer=false, lockOn=false, fitCover=false, ctrlVis=true, hideT=null, hudT=null, sleepT=null, sleepMins=0;"
+            + "var origParent=null, origNext=null, origCss='', origControls=false;"
+            + "var isYT=/youtube\\.com|youtu\\.be/i.test(location.hostname);"
+            + "function fmt(s){if(!isFinite(s)||s<0)return '00:00';var m=Math.floor(s/60),sc=Math.floor(s%60);return (m<10?'0':'')+m+':'+(sc<10?'0':'')+sc;}"
+            + "function svg(d,sz){return '<svg width=\"'+(sz||20)+'\" height=\"'+(sz||20)+'\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">'+d+'</svg>';}"
+            + "var icBack=svg('<polyline points=\"15 18 9 12 15 6\"/>',22);"
+            + "var icMore=svg('<circle cx=\"12\" cy=\"5\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"19\" r=\"1.4\" fill=\"currentColor\"/>',20);"
+            + "var icPlay=svg('<polygon points=\"6 4 20 12 6 20 6 4\" fill=\"currentColor\"/>',34);"
+            + "var icPause=svg('<rect x=\"6\" y=\"4\" width=\"4\" height=\"16\" fill=\"currentColor\"/><rect x=\"14\" y=\"4\" width=\"4\" height=\"16\" fill=\"currentColor\"/>',34);"
+            + "var icFwd=svg('<polygon points=\"5 4 15 12 5 20 5 4\" fill=\"currentColor\"/><line x1=\"19\" y1=\"5\" x2=\"19\" y2=\"19\"/>',24);"
+            + "var icLockOpen=svg('<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>',18);"
+            + "var icLockClosed=svg('<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>',18);"
+            + "var icPip=svg('<rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><rect x=\"12\" y=\"11\" width=\"8\" height=\"6\" rx=\"1\" fill=\"currentColor\"/>',19);"
+            + "var icFit=svg('<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><polyline points=\"9 10 7 12 9 14\"/><polyline points=\"15 10 17 12 15 14\"/>',19);"
+            + "var icAudio=svg('<path d=\"M3 18v-6a9 9 0 0 1 18 0v6\"/><path d=\"M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z\"/>',19);"
+            + "var icRot=svg('<polyline points=\"23 4 23 10 17 10\"/><polyline points=\"1 20 1 14 7 14\"/><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"/>',19);"
+            + "var icFull=svg('<polyline points=\"15 3 21 3 21 9\"/><polyline points=\"9 21 3 21 3 15\"/><line x1=\"21\" y1=\"3\" x2=\"14\" y2=\"10\"/><line x1=\"3\" y1=\"21\" x2=\"10\" y2=\"14\"/>',18);"
+            + "var icDl=svg('<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/>',18);"
+            + "var icSun=svg('<circle cx=\"12\" cy=\"12\" r=\"4\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"5\"/><line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"22\"/><line x1=\"4.2\" y1=\"4.2\" x2=\"6.3\" y2=\"6.3\"/><line x1=\"17.7\" y1=\"17.7\" x2=\"19.8\" y2=\"19.8\"/><line x1=\"2\" y1=\"12\" x2=\"5\" y2=\"12\"/><line x1=\"19\" y1=\"12\" x2=\"22\" y2=\"12\"/>',18);"
+            + "var icVol=svg('<polygon points=\"11 5 6 9 2 9 2 15 6 15 11 19 11 5\"/><path d=\"M15.54 8.46a5 5 0 0 1 0 7.07\"/>',18);"
+
+            // 1. Compact Floating Dark-Glass Trigger Pill (938.jpg style)
             + "var pill=document.createElement('div');"
             + "pill.id='__smart_va_pill';"
-            + "pill.style.cssText='position:fixed;right:14px;bottom:86px;z-index:2147483640;display:none;align-items:center;gap:6px;padding:7px 11px;border-radius:99px;background:rgba(15,23,42,0.82);backdrop-filter:blur(12px);color:#fff;font:600 12px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.18);user-select:none;';"
-            + "var bar=document.createElement('div');"
-            + "bar.id='__smart_va_bar';"
-            + "bar.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147483641;display:none;flex-wrap:nowrap;align-items:center;gap:5px;padding:7px 10px;border-radius:18px;background:rgba(15,23,42,0.88);backdrop-filter:blur(14px);color:#fff;font:600 12px system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);user-select:none;max-width:94vw;overflow-x:auto;';"
+            + "pill.style.cssText='position:fixed;right:12px;bottom:88px;z-index:2147483640;display:none;align-items:center;gap:4px;padding:5px 7px;border-radius:99px;background:rgba(15,23,42,0.78);backdrop-filter:blur(12px);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.16);user-select:none;';"
+            + "function mkPillBtn(html,fn){var b=document.createElement('button');b.innerHTML=html;b.style.cssText='border:0;background:transparent;color:#fff;width:34px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:99px;padding:0;';b.onclick=function(e){e.stopPropagation();fn();};return b;}"
+            + "if(!isYT){pill.appendChild(mkPillBtn(icDl,function(){var s=activeV?(activeV.currentSrc||activeV.src||''):'';if(window.SmartErr&&window.SmartErr.downloadActiveVideo)window.SmartErr.downloadActiveVideo(s);}));}"
+            + "pill.appendChild(mkPillBtn(icPip,function(){if(window.SmartErr&&window.SmartErr.triggerVideoPiP)window.SmartErr.triggerVideoPiP();}));"
+            + "pill.appendChild(mkPillBtn(icFull,function(){openSmartPlayer();}));"
+
+            // 2. Fullscreen Quetta-style Smart Player Overlay
+            + "var ov=document.createElement('div');"
+            + "ov.id='__smart_player_ov';"
+            + "ov.style.cssText='position:fixed;inset:0;z-index:2147483645;display:none;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;user-select:none;touch-action:none;';"
+            + "var stage=document.createElement('div');"
+            + "stage.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;';"
+            + "ov.appendChild(stage);"
+
+            // HUD Pill (Brightness / Volume bar + seek toast — 942/943.jpg style)
             + "var hud=document.createElement('div');"
-            + "hud.style.cssText='position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:2147483642;display:none;padding:8px 16px;border-radius:99px;background:rgba(15,23,42,0.85);color:#fff;font:700 13px system-ui,sans-serif;pointer-events:none;';"
-            + "var hudT=null; function showHud(m){hud.textContent=m;hud.style.display='block';clearTimeout(hudT);hudT=setTimeout(function(){hud.style.display='none';},900);}"
-            + "function mkBtn(lbl,fn){var b=document.createElement('button');b.textContent=lbl;b.style.cssText='border:0;border-radius:11px;padding:6px 9px;background:rgba(255,255,255,0.14);color:#fff;font:600 11.5px system-ui,sans-serif;white-space:nowrap;';b.onclick=function(e){e.stopPropagation();fn(b);};return b;}"
-            + "pill.textContent='🎬 Controls';"
-            + "pill.onclick=function(e){e.stopPropagation();pill.style.display='none';bar.style.display='flex';};"
-            + "bar.appendChild(mkBtn('-10s',function(){if(activeV){activeV.currentTime=Math.max(0,activeV.currentTime-10);showHud('-10s');}}));"
-            + "bar.appendChild(mkBtn('+10s',function(){if(activeV){activeV.currentTime=Math.min(activeV.duration||99999,activeV.currentTime+10);showHud('+10s');}}));"
-            + "bar.appendChild(mkBtn('1x',function(b){if(!activeV)return;spdIdx=(spdIdx+1)%spds.length;activeV.playbackRate=spds[spdIdx];b.textContent=spds[spdIdx]+'x';showHud('Speed '+spds[spdIdx]+'x');}));"
-            + "bar.appendChild(mkBtn('⬇ Save',function(){var src='';if(activeV){src=activeV.currentSrc||activeV.src||'';}if(window.SmartErr&&window.SmartErr.downloadActiveVideo){window.SmartErr.downloadActiveVideo(src);showHud('Preparing download...');}}));"
-            + "bar.appendChild(mkBtn('Fit',function(b){if(!activeV)return;fitCover=!fitCover;activeV.style.objectFit=fitCover?'cover':'contain';b.textContent=fitCover?'Fill':'Fit';showHud(fitCover?'Fill Zoom':'Fit Screen');}));"
-            + "bar.appendChild(mkBtn('PiP',function(){if(window.SmartErr&&window.SmartErr.triggerVideoPiP)window.SmartErr.triggerVideoPiP();}));"
-            + "bar.appendChild(mkBtn('Full',function(){if(!activeV)return;try{if(document.fullscreenElement)document.exitFullscreen();else if(activeV.requestFullscreen)activeV.requestFullscreen();else if(activeV.webkitEnterFullscreen)activeV.webkitEnterFullscreen();}catch(e){}}));"
-            + "bar.appendChild(mkBtn('Lock',function(b){lockOn=!lockOn;b.textContent=lockOn?'Unlock':'Lock';showHud(lockOn?'Controls Locked':'Unlocked');}));"
-            + "bar.appendChild(mkBtn('✕',function(){bar.style.display='none';if(activeV&&!activeV.paused)pill.style.display='flex';}));"
-            + "function mount(){if(!document.body)return;if(!pill.parentNode)document.body.appendChild(pill);if(!bar.parentNode)document.body.appendChild(bar);if(!hud.parentNode)document.body.appendChild(hud);}"
-            + "document.addEventListener('play',function(e){if(e.target&&e.target.tagName==='VIDEO'){activeV=e.target;window.__smartActiveVideo=e.target;e.target.__lumenWasPlaying=true;mount();if(bar.style.display==='none')pill.style.display='flex';}},true);"
-            + "document.addEventListener('ended',function(e){if(e.target===activeV){pill.style.display='none';bar.style.display='none';}},true);"
-            + "var sy=0, sx=0, moved=false;"
-            + "document.addEventListener('touchstart',function(e){if(!document.fullscreenElement||lockOn||e.touches.length!==1)return;sy=e.touches[0].clientY;sx=e.touches[0].clientX;moved=false;},true);"
-            + "document.addEventListener('touchmove',function(e){if(!document.fullscreenElement||lockOn||e.touches.length!==1)return;var dy=sy-e.touches[0].clientY;if(Math.abs(dy)<26)return;moved=true;sy=e.touches[0].clientY;var isLeft=sx<(window.innerWidth*0.5);if(isLeft&&window.SmartErr&&window.SmartErr.adjustVideoBrightness){var bp=window.SmartErr.adjustVideoBrightness(dy>0?0.07:-0.07);showHud('☀ Brightness');}else if(!isLeft&&window.SmartErr&&window.SmartErr.adjustVideoVolume){var vp=window.SmartErr.adjustVideoVolume(dy>0?1:-1);showHud('🔊 Volume '+vp+'%');}},true);"
+            + "hud.style.cssText='position:absolute;top:16%;left:50%;transform:translateX(-50%);z-index:20;display:none;align-items:center;gap:10px;padding:9px 16px;border-radius:12px;background:rgba(28,30,36,0.88);color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;min-width:148px;justify-content:center;';"
+            + "ov.appendChild(hud);"
+            + "function showHudBar(iconHtml,pct){hud.innerHTML=iconHtml+'<div style=\"width:110px;height:4px;border-radius:99px;background:rgba(255,255,255,0.25);overflow:hidden;\"><div style=\"height:100%;width:'+Math.max(0,Math.min(100,pct))+'%;background:#fff;border-radius:99px;\"></div></div>';hud.style.display='flex';clearTimeout(hudT);hudT=setTimeout(function(){hud.style.display='none';},1000);}"
+            + "function showHudTxt(txt){hud.textContent=txt;hud.style.display='flex';clearTimeout(hudT);hudT=setTimeout(function(){hud.style.display='none';},1000);}"
+
+            // Controls layer
+            + "var ui=document.createElement('div');"
+            + "ui.style.cssText='position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,0.68) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 72%,rgba(0,0,0,0.76) 100%);transition:opacity 0.2s;';"
+            + "ov.appendChild(ui);"
+
+            // Top bar: < Title ...
+            + "var topBar=document.createElement('div');"
+            + "topBar.style.cssText='display:flex;align-items:center;gap:10px;padding:14px 14px 8px 10px;';"
+            + "var bBack=mkPillBtn(icBack,function(){closeSmartPlayer();});"
+            + "var titleEl=document.createElement('div');"
+            + "titleEl.style.cssText='flex:1;font:600 14.5px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';"
+            + "var bMenu=mkPillBtn(icMore,function(){drawer.style.display='flex';});"
+            + "topBar.appendChild(bBack);topBar.appendChild(titleEl);topBar.appendChild(bMenu);"
+            + "ui.appendChild(topBar);"
+
+            // Center controls: Play/Pause + +10s
+            + "var midBar=document.createElement('div');"
+            + "midBar.style.cssText='display:flex;align-items:center;justify-content:center;gap:28px;';"
+            + "var bPlay=document.createElement('button');"
+            + "bPlay.style.cssText='border:0;background:rgba(0,0,0,0.35);color:#fff;width:58px;height:58px;border-radius:99px;display:flex;align-items:center;justify-content:center;';"
+            + "bPlay.onclick=function(e){e.stopPropagation();if(!activeV)return;if(activeV.paused){window.__lumenManualPause=false;activeV.play();}else{window.__lumenManualPause=true;activeV.pause();}syncUi();resetHide();};"
+            + "var bFwd=document.createElement('button');"
+            + "bFwd.innerHTML=icFwd;bFwd.style.cssText='border:0;background:rgba(0,0,0,0.30);color:#fff;width:44px;height:44px;border-radius:99px;display:flex;align-items:center;justify-content:center;';"
+            + "bFwd.onclick=function(e){e.stopPropagation();if(!activeV)return;activeV.currentTime=Math.min(activeV.duration||99999,activeV.currentTime+10);showHudTxt('+10s');resetHide();};"
+            + "midBar.appendChild(bPlay);midBar.appendChild(bFwd);"
+            + "ui.appendChild(midBar);"
+
+            // Right-edge Screen Lock button (940/941.jpg style — stays visible briefly on tap even when locked)
+            + "var bLock=document.createElement('button');"
+            + "bLock.innerHTML=icLockOpen;"
+            + "bLock.style.cssText='position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:15;width:40px;height:40px;border-radius:99px;border:1px solid rgba(255,255,255,0.22);background:rgba(0,0,0,0.45);color:#fff;display:flex;align-items:center;justify-content:center;';"
+            + "bLock.onclick=function(e){e.stopPropagation();lockOn=!lockOn;bLock.innerHTML=lockOn?icLockClosed:icLockOpen;ui.style.display=lockOn?'none':'flex';showHudTxt(lockOn?'Screen Locked':'Unlocked');if(!lockOn)resetHide();};"
+            + "ov.appendChild(bLock);"
+
+            // Bottom bar: seek slider + time + 4 quick icons (PiP, Fit, Audio, Rotate)
+            + "var botWrap=document.createElement('div');"
+            + "botWrap.style.cssText='padding:8px 16px 18px 16px;display:flex;flex-direction:column;gap:8px;';"
+            + "var seek=document.createElement('input');"
+            + "seek.type='range';seek.min=0;seek.max=1000;seek.value=0;"
+            + "seek.style.cssText='width:100%;accent-color:#fff;height:4px;';"
+            + "seek.oninput=function(e){e.stopPropagation();if(activeV&&isFinite(activeV.duration)){activeV.currentTime=(seek.value/1000)*activeV.duration;}resetHide();};"
+            + "var botRow=document.createElement('div');"
+            + "botRow.style.cssText='display:flex;align-items:center;justify-content:space-between;';"
+            + "var timeEl=document.createElement('div');"
+            + "timeEl.style.cssText='font:600 12.5px system-ui,sans-serif;color:rgba(255,255,255,0.92);';"
+            + "timeEl.textContent='00:00 / 00:00';"
+            + "var actRow=document.createElement('div');"
+            + "actRow.style.cssText='display:flex;align-items:center;gap:10px;';"
+            + "actRow.appendChild(mkPillBtn(icPip,function(){if(window.SmartErr&&window.SmartErr.triggerVideoPiP)window.SmartErr.triggerVideoPiP();}));"
+            + "actRow.appendChild(mkPillBtn(icFit,function(){if(!activeV)return;fitCover=!fitCover;activeV.style.objectFit=fitCover?'cover':'contain';showHudTxt(fitCover?'Fill Screen':'Fit Screen');resetHide();}));"
+            + "actRow.appendChild(mkPillBtn(icAudio,function(){if(window.SmartErr&&window.SmartErr.toggleBackgroundAudio)window.SmartErr.toggleBackgroundAudio(document.title||'Smart Player');showHudTxt('Background Audio ON');}));"
+            + "actRow.appendChild(mkPillBtn(icRot,function(){if(window.SmartErr&&window.SmartErr.toggleVideoOrientation)window.SmartErr.toggleVideoOrientation();resetHide();}));"
+            + "botRow.appendChild(timeEl);botRow.appendChild(actRow);"
+            + "botWrap.appendChild(seek);botWrap.appendChild(botRow);"
+            + "ui.appendChild(botWrap);"
+
+            // 3. Side-Slide Settings Drawer (939.jpg Quetta Player style)
+            + "var drawer=document.createElement('div');"
+            + "drawer.style.cssText='position:absolute;top:0;right:0;bottom:0;width:min(310px,78vw);z-index:25;display:none;flex-direction:column;gap:14px;padding:18px 16px;background:rgba(12,15,22,0.88);backdrop-filter:blur(16px);border-left:1px solid rgba(255,255,255,0.12);overflow-y:auto;';"
+            + "drawer.onclick=function(e){e.stopPropagation();};"
+            + "var dHdr=document.createElement('div');"
+            + "dHdr.style.cssText='display:flex;align-items:center;gap:10px;font:700 16px system-ui,sans-serif;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.1);';"
+            + "dHdr.appendChild(mkPillBtn(icBack,function(){drawer.style.display='none';}));"
+            + "var dTtl=document.createElement('span');dTtl.textContent='Smart Player';dHdr.appendChild(dTtl);"
+            + "drawer.appendChild(dHdr);"
+
+            // Speed pills row
+            + "var spLbl=document.createElement('div');spLbl.textContent='Playback Speed';spLbl.style.cssText='font:600 13px system-ui,sans-serif;color:rgba(255,255,255,0.75);';drawer.appendChild(spLbl);"
+            + "var spRow=document.createElement('div');spRow.style.cssText='display:flex;flex-wrap:wrap;gap:6px;';"
+            + "var spList=[0.5,1.0,1.25,1.5,2.0,2.5];"
+            + "function renderSpds(){spRow.innerHTML='';var cur=activeV?activeV.playbackRate:1;spList.forEach(function(v){var b=document.createElement('button');b.textContent=v+'x';var act=Math.abs(cur-v)<0.05;b.style.cssText='border:0;border-radius:99px;padding:6px 12px;font:600 12px system-ui,sans-serif;background:'+(act?'#38BDF8':'rgba(255,255,255,0.14)')+';color:'+(act?'#0F172A':'#fff')+';';b.onclick=function(){if(activeV){activeV.playbackRate=v;renderSpds();showHudTxt('Speed '+v+'x');}};spRow.appendChild(b);});}"
+            + "drawer.appendChild(spRow);"
+
+            // Repeat row
+            + "function mkDrawerRow(lbl,valTxt,fn){var r=document.createElement('div');r.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,0.08);font:600 14px system-ui,sans-serif;';var s1=document.createElement('span');s1.textContent=lbl;var s2=document.createElement('span');s2.textContent=valTxt;s2.style.cssText='color:rgba(255,255,255,0.7);font-size:13px;';r.appendChild(s1);r.appendChild(s2);r.onclick=function(){fn(s2);};return r;}"
+            + "drawer.appendChild(mkDrawerRow('Repeat','Turn off',function(vEl){if(!activeV)return;activeV.loop=!activeV.loop;vEl.textContent=activeV.loop?'On':'Turn off';showHudTxt(activeV.loop?'Repeat ON':'Repeat OFF');}));"
+            + "var sleepOpts=[0,15,30,45,60];"
+            + "drawer.appendChild(mkDrawerRow('Sleep Timer','Turn off',function(vEl){var ni=(sleepOpts.indexOf(sleepMins)+1)%sleepOpts.length;sleepMins=sleepOpts[ni];clearTimeout(sleepT);if(sleepMins>0){vEl.textContent=sleepMins+' min';sleepT=setTimeout(function(){if(activeV){window.__lumenManualPause=true;activeV.pause();showHudTxt('Sleep Timer: Paused');}},sleepMins*60000);showHudTxt('Sleep Timer: '+sleepMins+'m');}else{vEl.textContent='Turn off';showHudTxt('Sleep Timer OFF');}}));"
+            + "drawer.appendChild(mkDrawerRow('Aspect Ratio','Fit',function(vEl){if(!activeV)return;fitCover=!fitCover;activeV.style.objectFit=fitCover?'cover':'contain';vEl.textContent=fitCover?'Fill':'Fit';showHudTxt(fitCover?'Fill Screen':'Fit Screen');}));"
+            + "if(!isYT){drawer.appendChild(mkDrawerRow('Save Video','Download ›',function(){var s=activeV?(activeV.currentSrc||activeV.src||''):'';if(window.SmartErr&&window.SmartErr.downloadActiveVideo)window.SmartErr.downloadActiveVideo(s);}));}"
+            + "ov.appendChild(drawer);"
+
+            + "function syncUi(){if(!activeV)return;bPlay.innerHTML=activeV.paused?icPlay:icPause;if(isFinite(activeV.duration)&&activeV.duration>0){seek.value=Math.round((activeV.currentTime/activeV.duration)*1000);timeEl.textContent=fmt(activeV.currentTime)+' / '+fmt(activeV.duration);}}"
+            + "function resetHide(){clearTimeout(hideT);if(lockOn)return;ui.style.opacity='1';ui.style.pointerEvents='auto';bLock.style.opacity='1';hideT=setTimeout(function(){if(drawer.style.display==='none'){ui.style.opacity='0';ui.style.pointerEvents='none';bLock.style.opacity='0';}},3400);}"
+
+            + "function openSmartPlayer(){if(!activeV)return;if(inPlayer)return;inPlayer=true;lockOn=false;bLock.innerHTML=icLockOpen;ui.style.display='flex';drawer.style.display='none';pill.style.display='none';"
+            + "origParent=activeV.parentNode;origNext=activeV.nextSibling;origCss=activeV.style.cssText;origControls=activeV.controls;"
+            + "activeV.controls=false;activeV.style.cssText='width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:'+(fitCover?'cover':'contain')+'!important;background:#000!important;';"
+            + "stage.innerHTML='';stage.appendChild(activeV);titleEl.textContent=document.title||'Smart Player';renderSpds();syncUi();ov.style.display='block';resetHide();"
+            + "if(window.SmartErr&&window.SmartErr.setVideoImmersive)window.SmartErr.setVideoImmersive(true);}"
+
+            + "function closeSmartPlayer(){if(!inPlayer)return;inPlayer=false;ov.style.display='none';drawer.style.display='none';"
+            + "if(activeV&&origParent){activeV.style.cssText=origCss;activeV.controls=origControls;if(origNext&&origNext.parentNode===origParent)origParent.insertBefore(activeV,origNext);else origParent.appendChild(activeV);}"
+            + "if(window.SmartErr&&window.SmartErr.setVideoImmersive)window.SmartErr.setVideoImmersive(false);"
+            + "if(activeV&&!activeV.paused)pill.style.display='flex';}"
+
+            // Touch gestures inside Smart Player: tap toggle, double-tap +/-10s, left swipe brightness, right swipe volume
+            + "var sy=0,sx=0,swiped=false,lastTap=0;"
+            + "ov.addEventListener('touchstart',function(e){if(drawer.style.display!=='none'){drawer.style.display='none';return;}if(e.touches.length!==1)return;sy=e.touches[0].clientY;sx=e.touches[0].clientX;swiped=false;},true);"
+            + "ov.addEventListener('touchmove',function(e){if(lockOn||drawer.style.display!=='none'||e.touches.length!==1)return;var dy=sy-e.touches[0].clientY;if(Math.abs(dy)<22)return;swiped=true;sy=e.touches[0].clientY;var isL=sx<(window.innerWidth*0.5);if(isL&&window.SmartErr&&window.SmartErr.adjustVideoBrightness){var bp=window.SmartErr.adjustVideoBrightness(dy>0?0.06:-0.06);showHudBar(icSun,bp);}else if(!isL&&window.SmartErr&&window.SmartErr.adjustVideoVolume){var vp=window.SmartErr.adjustVideoVolume(dy>0?1:-1);showHudBar(icVol,vp);}},true);"
+            + "ov.addEventListener('touchend',function(e){if(swiped||drawer.style.display!=='none')return;if(lockOn){bLock.style.opacity='1';clearTimeout(hideT);hideT=setTimeout(function(){bLock.style.opacity='0';},2200);return;}var now=Date.now();if(now-lastTap<280&&activeV){var isL=sx<(window.innerWidth*0.5);activeV.currentTime=Math.max(0,Math.min(activeV.duration||99999,activeV.currentTime+(isL?-10:10)));showHudTxt(isL?'-10s':'+10s');lastTap=0;return;}lastTap=now;if(ui.style.opacity==='0')resetHide();else{ui.style.opacity='0';ui.style.pointerEvents='none';bLock.style.opacity='0';}},true);"
+
+            + "function mount(){if(!document.body)return;if(!pill.parentNode)document.body.appendChild(pill);if(!ov.parentNode)document.body.appendChild(ov);}"
+            + "document.addEventListener('play',function(e){if(e.target&&e.target.tagName==='VIDEO'){activeV=e.target;window.__smartActiveVideo=e.target;e.target.__lumenWasPlaying=true;mount();if(!inPlayer)pill.style.display='flex';syncUi();}},true);"
+            + "document.addEventListener('timeupdate',function(e){if(inPlayer&&e.target===activeV)syncUi();},true);"
+            + "document.addEventListener('ended',function(e){if(e.target===activeV){if(!inPlayer)pill.style.display='none';syncUi();}},true);"
             + "})();";
         try { wv.evaluateJavascript(js, null); } catch (Throwable ignored) {}
     }
@@ -23983,144 +24215,228 @@ public class MainActivity extends Activity {
 
     private void openSmartAddonsHubDialog(final boolean isDark) {
         try {
-            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog hubDlg = createLiquidNativeSheet(
-                isDark, "Smart Add-ons", null, 0, null, "Done", false, 0f, bodyRef);
-            final android.widget.LinearLayout body = bodyRef[0];
-            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
-            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
-            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+            final android.app.Dialog hubDlg = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+            if (hubDlg.getWindow() != null) {
+                hubDlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                hubDlg.getWindow().setDimAmount(isDark ? 0.56f : 0.34f);
+                hubDlg.getWindow().setGravity(android.view.Gravity.BOTTOM);
+                hubDlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                hubDlg.getWindow().setStatusBarColor(Color.TRANSPARENT);
+                hubDlg.getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            }
 
-            // Helper for action row
-            final java.util.function.BiConsumer<String[], Runnable> addActionRow = (meta, onTap) -> {
-                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                android.graphics.drawable.GradientDrawable rbg = new android.graphics.drawable.GradientDrawable();
-                rbg.setColor(cardBg);
-                rbg.setCornerRadius(dpToPx(16));
-                row.setBackground(rbg);
-                row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            final int sheetBg = isDark ? Color.parseColor("#0B1120") : Color.parseColor("#F2F5FA");
+            final int cardBg = isDark ? Color.parseColor("#162033") : Color.parseColor("#FFFFFF");
+            final int cardStroke = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(18, 15, 23, 42);
+            final int divCol = isDark ? Color.argb(26, 255, 255, 255) : Color.parseColor("#EEF2F7");
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int shadowCol = isDark ? Color.argb(110, 0, 0, 0) : Color.argb(24, 15, 23, 42);
 
-                TextView ico = new TextView(this);
-                ico.setText(meta[0]);
-                ico.setTextSize(20f);
-                ico.setPadding(0, 0, dpToPx(12), 0);
-                row.addView(ico);
+            android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
+            sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+            android.graphics.drawable.GradientDrawable sheetGd = new android.graphics.drawable.GradientDrawable();
+            sheetGd.setColor(sheetBg);
+            float rTop = dpToPx(28);
+            sheetGd.setCornerRadii(new float[]{rTop, rTop, rTop, rTop, 0f, 0f, 0f, 0f});
+            sheet.setBackground(sheetGd);
+            sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(22));
 
-                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                TextView t1 = new TextView(this);
-                t1.setText(meta[1]);
-                t1.setTextColor(ink1);
-                t1.setTextSize(14.5f);
-                t1.setTypeface(null, android.graphics.Typeface.BOLD);
-                TextView t2 = new TextView(this);
-                t2.setText(meta[2]);
-                t2.setTextColor(ink2);
-                t2.setTextSize(12f);
-                col.addView(t1);
-                col.addView(t2);
-                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // Top drag handle pill
+            View handle = new View(this);
+            handle.setBackground(makeRoundBg(isDark ? Color.argb(72, 255, 255, 255) : Color.parseColor("#CBD5E1"), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(4));
+            hLp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            hLp.bottomMargin = dpToPx(12);
+            sheet.addView(handle, hLp);
 
-                TextView arr = new TextView(this);
-                arr.setText("›");
-                arr.setTextColor(ink2);
-                arr.setTextSize(20f);
-                row.addView(arr);
+            // Header: Smart Add-ons + live "X extensions active" subtitle + Done pill
+            android.widget.LinearLayout hdr = new android.widget.LinearLayout(this);
+            hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
-                row.setOnClickListener(v -> {
-                    hubDlg.dismiss();
-                    onTap.run();
-                });
-                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlp.bottomMargin = dpToPx(10);
-                body.addView(row, rlp);
+            android.widget.LinearLayout hdrTxt = new android.widget.LinearLayout(this);
+            hdrTxt.setOrientation(android.widget.LinearLayout.VERTICAL);
+            TextView titleTv = new TextView(this);
+            titleTv.setText("Smart Add-ons");
+            titleTv.setTextColor(ink1);
+            titleTv.setTextSize(22f);
+            titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            hdrTxt.addView(titleTv);
+
+            final TextView activeSubTv = new TextView(this);
+            activeSubTv.setTextColor(ink2);
+            activeSubTv.setTextSize(12.5f);
+            hdrTxt.addView(activeSubTv);
+            hdr.addView(hdrTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView doneBtn = new TextView(this);
+            doneBtn.setText("Done");
+            doneBtn.setTextColor(isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#007AFF"));
+            doneBtn.setTextSize(14f);
+            doneBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            doneBtn.setBackground(makeRoundBg(isDark ? Color.argb(46, 56, 189, 248) : Color.parseColor("#E6F1FF"), 99, isDark ? Color.argb(55, 56, 189, 248) : Color.parseColor("#D0E5FF"), 1));
+            doneBtn.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
+            doneBtn.setOnClickListener(v -> hubDlg.dismiss());
+            hdr.addView(doneBtn);
+
+            android.widget.LinearLayout.LayoutParams hdrLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hdrLp.bottomMargin = dpToPx(14);
+            sheet.addView(hdr, hdrLp);
+
+            final Runnable updateActiveCount = () -> {
+                int cnt = 0;
+                if (isSmartAddonEnabled("addon_video_assistant", true)) cnt++;
+                if (isSmartAddonEnabled("addon_yt_sponsorblock", true)) cnt++;
+                if (forceDarkEnabled) cnt++;
+                if (isSmartAddonEnabled("addon_cookie_blocker", true)) cnt++;
+                activeSubTv.setText(cnt + (cnt == 1 ? " extension active" : " extensions active"));
             };
+            updateActiveCount.run();
 
-            // Helper for toggle row
-            final java.util.function.BiConsumer<String[], java.util.function.Consumer<Boolean>> addToggleRow = (meta, onToggle) -> {
-                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                android.graphics.drawable.GradientDrawable rbg = new android.graphics.drawable.GradientDrawable();
-                rbg.setColor(cardBg);
-                rbg.setCornerRadius(dpToPx(16));
-                row.setBackground(rbg);
-                row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            android.widget.ScrollView sc = new android.widget.ScrollView(this);
+            sc.setVerticalScrollBarEnabled(false);
+            android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+            body.setOrientation(android.widget.LinearLayout.VERTICAL);
 
-                TextView ico = new TextView(this);
-                ico.setText(meta[0]);
-                ico.setTextSize(20f);
-                ico.setPadding(0, 0, dpToPx(12), 0);
-                row.addView(ico);
+            // SECTION 1: QUICK TOOLS (3x2 Pure White 3D-Depth Bento Grid with Uniform Pastel Squircle Vector Icons)
+            TextView qtLbl = new TextView(this);
+            qtLbl.setText("QUICK TOOLS");
+            qtLbl.setTextColor(ink2);
+            qtLbl.setTextSize(11.2f);
+            qtLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            qtLbl.setLetterSpacing(0.06f);
+            qtLbl.setPadding(dpToPx(4), 0, 0, dpToPx(8));
+            body.addView(qtLbl);
 
-                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                TextView t1 = new TextView(this);
-                t1.setText(meta[1]);
-                t1.setTextColor(ink1);
-                t1.setTextSize(14.5f);
-                t1.setTypeface(null, android.graphics.Typeface.BOLD);
-                TextView t2 = new TextView(this);
-                t2.setText(meta[2]);
-                t2.setTextColor(ink2);
-                t2.setTextSize(12f);
-                col.addView(t1);
-                col.addView(t2);
-                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                boolean initVal = "true".equals(meta[3]);
-                FrameLayout sw = makeIosLiquidSwitch(isDark, initVal, onToggle);
-                row.addView(sw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
-                row.setOnClickListener(v -> sw.performClick());
-
-                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlp.bottomMargin = dpToPx(10);
-                body.addView(row, rlp);
+            final String[][] toolMeta = new String[][]{
+                {"search",   "Image Search",  "#E0F2FE", "#0284C7", "#1D4ED8"},
+                {"image",    "Screenshot",    "#F3E8FF", "#9333EA", "#A855F7"},
+                {"wave",     "Listen Page",   "#CCFBF1", "#0D9488", "#14B8A6"},
+                {"qr",       "QR Scanner",    "#E0E7FF", "#4F46E5", "#6366F1"},
+                {"globe",    "Translate",     "#DBEAFE", "#2563EB", "#38BDF8"},
+                {"download", "Media Sniffer", "#FCE7F3", "#DB2777", "#EC4899"}
             };
-
-            // 1. Search by Image (3 Modes: Tap Image / Upload Image / Type Link)
-            addActionRow.accept(
-                new String[]{"🔍", "Search by Image", "Tap Image, Upload Image, or Type Link"},
-                () -> openSearchByImageModesSheet(isDark)
-            );
-
-            // 1b. Full Page Screenshot
-            addActionRow.accept(
-                new String[]{"📸", "Full Page Screenshot", "Save the entire scrolling webpage as PNG"},
-                () -> captureFullPageScreenshot()
-            );
-
-            // 1c. Listen to Webpage (TTS)
-            addActionRow.accept(
-                new String[]{"🔊", "Listen to Webpage", "Read current page aloud in Hindi or English"},
-                () -> openListenToWebpageTtsSheet(isDark)
-            );
-
-            // 1d. QR Code Scanner (Scanner only)
-            addActionRow.accept(
-                new String[]{"📷", "QR Code Scanner", "Scan QR codes with your camera"},
-                () -> openQrToolsSheet(isDark)
-            );
-
-            // 2. One-Tap Page Translator
-            addActionRow.accept(
-                new String[]{"🌐", "Translate Page", "Translate current website to Hindi, English & more"},
-                () -> openNativePageTranslatorSheet()
-            );
-
-            // 3. Media Sniffer & Downloader
-            addActionRow.accept(
-                new String[]{"⬇", "Media Sniffer", "Detect & download videos, audio & high-res images"},
+            final Runnable[] toolActions = new Runnable[]{
+                () -> openSearchByImageModesSheet(isDark),
+                () -> captureFullPageScreenshot(),
+                () -> openListenToWebpageTtsSheet(isDark),
+                () -> openQrToolsSheet(isDark),
+                () -> openNativePageTranslatorSheet(),
                 () -> openNativeMediaSnifferDialog(isDark)
-            );
+            };
 
-            // 3b. Samsung/Quetta-style Video Assistant
-            addToggleRow.accept(
-                new String[]{"🎬", "Video Assistant", "Floating speed, seek, PiP & brightness/volume controls",
+            for (int r = 0; r < 2; r++) {
+                android.widget.LinearLayout gRow = new android.widget.LinearLayout(this);
+                gRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                for (int col = 0; col < 3; col++) {
+                    final int idx = r * 3 + col;
+                    android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
+                    tile.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    tile.setGravity(android.view.Gravity.CENTER);
+                    tile.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
+                    tile.setPadding(dpToPx(6), dpToPx(13), dpToPx(6), dpToPx(12));
+                    applyLiquidElevation(tile, 4, shadowCol);
+
+                    int sqBg = isDark ? Color.argb(45, Color.red(Color.parseColor(toolMeta[idx][4])), Color.green(Color.parseColor(toolMeta[idx][4])), Color.blue(Color.parseColor(toolMeta[idx][4])))
+                                      : Color.parseColor(toolMeta[idx][2]);
+                    int icCol = isDark ? Color.parseColor(toolMeta[idx][4]) : Color.parseColor(toolMeta[idx][3]);
+                    FrameLayout sq = new FrameLayout(this);
+                    sq.setBackground(makeRoundBg(sqBg, 13, 0, 0));
+                    NativeLineIconView iv = new NativeLineIconView(this, toolMeta[idx][0], icCol, 2.0f);
+                    FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20));
+                    ivLp.gravity = android.view.Gravity.CENTER;
+                    sq.addView(iv, ivLp);
+                    android.widget.LinearLayout.LayoutParams sqLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
+                    sqLp.bottomMargin = dpToPx(7);
+                    tile.addView(sq, sqLp);
+
+                    TextView lbl = new TextView(this);
+                    lbl.setText(toolMeta[idx][1]);
+                    lbl.setTextColor(ink1);
+                    lbl.setTextSize(12f);
+                    lbl.setTypeface(null, android.graphics.Typeface.BOLD);
+                    lbl.setMaxLines(1);
+                    lbl.setGravity(android.view.Gravity.CENTER);
+                    tile.addView(lbl);
+
+                    tile.setOnClickListener(v -> {
+                        hubDlg.dismiss();
+                        toolActions[idx].run();
+                    });
+
+                    android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (col < 2) tLp.rightMargin = dpToPx(10);
+                    gRow.addView(tile, tLp);
+                }
+                android.widget.LinearLayout.LayoutParams grLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                grLp.bottomMargin = dpToPx(10);
+                body.addView(gRow, grLp);
+            }
+
+            // SECTION 2: EXTENSIONS (Single Unified Pure White 3D-Depth iOS Grouped Inset Card)
+            TextView exLbl = new TextView(this);
+            exLbl.setText("EXTENSIONS");
+            exLbl.setTextColor(ink2);
+            exLbl.setTextSize(11.2f);
+            exLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            exLbl.setLetterSpacing(0.06f);
+            exLbl.setPadding(dpToPx(4), dpToPx(8), 0, dpToPx(8));
+            body.addView(exLbl);
+
+            android.widget.LinearLayout extCard = new android.widget.LinearLayout(this);
+            extCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            extCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+            applyLiquidElevation(extCard, 5, shadowCol);
+
+            final Runnable addDivider = () -> {
+                View dv = new View(MainActivity.this);
+                dv.setBackgroundColor(divCol);
+                android.widget.LinearLayout.LayoutParams dLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(1));
+                dLp.leftMargin = dpToPx(64);
+                extCard.addView(dv, dLp);
+            };
+
+            final java.util.function.BiConsumer<String[], java.util.function.Consumer<Boolean>> addExtToggle = (meta, onToggle) -> {
+                android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+
+                FrameLayout sq = new FrameLayout(MainActivity.this);
+                sq.setBackground(makeRoundBg(Color.parseColor(meta[1]), 11, 0, 0));
+                NativeLineIconView iv = new NativeLineIconView(MainActivity.this, meta[0], Color.WHITE, 2.0f);
+                FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18));
+                ivLp.gravity = android.view.Gravity.CENTER;
+                sq.addView(iv, ivLp);
+                android.widget.LinearLayout.LayoutParams sqLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+                sqLp.rightMargin = dpToPx(14);
+                row.addView(sq, sqLp);
+
+                android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
+                col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                TextView t1 = new TextView(MainActivity.this);
+                t1.setText(meta[2]); t1.setTextColor(ink1); t1.setTextSize(14.2f); t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                TextView t2 = new TextView(MainActivity.this);
+                t2.setText(meta[3]); t2.setTextColor(ink2); t2.setTextSize(11.6f); t2.setMaxLines(1); t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                col.addView(t1); col.addView(t2);
+                row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                boolean initVal = "true".equals(meta[4]);
+                FrameLayout sw = makeIosLiquidSwitch(isDark, initVal, on -> {
+                    onToggle.accept(on);
+                    updateActiveCount.run();
+                });
+                android.widget.LinearLayout.LayoutParams swLp = new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(30));
+                swLp.leftMargin = dpToPx(8);
+                row.addView(sw, swLp);
+                row.setOnClickListener(v -> sw.performClick());
+                extCard.addView(row);
+            };
+
+            // 1. Video Assistant
+            addExtToggle.accept(
+                new String[]{"video_cam", "#22C55E", "Video Assistant", "Floating speed, seek, PiP & controls",
                     String.valueOf(isSmartAddonEnabled("addon_video_assistant", true))},
                 on -> {
                     setSmartAddonEnabled("addon_video_assistant", on);
@@ -24128,30 +24444,33 @@ public class MainActivity extends Activity {
                     android.widget.Toast.makeText(this, on ? "Video Assistant ON" : "Video Assistant OFF", android.widget.Toast.LENGTH_SHORT).show();
                 }
             );
+            addDivider.run();
 
-            // 4. YouTube SponsorBlock + Dislikes
-            addToggleRow.accept(
-                new String[]{"▶", "YouTube SponsorBlock", "Auto-skip sponsors & show YouTube dislikes",
+            // 2. YouTube SponsorBlock
+            addExtToggle.accept(
+                new String[]{"play_filled", "#EF4444", "YouTube SponsorBlock", "Auto-skip sponsors & show dislikes",
                     String.valueOf(isSmartAddonEnabled("addon_yt_sponsorblock", true))},
                 on -> {
                     setSmartAddonEnabled("addon_yt_sponsorblock", on);
                     android.widget.Toast.makeText(this, on ? "YouTube SponsorBlock ON" : "YouTube SponsorBlock OFF", android.widget.Toast.LENGTH_SHORT).show();
                 }
             );
+            addDivider.run();
 
-            // 5. Smart Dark Reader
-            addToggleRow.accept(
-                new String[]{"🌙", "Smart Dark Reader", "Force clean dark mode on all light websites",
+            // 3. Smart Dark Reader
+            addExtToggle.accept(
+                new String[]{"moon", "#4F46E5", "Smart Dark Reader", "Force clean dark mode on light sites",
                     String.valueOf(forceDarkEnabled)},
                 on -> {
                     forceDarkEnabled = on;
                     if (activeContentWebView != null) injectForceDark(activeContentWebView, on);
                 }
             );
+            addDivider.run();
 
-            // 6. Cookie Banner Auto-Blocker
-            addToggleRow.accept(
-                new String[]{"🍪", "Cookie Banner Blocker", "Hide annoying GDPR & cookie consent popups",
+            // 4. Cookie Banner Blocker
+            addExtToggle.accept(
+                new String[]{"cookie", "#F59E0B", "Cookie Banner Blocker", "Hide annoying GDPR & cookie popups",
                     String.valueOf(isSmartAddonEnabled("addon_cookie_blocker", true))},
                 on -> {
                     setSmartAddonEnabled("addon_cookie_blocker", on);
@@ -24160,13 +24479,50 @@ public class MainActivity extends Activity {
                     }
                 }
             );
+            addDivider.run();
 
-            // 7. Userscripts Manager
-            addActionRow.accept(
-                new String[]{"⚡", "Userscripts (Violentmonkey)", "Add & run custom JavaScript on any website"},
-                () -> openUserscriptsManagerDialog(isDark)
-            );
+            // 5. Userscripts (Violentmonkey)
+            android.widget.LinearLayout usRow = new android.widget.LinearLayout(this);
+            usRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            usRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            usRow.setPadding(dpToPx(14), dpToPx(12), dpToPx(16), dpToPx(12));
 
+            FrameLayout usSq = new FrameLayout(this);
+            usSq.setBackground(makeRoundBg(Color.parseColor("#F97316"), 11, 0, 0));
+            NativeLineIconView usIv = new NativeLineIconView(this, "bolt", Color.WHITE, 2.0f);
+            FrameLayout.LayoutParams usIvLp = new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18));
+            usIvLp.gravity = android.view.Gravity.CENTER;
+            usSq.addView(usIv, usIvLp);
+            android.widget.LinearLayout.LayoutParams usSqLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+            usSqLp.rightMargin = dpToPx(14);
+            usRow.addView(usSq, usSqLp);
+
+            android.widget.LinearLayout usCol = new android.widget.LinearLayout(this);
+            usCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            TextView usT1 = new TextView(this);
+            usT1.setText("Userscripts (Violentmonkey)"); usT1.setTextColor(ink1); usT1.setTextSize(14.2f); usT1.setTypeface(null, android.graphics.Typeface.BOLD);
+            TextView usT2 = new TextView(this);
+            usT2.setText("Add & run custom JavaScript on any site"); usT2.setTextColor(ink2); usT2.setTextSize(11.6f); usT2.setMaxLines(1);
+            usCol.addView(usT1); usCol.addView(usT2);
+            usRow.addView(usCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView usArr = new TextView(this);
+            usArr.setText("›"); usArr.setTextColor(ink2); usArr.setTextSize(22f);
+            usRow.addView(usArr);
+            usRow.setOnClickListener(v -> {
+                hubDlg.dismiss();
+                openUserscriptsManagerDialog(isDark);
+            });
+            extCard.addView(usRow);
+
+            android.widget.LinearLayout.LayoutParams ecLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ecLp.bottomMargin = dpToPx(6);
+            body.addView(extCard, ecLp);
+
+            sc.addView(body);
+            sheet.addView(sc, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            hubDlg.setContentView(sheet);
             hubDlg.show();
         } catch (Throwable t) {
             android.util.Log.w("SmartAddons", "openSmartAddonsHubDialog failed", t);

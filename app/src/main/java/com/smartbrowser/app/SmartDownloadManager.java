@@ -130,6 +130,7 @@ public class SmartDownloadManager {
 
     private static final String PREFS_NAME = "smart_downloads_v1";
     private static final String KEY_ITEMS  = "items_json";
+    private static final String KEY_FAST_DL = "fast_download_multi_conn";
 
     private static volatile SmartDownloadManager instance;
 
@@ -161,6 +162,18 @@ public class SmartDownloadManager {
 
     public void removeListener(Listener l) {
         if (l != null) listeners.remove(l);
+    }
+
+    public boolean isFastDownloadEnabled() {
+        try {
+            return appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_FAST_DL, false);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public void setFastDownloadEnabled(boolean enabled) {
+        try {
+            appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_FAST_DL, enabled).apply();
+        } catch (Throwable ignored) {}
     }
 
     public List<DownloadItem> getAllItems() {
@@ -516,10 +529,70 @@ public class SmartDownloadManager {
                 item.mimeType = semi > 0 ? ct.substring(0, semi).trim() : ct.trim();
             }
 
-            in = new BufferedInputStream(conn.getInputStream(), 16384);
+            String acceptRanges = conn.getHeaderField("Accept-Ranges");
+            boolean canMulti = isFastDownloadEnabled()
+                    && !append
+                    && code == 200
+                    && contentLen >= (2L * 1024L * 1024L)
+                    && acceptRanges != null
+                    && acceptRanges.toLowerCase(Locale.US).contains("bytes");
+
+            if (canMulti) {
+                try { conn.disconnect(); } catch (Throwable ignored) {}
+                conn = null;
+                boolean multiOk = runMultiConnectionDownload(item, currentUrl, partFile, contentLen);
+                if (item.cancelRequested || item.pauseRequested) {
+                    if (item.cancelRequested) {
+                        item.status = STATUS_CANCELLED;
+                        deleteTempFile(item);
+                    } else {
+                        item.status = STATUS_PAUSED;
+                        deleteTempFile(item);
+                        item.downloadedBytes = 0L;
+                    }
+                    item.speedBytesPerSec = 0;
+                    item.etaSeconds = -1;
+                    savePersisted();
+                    notifyUpdated();
+                    SmartDownloadService.notifyProgress(appCtx);
+                    return;
+                }
+                if (multiOk) {
+                    String finalUri = publishToPublicDownloads(partFile, item.fileName, item.mimeType);
+                    if (item.totalBytes <= 0) item.totalBytes = item.downloadedBytes;
+                    item.savedUri = finalUri;
+                    item.speedBytesPerSec = 0;
+                    item.etaSeconds = 0;
+                    item.completedAt = System.currentTimeMillis();
+                    item.status = STATUS_COMPLETED;
+                    deleteTempFile(item);
+                    savePersisted();
+                    notifyUpdated();
+                    notifyCompleted(item);
+                    SmartDownloadService.notifyCompleted(appCtx, item);
+                    return;
+                }
+                // Seamless fallback to single-stream download if server rejected parallel Range requests
+                deleteTempFile(item);
+                item.downloadedBytes = 0L;
+                URL fallbackUrl = new URL(currentUrl);
+                conn = (HttpURLConnection) fallbackUrl.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(25000);
+                if (item.userAgent != null && !item.userAgent.isEmpty()) conn.setRequestProperty("User-Agent", item.userAgent);
+                if (item.cookies != null && !item.cookies.isEmpty()) conn.setRequestProperty("Cookie", item.cookies);
+                if (item.referer != null && !item.referer.isEmpty() && item.referer.startsWith("http")) conn.setRequestProperty("Referer", item.referer);
+                conn.connect();
+                int fCode = conn.getResponseCode();
+                if (fCode != 200 && fCode != 206) throw new Exception("HTTP " + fCode);
+            }
+
+            int bufSize = isFastDownloadEnabled() ? 65536 : 16384;
+            in = new BufferedInputStream(conn.getInputStream(), bufSize);
             fos = new FileOutputStream(partFile, append);
 
-            byte[] buf = new byte[16384];
+            byte[] buf = new byte[bufSize];
             long lastTickTime = System.currentTimeMillis();
             long bytesSinceTick = 0L;
             double emaSpeed = 0.0;
@@ -609,6 +682,93 @@ public class SmartDownloadManager {
             try { if (fos != null) fos.close(); } catch (Throwable ignored) {}
             try { if (in != null) in.close(); } catch (Throwable ignored) {}
             try { if (conn != null) conn.disconnect(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private boolean runMultiConnectionDownload(final DownloadItem item, final String resolvedUrl, final File partFile, final long totalLen) {
+        final int threads = 4;
+        final java.util.concurrent.atomic.AtomicLong totalRead = new java.util.concurrent.atomic.AtomicLong(0L);
+        final java.util.concurrent.atomic.AtomicLong tickRead = new java.util.concurrent.atomic.AtomicLong(0L);
+        final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(threads);
+        ExecutorService chunkPool = Executors.newFixedThreadPool(threads);
+        try {
+            try (java.io.RandomAccessFile rafInit = new java.io.RandomAccessFile(partFile, "rw")) {
+                rafInit.setLength(totalLen);
+            }
+            long chunkSize = totalLen / threads;
+            for (int i = 0; i < threads; i++) {
+                final long start = i * chunkSize;
+                final long end = (i == threads - 1) ? (totalLen - 1L) : ((i + 1) * chunkSize - 1L);
+                chunkPool.execute(() -> {
+                    HttpURLConnection c = null;
+                    InputStream cis = null;
+                    java.io.RandomAccessFile raf = null;
+                    try {
+                        URL u = new URL(resolvedUrl);
+                        c = (HttpURLConnection) u.openConnection();
+                        c.setInstanceFollowRedirects(true);
+                        c.setConnectTimeout(20000);
+                        c.setReadTimeout(25000);
+                        if (item.userAgent != null && !item.userAgent.isEmpty()) c.setRequestProperty("User-Agent", item.userAgent);
+                        if (item.cookies != null && !item.cookies.isEmpty()) c.setRequestProperty("Cookie", item.cookies);
+                        if (item.referer != null && !item.referer.isEmpty() && item.referer.startsWith("http")) c.setRequestProperty("Referer", item.referer);
+                        c.setRequestProperty("Range", "bytes=" + start + "-" + end);
+                        c.connect();
+                        if (c.getResponseCode() != 206) {
+                            failed.set(true);
+                            return;
+                        }
+                        cis = new BufferedInputStream(c.getInputStream(), 32768);
+                        raf = new java.io.RandomAccessFile(partFile, "rw");
+                        raf.seek(start);
+                        byte[] b = new byte[32768];
+                        int r;
+                        while ((r = cis.read(b)) != -1) {
+                            if (failed.get() || item.cancelRequested || item.pauseRequested) break;
+                            raf.write(b, 0, r);
+                            totalRead.addAndGet(r);
+                            tickRead.addAndGet(r);
+                        }
+                    } catch (Throwable t) {
+                        failed.set(true);
+                    } finally {
+                        try { if (raf != null) raf.close(); } catch (Throwable ignored) {}
+                        try { if (cis != null) cis.close(); } catch (Throwable ignored) {}
+                        try { if (c != null) c.disconnect(); } catch (Throwable ignored) {}
+                        latch.countDown();
+                    }
+                });
+            }
+
+            long lastTick = System.currentTimeMillis();
+            double emaSpeed = 0.0;
+            while (latch.getCount() > 0) {
+                try { Thread.sleep(400L); } catch (InterruptedException ignored) {}
+                long now = System.currentTimeMillis();
+                long dt = Math.max(1L, now - lastTick);
+                long delta = tickRead.getAndSet(0L);
+                double inst = (delta * 1000.0) / dt;
+                emaSpeed = (emaSpeed <= 0.0) ? inst : (emaSpeed * 0.55 + inst * 0.45);
+                item.downloadedBytes = Math.min(totalLen, totalRead.get());
+                item.speedBytesPerSec = (long) emaSpeed;
+                if (item.totalBytes > item.downloadedBytes && item.speedBytesPerSec > 0) {
+                    item.etaSeconds = Math.max(1L, (item.totalBytes - item.downloadedBytes) / item.speedBytesPerSec);
+                } else {
+                    item.etaSeconds = -1L;
+                }
+                lastTick = now;
+                notifyUpdated();
+                SmartDownloadService.notifyProgress(appCtx);
+                if (failed.get() || item.cancelRequested || item.pauseRequested) break;
+            }
+            try { latch.await(15, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignored) {}
+            item.downloadedBytes = Math.min(totalLen, totalRead.get());
+            return !failed.get() && !item.cancelRequested && !item.pauseRequested && totalRead.get() >= totalLen;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            chunkPool.shutdownNow();
         }
     }
 
