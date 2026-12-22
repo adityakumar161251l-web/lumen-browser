@@ -46,7 +46,7 @@ public final class SmartVideoPlayerScript {
 
             // Inject !important CSS so YouTube ResizeObserver can NEVER push video off-center!
             + "var stEl=document.getElementById('__smart_va_css');"
-            + "if(!stEl){stEl=document.createElement('style');stEl.id='__smart_va_css';stEl.textContent='#__smart_player_stage video{position:static!important;inset:auto!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;padding:0!important;transform:none!important;object-fit:contain!important;background:#000!important;}#__smart_player_stage.fit-cover video{object-fit:cover!important;}';(document.head||document.documentElement).appendChild(stEl);}"
+            + "if(!stEl){stEl=document.createElement('style');stEl.id='__smart_va_css';stEl.textContent='#__smart_player_stage video{position:static!important;inset:auto!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;margin:0!important;padding:0!important;transform:none!important;object-fit:contain!important;background:#000!important;opacity:1!important;visibility:visible!important;display:block!important;}#__smart_player_stage.fit-cover video{object-fit:cover!important;}';(document.head||document.documentElement).appendChild(stEl);}"
 
             // 1. Floating Dark-Glass Trigger Dock positioned right BELOW the active video
             + "var pill=document.createElement('div');"
@@ -209,7 +209,7 @@ public final class SmartVideoPlayerScript {
 
             + "function mount(){var root=document.body||document.documentElement;if(!root)return;if(!pill.parentNode)root.appendChild(pill);if(!ov.parentNode)root.appendChild(ov);}"
             + "function bindVideo(v){if(!v)return;activeV=v;window.__smartActiveVideo=v;mount();positionPill();syncUi();}"
-            + "function scanVideos(){var vs=document.querySelectorAll('video');var best=null;for(var i=0;i<vs.length;i++){var v=vs[i];var r=v.getBoundingClientRect();if(r.width>=120&&r.height>=80){if(!v.paused){best=v;break;}if(!best)best=v;}}if(best){bindVideo(best);}else if(!inPlayer&&activeV&&!document.contains(activeV)){pill.style.display='none';activeV=null;}else{positionPill();}}"
+            + "function scanVideos(){var vs=document.querySelectorAll('video');var best=null;for(var i=0;i<vs.length;i++){var v=vs[i];var r=v.getBoundingClientRect();var isMainSize=(r.width>=240&&r.height>=130)||(r.width>=window.innerWidth*0.62&&r.height>=110);var isTinyPreview=(v.muted&&v.loop&&isFinite(v.duration)&&v.duration>0&&v.duration<15&&r.width<window.innerWidth*0.75);if(isMainSize&&!isTinyPreview){if(!v.paused){best=v;break;}if(!best)best=v;}}if(best){bindVideo(best);}else if(!inPlayer){pill.style.display='none';if(activeV&&!document.contains(activeV))activeV=null;}}"
             + "window.__smartVaScan=scanVideos;"
             + "window.__smartVaTeardown=function(){try{closeSmartPlayer();if(pill.parentNode)pill.parentNode.removeChild(pill);if(ov.parentNode)ov.parentNode.removeChild(ov);window.__smartVaInit=0;}catch(e){}};"
             + "window.addEventListener('scroll',positionPill,{passive:true});"

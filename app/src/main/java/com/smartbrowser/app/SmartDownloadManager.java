@@ -528,9 +528,18 @@ public class SmartDownloadManager {
             }
 
             String ct = conn.getContentType();
-            if (ct != null && !ct.isEmpty() && ("*/*".equals(item.mimeType) || "application/octet-stream".equals(item.mimeType))) {
+            if (ct != null && !ct.isEmpty()) {
                 int semi = ct.indexOf(';');
-                item.mimeType = semi > 0 ? ct.substring(0, semi).trim() : ct.trim();
+                String cleanCt = (semi > 0 ? ct.substring(0, semi).trim() : ct.trim()).toLowerCase(Locale.US);
+                boolean isGeneric = item.mimeType == null || item.mimeType.isEmpty() || "*/*".equals(item.mimeType) || "application/octet-stream".equals(item.mimeType);
+                boolean isRealMediaCt = cleanCt.startsWith("video/") || cleanCt.startsWith("audio/") || cleanCt.startsWith("image/") || cleanCt.equals("application/pdf");
+                if (isGeneric || (isRealMediaCt && !cleanCt.equalsIgnoreCase(item.mimeType))) {
+                    item.mimeType = cleanCt;
+                }
+            }
+            if (item.mimeType == null || item.mimeType.isEmpty() || "*/*".equals(item.mimeType) || "application/octet-stream".equals(item.mimeType)) {
+                String guessed = guessMimeFromName(item.fileName);
+                if (!"*/*".equals(guessed)) item.mimeType = guessed;
             }
 
             String acceptRanges = conn.getHeaderField("Accept-Ranges");
@@ -906,6 +915,10 @@ public class SmartDownloadManager {
                     ? Uri.parse(item.savedUri)
                     : Uri.fromFile(new File(item.savedUri));
             String mime = (item.mimeType != null && !item.mimeType.isEmpty()) ? item.mimeType : "*/*";
+            String extMime = guessMimeFromName(item.fileName);
+            if (!"*/*".equals(extMime) && ("*/*".equals(mime) || "application/octet-stream".equals(mime) || (extMime.startsWith("video/") && !mime.startsWith("video/")) || (extMime.startsWith("audio/") && !mime.startsWith("audio/")))) {
+                mime = extMime;
+            }
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(uri, mime);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);

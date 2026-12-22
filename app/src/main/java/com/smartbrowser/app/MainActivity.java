@@ -867,9 +867,9 @@ public class MainActivity extends Activity {
                 am.getMemoryInfo(mi);
                 long totalGb = mi.totalMem / (1024L * 1024L * 1024L);
                 isLowRamDevice = am.isLowRamDevice() || totalGb <= 3;
-                if (isLowRamDevice) maxLiveTabs = 3;
-                else if (totalGb <= 5) maxLiveTabs = 4;
-                else maxLiveTabs = 6;
+                if (isLowRamDevice) maxLiveTabs = 6;
+                else if (totalGb <= 5) maxLiveTabs = 10;
+                else maxLiveTabs = 16;
             }
         } catch (Throwable ignored) {}
 
@@ -1072,17 +1072,17 @@ public class MainActivity extends Activity {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) {
-            trimBackgroundTabs(1);
-        } else if (level >= TRIM_MEMORY_RUNNING_LOW) {
-            trimBackgroundTabs(isLowRamDevice ? 1 : 2);
+        // Never evict live tabs on TRIM_MEMORY_UI_HIDDEN (20) / BACKGROUND (40) / MODERATE (60)
+        // so websites stay loaded for hours/days across app switches (Opera-style persistence)
+        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) {
+            trimBackgroundTabs(isLowRamDevice ? 2 : 4);
         }
     }
 
     @Override
     public void onLowMemory() {
         super.onLowMemory();
-        trimBackgroundTabs(1);
+        trimBackgroundTabs(isLowRamDevice ? 2 : 3);
     }
 
     @Override
@@ -2072,6 +2072,11 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
+        wv.setBackgroundColor((isCurrentDark() || tabKey.startsWith("inc_"))
+            ? Color.parseColor("#0D111C") : Color.parseColor("#F5F8FD"));
+        if (Build.VERSION.SDK_INT >= 26) {
+            try { wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false); } catch (Throwable ignored) {}
+        }
         wv.setVisibility(View.GONE);
         configureContentWebView(wv, tabKey);
         attachWebViewPullToRefresh(wv);
@@ -19121,8 +19126,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void downloadUrl(String url, String fileName) {
             runOnUiThread(() -> {
-                String safeName = (fileName != null && !fileName.isEmpty()) ? fileName : "download.jpg";
-                enqueueDownload(url, mobileUa, "image/jpeg", safeName, "HD Image");
+                String safeName = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "";
+                if (safeName.isEmpty() && url != null) {
+                    try {
+                        String guessed = android.webkit.URLUtil.guessFileName(url, null, null);
+                        if (guessed != null && !guessed.trim().isEmpty()) safeName = guessed.trim();
+                    } catch (Throwable ignored) {}
+                }
+                if (safeName.isEmpty()) safeName = "download_" + System.currentTimeMillis() + ".bin";
+                String mime = SmartDownloadManager.guessMimeFromName(safeName);
+                if (mime == null || mime.isEmpty() || "*/*".equals(mime)) {
+                    mime = "application/octet-stream";
+                }
+                String label = mime.startsWith("video/") ? "Video"
+                    : (mime.startsWith("audio/") ? "Audio"
+                    : (mime.startsWith("image/") ? "Image" : "Downloading"));
+                enqueueDownload(url, mobileUa, mime, safeName, label);
             });
         }
 
@@ -22187,7 +22206,7 @@ public class MainActivity extends Activity {
                             if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
                                 downloadHlsStreamToFile(u, dlName);
                             } else {
-                                nativeBridge.downloadUrl(u, "");
+                                nativeBridge.downloadUrl(u, dlName);
                                 android.widget.Toast.makeText(this, "Downloading " + dlName, android.widget.Toast.LENGTH_SHORT).show();
                             }
                         };

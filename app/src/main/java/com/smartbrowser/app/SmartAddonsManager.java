@@ -80,7 +80,7 @@ public final class SmartAddonsManager {
               "var bg=getComputedStyle(document.body||document.documentElement).backgroundColor||'';" +
               "var m=bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);" +
               "if(m){var a=m[4]!==undefined?parseFloat(m[4]):1;var lum=(0.299*+m[1]+0.587*+m[2]+0.114*+m[3]);if(a>0.5&&lum<85){var ex=document.getElementById('lumen_dark');if(ex)ex.remove();return;}}" +
-              "var s=document.getElementById('lumen_dark');if(!s){s=document.createElement('style');s.id='lumen_dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#121212!important}img,video,picture,svg,iframe,canvas{filter:invert(1) hue-rotate(180deg)!important}';(document.head||document.documentElement).appendChild(s);}" +
+              "var s=document.getElementById('lumen_dark');if(!s){s=document.createElement('style');s.id='lumen_dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#121212!important}img,video,picture,svg,iframe,canvas,#__smart_va_pill,#__smart_player_ov{filter:invert(1) hue-rotate(180deg)!important}#__smart_player_ov video,#__smart_player_ov svg,#__smart_va_pill svg{filter:none!important}';(document.head||document.documentElement).appendChild(s);}" +
               "}catch(e){}})();"
             : "(function(){var s=document.getElementById('lumen_dark');if(s)s.remove();})();";
         return js;
