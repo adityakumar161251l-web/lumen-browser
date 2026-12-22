@@ -3670,7 +3670,7 @@ public class MainActivity extends Activity {
             "  return _ac.apply(this,arguments);" +
             "};" +
             "document.addEventListener('click',function(ev){" +
-            "  try{var a=ev.target&&ev.target.closest?ev.target.closest('a[download],a[href^="blob:"]'):null;" +
+            "  try{var a=ev.target&&ev.target.closest?ev.target.closest('a[download],a[href^=\"blob:\"]'):null;" +
             "  if(a)captureAnchor(a);}catch(e){}" +
             "},true);" +
             "}catch(e){}})();";
