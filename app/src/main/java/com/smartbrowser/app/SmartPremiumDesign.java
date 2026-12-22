@@ -62,15 +62,17 @@ public final class SmartPremiumDesign {
         int topSheen;
         if (isDark) {
             if (amoled) {
-                topFill = isDock ? Color.argb(214, 16, 18, 26) : Color.argb(182, 14, 16, 24);
-                botFill = isDock ? Color.argb(226, 6, 7, 11) : Color.argb(196, 5, 6, 10);
-                outerRim = Color.argb(isDock ? 58 : 46, 255, 255, 255);
-                topSheen = Color.argb(isDock ? 30 : 20, 255, 255, 255);
+                int fill = isDock ? Color.argb(200, 10, 12, 18) : Color.argb(168, 10, 12, 18);
+                topFill = fill;
+                botFill = fill;
+                outerRim = Color.argb(46, 255, 255, 255);
+                topSheen = 0;
             } else {
-                topFill = isDock ? Color.argb(214, 28, 34, 52) : Color.argb(168, 26, 32, 50);
-                botFill = isDock ? Color.argb(224, 15, 19, 31) : Color.argb(184, 13, 17, 29);
-                outerRim = Color.argb(isDock ? 64 : 50, 255, 255, 255);
-                topSheen = Color.argb(isDock ? 34 : 24, 255, 255, 255);
+                int fill = isDock ? Color.argb(198, 18, 22, 36) : Color.argb(150, 18, 22, 36);
+                topFill = fill;
+                botFill = fill;
+                outerRim = Color.argb(46, 255, 255, 255);
+                topSheen = 0;
             }
         } else {
             topFill = isDock ? Color.argb(240, 255, 255, 255) : Color.argb(228, 255, 255, 255);
@@ -110,17 +112,19 @@ public final class SmartPremiumDesign {
         int ambientTop;
         if (isDark) {
             if (amoled) {
-                topFill = Color.argb(252, 12, 14, 21);
-                midFill = Color.argb(252, 6, 7, 11);
-                botFill = Color.argb(255, 3, 4, 6);
-                rim = Color.argb(56, 255, 255, 255);
-                ambientTop = withAlpha(lighten(accentColor, 0.25f), 26);
+                int fill = Color.argb(248, 8, 10, 15);
+                topFill = fill;
+                midFill = fill;
+                botFill = fill;
+                rim = Color.argb(38, 255, 255, 255);
+                ambientTop = 0;
             } else {
-                topFill = Color.argb(248, 25, 31, 46);
-                midFill = Color.argb(250, 19, 24, 36);
-                botFill = Color.argb(252, 15, 19, 29);
-                rim = Color.argb(52, 255, 255, 255);
-                ambientTop = withAlpha(lighten(accentColor, 0.2f), 30);
+                int fill = Color.argb(245, 20, 25, 37);
+                topFill = fill;
+                midFill = fill;
+                botFill = fill;
+                rim = Color.argb(38, 255, 255, 255);
+                ambientTop = 0;
             }
         } else {
             topFill = Color.argb(252, 252, 253, 255);
@@ -159,13 +163,15 @@ public final class SmartPremiumDesign {
         int rim;
         if (isDark) {
             if (amoled) {
-                topFill = Color.argb(38, 255, 255, 255);
-                botFill = Color.argb(22, 255, 255, 255);
-                rim = Color.argb(42, 255, 255, 255);
+                int fill = Color.argb(28, 255, 255, 255);
+                topFill = fill;
+                botFill = fill;
+                rim = Color.argb(34, 255, 255, 255);
             } else {
-                topFill = Color.argb(34, 255, 255, 255);
-                botFill = Color.argb(18, 255, 255, 255);
-                rim = Color.argb(40, 255, 255, 255);
+                int fill = Color.argb(22, 255, 255, 255);
+                topFill = fill;
+                botFill = fill;
+                rim = Color.argb(34, 255, 255, 255);
             }
         } else {
             topFill = Color.argb(255, 255, 255, 255);
@@ -194,10 +200,10 @@ public final class SmartPremiumDesign {
      * Secondary frosted pill button (Cancel, Done, Filter, etc.).
      */
     public static Drawable glassPill(Context ctx, boolean isDark, int radiusDp, int accentHint) {
-        int topCol = isDark ? blend(Color.argb(230, 42, 50, 68), accentHint, 0.10f) : Color.argb(250, 242, 245, 251);
-        int botCol = isDark ? Color.argb(236, 30, 36, 52) : Color.argb(248, 229, 235, 245);
-        int rim = isDark ? Color.argb(54, 255, 255, 255) : Color.argb(24, 15, 23, 42);
-        int sheen = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(180, 255, 255, 255);
+        int topCol = isDark ? Color.parseColor("#252E42") : Color.argb(250, 242, 245, 251);
+        int botCol = isDark ? Color.parseColor("#252E42") : Color.argb(248, 229, 235, 245);
+        int rim = isDark ? Color.argb(38, 255, 255, 255) : Color.argb(24, 15, 23, 42);
+        int sheen = isDark ? 0 : Color.argb(180, 255, 255, 255);
         return layeredButton(ctx, topCol, botCol, radiusDp, rim, sheen);
     }
 
@@ -234,9 +240,9 @@ public final class SmartPremiumDesign {
             botCol = Color.argb(240, 38, 25, 68);
             rim = Color.argb(120, 192, 132, 252);
         } else if (isDark) {
-            topCol = amoled ? Color.argb(240, 30, 32, 42) : Color.argb(240, 44, 52, 72);
-            botCol = amoled ? Color.argb(245, 18, 20, 28) : Color.argb(245, 29, 35, 52);
-            rim = withAlpha(lighten(accentColor, 0.35f), 74);
+            topCol = amoled ? Color.argb(240, 20, 22, 28) : Color.parseColor("#252E42");
+            botCol = amoled ? Color.argb(240, 20, 22, 28) : Color.parseColor("#252E42");
+            rim = Color.argb(46, 255, 255, 255);
         } else {
             topCol = Color.argb(255, 255, 255, 255);
             botCol = Color.argb(252, 242, 246, 253);
