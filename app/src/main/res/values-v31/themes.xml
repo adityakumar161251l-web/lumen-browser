@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Lumen" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F2F5FC</item>
+        <item name="android:windowBackground">#eef2fb</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
@@ -11,7 +11,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:forceDarkAllowed">false</item>
-        <item name="android:windowSplashScreenBackground">#F2F5FC</item>
+        <item name="android:windowSplashScreenBackground">#eef2fb</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_blank</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>

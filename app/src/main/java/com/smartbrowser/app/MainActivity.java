@@ -4346,7 +4346,20 @@ public class MainActivity extends Activity {
      */
     private android.graphics.drawable.Drawable makeLumenGlassDrawable(boolean isDark, int radiusDp, boolean isDock) {
         boolean amoled = isDark && isAmoledBlackEnabled();
-        return SmartPremiumDesign.glassCard(this, isDark, amoled, radiusDp, isDock);
+        int fillCol;
+        int rimCol;
+        if (isDark) {
+            if (amoled) {
+                fillCol = isDock ? Color.argb(200, 10, 12, 18) : Color.argb(168, 10, 12, 18);
+            } else {
+                fillCol = isDock ? Color.argb(198, 18, 22, 36) : Color.argb(150, 18, 22, 36);
+            }
+            rimCol = Color.argb(46, 255, 255, 255);
+        } else {
+            fillCol = isDock ? Color.argb(226, 255, 255, 255) : Color.argb(212, 255, 255, 255);
+            rimCol  = Color.argb(175, 255, 255, 255);
+        }
+        return makeHairlineBg(fillCol, radiusDp, rimCol);
     }
 
     /** v127: Clean Inner Card for Settings & Menu Sheets (matches Screenshot 589: crisp dark slate card, zero fog) */
@@ -4377,15 +4390,20 @@ public class MainActivity extends Activity {
 
     private android.graphics.drawable.Drawable makeLumenSheetInnerCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
-        return SmartPremiumDesign.innerCard(this, isDark, amoled, radiusDp);
+        int fillCol = isDark
+            ? (amoled ? Color.argb(28, 255, 255, 255) : Color.argb(22, 255, 255, 255))
+            : Color.argb(246, 255, 255, 255);
+        int rimCol = isDark
+            ? Color.argb(34, 255, 255, 255)
+            : Color.argb(22, 15, 23, 42);
+        return makeHairlineBg(fillCol, radiusDp, rimCol);
     }
 
     private void applyLumenFloatingShadow(View v, boolean isDark, boolean isDock) {
         if (v == null || Build.VERSION.SDK_INT < 21) return;
         // Keep Home cards clean & crisp (zero muddy dark rectangle under translucent glass)
         if (isDock) {
-            int shadowCol = isDark ? Color.argb(135, 0, 0, 0) : Color.argb(38, 15, 23, 42);
-            SmartPremiumDesign.applyColoredElevation(v, this, 8, shadowCol);
+            applyLiquidElevation(v, 4, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(28, 15, 23, 42));
         } else {
             v.setElevation(0f);
         }
@@ -4556,10 +4574,16 @@ public class MainActivity extends Activity {
             int bg = isAndroidUiStyle()
                 ? getM3Surface(isDark)
                 : (isDark ? (amoled ? Color.parseColor("#0A0A0D") : Color.parseColor("#141720")) : Color.parseColor("#F4F7FC"));
-            int rim = isDark ? Color.argb(42, 255, 255, 255) : Color.parseColor("#DCE3F0");
+            int rim = isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#DCE3F0");
             return makeRoundBg(bg, radiusDp, rim, 1);
         }
-        return SmartPremiumDesign.sheetSurface(this, isDark, amoled, radiusDp, getActiveAccentColor(isDark));
+        int sheetCol = isDark
+            ? (amoled ? Color.argb(248, 8, 10, 15) : Color.argb(245, 20, 25, 37))
+            : Color.argb(245, 244, 247, 252);
+        int sheetRim = isDark
+            ? Color.argb(38, 255, 255, 255)
+            : Color.argb(230, 255, 255, 255);
+        return makeHairlineBg(sheetCol, radiusDp, sheetRim);
     }
 
     /** v80 Full-Screen Ambient Liquid Glass Canvas (Country Onboarding, Downloads, Full Views) */
@@ -6034,13 +6058,11 @@ public class MainActivity extends Activity {
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
         head.setPadding(dpToPx(2), 0, dpToPx(2), dpToPx(12));
 
-        final int activeAccent = getActiveAccentColor(isDark);
-
         TextView titleTv = new TextView(this);
         titleTv.setText(title);
         titleTv.setTextColor(ink1);
-        titleTv.setTextSize(20.5f);
-        SmartPremiumDesign.applyDisplayTitle(titleTv);
+        titleTv.setTextSize(20f);
+        titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
         head.addView(titleTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (rightBtnTxt != null && !rightBtnTxt.isEmpty()) {
@@ -6048,10 +6070,9 @@ public class MainActivity extends Activity {
             rBtn.setText(rightBtnTxt);
             rBtn.setTextColor(rightBtnColor);
             rBtn.setTextSize(13f);
-            SmartPremiumDesign.applyBodyLabel(rBtn, true);
-            rBtn.setBackground(SmartPremiumDesign.glassPill(this, isDark, 99, rightBtnColor));
+            rBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            rBtn.setBackground(makeRoundBg(pillBg, 99, 0, 0));
             rBtn.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
-            attachIosSpringPress(rBtn);
             if (onRightClick != null) rBtn.setOnClickListener(onRightClick);
             android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rlp.rightMargin = dpToPx(8);
@@ -6061,14 +6082,22 @@ public class MainActivity extends Activity {
         TextView doneBtn = new TextView(this);
         doneBtn.setText(doneLabel != null ? doneLabel : "Done");
         doneBtn.setTextSize(13.5f);
-        SmartPremiumDesign.applyBodyLabel(doneBtn, true);
+        doneBtn.setTypeface(null, android.graphics.Typeface.BOLD);
         if (blueDonePill) {
             doneBtn.setTextColor(Color.WHITE);
-            doneBtn.setBackground(SmartPremiumDesign.accentPill(this, activeAccent, 99));
-            applyLiquidElevation(doneBtn, 4, SmartPremiumDesign.withAlpha(activeAccent, 105));
+            android.graphics.drawable.GradientDrawable blueBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ Color.parseColor("#1DA1FF"), Color.parseColor("#0A7BFF") });
+            blueBg.setCornerRadius(dpToPx(99));
+            doneBtn.setBackground(blueBg);
+            applyLiquidElevation(doneBtn, 4, Color.argb(95, 10, 132, 255));
         } else {
-            doneBtn.setTextColor(isDark ? SmartPremiumDesign.lighten(activeAccent, 0.25f) : activeAccent);
-            doneBtn.setBackground(SmartPremiumDesign.glassPill(this, isDark, 99, activeAccent));
+            doneBtn.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#007AFF"));
+            doneBtn.setBackground(makeLiquidGlassSurface(
+                isDark ? Color.argb(220, 42, 54, 80) : Color.argb(245, 238, 243, 251),
+                isDark ? Color.argb(230, 31, 41, 62) : Color.argb(245, 224, 232, 245),
+                99, isDark ? Color.argb(45, 255, 255, 255) : Color.argb(240, 255, 255, 255), 1,
+                isDark ? Color.argb(34, 255, 255, 255) : Color.argb(150, 255, 255, 255)));
             applyLiquidElevation(doneBtn, 2, softShadow);
         }
         doneBtn.setPadding(dpToPx(16), dpToPx(7), dpToPx(16), dpToPx(7));
@@ -6078,7 +6107,7 @@ public class MainActivity extends Activity {
         sheet.addView(head);
 
         View hdrDiv = new View(this);
-        hdrDiv.setBackground(SmartPremiumDesign.insetHairlineDivider(isDark));
+        hdrDiv.setBackgroundColor(isDark ? Color.argb(26, 255, 255, 255) : Color.argb(20, 15, 23, 42));
         android.widget.LinearLayout.LayoutParams hdLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
         hdLp.bottomMargin = dpToPx(14);
         sheet.addView(hdrDiv, hdLp);
@@ -9004,29 +9033,27 @@ public class MainActivity extends Activity {
             }
         }
         if (nativeOmniPill != null) {
-            boolean dockFocusedNow = (nativeDockInput != null && nativeDockInput.hasFocus());
-            final int dockAccent = inc ? Color.parseColor("#A855F7") : getActiveAccentColor(effDark);
             if (dockSolid) {
                 int oBg = inc ? Color.parseColor("#2B1E4A")
                     : (androidUi ? getM3PillSurface(effDark) : (effDark ? (amoled ? Color.parseColor("#18181C") : Color.parseColor("#282A30")) : Color.parseColor("#EEF1F6")));
-                int oRim = dockFocusedNow ? SmartPremiumDesign.withAlpha(dockAccent, effDark ? 190 : 170) : Color.TRANSPARENT;
-                nativeOmniPill.setBackground(makeRoundBg(oBg, 24, oRim, dockFocusedNow ? 1 : 0));
+                nativeOmniPill.setBackground(makeRoundBg(oBg, 24, Color.TRANSPARENT, 0));
             } else {
                 int oBg = inc ? Color.argb(66, 139, 92, 246)
-                    : (effDark ? Color.argb(30, 255, 255, 255) : Color.argb(38, 116, 128, 158));
-                int oRim = dockFocusedNow
-                    ? SmartPremiumDesign.withAlpha(dockAccent, effDark ? 200 : 185)
-                    : (inc ? Color.argb(105, 192, 132, 252)
-                        : (effDark ? Color.argb(44, 255, 255, 255) : Color.argb(145, 255, 255, 255)));
+                    : (effDark ? Color.argb(28, 255, 255, 255) : Color.argb(36, 116, 128, 158));
+                int oRim = inc ? Color.argb(95, 192, 132, 252)
+                    : (effDark ? Color.argb(34, 255, 255, 255) : Color.argb(120, 255, 255, 255));
                 nativeOmniPill.setBackground(makeHairlineBg(oBg, 24, oRim));
             }
+            boolean dockFocusedNow = (nativeDockInput != null && nativeDockInput.hasFocus());
             boolean hideDupOmniNow = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedNow;
             nativeOmniPill.setVisibility(hideDupOmniNow ? View.GONE : View.VISIBLE);
             if (nativeOmniHost != null) nativeOmniHost.setVisibility(hideDupOmniNow ? View.GONE : View.VISIBLE);
             if (nativeOmniPill.getChildCount() > 0 && nativeOmniPill.getChildAt(0) instanceof FrameLayout) {
                 FrameLayout gPod = (FrameLayout) nativeOmniPill.getChildAt(0);
-                gPod.setBackground(SmartPremiumDesign.omniPodSurface(this, effDark, amoled, inc, dockAccent));
-                applyLiquidElevation(gPod, 3, effDark ? Color.argb(110, 0, 0, 0) : Color.argb(34, 15, 23, 42));
+                gPod.setBackground(makeLiquidGlassSurface(
+                    Color.argb(255, 255, 255, 255), Color.argb(250, 246, 249, 255),
+                    99, Color.argb(240, 255, 255, 255), 1, Color.argb(210, 255, 255, 255)));
+                applyLiquidElevation(gPod, 3, Color.argb(38, 15, 23, 42));
             }
         }
         if (nativeDockInput != null) {
@@ -14460,8 +14487,8 @@ public class MainActivity extends Activity {
             v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
             if (v instanceof TextView) ((TextView) v).setTextColor(ink1);
         } else if ("nhAccentBg".equals(tag)) {
-            int avBg = nativeWpAccentColor != 0 ? nativeWpAccentColor : getActiveAccentColor(dark);
-            v.setBackground(SmartPremiumDesign.accentPill(this, avBg, 99));
+            int avBg = dark ? Color.parseColor("#6366F1") : nativeWpAccentColor;
+            v.setBackground(makeRoundBg(avBg, 99, 0, 0));
         } else if ("nhAccentTxt".equals(tag) && v instanceof TextView) {
             ((TextView) v).setTextColor(nativeWpAccentColor);
         } else if ("nhInk1".equals(tag) && v instanceof TextView) {
