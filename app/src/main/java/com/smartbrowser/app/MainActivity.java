@@ -112,6 +112,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -9143,7 +9144,7 @@ public class MainActivity extends Activity {
             grp5.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Browsing Data", "History, cookies, downloads, tabs & bookmarks", Color.parseColor("#EF4444"), true,
                 v -> { dlg.dismiss(); emitSheetAction("openClearData", ""); }));
             if (isUmpPrivacyOptionsRequired()) {
-                grp5.addView(makeGroupedIconNavRow(isDark, "shield_check", "#10B981", "#059669", "Ad Privacy Options", "Manage GDPR / regional ad consent preferences", 0, true,
+                grp5.addView(makeGroupedIconNavRow(isDark, "shield_check", "#10B981", "#059669", "Ad Privacy Options", "Manage GDPR / regional ad consent preferences", 0, false,
                     v -> {
                         dlg.dismiss();
                         try {
@@ -14100,8 +14101,8 @@ public class MainActivity extends Activity {
         if (smartState != null && smartState.activeIncognito) return;
         suggestionExecutor.execute(() -> {
             try {
-                String eng = (smartState != null && smartState.searchEngine != null)
-                    ? smartState.searchEngine.toLowerCase(Locale.US) : "google";
+                String eng = (smartState != null && smartState.engine != null)
+                    ? smartState.engine.toLowerCase(Locale.US) : "google";
                 String encQ = java.net.URLEncoder.encode(q, "UTF-8");
                 String urlStr;
                 if (eng.contains("duck") || eng.contains("ddg")) {
@@ -23835,7 +23836,7 @@ public class MainActivity extends Activity {
                 if (iconNames != null && idx < iconNames.length && iconNames[idx] != null) {
                     boolean isDest = "close".equals(iconNames[idx]) || "trash".equals(iconNames[idx]);
                     int icCol = isDest ? Color.parseColor("#EF4444") : acc;
-                    NativeLineIconView iv = new NativeLineIconView(this, iconNames[idx], icCol);
+                    NativeLineIconView iv = new NativeLineIconView(this, iconNames[idx], icCol, 1.9f);
                     android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(19), dpToPx(19));
                     ilp.rightMargin = dpToPx(12);
                     row.addView(iv, ilp);
@@ -23940,7 +23941,7 @@ public class MainActivity extends Activity {
                 int tCol = modeTints[idx];
                 android.widget.FrameLayout icoBox = new android.widget.FrameLayout(this);
                 icoBox.setBackground(makeRoundBg(Color.argb(isDark ? 44 : 26, Color.red(tCol), Color.green(tCol), Color.blue(tCol)), 11, 0, 0));
-                NativeLineIconView ico = new NativeLineIconView(this, modes[idx][0], tCol);
+                NativeLineIconView ico = new NativeLineIconView(this, modes[idx][0], tCol, 1.9f);
                 android.widget.FrameLayout.LayoutParams icLp = new android.widget.FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), android.view.Gravity.CENTER);
                 icoBox.addView(ico, icLp);
                 android.widget.LinearLayout.LayoutParams ibLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
