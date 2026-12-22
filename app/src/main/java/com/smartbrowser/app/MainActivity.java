@@ -22483,174 +22483,26 @@ public class MainActivity extends Activity {
         return "";
     }
 
+    private SmartIosSheets.SheetFactory iosSheetFactory() {
+        return (dk, ttl, doneLbl, bodyRef) -> createLiquidNativeSheet(dk, ttl, null, 0, null, doneLbl, false, 0f, bodyRef);
+    }
+
     private void showIosConfirmSheet(
             final String title, final String message,
             final String posText, final String negText, final boolean destructive,
             final Runnable onPos, final Runnable onNeg) {
-        try {
-            final boolean isDark = isCurrentDark();
-            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(
-                isDark, title, null, 0, null, null, false, 0f, bodyRef);
-            final android.widget.LinearLayout body = bodyRef[0];
-            final int ink2 = isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155");
-            final int acc = destructive ? Color.parseColor("#EF4444") : getActiveAccentColor(isDark);
-            final boolean[] handled = new boolean[]{ false };
-
-            if (message != null && !message.isEmpty()) {
-                TextView msgTv = new TextView(this);
-                msgTv.setText(message);
-                msgTv.setTextColor(ink2);
-                msgTv.setTextSize(14f);
-                msgTv.setLineSpacing(dpToPx(3), 1.0f);
-                android.widget.LinearLayout.LayoutParams mlp = new android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                mlp.bottomMargin = dpToPx(16);
-                body.addView(msgTv, mlp);
-            }
-
-            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(this);
-            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            if (negText != null && !negText.isEmpty()) {
-                TextView negBtn = new TextView(this);
-                negBtn.setText(negText);
-                negBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
-                negBtn.setTextSize(14.5f);
-                negBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                negBtn.setGravity(android.view.Gravity.CENTER);
-                negBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                negBtn.setBackground(makeRoundBg(isDark ? Color.argb(34, 255, 255, 255) : Color.argb(18, 15, 23, 42), 14, 0, 0));
-                negBtn.setOnClickListener(v -> {
-                    handled[0] = true;
-                    dlg.dismiss();
-                    if (onNeg != null) onNeg.run();
-                });
-                android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                nlp.rightMargin = dpToPx(10);
-                btnRow.addView(negBtn, nlp);
-            }
-
-            TextView posBtn = new TextView(this);
-            posBtn.setText(posText != null ? posText : "OK");
-            posBtn.setTextColor(Color.WHITE);
-            posBtn.setTextSize(14.5f);
-            posBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            posBtn.setGravity(android.view.Gravity.CENTER);
-            posBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            posBtn.setBackground(makeRoundBg(acc, 14, 0, 0));
-            posBtn.setOnClickListener(v -> {
-                handled[0] = true;
-                dlg.dismiss();
-                if (onPos != null) onPos.run();
-            });
-            btnRow.addView(posBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            body.addView(btnRow);
-
-            dlg.setOnDismissListener(d -> {
-                if (!handled[0] && onNeg != null) onNeg.run();
-            });
-            dlg.show();
-        } catch (Throwable t) {
-            android.util.Log.w("SmartBrowser", "showIosConfirmSheet failed", t);
-            if (onNeg != null) onNeg.run();
-        }
+        boolean dk = isCurrentDark();
+        SmartIosSheets.showConfirm(this, dk, getActiveAccentColor(dk), iosSheetFactory(), title, message, posText, negText, destructive, onPos, onNeg);
     }
 
     private void showIosChoiceSheet(final String title, final String[] options, final String[] iconNames, final java.util.function.IntConsumer onPick) {
-        try {
-            final boolean isDark = isCurrentDark();
-            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(
-                isDark, title, null, 0, null, "Cancel", false, 0f, bodyRef);
-            final android.widget.LinearLayout body = bodyRef[0];
-            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
-            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
-            final int acc = getActiveAccentColor(isDark);
-
-            for (int i = 0; i < options.length; i++) {
-                final int idx = i;
-                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setBackground(makeRoundBg(cardBg, 15, 0, 0));
-                row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
-                if (iconNames != null && idx < iconNames.length && iconNames[idx] != null) {
-                    boolean isDest = "close".equals(iconNames[idx]) || "trash".equals(iconNames[idx]);
-                    int icCol = isDest ? Color.parseColor("#EF4444") : acc;
-                    NativeLineIconView iv = new NativeLineIconView(this, iconNames[idx], icCol, 1.9f);
-                    android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(19), dpToPx(19));
-                    ilp.rightMargin = dpToPx(12);
-                    row.addView(iv, ilp);
-                }
-                TextView tv = new TextView(this);
-                tv.setText(options[idx]);
-                tv.setTextColor(ink1);
-                tv.setTextSize(14.5f);
-                tv.setTypeface(null, android.graphics.Typeface.BOLD);
-                row.addView(tv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                row.setOnClickListener(v -> {
-                    dlg.dismiss();
-                    if (onPick != null) onPick.accept(idx);
-                });
-                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlp.bottomMargin = dpToPx(9);
-                body.addView(row, rlp);
-            }
-            dlg.show();
-        } catch (Throwable ignored) {}
+        boolean dk = isCurrentDark();
+        SmartIosSheets.showChoice(this, dk, getActiveAccentColor(dk), iosSheetFactory(), title, options, iconNames, onPick);
     }
 
     private void showIosFormSheet(final String title, final View contentView, final String posText, final String negText, final Runnable onPos) {
-        try {
-            final boolean isDark = isCurrentDark();
-            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(
-                isDark, title, null, 0, null, null, false, 0f, bodyRef);
-            final android.widget.LinearLayout body = bodyRef[0];
-            final int acc = getActiveAccentColor(isDark);
-
-            if (contentView != null) {
-                if (contentView.getParent() instanceof ViewGroup) {
-                    ((ViewGroup) contentView.getParent()).removeView(contentView);
-                }
-                android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                clp.bottomMargin = dpToPx(14);
-                body.addView(contentView, clp);
-            }
-
-            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(this);
-            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            TextView negBtn = new TextView(this);
-            negBtn.setText(negText != null ? negText : "Cancel");
-            negBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
-            negBtn.setTextSize(14.5f);
-            negBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            negBtn.setGravity(android.view.Gravity.CENTER);
-            negBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            negBtn.setBackground(makeRoundBg(isDark ? Color.argb(34, 255, 255, 255) : Color.argb(18, 15, 23, 42), 14, 0, 0));
-            negBtn.setOnClickListener(v -> dlg.dismiss());
-            android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            nlp.rightMargin = dpToPx(10);
-            btnRow.addView(negBtn, nlp);
-
-            TextView posBtn = new TextView(this);
-            posBtn.setText(posText != null ? posText : "Save");
-            posBtn.setTextColor(Color.WHITE);
-            posBtn.setTextSize(14.5f);
-            posBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            posBtn.setGravity(android.view.Gravity.CENTER);
-            posBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            posBtn.setBackground(makeRoundBg(acc, 14, 0, 0));
-            posBtn.setOnClickListener(v -> {
-                dlg.dismiss();
-                if (onPos != null) onPos.run();
-            });
-            btnRow.addView(posBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            body.addView(btnRow);
-            dlg.show();
-        } catch (Throwable ignored) {}
+        boolean dk = isCurrentDark();
+        SmartIosSheets.showForm(this, dk, getActiveAccentColor(dk), iosSheetFactory(), title, contentView, posText, negText, onPos);
     }
 
     private void openSearchByImageModesSheet(final boolean isDark) {

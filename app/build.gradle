@@ -12,8 +12,8 @@ android {
         applicationId "com.smartbrowser.app"
         minSdk 26
         targetSdk 37
-        versionCode 170
-        versionName "1.0.72"
+        versionCode 172
+        versionName "1.0.74"
     }
 
     signingConfigs {
@@ -69,4 +69,5 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'com.google.firebase:firebase-config'
     implementation 'com.google.firebase:firebase-messaging'
+    testImplementation 'junit:junit:4.13.2'
 }

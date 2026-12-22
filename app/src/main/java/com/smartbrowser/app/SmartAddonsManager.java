@@ -22,11 +22,7 @@ public final class SmartAddonsManager {
     }
 
     public static boolean isUserscriptHostMatch(String rawUrlHost, String rawMatch) {
-        String host = rawUrlHost != null ? rawUrlHost.trim().toLowerCase(Locale.US) : "";
-        String match = rawMatch != null ? rawMatch.trim().toLowerCase(Locale.US) : "*";
-        if (match.isEmpty() || "*".equals(match)) return true;
-        String mClean = match.replaceFirst("^https?://", "").replaceFirst("/.*$", "").replaceFirst("^\\*\\.", "");
-        return !host.isEmpty() && !mClean.isEmpty() && (host.equals(mClean) || host.endsWith("." + mClean));
+        return SmartSecurityUtils.isUserscriptHostMatch(rawUrlHost, rawMatch);
     }
 
     public static String buildSponsorBlockScript() {

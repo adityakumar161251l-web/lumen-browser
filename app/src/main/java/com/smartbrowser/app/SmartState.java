@@ -484,13 +484,7 @@ public class SmartState {
     }
 
     public boolean isHostMatchForPassword(String currentRawHost, String savedRawHost) {
-        String h = normalizeHost(currentRawHost);
-        String ph = normalizeHost(savedRawHost);
-        if (h.isEmpty() || ph.isEmpty()) return false;
-        if (ph.equals(h)) return true;
-        if (isPublicOrSharedSuffix(ph)) return false;
-        // Only allow exact subdomain of saved host (never reverse-match parent or sibling)
-        return h.endsWith("." + ph);
+        return SmartSecurityUtils.isHostMatchForPassword(currentRawHost, savedRawHost);
     }
 
     public List<PasswordItem> getPasswordsForHost(String rawHost) {
