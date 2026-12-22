@@ -2197,7 +2197,13 @@ public class MainActivity extends Activity {
             || u.contains("sheets.google.")
             || u.contains("slides.google.")
             || u.contains("figma.com")
-            || u.contains("canva.com");
+            || u.contains("canva.com")
+            || u.contains("aistudio.google.com")
+            || u.contains("gemini.google.com")
+            || u.contains("chatgpt.com")
+            || u.contains("claude.ai")
+            || u.contains("notion.so")
+            || u.contains("mail.google.com");
     }
 
     private void attachWebViewPullToRefresh(final WebView wv) {
@@ -2205,8 +2211,8 @@ public class MainActivity extends Activity {
         final float[] startXY = new float[2];
         final boolean[] tracking = new boolean[1];
         final boolean[] armed = new boolean[1];
-        final int showThresh = dpToPx(32);
-        final int triggerThresh = dpToPx(118);
+        final int showThresh = dpToPx(48);
+        final int triggerThresh = dpToPx(150);
         wv.setOnTouchListener((v, ev) -> {
             if (onHomeScreen || wv != activeContentWebView || customFullscreenView != null) return false;
             int act = ev.getActionMasked();
@@ -3092,12 +3098,12 @@ public class MainActivity extends Activity {
                                     nativeBridge.downloadUrl(cleanUrl, fname);
                                 }
                             } else {
-                                // blob: / DASH video (e.g. Instagram Reels): open Media Sniffer showing captured CDN streams!
-                                openNativeMediaSnifferDialog(isCurrentDark());
+                                // blob: / DASH video: open Media Sniffer directly on VIDEO tab (no photos!)
+                                openNativeMediaSnifferDialog(isCurrentDark(), "VIDEO");
                             }
                         } catch (Throwable t) {
                             android.util.Log.w("SmartVA", "downloadActiveVideo failed", t);
-                            openNativeMediaSnifferDialog(isCurrentDark());
+                            openNativeMediaSnifferDialog(isCurrentDark(), "VIDEO");
                         }
                     });
                 }
@@ -21961,6 +21967,10 @@ public class MainActivity extends Activity {
     }
 
     private void openNativeMediaSnifferDialog(final boolean isDark) {
+        openNativeMediaSnifferDialog(isDark, "ALL");
+    }
+
+    private void openNativeMediaSnifferDialog(final boolean isDark, final String initialFilter) {
         if (activeContentWebView == null || onHomeScreen) {
             android.widget.Toast.makeText(this, "Open a webpage first to sniff media", android.widget.Toast.LENGTH_SHORT).show();
             return;
@@ -22049,7 +22059,7 @@ public class MainActivity extends Activity {
                 final int accent = getActiveAccentColor(isDark);
 
                 // Filter pills row: All / Video / Image (+ Audio if present)
-                final String[] activeFilter = new String[]{ "ALL" };
+                final String[] activeFilter = new String[]{ (initialFilter != null && !initialFilter.isEmpty()) ? initialFilter : "ALL" };
                 final android.widget.HorizontalScrollView filterHsv = new android.widget.HorizontalScrollView(this);
                 filterHsv.setHorizontalScrollBarEnabled(false);
                 final android.widget.LinearLayout filterRow = new android.widget.LinearLayout(this);
