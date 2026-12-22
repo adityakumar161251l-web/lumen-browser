@@ -144,21 +144,14 @@ public class MainActivity extends Activity {
     private volatile boolean isNetworkOnline = true;
 
     private FrameLayout rootLayout;
-    // Smart Browser AdMob Native Advanced & Interstitial Ad Unit IDs (official Google Test IDs in DEBUG builds)
-    private static final String ADMOB_NATIVE_TEST_UNIT_ID = BuildConfig.DEBUG
-        ? "ca-app-pub-3940256099942544/2247696110"
-        : "ca-app-pub-5893817975557872/5182633666";
-    private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = BuildConfig.DEBUG
-        ? "ca-app-pub-3940256099942544/1033173712"
-        : "ca-app-pub-5893817975557872/3510459342";
+    // Smart Browser AdMob & Firebase delegated to SmartAdsAndFirebaseManager (v1.0.72 Step 3)
+    private static final String ADMOB_NATIVE_TEST_UNIT_ID = SmartAdsAndFirebaseManager.NATIVE_UNIT_ID;
+    private static final String ADMOB_INTERSTITIAL_TEST_UNIT_ID = SmartAdsAndFirebaseManager.INTERSTITIAL_UNIT_ID;
     private volatile boolean activeTabShowingInternalError = false;
     private final java.util.concurrent.atomic.AtomicInteger pendingBlockedDelta = new java.util.concurrent.atomic.AtomicInteger(0);
     private volatile long lastBlockedUiFlushMs = 0L;
-    private FirebaseAnalytics firebaseAnalytics = null;
-    private FirebaseRemoteConfig firebaseRemoteConfig = null;
+    private final SmartAdsAndFirebaseManager adsFirebaseManager = new SmartAdsAndFirebaseManager();
     private volatile boolean remoteAdsEnabled = true;
-    private com.google.android.ump.ConsentInformation umpConsentInformation = null;
-    private final java.util.concurrent.atomic.AtomicBoolean mobileAdsInitialized = new java.util.concurrent.atomic.AtomicBoolean(false);
     private InterstitialAd smartInterstitialAd = null;
     private String lastShortsUrl = "";
     private int shortsSwipeCount = 0;
@@ -3910,64 +3903,12 @@ public class MainActivity extends Activity {
         } else if (Build.VERSION.SDK_INT >= 29) {
             try { wv.getSettings().setForceDark(on ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF); } catch (Throwable ignored) {}
         }
-        String js = on
-            ? "(function(){try{" +
-              "var bg=getComputedStyle(document.body||document.documentElement).backgroundColor||'';" +
-              "var m=bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);" +
-              "if(m){var a=m[4]!==undefined?parseFloat(m[4]):1;var lum=(0.299*+m[1]+0.587*+m[2]+0.114*+m[3]);if(a>0.5&&lum<85){var ex=document.getElementById('lumen_dark');if(ex)ex.remove();return;}}" +
-              "var s=document.getElementById('lumen_dark');if(!s){s=document.createElement('style');s.id='lumen_dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#121212!important}img,video,picture,svg,iframe,canvas{filter:invert(1) hue-rotate(180deg)!important}';(document.head||document.documentElement).appendChild(s);}" +
-              "}catch(e){}})();"
-            : "(function(){var s=document.getElementById('lumen_dark');if(s)s.remove();})();";
-        wv.evaluateJavascript(js, null);
+        wv.evaluateJavascript(SmartAddonsManager.buildForceDarkScript(on), null);
     }
 
     private void injectZapper(WebView wv, boolean on) {
         if (wv == null) return;
-        String js = on
-            ? "(function(){" +
-              "window._lzapStack=window._lzapStack||[];" +
-              "var hl=document.getElementById('lumen_zap_hl');" +
-              "if(!hl){hl=document.createElement('div');hl.id='lumen_zap_hl';hl.style.cssText='position:fixed;pointer-events:none;z-index:2147483646;border:2px dashed #f59e0b;background:rgba(245,158,11,0.16);border-radius:8px;display:none;transition:all .1s ease;';document.documentElement.appendChild(hl);}" +
-              "if(window._lzap)return;" +
-              "function pickTarget(el){" +
-              "  if(!el||el===document.body||el===document.documentElement||el.id==='lumen_zap_hl')return null;" +
-              "  var cur=el;" +
-              "  while(cur&&cur.parentElement&&cur.parentElement!==document.body&&cur.parentElement!==document.documentElement){" +
-              "    var r=cur.getBoundingClientRect();" +
-              "    if(r.width>=36&&r.height>=24)break;" +
-              "    cur=cur.parentElement;" +
-              "  }" +
-              "  if(!cur||cur===document.body||cur===document.documentElement)return null;" +
-              "  var rect=cur.getBoundingClientRect();" +
-              "  if(rect.width>window.innerWidth*0.98&&rect.height>window.innerHeight*0.92)return null;" +
-              "  return cur;" +
-              "}" +
-              "function showHl(el){" +
-              "  var t=pickTarget(el);" +
-              "  if(!t){hl.style.display='none';return;}" +
-              "  var r=t.getBoundingClientRect();" +
-              "  hl.style.display='block';hl.style.left=r.left+'px';hl.style.top=r.top+'px';hl.style.width=r.width+'px';hl.style.height=r.height+'px';" +
-              "}" +
-              "window._lzapHover=function(e){showHl(e.target);};" +
-              "window._lzap=function(e){" +
-              "  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();" +
-              "  var t=pickTarget(e.target);" +
-              "  if(!t)return;" +
-              "  hl.style.display='none';" +
-              "  window._lzapStack.push({el:t,disp:t.style.display,op:t.style.opacity,tr:t.style.transition});" +
-              "  t.style.transition='opacity .16s ease,transform .16s ease';t.style.opacity='0';" +
-              "  setTimeout(function(){t.style.display='none';},150);" +
-              "};" +
-              "document.addEventListener('pointerdown',window._lzapHover,true);" +
-              "document.addEventListener('mouseover',window._lzapHover,true);" +
-              "document.addEventListener('click',window._lzap,true);" +
-              "})();"
-            : "(function(){" +
-              "if(window._lzap){document.removeEventListener('click',window._lzap,true);window._lzap=null;}" +
-              "if(window._lzapHover){document.removeEventListener('pointerdown',window._lzapHover,true);document.removeEventListener('mouseover',window._lzapHover,true);window._lzapHover=null;}" +
-              "var hl=document.getElementById('lumen_zap_hl');if(hl)hl.remove();" +
-              "})();";
-        wv.evaluateJavascript(js, null);
+        wv.evaluateJavascript(SmartAddonsManager.buildZapperScript(on), null);
     }
 
     private void undoNativeZapper(WebView wv) {
@@ -3997,10 +3938,7 @@ public class MainActivity extends Activity {
 
     private void injectForceZoom(WebView wv) {
         if (wv == null) return;
-        String js = "(function(){var m=document.querySelector('meta[name=\"viewport\"]');" +
-            "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}" +
-            "m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes');})();";
-        wv.evaluateJavascript(js, null);
+        wv.evaluateJavascript(SmartAddonsManager.buildForceZoomScript(), null);
     }
 
     private void stopReaderTtsNow() {
@@ -4109,136 +4047,39 @@ public class MainActivity extends Activity {
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
-    private void initFirebaseSuite() {
-        try {
-            firebaseAnalytics = FirebaseAnalytics.getInstance(this);
-        } catch (Throwable ignored) {}
-        try {
-            FirebaseCrashlytics cr = FirebaseCrashlytics.getInstance();
-            cr.setCrashlyticsCollectionEnabled(true);
-            cr.setCustomKey("app_version", BuildConfig.VERSION_NAME);
-        } catch (Throwable ignored) {}
-        try {
-            FirebaseMessaging.getInstance().subscribeToTopic("all_users");
-        } catch (Throwable ignored) {}
-        try {
-            firebaseRemoteConfig = FirebaseRemoteConfig.getInstance();
-            FirebaseRemoteConfigSettings cfgSettings = new FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(3600L)
-                .build();
-            firebaseRemoteConfig.setConfigSettingsAsync(cfgSettings);
-            java.util.HashMap<String, Object> defaults = new java.util.HashMap<>();
-            defaults.put("ads_enabled", true);
-            defaults.put("min_version_code", 0L);
-            defaults.put("update_title", "Update Available");
-            defaults.put("update_message", "");
-            defaults.put("update_url", "");
-            firebaseRemoteConfig.setDefaultsAsync(defaults);
-            firebaseRemoteConfig.fetchAndActivate().addOnCompleteListener(this, task -> {
-                try {
-                    boolean adsOn = firebaseRemoteConfig.getBoolean("ads_enabled");
-                    remoteAdsEnabled = adsOn;
-                    if (!adsOn && nativeHomeAdSlot != null) {
-                        runOnUiThread(() -> nativeHomeAdSlot.setVisibility(View.GONE));
-                    }
-                    long minVer = firebaseRemoteConfig.getLong("min_version_code");
-                    String updMsg = firebaseRemoteConfig.getString("update_message");
-                    String updUrl = firebaseRemoteConfig.getString("update_url");
-                    String updTitle = firebaseRemoteConfig.getString("update_title");
-                    if (minVer > (long) BuildConfig.VERSION_CODE && updMsg != null && !updMsg.trim().isEmpty()) {
-                        final String ft = (updTitle != null && !updTitle.trim().isEmpty()) ? updTitle.trim() : "Update Available";
-                        final String fm = updMsg.trim();
-                        final String fu = updUrl != null ? updUrl.trim() : "";
-                        runOnUiThread(() -> showIosConfirmSheet(
-                            ft, fm,
-                            !fu.isEmpty() ? "Update Now" : "OK",
-                            !fu.isEmpty() ? "Later" : null,
-                            false,
-                            !fu.isEmpty() ? () -> emitToolbarAction("navigate", fu) : null,
-                            null
-                        ));
-                    }
-                } catch (Throwable ignored) {}
-            });
-        } catch (Throwable ignored) {}
-    }
-
     private boolean isUmpPrivacyOptionsRequired() {
-        try {
-            return umpConsentInformation != null
-                && umpConsentInformation.getPrivacyOptionsRequirementStatus()
-                    == com.google.android.ump.ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private void startMobileAdsIfAllowed() {
-        if (!remoteAdsEnabled || isFinishing() || isDestroyed()) return;
-        if (!mobileAdsInitialized.compareAndSet(false, true)) return;
-        suggestionExecutor.execute(() -> {
-            try {
-                com.google.android.gms.ads.RequestConfiguration reqCfg =
-                    new com.google.android.gms.ads.RequestConfiguration.Builder()
-                        .setMaxAdContentRating(com.google.android.gms.ads.RequestConfiguration.MAX_AD_CONTENT_RATING_T)
-                        .setTagForChildDirectedTreatment(com.google.android.gms.ads.RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE)
-                        .build();
-                MobileAds.setRequestConfiguration(reqCfg);
-                MobileAds.initialize(MainActivity.this, status -> {
-                    if (remoteAdsEnabled && !isFinishing() && !isDestroyed()) {
-                        mainHandler.postDelayed(() -> {
-                            if (remoteAdsEnabled && !isFinishing() && !isDestroyed()) {
-                                loadSmartNativeAd();
-                            }
-                        }, 450L);
-                        mainHandler.postDelayed(() -> {
-                            if (remoteAdsEnabled && !isFinishing() && !isDestroyed()) {
-                                loadSmartInterstitialAd();
-                            }
-                        }, 1600L);
-                    }
-                });
-            } catch (Throwable ignored) {}
-        });
+        return adsFirebaseManager.isPrivacyOptionsRequired();
     }
 
     private void initSmartNativeAd() {
-        initFirebaseSuite();
-        try {
-            com.google.android.ump.ConsentRequestParameters params =
-                new com.google.android.ump.ConsentRequestParameters.Builder()
-                    .setTagForUnderAgeOfConsent(false)
-                    .build();
-            umpConsentInformation = com.google.android.ump.UserMessagingPlatform.getConsentInformation(this);
-            umpConsentInformation.requestConsentInfoUpdate(
-                this,
-                params,
-                () -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    com.google.android.ump.UserMessagingPlatform.loadAndShowConsentFormIfRequired(
-                        MainActivity.this,
-                        formError -> {
-                            if (umpConsentInformation != null && umpConsentInformation.canRequestAds()) {
-                                startMobileAdsIfAllowed();
-                            }
-                        }
-                    );
-                },
-                requestConsentError -> {
-                    android.util.Log.w("SmartUMP", "Consent update error: " + (requestConsentError != null ? requestConsentError.getMessage() : "unknown"));
-                    if (umpConsentInformation != null && umpConsentInformation.canRequestAds()) {
-                        startMobileAdsIfAllowed();
-                    }
+        adsFirebaseManager.initConsentAndAds(this, suggestionExecutor, mainHandler, new SmartAdsAndFirebaseManager.Callbacks() {
+            @Override
+            public void onRemoteAdsChanged(boolean enabled) {
+                remoteAdsEnabled = enabled;
+                if (!enabled && nativeHomeAdSlot != null) {
+                    runOnUiThread(() -> nativeHomeAdSlot.setVisibility(View.GONE));
                 }
-            );
-            // If consent was already granted in a previous session, initialize ads right away
-            if (umpConsentInformation.canRequestAds()) {
-                startMobileAdsIfAllowed();
             }
-        } catch (Throwable t) {
-            android.util.Log.w("SmartUMP", "UMP init fallback", t);
-            startMobileAdsIfAllowed();
-        }
+            @Override
+            public void onForceUpdatePrompt(String title, String message, String updateUrl) {
+                runOnUiThread(() -> showIosConfirmSheet(
+                    title, message,
+                    !updateUrl.isEmpty() ? "Update Now" : "OK",
+                    !updateUrl.isEmpty() ? "Later" : null,
+                    false,
+                    !updateUrl.isEmpty() ? () -> emitToolbarAction("navigate", updateUrl) : null,
+                    null
+                ));
+            }
+            @Override
+            public void onLoadNativeAd() {
+                loadSmartNativeAd();
+            }
+            @Override
+            public void onLoadInterstitialAd() {
+                loadSmartInterstitialAd();
+            }
+        });
     }
 
     private void loadSmartNativeAd() {
@@ -8298,13 +8139,7 @@ public class MainActivity extends Activity {
                 grp5.addView(makeGroupedIconNavRow(isDark, "shield_check", "#10B981", "#059669", "Ad Privacy Options", "Manage GDPR / regional ad consent preferences", 0, false,
                     v -> {
                         dlg.dismiss();
-                        try {
-                            com.google.android.ump.UserMessagingPlatform.showPrivacyOptionsForm(MainActivity.this, formError -> {
-                                if (formError != null) {
-                                    Toast.makeText(MainActivity.this, "Could not open privacy options", Toast.LENGTH_SHORT).show();
-                                }
-                            });
-                        } catch (Throwable ignored) {}
+                        adsFirebaseManager.showPrivacyOptionsForm(MainActivity.this);
                     }));
             }
             grp5.addView(makeGroupedIconNavRow(isDark, "shield", "#3B82F6", "#1D4ED8", "Privacy Policy & About", "Version " + getAppVersionName() + " · Permissions & data safety", 0, false,
@@ -21485,86 +21320,7 @@ public class MainActivity extends Activity {
     }
 
     private void injectSmartNativeAddons(final WebView view, final String url) {
-        if (view == null || url == null || url.isEmpty()) return;
-        try {
-            String low = url.toLowerCase(java.util.Locale.US);
-            // 1. YouTube SponsorBlock + Return YouTube Dislike
-            if (isSmartAddonEnabled("addon_yt_sponsorblock", true)
-                    && (low.contains("youtube.com/") || low.contains("youtu.be/"))) {
-                String ytJs =
-                    "(function(){"
-                    + "if(window.__smartYtAddon) return; window.__smartYtAddon=true;"
-                    + "var lastVid='', segs=[], lastSkip=0;"
-                    + "function showPill(msg){"
-                    + "  var p=document.getElementById('__smartSbPill');"
-                    + "  if(!p){p=document.createElement('div');p.id='__smartSbPill';"
-                    + "  p.style.cssText='position:fixed;bottom:86px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.92);color:#fff;padding:7px 15px;border-radius:20px;font:600 12px sans-serif;z-index:2147483647;box-shadow:0 4px 16px rgba(0,0,0,.35);pointer-events:none;transition:opacity .3s';document.body.appendChild(p);}"
-                    + "  p.textContent=msg; p.style.opacity='1';"
-                    + "  clearTimeout(p.__t); p.__t=setTimeout(function(){p.style.opacity='0';},2200);"
-                    + "}"
-                    + "function getVid(){"
-                    + "  try{var u=new URL(location.href); if(u.searchParams.get('v')) return u.searchParams.get('v');"
-                    + "  var m=location.pathname.match(/\\/shorts\\/([a-zA-Z0-9_-]{11})/); return m?m[1]:'';}catch(e){return '';}"
-                    + "}"
-                    + "function fmt(n){if(n>=1e6)return (n/1e6).toFixed(1)+'M';if(n>=1e3)return (n/1e3).toFixed(1)+'K';return ''+n;}"
-                    + "function loadVid(vid){"
-                    + "  segs=[];"
-                    + "  fetch('https://sponsor.ajay.app/api/skipSegments?videoID='+encodeURIComponent(vid)+'&categories='+encodeURIComponent('[\"sponsor\",\"selfpromo\",\"intro\",\"outro\"]'))"
-                    + "  .then(function(r){return r.ok?r.json():[];}).then(function(d){if(Array.isArray(d)) segs=d;}).catch(function(){});"
-                    + "  fetch('https://returnyoutubedislikeapi.com/votes?videoId='+encodeURIComponent(vid))"
-                    + "  .then(function(r){return r.ok?r.json():null;}).then(function(d){"
-                    + "    if(!d||typeof d.dislikes!=='number') return;"
-                    + "    setTimeout(function(){"
-                    + "      var btn=document.querySelector('dislike-button-view-model button, button[aria-label*=\"Dislike\"], button[aria-label*=\"dislike\"]');"
-                    + "      if(btn && !btn.querySelector('.__smartRyd')){"
-                    + "        var sp=document.createElement('span'); sp.className='__smartRyd'; sp.style.cssText='margin-left:5px;font-size:12px;font-weight:600;';"
-                    + "        sp.textContent=fmt(d.dislikes); btn.appendChild(sp);"
-                    + "      }"
-                    + "    },1200);"
-                    + "  }).catch(function(){});"
-                    + "}"
-                    + "setInterval(function(){"
-                    + "  var vid=getVid(); if(vid && vid!==lastVid){lastVid=vid; loadVid(vid);}"
-                    + "  var v=document.querySelector('video'); if(!v || !segs.length) return;"
-                    + "  var ct=v.currentTime;"
-                    + "  for(var i=0;i<segs.length;i++){"
-                    + "    var s=segs[i].segment; if(!s) continue;"
-                    + "    if(ct>=s[0] && ct<s[1]-0.4 && Date.now()-lastSkip>1500){"
-                    + "      v.currentTime=s[1]; lastSkip=Date.now();"
-                    + "      showPill('Skipped '+(segs[i].category||'sponsor')); break;"
-                    + "    }"
-                    + "  }"
-                    + "},700);"
-                    + "})();";
-                view.evaluateJavascript(ytJs, null);
-            }
-
-            // 2. Custom Userscripts (Violentmonkey-lite)
-            String rawScripts = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("addon_userscripts_json", "[]");
-            if (rawScripts != null && rawScripts.length() > 2) {
-                String host = "";
-                try {
-                    String h = android.net.Uri.parse(url).getHost();
-                    if (h != null) host = h.toLowerCase(java.util.Locale.US);
-                } catch (Throwable ignored) {}
-                org.json.JSONArray arr = new org.json.JSONArray(rawScripts);
-                for (int i = 0; i < arr.length(); i++) {
-                    org.json.JSONObject sc = arr.optJSONObject(i);
-                    if (sc == null || !sc.optBoolean("enabled", true)) continue;
-                    String match = sc.optString("match", "*").trim().toLowerCase(java.util.Locale.US);
-                    String body = sc.optString("code", "");
-                    if (body.isEmpty()) continue;
-                    String mClean = match.replaceFirst("^https?://", "").replaceFirst("/.*$", "").replaceFirst("^\\*\\.", "");
-                    boolean ok = match.isEmpty() || "*".equals(match)
-                        || (!host.isEmpty() && !mClean.isEmpty() && (host.equals(mClean) || host.endsWith("." + mClean)));
-                    if (ok) {
-                        view.evaluateJavascript("(function(){try{\n" + body + "\n}catch(e){}})();", null);
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            android.util.Log.w("SmartAddons", "injectSmartNativeAddons failed", t);
-        }
+        SmartAddonsManager.injectPageAddons(this, view, url);
     }
 
     private void startNativeImagePickerSearch() {
