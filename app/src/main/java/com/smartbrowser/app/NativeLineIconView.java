@@ -9,9 +9,9 @@ import android.graphics.RectF;
 import android.view.View;
 
 public class NativeLineIconView extends View {
-    private final String kind;
-    private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint fillP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    final String kind;
+    final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    final android.graphics.Paint fillP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
     public NativeLineIconView(android.content.Context ctx, String kind, int color, float strokeDp) {
         super(ctx);

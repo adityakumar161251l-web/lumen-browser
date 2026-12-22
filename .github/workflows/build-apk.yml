@@ -1,4 +1,4 @@
-name: Build Smart Browser APK & AAB (Debug + Signed Release)
+name: Build Smart Browser APK (Debug + Signed Release)
 
 on:
   push:
@@ -55,9 +55,8 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > app/smartbrowser-release.jks
-            gradle assembleRelease bundleRelease --no-daemon
+            gradle assembleRelease --no-daemon
             cp app/build/outputs/apk/release/app-release.apk "SmartBrowser-v${VERSION}-Release-Signed.apk"
-            cp app/build/outputs/bundle/release/app-release.aab "SmartBrowser-v${VERSION}-Release-Signed.aab"
             echo "built=true" >> "$GITHUB_OUTPUT"
           else
             echo "Release secrets not configured yet; skipping Release APK."
@@ -71,9 +70,3 @@ jobs:
           name: SmartBrowser-v${{ env.VERSION }}-Release-Signed
           path: SmartBrowser-v${{ env.VERSION }}-Release-Signed.apk
 
-      - name: Upload Signed Release AAB (Play Store)
-        if: steps.release_build.outputs.built == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: SmartBrowser-v${{ env.VERSION }}-Release-PlayStore-AAB
-          path: SmartBrowser-v${{ env.VERSION }}-Release-Signed.aab
