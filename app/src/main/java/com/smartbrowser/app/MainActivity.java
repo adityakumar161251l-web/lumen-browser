@@ -3624,7 +3624,7 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
     }
 
-    /** v103: Hook URL.createObjectURL, URL.revokeObjectURL & <a download> click so large flow.google.com ZIP blobs keep real filenames & stay alive */
+    /** v175: Hook URL.createObjectURL, URL.revokeObjectURL & <a download> click so AI Studio audio & large blobs stay alive & cached */
     private void injectBlobDownloadHook(WebView wv) {
         if (wv == null) return;
         String js =
@@ -3632,37 +3632,47 @@ public class MainActivity extends Activity {
             "if(window.__lumenBlobHooked)return;window.__lumenBlobHooked=true;" +
             "window.__lumenBlobMap=new Map();" +
             "window.__lumenBlobNames=new Map();" +
+            "function cacheBlob(u,obj){" +
+            "  try{if(!u||!(obj instanceof Blob))return;" +
+            "  var tp=String(obj.type||'').toLowerCase();" +
+            "  if(tp.indexOf('video/')===0&&obj.size<262144)return;" +
+            "  window.__lumenBlobMap.set(u,obj);" +
+            "  if(window.__lumenBlobMap.size>160){var fk=window.__lumenBlobMap.keys().next().value;window.__lumenBlobMap.delete(fk);}" +
+            "  }catch(e){}" +
+            "}" +
+            "function captureAnchor(a){" +
+            "  try{if(!a||!a.href||a.href.indexOf('blob:')!==0)return;" +
+            "  var u=a.href;" +
+            "  if(a.download)window.__lumenBlobNames.set(u,String(a.download));" +
+            "  if(!window.__lumenBlobMap.has(u)){" +
+            "    fetch(u).then(function(r){return r.blob();}).then(function(b){cacheBlob(u,b);}).catch(function(){});" +
+            "  }}catch(e){}" +
+            "}" +
             "var _c=URL.createObjectURL,_r=URL.revokeObjectURL;" +
             "URL.createObjectURL=function(obj){" +
             "  var u=_c.call(URL,obj);" +
-            "  try{if(obj instanceof Blob){" +
-            "    var tp=String(obj.type||'').toLowerCase();" +
-            "    if(!((tp.indexOf('video/')===0||tp.indexOf('audio/')===0)&&obj.size<2097152)){" +
-            "      window.__lumenBlobMap.set(u,obj);" +
-            "      if(window.__lumenBlobMap.size>160){var fk=window.__lumenBlobMap.keys().next().value;window.__lumenBlobMap.delete(fk);}" +
-            "    }" +
-            "  }}catch(e){}" +
+            "  cacheBlob(u,obj);" +
             "  return u;" +
             "};" +
             "URL.revokeObjectURL=function(u){" +
-            "  if(window.__lumenBlobMap&&window.__lumenBlobMap.has(u)){" +
+            "  if(typeof u==='string'&&u.indexOf('blob:')===0){" +
             "    setTimeout(function(){try{window.__lumenBlobMap&&window.__lumenBlobMap.delete(u);window.__lumenBlobNames&&window.__lumenBlobNames.delete(u);_r.call(URL,u);}catch(e){}},60000);" +
             "  }else{try{_r.call(URL,u);}catch(e){}}" +
             "};" +
             "var _ac=HTMLAnchorElement.prototype.click;" +
             "HTMLAnchorElement.prototype.click=function(){" +
-            "  try{if(this&&this.href&&this.href.indexOf('blob:')===0&&this.download){window.__lumenBlobNames.set(this.href,String(this.download));}}catch(e){}" +
+            "  captureAnchor(this);" +
             "  return _ac.apply(this,arguments);" +
             "};" +
             "document.addEventListener('click',function(ev){" +
-            "  try{var a=ev.target&&ev.target.closest?ev.target.closest('a[download]'):null;" +
-            "  if(a&&a.href&&a.href.indexOf('blob:')===0&&a.download){window.__lumenBlobNames.set(a.href,String(a.download));}}catch(e){}" +
+            "  try{var a=ev.target&&ev.target.closest?ev.target.closest('a[download],a[href^="blob:"]'):null;" +
+            "  if(a)captureAnchor(a);}catch(e){}" +
             "},true);" +
             "}catch(e){}})();";
         wv.evaluateJavascript(js, null);
     }
 
-    /** v103: Stream any blob: URL (10 MB to 1 GB+) in 512 KB chunks via SmartErr to avoid WebView IPC/OOM limits */
+    /** v175: Stream any blob: URL in 512 KB chunks via SmartErr with iframe cache & live audio/media fallback */
     private void triggerBlobDownloadFromWebView(final WebView wv, final String blobUrl, final String fileName, final String mimeType) {
         if (wv == null || blobUrl == null) return;
         String js =
@@ -3696,12 +3706,34 @@ public class MainActivity extends Activity {
             "  }" +
             "  nextChunk();" +
             "}" +
-            "var cached=(window.__lumenBlobMap&&window.__lumenBlobMap.get(u))||null;" +
+            "function findCached(url){" +
+            "  if(window.__lumenBlobMap&&window.__lumenBlobMap.has(url))return window.__lumenBlobMap.get(url);" +
+            "  try{for(var i=0;i<window.frames.length;i++){" +
+            "    try{var fm=window.frames[i].__lumenBlobMap;if(fm&&fm.has(url))return fm.get(url);}catch(e){}" +
+            "  }}catch(e){}" +
+            "  return null;" +
+            "}" +
+            "function fallbackMedia(){" +
+            "  try{" +
+            "    var auds=Array.prototype.slice.call(document.querySelectorAll('audio'));" +
+            "    var live=auds.filter(function(a){var s=a.currentSrc||a.src||'';return s.indexOf('blob:')===0||s.indexOf('data:')===0;});" +
+            "    if(live.length===1){" +
+            "      var alt=live[0].currentSrc||live[0].src;" +
+            "      var c2=findCached(alt);" +
+            "      if(c2){streamBlob(c2);return;}" +
+            "      fetch(alt).then(function(r){return r.blob();}).then(streamBlob).catch(function(){" +
+            "        if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('xhr');" +
+            "      });return;" +
+            "    }" +
+            "  }catch(e){}" +
+            "  if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('xhr');" +
+            "}" +
+            "var cached=findCached(u);" +
             "if(cached){streamBlob(cached);return;}" +
             "fetch(u).then(function(r){return r.blob();}).then(streamBlob).catch(function(){" +
             "  try{var x=new XMLHttpRequest();x.open('GET',u,true);x.responseType='blob';" +
-            "  x.onload=function(){if(x.status===200||x.status===0)streamBlob(x.response);};" +
-            "  x.onerror=function(){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('xhr');};x.send();}catch(e){}" +
+            "  x.onload=function(){if((x.status===200||x.status===0)&&x.response){streamBlob(x.response);}else{fallbackMedia();}};" +
+            "  x.onerror=function(){fallbackMedia();};x.send();}catch(e){fallbackMedia();}" +
             "});" +
             "}catch(e){if(window.SmartErr)window.SmartErr.onBlobDownloadFailed('js');}})(" +
             JSONObject.quote(blobUrl) + "," + JSONObject.quote(fileName != null ? fileName : "download.bin") + "," +
