@@ -1,5 +1,5 @@
 # ============================================================
-# Smart Browser ProGuard / R8 Keep Rules (v1.0.66+)
+# Smart Browser ProGuard / R8 Keep Rules (v1.0.67+ / AGP 9 Safe)
 # ============================================================
 
 # 1. Keep readable stack traces for Firebase Crashlytics
@@ -7,35 +7,49 @@
 -renamesourcefileattribute SourceFile
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# 2. WebView @JavascriptInterface bridges (SmartErr, LumenBridge, etc.)
+# 2. Keep all Android components & their constructors (AGP 9 R8 no longer keeps <init> implicitly)
+-keep public class * extends android.app.Activity { public <init>(...); }
+-keep public class * extends android.app.Service { public <init>(...); }
+-keep public class * extends android.content.BroadcastReceiver { public <init>(...); }
+-keep public class * extends android.content.ContentProvider { public <init>(...); }
+-keep public class * extends android.view.View { public <init>(...); }
+
+# 3. Keep Smart Browser classes, inner Views, bridges, and data models
+-keep class com.smartbrowser.app.** { *; }
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
--keepclassmembers class com.smartbrowser.app.MainActivity$* {
-    @android.webkit.JavascriptInterface <methods>;
+
+# 4. AGP 9 R8 Fix: Firebase ComponentRegistrars, Crashlytics, Remote Config, Analytics, Messaging
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>(...);
+    *;
 }
--keep class com.smartbrowser.app.MainActivity$LumenBridge { *; }
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
 
-# 3. Manifest-declared Activity & Services
--keep public class com.smartbrowser.app.MainActivity { *; }
--keep public class com.smartbrowser.app.LumenDnsVpnService { *; }
--keep public class com.smartbrowser.app.BgMediaService { *; }
--keep public class com.smartbrowser.app.SmartDownloadService { *; }
--keep public class com.smartbrowser.app.SmartFirebaseMessagingService { *; }
-
-# 4. State & Download data models
--keep class com.smartbrowser.app.SmartState$* { *; }
--keep class com.smartbrowser.app.SmartDownloadManager$DownloadItem { *; }
-
-# 5. AndroidX WebKit & WebView compatibility
--keep class androidx.webkit.** { *; }
--dontwarn androidx.webkit.**
-
-# 6. Google Mobile Ads, UMP Consent SDK, Firebase & ZXing
--keep class com.google.android.gms.ads.** { *; }
+# 5. AGP 9 R8 Fix: Google Mobile Ads (AdMob), UMP Consent SDK & Play Services
+-keep class com.google.android.gms.** { *; }
 -keep class com.google.android.ump.** { *; }
 -dontwarn com.google.android.gms.**
 -dontwarn com.google.android.ump.**
--dontwarn com.google.firebase.**
+
+# 6. AGP 9 R8 Fix: AndroidX Startup Initializers, WorkManager & WebKit
+-keep class * implements androidx.startup.Initializer {
+    <init>(...);
+    *;
+}
+-keep class androidx.startup.** { *; }
+-keep class androidx.work.** { *; }
+-keep class * extends androidx.work.ListenableWorker {
+    <init>(...);
+    *;
+}
+-keep class androidx.webkit.** { *; }
+-dontwarn androidx.startup.**
+-dontwarn androidx.work.**
+-dontwarn androidx.webkit.**
+
+# 7. ZXing & Chromium warnings
 -dontwarn com.google.zxing.**
 -dontwarn org.chromium.**
