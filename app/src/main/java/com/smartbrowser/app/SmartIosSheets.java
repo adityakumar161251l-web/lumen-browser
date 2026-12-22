@@ -4,18 +4,20 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.function.IntConsumer;
 
 /**
- * Modular iOS Liquid Glass Sheet Popups (Confirm, Choice, Form) (v1.0.73 Step 4).
+ * Premium Optical Liquid Glass Sheet Popups (Confirm, Choice, Form).
+ * Uses SmartPremiumDesign for gradient CTAs, optical glass secondary pills,
+ * tinted icon pods, refined typography, and tactile spring press feedback.
  */
 public final class SmartIosSheets {
     private SmartIosSheets() {}
@@ -25,7 +27,7 @@ public final class SmartIosSheets {
     }
 
     public static int dp(Context ctx, int value) {
-        return Math.round(value * ctx.getResources().getDisplayMetrics().density);
+        return SmartPremiumDesign.dp(ctx, value);
     }
 
     public static GradientDrawable roundBg(Context ctx, int fillColor, int radiusDp, int strokeColor, int strokeDp) {
@@ -36,6 +38,29 @@ public final class SmartIosSheets {
             gd.setStroke(dp(ctx, strokeDp), strokeColor);
         }
         return gd;
+    }
+
+    private static void stylePrimaryCta(Context ctx, TextView btn, int accentColor, String label) {
+        btn.setText(label);
+        btn.setTextColor(Color.WHITE);
+        btn.setTextSize(14.5f);
+        SmartPremiumDesign.applyBodyLabel(btn, true);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(ctx, 16), dp(ctx, 13), dp(ctx, 16), dp(ctx, 13));
+        btn.setBackground(SmartPremiumDesign.accentPill(ctx, accentColor, 16));
+        SmartPremiumDesign.applyColoredElevation(btn, ctx, 5, SmartPremiumDesign.withAlpha(accentColor, 110));
+        SmartPremiumDesign.attachPremiumPress(btn);
+    }
+
+    private static void styleSecondaryCta(Context ctx, TextView btn, boolean isDark, int accentColor, String label) {
+        btn.setText(label);
+        btn.setTextColor(isDark ? Color.parseColor("#E8EEF7") : Color.parseColor("#1E293B"));
+        btn.setTextSize(14.5f);
+        SmartPremiumDesign.applyBodyLabel(btn, true);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(ctx, 16), dp(ctx, 13), dp(ctx, 16), dp(ctx, 13));
+        btn.setBackground(SmartPremiumDesign.glassPill(ctx, isDark, 16, accentColor));
+        SmartPremiumDesign.attachPremiumPress(btn);
     }
 
     public static void showConfirm(
@@ -57,11 +82,12 @@ public final class SmartIosSheets {
                 TextView msgTv = new TextView(act);
                 msgTv.setText(message);
                 msgTv.setTextColor(ink2);
-                msgTv.setTextSize(14f);
-                msgTv.setLineSpacing(dp(act, 3), 1.0f);
+                msgTv.setTextSize(14.2f);
+                SmartPremiumDesign.applyBodyLabel(msgTv, false);
+                msgTv.setLineSpacing(dp(act, 4), 1.04f);
                 LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                mlp.bottomMargin = dp(act, 16);
+                mlp.bottomMargin = dp(act, 18);
                 body.addView(msgTv, mlp);
             }
 
@@ -69,13 +95,7 @@ public final class SmartIosSheets {
             btnRow.setOrientation(LinearLayout.HORIZONTAL);
             if (negText != null && !negText.isEmpty()) {
                 TextView negBtn = new TextView(act);
-                negBtn.setText(negText);
-                negBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
-                negBtn.setTextSize(14.5f);
-                negBtn.setTypeface(null, Typeface.BOLD);
-                negBtn.setGravity(Gravity.CENTER);
-                negBtn.setPadding(dp(act, 14), dp(act, 12), dp(act, 14), dp(act, 12));
-                negBtn.setBackground(roundBg(act, isDark ? Color.argb(34, 255, 255, 255) : Color.argb(18, 15, 23, 42), 14, 0, 0));
+                styleSecondaryCta(act, negBtn, isDark, accentColor, negText);
                 negBtn.setOnClickListener(v -> {
                     handled[0] = true;
                     dlg.dismiss();
@@ -87,13 +107,7 @@ public final class SmartIosSheets {
             }
 
             TextView posBtn = new TextView(act);
-            posBtn.setText(posText != null ? posText : "OK");
-            posBtn.setTextColor(Color.WHITE);
-            posBtn.setTextSize(14.5f);
-            posBtn.setTypeface(null, Typeface.BOLD);
-            posBtn.setGravity(Gravity.CENTER);
-            posBtn.setPadding(dp(act, 14), dp(act, 12), dp(act, 14), dp(act, 12));
-            posBtn.setBackground(roundBg(act, acc, 14, 0, 0));
+            stylePrimaryCta(act, posBtn, acc, posText != null ? posText : "OK");
             posBtn.setOnClickListener(v -> {
                 handled[0] = true;
                 dlg.dismiss();
@@ -121,30 +135,42 @@ public final class SmartIosSheets {
             final LinearLayout[] bodyRef = new LinearLayout[1];
             final Dialog dlg = factory.createSheet(isDark, title, "Cancel", bodyRef);
             final LinearLayout body = bodyRef[0];
-            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
-            final int cardBg = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(14, 15, 23, 42);
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
 
             for (int i = 0; i < options.length; i++) {
                 final int idx = i;
                 LinearLayout row = new LinearLayout(act);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setBackground(roundBg(act, cardBg, 15, 0, 0));
-                row.setPadding(dp(act, 14), dp(act, 13), dp(act, 14), dp(act, 13));
+                row.setBackground(SmartPremiumDesign.innerCard(act, isDark, false, 16));
+                row.setPadding(dp(act, 12), dp(act, 11), dp(act, 14), dp(act, 11));
                 if (iconNames != null && idx < iconNames.length && iconNames[idx] != null) {
                     boolean isDest = "close".equals(iconNames[idx]) || "trash".equals(iconNames[idx]);
                     int icCol = isDest ? Color.parseColor("#EF4444") : accentColor;
+                    FrameLayout pod = new FrameLayout(act);
+                    pod.setBackground(SmartPremiumDesign.iconPod(act, icCol, isDark, 11));
                     NativeLineIconView iv = new NativeLineIconView(act, iconNames[idx], icCol, 1.9f);
-                    LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(act, 19), dp(act, 19));
-                    ilp.rightMargin = dp(act, 12);
-                    row.addView(iv, ilp);
+                    FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(act, 17), dp(act, 17), Gravity.CENTER);
+                    pod.addView(iv, ilp);
+                    LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(act, 34), dp(act, 34));
+                    plp.rightMargin = dp(act, 12);
+                    row.addView(pod, plp);
                 }
                 TextView tv = new TextView(act);
                 tv.setText(options[idx]);
                 tv.setTextColor(ink1);
                 tv.setTextSize(14.5f);
-                tv.setTypeface(null, Typeface.BOLD);
+                SmartPremiumDesign.applyBodyLabel(tv, true);
                 row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                NativeLineIconView chev = new NativeLineIconView(
+                    act, "fwd",
+                    isDark ? Color.argb(120, 203, 213, 225) : Color.argb(120, 71, 85, 105),
+                    1.7f
+                );
+                row.addView(chev, new LinearLayout.LayoutParams(dp(act, 14), dp(act, 14)));
+
+                SmartPremiumDesign.attachPremiumPress(row);
                 row.setOnClickListener(v -> {
                     dlg.dismiss();
                     if (onPick != null) onPick.accept(idx);
@@ -174,33 +200,21 @@ public final class SmartIosSheets {
                 }
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                clp.bottomMargin = dp(act, 14);
+                clp.bottomMargin = dp(act, 16);
                 body.addView(contentView, clp);
             }
 
             LinearLayout btnRow = new LinearLayout(act);
             btnRow.setOrientation(LinearLayout.HORIZONTAL);
             TextView negBtn = new TextView(act);
-            negBtn.setText(negText != null ? negText : "Cancel");
-            negBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
-            negBtn.setTextSize(14.5f);
-            negBtn.setTypeface(null, Typeface.BOLD);
-            negBtn.setGravity(Gravity.CENTER);
-            negBtn.setPadding(dp(act, 14), dp(act, 12), dp(act, 14), dp(act, 12));
-            negBtn.setBackground(roundBg(act, isDark ? Color.argb(34, 255, 255, 255) : Color.argb(18, 15, 23, 42), 14, 0, 0));
+            styleSecondaryCta(act, negBtn, isDark, accentColor, negText != null ? negText : "Cancel");
             negBtn.setOnClickListener(v -> dlg.dismiss());
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             nlp.rightMargin = dp(act, 10);
             btnRow.addView(negBtn, nlp);
 
             TextView posBtn = new TextView(act);
-            posBtn.setText(posText != null ? posText : "Save");
-            posBtn.setTextColor(Color.WHITE);
-            posBtn.setTextSize(14.5f);
-            posBtn.setTypeface(null, Typeface.BOLD);
-            posBtn.setGravity(Gravity.CENTER);
-            posBtn.setPadding(dp(act, 14), dp(act, 12), dp(act, 14), dp(act, 12));
-            posBtn.setBackground(roundBg(act, accentColor, 14, 0, 0));
+            stylePrimaryCta(act, posBtn, accentColor, posText != null ? posText : "Save");
             posBtn.setOnClickListener(v -> {
                 dlg.dismiss();
                 if (onPos != null) onPos.run();

@@ -133,7 +133,7 @@ public class LumenDnsVpnService extends VpnService {
             : new Notification.Builder(this);
         return nb.setContentTitle("Smart Browser Secure DNS: " + activeName)
             .setContentText("App-only DoH active (other apps unaffected)")
-            .setSmallIcon(R.drawable.ic_lumen_launcher)
+            .setSmallIcon(R.drawable.ic_stat_smart_browser)
             .setContentIntent(pi)
             .setOngoing(true)
             .build();

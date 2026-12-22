@@ -148,7 +148,7 @@ public class BgMediaService extends Service {
 
         nb.setContentTitle(currentTitle)
           .setContentText(isPlaying ? "Playing in background" : "Paused · Tap Play to resume")
-          .setSmallIcon(R.drawable.ic_lumen_launcher)
+          .setSmallIcon(R.drawable.ic_stat_smart_browser)
           .setContentIntent(openPi)
           .setOngoing(true)
           .setVisibility(Notification.VISIBILITY_PUBLIC)
