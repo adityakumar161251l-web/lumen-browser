@@ -60,7 +60,7 @@ public final class SmartAddonsManager {
                     + "}"
                     + "setInterval(function(){"
                     + "  var vid=getVid(); if(vid && vid!==lastVid){lastVid=vid; loadVid(vid);}"
-                    + "  var v=document.querySelector('video'); if(!v || !segs.length) return;"
+                    + "  var v=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video'); if(!v || !segs.length) return;"
                     + "  var ct=v.currentTime;"
                     + "  for(var i=0;i<segs.length;i++){"
                     + "    var s=segs[i].segment; if(!s) continue;"

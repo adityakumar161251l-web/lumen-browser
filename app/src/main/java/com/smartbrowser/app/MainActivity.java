@@ -335,7 +335,9 @@ public class MainActivity extends Activity {
                 targetWv.onResume();
             } else if ("stop".equals(action)) {
                 bgPausedByNotification = false;
+                bgAudioManualOn = false;
                 hasActiveAudibleMedia = false;
+                try { targetWv.evaluateJavascript("if(window.__smartSetBgState)window.__smartSetBgState(false);", null); } catch (Throwable ignored) {}
             }
             String js;
             String pickJs = "function __sbPickM(){if(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))return window.__smartActiveVideo;var vs=document.querySelectorAll('video,audio');var best=null,bestScore=-1;for(var i=0;i<vs.length;i++){var v=vs[i];var r=v.getBoundingClientRect?v.getBoundingClientRect():{top:0,bottom:0,width:0,height:0};var vis=Math.max(0,Math.min(r.bottom,window.innerHeight)-Math.max(r.top,0));var area=vis*Math.max(0,r.width);var sc=(!v.paused?100000000:0)+area+(v.currentTime>0?5000:0);if(sc>bestScore){bestScore=sc;best=v;}}return best;}";
@@ -1101,10 +1103,28 @@ public class MainActivity extends Activity {
             else mainHandler.post(r);
             return;
         }
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+            if (shared != null && !shared.trim().isEmpty()) {
+                String trimmed = shared.trim();
+                String target = trimmed;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://[^\\s\\]\\)>\"']+").matcher(trimmed);
+                if (m.find()) {
+                    target = m.group();
+                }
+                final String finalTarget = target;
+                Runnable openShared = () -> navigateNative(finalTarget);
+                if (delayed) mainHandler.postDelayed(openShared, 350);
+                else mainHandler.post(openShared);
+                return;
+            }
+        }
         if (intent.getData() != null) {
             final String url = intent.getDataString();
             if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
-                mainHandler.post(() -> navigateNative(url));
+                Runnable openUrl = () -> navigateNative(url);
+                if (delayed) mainHandler.postDelayed(openUrl, 350);
+                else mainHandler.post(openUrl);
             }
         }
     }
@@ -1391,8 +1411,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        // Auto Picture-in-Picture when a fullscreen video is playing
-        if (customFullscreenView != null && Build.VERSION.SDK_INT >= 26) {
+        // Auto Picture-in-Picture when a fullscreen or Smart Player video is playing
+        if ((customFullscreenView != null || smartPlayerActive) && Build.VERSION.SDK_INT >= 26) {
+            if (smartPlayerActive && activeContentWebView != null) {
+                try { activeContentWebView.evaluateJavascript("if(window.__smartPrepPip)window.__smartPrepPip();", null); } catch (Throwable ignored) {}
+            }
             enterPipModeNow();
         }
     }
@@ -1501,15 +1524,110 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final String ACTION_PIP_REW = "com.smartbrowser.app.PIP_REWIND";
+    private static final String ACTION_PIP_TOGGLE = "com.smartbrowser.app.PIP_TOGGLE";
+    private static final String ACTION_PIP_FWD = "com.smartbrowser.app.PIP_FORWARD";
+    private boolean pipIsPlaying = true;
+    private int pipVideoWidth = 0;
+    private int pipVideoHeight = 0;
+    private volatile boolean bgAudioManualOn = false;
+    private boolean pipReceiverRegistered = false;
+    private android.content.BroadcastReceiver pipActionReceiver;
+
+    private void registerPipReceiver() {
+        if (pipReceiverRegistered) return;
+        try {
+            if (pipActionReceiver == null) {
+                pipActionReceiver = new android.content.BroadcastReceiver() {
+                    @Override
+                    public void onReceive(android.content.Context context, Intent intent) {
+                        if (intent == null || activeContentWebView == null) return;
+                        String act = intent.getAction();
+                        String cmd = null;
+                        if (ACTION_PIP_REW.equals(act)) cmd = "rew";
+                        else if (ACTION_PIP_TOGGLE.equals(act)) cmd = "toggle";
+                        else if (ACTION_PIP_FWD.equals(act)) cmd = "fwd";
+                        if (cmd != null) {
+                            final String jsCmd = "if(window.__smartPipCtrl)window.__smartPipCtrl('" + cmd + "');";
+                            runOnUiThread(() -> {
+                                try {
+                                    if (activeContentWebView != null) activeContentWebView.evaluateJavascript(jsCmd, null);
+                                } catch (Throwable ignored) {}
+                            });
+                        }
+                    }
+                };
+            }
+            android.content.IntentFilter flt = new android.content.IntentFilter();
+            flt.addAction(ACTION_PIP_REW);
+            flt.addAction(ACTION_PIP_TOGGLE);
+            flt.addAction(ACTION_PIP_FWD);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(pipActionReceiver, flt, android.content.Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(pipActionReceiver, flt);
+            }
+            pipReceiverRegistered = true;
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterPipReceiver() {
+        if (!pipReceiverRegistered || pipActionReceiver == null) return;
+        try {
+            unregisterReceiver(pipActionReceiver);
+        } catch (Throwable ignored) {}
+        pipReceiverRegistered = false;
+    }
+
+    private android.util.Rational computeClampedPipRatio() {
+        if (pipVideoWidth > 0 && pipVideoHeight > 0) {
+            float r = (float) pipVideoWidth / (float) pipVideoHeight;
+            if (r < 0.42f) return new android.util.Rational(42, 100);
+            if (r > 2.38f) return new android.util.Rational(238, 100);
+            return new android.util.Rational(Math.round(r * 100f), 100);
+        }
+        return new android.util.Rational(16, 9);
+    }
+
+    private android.app.PictureInPictureParams buildPipParams(boolean playing) {
+        android.app.PictureInPictureParams.Builder b = new android.app.PictureInPictureParams.Builder();
+        b.setAspectRatio(computeClampedPipRatio());
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                b.setAutoEnterEnabled(smartPlayerActive || customFullscreenView != null);
+            } catch (Throwable ignored) {}
+        }
+        try {
+            int piFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE;
+            Intent rewI = new Intent(ACTION_PIP_REW).setPackage(getPackageName());
+            Intent togI = new Intent(ACTION_PIP_TOGGLE).setPackage(getPackageName());
+            Intent fwdI = new Intent(ACTION_PIP_FWD).setPackage(getPackageName());
+            android.app.PendingIntent rewPi = android.app.PendingIntent.getBroadcast(this, 8301, rewI, piFlags);
+            android.app.PendingIntent togPi = android.app.PendingIntent.getBroadcast(this, 8302, togI, piFlags);
+            android.app.PendingIntent fwdPi = android.app.PendingIntent.getBroadcast(this, 8303, fwdI, piFlags);
+            java.util.ArrayList<android.app.RemoteAction> acts = new java.util.ArrayList<>();
+            acts.add(new android.app.RemoteAction(
+                android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_rew),
+                "-10s", "Rewind 10s", rewPi));
+            acts.add(new android.app.RemoteAction(
+                android.graphics.drawable.Icon.createWithResource(this, playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play),
+                playing ? "Pause" : "Play", playing ? "Pause" : "Play", togPi));
+            acts.add(new android.app.RemoteAction(
+                android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_ff),
+                "+10s", "Forward 10s", fwdPi));
+            b.setActions(acts);
+        } catch (Throwable ignored) {}
+        return b.build();
+    }
+
     private void enterPipModeNow() {
         if (Build.VERSION.SDK_INT < 26) {
             Toast.makeText(this, "PiP requires Android 8+", Toast.LENGTH_SHORT).show();
             return;
         }
         try {
-            android.app.PictureInPictureParams.Builder b = new android.app.PictureInPictureParams.Builder();
-            b.setAspectRatio(new android.util.Rational(16, 9));
-            enterPictureInPictureMode(b.build());
+            registerPipReceiver();
+            enterPictureInPictureMode(buildPipParams(pipIsPlaying));
         } catch (Throwable e) {
             Toast.makeText(this, "Picture-in-Picture unavailable", Toast.LENGTH_SHORT).show();
         }
@@ -1520,11 +1638,13 @@ public class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         try {
             if (isInPictureInPictureMode) {
+                registerPipReceiver();
                 setPlayerChromeVisible(false);
                 if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
                 if (tabUndoBar != null) tabUndoBar.setVisibility(View.GONE);
                 updateContentHostMargins();
             } else {
+                unregisterPipReceiver();
                 if (activeContentWebView != null) {
                     try { activeContentWebView.evaluateJavascript("if(window.__smartExitPip)window.__smartExitPip();", null); } catch (Throwable ignored) {}
                 }
@@ -1806,7 +1926,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        stopBgService();
+        if (!bgAudioManualOn) {
+            stopBgService();
+        }
         syncSystemStatusBarAppearance();
         // v82: Immediate Biometric Lock & Incognito Lock (0s delay!)
         if (lastBackgroundedMs > 0) {
@@ -1833,6 +1955,7 @@ public class MainActivity extends Activity {
             currentInstanceRef.clear();
             currentInstanceRef = null;
         }
+        unregisterPipReceiver();
         mainHandler.removeCallbacksAndMessages(null);
         destroyHiddenSkWebView();
         if (rootLayout != null && preDrawGate != null && rootLayout.getViewTreeObserver().isAlive()) {
@@ -2671,6 +2794,8 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
+                injectVideoAssistantHook(view);
+                if (bgPlayEnabled) injectBgPlayKeepAlive(view);
                 if (!isReload && url != null && url.contains("youtube.com/shorts/")) {
                     if (!url.equals(lastShortsUrl)) {
                         lastShortsUrl = url;
@@ -3079,6 +3204,32 @@ public class MainActivity extends Activity {
                 @JavascriptInterface public void triggerVideoPiP() {
                     runOnUiThread(() -> enterPipModeNow());
                 }
+                @JavascriptInterface public void notifyPipPlayState(final boolean playing) {
+                    pipIsPlaying = playing;
+                    runOnUiThread(() -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode()) {
+                                setPictureInPictureParams(buildPipParams(playing));
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                }
+                @JavascriptInterface public void notifyPipPlayStateEx(final boolean playing, final int videoW, final int videoH) {
+                    pipIsPlaying = playing;
+                    if (videoW > 0 && videoH > 0) {
+                        pipVideoWidth = videoW;
+                        pipVideoHeight = videoH;
+                    }
+                    runOnUiThread(() -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 31) {
+                                setPictureInPictureParams(buildPipParams(playing));
+                            } else if (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode()) {
+                                setPictureInPictureParams(buildPipParams(playing));
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                }
                 @JavascriptInterface public void downloadActiveVideo(final String rawUrl) {
                     runOnUiThread(() -> {
                         try {
@@ -3107,8 +3258,23 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
-                private float lastBrightVal = 0.5f;
+                private float lastBrightVal = -1f;
                 @JavascriptInterface public int adjustVideoBrightness(final float delta) {
+                    if (lastBrightVal < 0f) {
+                        float curB = -1f;
+                        try {
+                            curB = getWindow().getAttributes().screenBrightness;
+                        } catch (Throwable ignored) {}
+                        if (curB < 0f) {
+                            try {
+                                int sysB = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
+                                curB = sysB / 255f;
+                            } catch (Throwable ignored) {
+                                curB = 0.5f;
+                            }
+                        }
+                        lastBrightVal = Math.max(0.05f, Math.min(1.0f, curB));
+                    }
                     lastBrightVal = Math.max(0.05f, Math.min(1.0f, lastBrightVal + delta));
                     final float applyVal = lastBrightVal;
                     runOnUiThread(() -> {
@@ -3136,6 +3302,9 @@ public class MainActivity extends Activity {
                     smartPlayerActive = enter;
                     runOnUiThread(() -> {
                         try {
+                            if (Build.VERSION.SDK_INT >= 31) {
+                                try { setPictureInPictureParams(buildPipParams(pipIsPlaying)); } catch (Throwable ignored) {}
+                            }
                             if (!enter) setPlayerChromeVisible(true);
                             updateContentHostMargins();
                             if (enter) {
@@ -3154,6 +3323,12 @@ public class MainActivity extends Activity {
                                         View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
                                 }
                             } else {
+                                lastBrightVal = -1f;
+                                try {
+                                    android.view.WindowManager.LayoutParams lpB = getWindow().getAttributes();
+                                    lpB.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                                    getWindow().setAttributes(lpB);
+                                } catch (Throwable ignored) {}
                                 getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN | android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                                 setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                                 if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
@@ -3165,17 +3340,31 @@ public class MainActivity extends Activity {
                         } catch (Throwable ignored) {}
                     });
                 }
-                @JavascriptInterface public void toggleBackgroundAudio(final String title) {
+                @JavascriptInterface public boolean isBackgroundAudioOn() {
+                    return bgAudioManualOn || BgMediaService.isRunning;
+                }
+                @JavascriptInterface public boolean toggleBackgroundAudio(final String title) {
+                    final boolean turnOn = !(bgAudioManualOn || BgMediaService.isRunning);
+                    bgAudioManualOn = turnOn;
                     runOnUiThread(() -> {
                         try {
-                            Intent i = new Intent(MainActivity.this, BgMediaService.class);
-                            i.setAction(BgMediaService.ACTION_START);
-                            i.putExtra(BgMediaService.EXTRA_TITLE, (title != null && !title.isEmpty()) ? title : "Smart Player Audio");
-                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
-                            else startService(i);
-                            android.widget.Toast.makeText(MainActivity.this, "Background Audio ON", android.widget.Toast.LENGTH_SHORT).show();
+                            if (turnOn) {
+                                Intent i = new Intent(MainActivity.this, BgMediaService.class);
+                                i.setAction(BgMediaService.ACTION_START);
+                                i.putExtra(BgMediaService.EXTRA_TITLE, (title != null && !title.isEmpty()) ? title : "Smart Player Audio");
+                                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+                                else startService(i);
+                                android.widget.Toast.makeText(MainActivity.this, "Background Audio ON", android.widget.Toast.LENGTH_SHORT).show();
+                            } else {
+                                stopBgService();
+                                android.widget.Toast.makeText(MainActivity.this, "Background Audio OFF", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                            if (activeContentWebView != null) {
+                                activeContentWebView.evaluateJavascript("if(window.__smartSetBgState)window.__smartSetBgState(" + turnOn + ");", null);
+                            }
                         } catch (Throwable ignored) {}
                     });
+                    return turnOn;
                 }
                 @JavascriptInterface public int adjustVideoVolume(final float delta) {
                     try {
@@ -3883,7 +4072,7 @@ public class MainActivity extends Activity {
             "document.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);" +
             "window.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);});" +
             "function __chkAud(){try{var els=document.querySelectorAll('video,audio'),ok=false;" +
-            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&!m.muted&&m.volume>0.01&&(m.readyState>=1||m.currentTime>0)){m.__lumenWasPlaying=true;ok=true;}else if(m.ended){m.__lumenWasPlaying=false;}}" +
+            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&(m.readyState>=1||m.currentTime>0)){m.__lumenWasPlaying=true;if(!m.muted&&m.volume>0.01)ok=true;}else if(m.ended){m.__lumenWasPlaying=false;}}" +
             "if(window.SmartErr&&window.SmartErr.setMediaPlayingState){window.SmartErr.setMediaPlayingState(ok);}" +
             "else if(window.LumenNative&&window.LumenNative.setMediaPlayingState){window.LumenNative.setMediaPlayingState(ok);}" +
             "}catch(e){}}" +
@@ -3891,9 +4080,9 @@ public class MainActivity extends Activity {
             "window.__lumenLastUserAct=0;" +
             "['pointerdown','touchstart','mousedown','click','keydown'].forEach(function(ev){document.addEventListener(ev,function(){window.__lumenLastUserAct=Date.now();window.__lumenManualPause=false;},true);});" +
             "document.addEventListener('pause',function(e){try{var t=e.target;if(!t||(t.tagName!=='VIDEO'&&t.tagName!=='AUDIO'))return;" +
-            "var recentUser=(Date.now()-(window.__lumenLastUserAct||0))<950;" +
+            "var recentUser=(Date.now()-(window.__lumenLastUserAct||0))<650;" +
             "if(recentUser||window.__lumenManualPause){t.__lumenWasPlaying=false;return;}" +
-            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=2&&!document.querySelector('.ad-showing')){var now=Date.now();if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>2500){t.__lumenLastAutoRes=now;setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!document.querySelector('.ad-showing')){var p=t.play();if(p&&p.catch)p.catch(function(){});}}catch(er){}},260);}}" +
+            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=1&&!document.querySelector('.ad-showing,.ad-interrupting')){var now=Date.now();if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>1600){t.__lumenLastAutoRes=now;setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!document.querySelector('.ad-showing,.ad-interrupting')){var p=t.play();if(p&&p.catch)p.catch(function(){});}}catch(er){}},220);}}" +
             "}catch(err){}},true);" +
             "['play','playing','pause','ended','volumechange','emptied','timeupdate'].forEach(function(ev){" +
             "document.addEventListener(ev,__chkAud,true);});" +
@@ -22458,13 +22647,23 @@ public class MainActivity extends Activity {
             android.widget.Toast.makeText(this, "YouTube downloads are not supported", android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
+        final String refUrl = (nativeCurrentPageUrl != null && nativeCurrentPageUrl.startsWith("http")) ? nativeCurrentPageUrl : m3u8Url;
+        String tmpCookie = "";
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            String c1 = cm.getCookie(m3u8Url);
+            String c2 = cm.getCookie(refUrl);
+            if (c1 != null && !c1.isEmpty()) tmpCookie = c1;
+            else if (c2 != null && !c2.isEmpty()) tmpCookie = c2;
+        } catch (Throwable ignored) {}
+        final String cookieHdr = tmpCookie;
+        final String originHdr = extractOriginHeader(refUrl);
         android.widget.Toast.makeText(this, "Preparing HLS video stream...", android.widget.Toast.LENGTH_SHORT).show();
         ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
         if (pool == null || pool.isShutdown()) return;
         pool.execute(() -> {
             try {
-                String mediaPlaylistUrl = m3u8Url;
-                String text = fetchTextUrlSimple(mediaPlaylistUrl);
+                String text = fetchTextUrlSimple(m3u8Url, refUrl, originHdr, cookieHdr);
                 if (text == null || text.isEmpty()) {
                     runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Could not load stream playlist", android.widget.Toast.LENGTH_SHORT).show());
                     return;
@@ -22473,88 +22672,58 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Protected/encrypted stream cannot be downloaded", android.widget.Toast.LENGTH_LONG).show());
                     return;
                 }
-                // Master playlist -> pick highest bandwidth variant
+                // Master playlist -> parse variants and let user choose quality if >1
                 if (text.contains("#EXT-X-STREAM-INF")) {
+                    final java.util.ArrayList<String[]> variants = new java.util.ArrayList<>();
                     String[] lines = text.split("\\r?\\n");
-                    long bestBw = -1L;
-                    String bestUrl = null;
                     long curBw = 0L;
+                    String curRes = "";
                     for (String ln : lines) {
                         String t = ln.trim();
                         if (t.startsWith("#EXT-X-STREAM-INF")) {
                             curBw = 0L;
+                            curRes = "";
                             int bi = t.indexOf("BANDWIDTH=");
                             if (bi >= 0) {
                                 String num = t.substring(bi + 10).split("[,\\s]")[0];
                                 try { curBw = Long.parseLong(num); } catch (Throwable ignored) {}
                             }
+                            java.util.regex.Matcher rm = java.util.regex.Pattern.compile("RESOLUTION=\\d+x(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+                            if (rm.find()) curRes = rm.group(1) + "p";
                         } else if (!t.isEmpty() && !t.startsWith("#")) {
-                            if (curBw >= bestBw) {
-                                bestBw = curBw;
-                                bestUrl = new java.net.URL(new java.net.URL(mediaPlaylistUrl), t).toString();
-                            }
+                            String vUrl = new java.net.URL(new java.net.URL(m3u8Url), t).toString();
+                            String label = !curRes.isEmpty() ? (curRes + " (" + Math.max(1, curBw / 1000) + " kbps)") : (Math.max(1, curBw / 1000) + " kbps");
+                            variants.add(new String[]{ label, vUrl, String.valueOf(curBw) });
+                            curBw = 0L;
+                            curRes = "";
                         }
                     }
-                    if (bestUrl != null) {
-                        mediaPlaylistUrl = bestUrl;
-                        text = fetchTextUrlSimple(mediaPlaylistUrl);
+                    variants.sort((a, b) -> Long.compare(Long.parseLong(b[2]), Long.parseLong(a[2])));
+                    if (variants.size() > 1) {
+                        final String[] labels = new String[variants.size()];
+                        for (int i = 0; i < variants.size(); i++) labels[i] = variants.get(i)[0];
+                        runOnUiThread(() -> {
+                            try {
+                                new android.app.AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("Select Video Quality")
+                                    .setItems(labels, (dlg, which) -> {
+                                        if (which >= 0 && which < variants.size()) {
+                                            startHlsSegmentDownload(variants.get(which)[1], suggestedName, refUrl, originHdr, cookieHdr);
+                                        }
+                                    })
+                                    .setNegativeButton("Cancel", null)
+                                    .show();
+                            } catch (Throwable e) {
+                                startHlsSegmentDownload(variants.get(0)[1], suggestedName, refUrl, originHdr, cookieHdr);
+                            }
+                        });
+                        return;
+                    } else if (variants.size() == 1) {
+                        startHlsSegmentDownload(variants.get(0)[1], suggestedName, refUrl, originHdr, cookieHdr);
+                        return;
                     }
                 }
-                if (text == null || (text.contains("#EXT-X-KEY") && !text.contains("METHOD=NONE"))) {
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Protected/encrypted stream cannot be downloaded", android.widget.Toast.LENGTH_LONG).show());
-                    return;
-                }
-                java.util.ArrayList<String> segs = new java.util.ArrayList<>();
-                java.net.URL base = new java.net.URL(mediaPlaylistUrl);
-                for (String ln : text.split("\\r?\\n")) {
-                    String t = ln.trim();
-                    if (!t.isEmpty() && !t.startsWith("#")) {
-                        segs.add(new java.net.URL(base, t).toString());
-                    }
-                }
-                if (segs.isEmpty()) {
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "No video segments found in stream", android.widget.Toast.LENGTH_SHORT).show());
-                    return;
-                }
-                int maxSegs = Math.min(segs.size(), 300);
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Downloading " + maxSegs + " stream segments...", android.widget.Toast.LENGTH_SHORT).show());
-                String baseName = (suggestedName != null && !suggestedName.isEmpty() ? suggestedName : ("SmartVideo_" + System.currentTimeMillis()))
-                    .replaceAll("[^a-zA-Z0-9._-]", "_");
-                if (baseName.toLowerCase(java.util.Locale.US).endsWith(".m3u8")) {
-                    baseName = baseName.substring(0, baseName.length() - 5);
-                }
-                String outName = baseName + ".ts";
-                java.io.File tmp = new java.io.File(getCacheDir(), outName);
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp);
-                byte[] buf = new byte[16384];
-                int okSegs = 0;
-                for (int i = 0; i < maxSegs; i++) {
-                    java.net.HttpURLConnection conn = null;
-                    try {
-                        conn = (java.net.HttpURLConnection) new java.net.URL(segs.get(i)).openConnection();
-                        conn.setConnectTimeout(7000);
-                        conn.setReadTimeout(10000);
-                        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
-                        java.io.InputStream is = conn.getInputStream();
-                        int n;
-                        while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
-                        is.close();
-                        okSegs++;
-                    } catch (Throwable ignored) {
-                    } finally {
-                        if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
-                    }
-                }
-                fos.flush();
-                fos.close();
-                if (okSegs == 0 || tmp.length() < 1024) {
-                    try { tmp.delete(); } catch (Throwable ignored) {}
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
-                    return;
-                }
-                SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(tmp, outName, "video/mp2t");
-                final String finalName = outName;
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Saved video: " + finalName, android.widget.Toast.LENGTH_LONG).show());
+                downloadHlsMediaPlaylistNow(m3u8Url, text, suggestedName, refUrl, originHdr, cookieHdr);
             } catch (Throwable t) {
                 android.util.Log.w("SmartAddons", "downloadHlsStreamToFile failed", t);
                 runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
@@ -22562,14 +22731,179 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void startHlsSegmentDownload(final String mediaPlaylistUrl, final String suggestedName,
+                                         final String refUrl, final String originHdr, final String cookieHdr) {
+        ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
+        if (pool == null || pool.isShutdown()) return;
+        pool.execute(() -> {
+            String text = fetchTextUrlSimple(mediaPlaylistUrl, refUrl, originHdr, cookieHdr);
+            if (text == null || text.isEmpty()) {
+                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Could not load selected quality stream", android.widget.Toast.LENGTH_SHORT).show());
+                return;
+            }
+            downloadHlsMediaPlaylistNow(mediaPlaylistUrl, text, suggestedName, refUrl, originHdr, cookieHdr);
+        });
+    }
+
+    private void downloadHlsMediaPlaylistNow(final String mediaPlaylistUrl, final String text,
+                                             final String suggestedName, final String refUrl,
+                                             final String originHdr, final String cookieHdr) {
+        final String notifChannel = "smart_hls_dl_v1";
+        final int notifId = 5201 + (int) (System.currentTimeMillis() % 500);
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(notifChannel) == null) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                    notifChannel, "HLS Video Downloads", android.app.NotificationManager.IMPORTANCE_LOW);
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (text.contains("#EXT-X-KEY") && !text.contains("METHOD=NONE")) {
+                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Protected/encrypted stream cannot be downloaded", android.widget.Toast.LENGTH_LONG).show());
+                return;
+            }
+            java.net.URL base = new java.net.URL(mediaPlaylistUrl);
+            String initMapUrl = null;
+            java.util.ArrayList<String> segs = new java.util.ArrayList<>();
+            for (String ln : text.split("\\r?\\n")) {
+                String t = ln.trim();
+                if (t.startsWith("#EXT-X-MAP:")) {
+                    java.util.regex.Matcher mm = java.util.regex.Pattern.compile("URI=\"([^\"]+)\"").matcher(t);
+                    if (mm.find()) initMapUrl = new java.net.URL(base, mm.group(1)).toString();
+                } else if (!t.isEmpty() && !t.startsWith("#")) {
+                    segs.add(new java.net.URL(base, t).toString());
+                }
+            }
+            if (segs.isEmpty()) {
+                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "No video segments found in stream", android.widget.Toast.LENGTH_SHORT).show());
+                return;
+            }
+            final boolean isFmp4 = (initMapUrl != null) || segs.get(0).toLowerCase(java.util.Locale.US).contains(".m4s");
+            final int totalSegs = Math.min(segs.size(), 3600);
+            final boolean truncated = segs.size() > totalSegs;
+            String baseName = (suggestedName != null && !suggestedName.isEmpty() ? suggestedName : ("SmartVideo_" + System.currentTimeMillis()))
+                .replaceAll("[^a-zA-Z0-9._-]", "_");
+            String lowBase = baseName.toLowerCase(java.util.Locale.US);
+            if (lowBase.endsWith(".m3u8")) baseName = baseName.substring(0, baseName.length() - 5);
+            else if (lowBase.endsWith(".mp4") && !isFmp4) baseName = baseName.substring(0, baseName.length() - 4);
+            String ext = isFmp4 ? ".mp4" : ".ts";
+            String outMime = isFmp4 ? "video/mp4" : "video/mp2t";
+            String outName = baseName.toLowerCase(java.util.Locale.US).endsWith(ext) ? baseName : (baseName + ext);
+
+            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
+                "Downloading HLS (" + totalSegs + " segments" + (truncated ? ", capped" : "") + ")...", android.widget.Toast.LENGTH_SHORT).show());
+
+            java.io.File tmp = new java.io.File(getCacheDir(), outName);
+            java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp);
+            byte[] buf = new byte[16384];
+            if (initMapUrl != null) {
+                downloadSegmentWithHeaders(initMapUrl, refUrl, originHdr, cookieHdr, fos, buf);
+            }
+            int okSegs = 0;
+            long lastNotifMs = 0L;
+            for (int i = 0; i < totalSegs; i++) {
+                boolean segOk = false;
+                for (int attempt = 0; attempt < 2 && !segOk; attempt++) {
+                    segOk = downloadSegmentWithHeaders(segs.get(i), refUrl, originHdr, cookieHdr, fos, buf);
+                }
+                if (segOk) okSegs++;
+                long nowMs = System.currentTimeMillis();
+                if (nm != null && (nowMs - lastNotifMs >= 900L || i == totalSegs - 1)) {
+                    lastNotifMs = nowMs;
+                    int pct = Math.round(((i + 1) * 100f) / totalSegs);
+                    try {
+                        android.app.Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
+                            ? new android.app.Notification.Builder(MainActivity.this, notifChannel)
+                            : new android.app.Notification.Builder(MainActivity.this);
+                        nb.setContentTitle(outName)
+                          .setContentText("Downloading stream " + pct + "% (" + (i + 1) + "/" + totalSegs + ")")
+                          .setSmallIcon(R.drawable.ic_stat_smart_browser)
+                          .setProgress(100, pct, false)
+                          .setOnlyAlertOnce(true)
+                          .setOngoing(true);
+                        nm.notify(notifId, nb.build());
+                    } catch (Throwable ignored) {}
+                }
+            }
+            fos.flush();
+            fos.close();
+            if (nm != null) {
+                try { nm.cancel(notifId); } catch (Throwable ignored) {}
+            }
+            if (okSegs == 0 || tmp.length() < 1024) {
+                try { tmp.delete(); } catch (Throwable ignored) {}
+                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
+                return;
+            }
+            SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(tmp, outName, outMime);
+            final String finalMsg = (okSegs < totalSegs || truncated)
+                ? ("Saved video (" + okSegs + "/" + totalSegs + " parts): " + outName)
+                : ("Saved video: " + outName);
+            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, finalMsg, android.widget.Toast.LENGTH_LONG).show());
+        } catch (Throwable t) {
+            if (nm != null) {
+                try { nm.cancel(notifId); } catch (Throwable ignored) {}
+            }
+            android.util.Log.w("SmartAddons", "downloadHlsMediaPlaylistNow failed", t);
+            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
+        }
+    }
+
+    private boolean downloadSegmentWithHeaders(String segUrl, String refUrl, String originHdr, String cookieHdr,
+                                               java.io.FileOutputStream fos, byte[] buf) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL(segUrl).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(12000);
+            conn.setRequestProperty("User-Agent", mobileUa != null && !mobileUa.isEmpty() ? mobileUa
+                : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+            if (refUrl != null && !refUrl.isEmpty()) conn.setRequestProperty("Referer", refUrl);
+            if (originHdr != null && !originHdr.isEmpty()) conn.setRequestProperty("Origin", originHdr);
+            if (cookieHdr != null && !cookieHdr.isEmpty()) conn.setRequestProperty("Cookie", cookieHdr);
+            int code = conn.getResponseCode();
+            if (code >= 400) return false;
+            java.io.InputStream is = conn.getInputStream();
+            int n;
+            while ((n = is.read(buf)) > 0) fos.write(buf, 0, n);
+            is.close();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private String extractOriginHeader(String url) {
+        try {
+            java.net.URL u = new java.net.URL(url);
+            int port = u.getPort();
+            return u.getProtocol() + "://" + u.getHost() + (port > 0 ? (":" + port) : "");
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
     private String fetchTextUrlSimple(String url) {
+        return fetchTextUrlSimple(url, null, null, null);
+    }
+
+    private String fetchTextUrlSimple(String url, String refUrl, String originHdr, String cookieHdr) {
         java.net.HttpURLConnection conn = null;
         try {
             conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
             conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(8000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+            conn.setConnectTimeout(7000);
+            conn.setReadTimeout(9000);
+            conn.setRequestProperty("User-Agent", mobileUa != null && !mobileUa.isEmpty() ? mobileUa
+                : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+            if (refUrl != null && !refUrl.isEmpty()) conn.setRequestProperty("Referer", refUrl);
+            if (originHdr != null && !originHdr.isEmpty()) conn.setRequestProperty("Origin", originHdr);
+            if (cookieHdr != null && !cookieHdr.isEmpty()) conn.setRequestProperty("Cookie", cookieHdr);
             java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
             String ln;

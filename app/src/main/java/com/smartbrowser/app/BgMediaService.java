@@ -5,8 +5,14 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -15,9 +21,10 @@ import android.os.IBinder;
 import android.os.PowerManager;
 
 /**
- * Crash-safe Background Media Service (V35).
+ * Crash-safe Background Media Service (v1.0.84 Pro).
  * Safely handles API 33+ STOP_FOREGROUND_REMOVE, guards startForeground against
- * Android 12+ ForegroundServiceStartNotAllowedException, and cleanly releases
+ * Android 12+ ForegroundServiceStartNotAllowedException, manages AudioFocus and
+ * headphone disconnect (ACTION_AUDIO_BECOMING_NOISY), and cleanly releases
  * MediaSession and WakeLock on destroy.
  */
 public class BgMediaService extends Service {
@@ -29,20 +36,123 @@ public class BgMediaService extends Service {
     public static final String ACTION_NEXT       = "com.smartbrowser.app.BG_MEDIA_NEXT";
     public static final String EXTRA_TITLE       = "title";
 
+    public static volatile boolean isRunning = false;
+
     private static final String CHANNEL_ID = "lumen_bg_media_v2";
     private static final int NOTIF_ID = 4101;
 
     private PowerManager.WakeLock wakeLock;
     private MediaSession mediaSession;
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
+    private boolean hasAudioFocus = false;
+    private boolean pausedByFocusLoss = false;
+    private boolean noisyReceiverRegistered = false;
     private String currentTitle = "Smart Browser";
     private boolean isPlaying = true;
     private boolean foregroundActive = false;
 
+    private final BroadcastReceiver becomingNoisyReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent != null && AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+                if (isPlaying) {
+                    isPlaying = false;
+                    pausedByFocusLoss = false;
+                    MainActivity.handleNotificationMediaAction("pause");
+                    updateNotification();
+                }
+            }
+        }
+    };
+
+    private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
+                || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            if (isPlaying) {
+                pausedByFocusLoss = (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+                isPlaying = false;
+                MainActivity.handleNotificationMediaAction("pause");
+                updateNotification();
+            }
+            if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+                hasAudioFocus = false;
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+            hasAudioFocus = true;
+            if (pausedByFocusLoss) {
+                pausedByFocusLoss = false;
+                isPlaying = true;
+                MainActivity.handleNotificationMediaAction("play");
+                updateNotification();
+            }
+        }
+    };
+
     @Override
     public void onCreate() {
         super.onCreate();
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         createChannel();
         initMediaSession();
+        registerNoisyReceiver();
+    }
+
+    private void registerNoisyReceiver() {
+        if (noisyReceiverRegistered) return;
+        try {
+            IntentFilter flt = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(becomingNoisyReceiver, flt, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(becomingNoisyReceiver, flt);
+            }
+            noisyReceiverRegistered = true;
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterNoisyReceiver() {
+        if (!noisyReceiverRegistered) return;
+        try { unregisterReceiver(becomingNoisyReceiver); } catch (Throwable ignored) {}
+        noisyReceiverRegistered = false;
+    }
+
+    private void requestAudioFocus() {
+        if (audioManager == null || hasAudioFocus) return;
+        try {
+            int res;
+            if (Build.VERSION.SDK_INT >= 26) {
+                if (audioFocusRequest == null) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build();
+                    audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                        .setAudioAttributes(attrs)
+                        .setAcceptsDelayedFocusGain(true)
+                        .setOnAudioFocusChangeListener(focusListener)
+                        .build();
+                }
+                res = audioManager.requestAudioFocus(audioFocusRequest);
+            } else {
+                res = audioManager.requestAudioFocus(
+                    focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+            }
+            hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        } catch (Throwable ignored) {}
+    }
+
+    private void abandonAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+            } else {
+                audioManager.abandonAudioFocus(focusListener);
+            }
+        } catch (Throwable ignored) {}
+        hasAudioFocus = false;
+        pausedByFocusLoss = false;
     }
 
     private void createChannel() {
@@ -68,13 +178,16 @@ public class BgMediaService extends Service {
             mediaSession.setCallback(new MediaSession.Callback() {
                 @Override
                 public void onPlay() {
+                    pausedByFocusLoss = false;
                     isPlaying = true;
+                    requestAudioFocus();
                     MainActivity.handleNotificationMediaAction("play");
                     updateNotification();
                 }
 
                 @Override
                 public void onPause() {
+                    pausedByFocusLoss = false;
                     isPlaying = false;
                     if (mediaSession != null) mediaSession.setActive(true);
                     MainActivity.handleNotificationMediaAction("pause");
@@ -178,6 +291,9 @@ public class BgMediaService extends Service {
 
     @SuppressWarnings("deprecation")
     private void stopSelfService() {
+        isRunning = false;
+        abandonAudioFocus();
+        unregisterNoisyReceiver();
         releaseWakeLock();
         if (mediaSession != null) {
             try { mediaSession.setActive(false); } catch (Throwable ignored) {}
@@ -206,6 +322,8 @@ public class BgMediaService extends Service {
         }
         if (ACTION_PLAY_PAUSE.equals(act)) {
             isPlaying = !isPlaying;
+            pausedByFocusLoss = false;
+            if (isPlaying) requestAudioFocus();
             MainActivity.handleNotificationMediaAction(isPlaying ? "play" : "pause");
             updateNotification();
             return START_NOT_STICKY;
@@ -224,6 +342,7 @@ public class BgMediaService extends Service {
             if (!t.isEmpty()) currentTitle = t;
         }
         isPlaying = true;
+        pausedByFocusLoss = false;
 
         try {
             Notification notif = buildNotification();
@@ -233,6 +352,9 @@ public class BgMediaService extends Service {
                 startForeground(NOTIF_ID, notif);
             }
             foregroundActive = true;
+            isRunning = true;
+            registerNoisyReceiver();
+            requestAudioFocus();
             acquireWakeLock();
         } catch (Throwable ignored) {
             // Safely prevent crash on Android 12+ background start restrictions
@@ -269,6 +391,9 @@ public class BgMediaService extends Service {
 
     @Override
     public void onDestroy() {
+        isRunning = false;
+        abandonAudioFocus();
+        unregisterNoisyReceiver();
         releaseWakeLock();
         if (mediaSession != null) {
             try {
