@@ -285,6 +285,17 @@ public class MainActivity extends Activity {
             }
             super.onWindowVisibilityChanged(visibility);
         }
+        @Override
+        public void onWindowFocusChanged(boolean hasWindowFocus) {
+            boolean inPip = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) || pipTransitionPending;
+            boolean keepPip = this == activeContentWebView && (inPip || smartPlayerActive || customFullscreenView != null);
+            boolean keepBg = bgPlayEnabled && ((!onHomeScreen) || ((hasActiveAudibleMedia || bgPausedByNotification) && this == lastAudibleWebView));
+            if ((keepPip || keepBg) && !hasWindowFocus) {
+                super.onWindowFocusChanged(true);
+                return;
+            }
+            super.onWindowFocusChanged(hasWindowFocus);
+        }
     }
 
     public static void notifyDnsStatusChanged(final boolean active, final String name, final int count) {
@@ -1672,8 +1683,8 @@ public class MainActivity extends Activity {
                         "(function(){clearInterval(window.__smartPipWatch);"
                         + "var v=window.__smartActiveVideo||document.querySelector('video');"
                         + "if(!v||window.__lumenManualPause||v.ended||(v.paused&&!v.__lumenWasPlaying))return;"
-                        + "var last=0;var f=function(){var m=window.__smartActiveVideo||v;if(!m||!m.paused||m.ended||window.__lumenManualPause||window.__lumenWasAd)return;var n=Date.now();if(n-last<2800)return;last=n;try{var p=m.play();if(p&&p.catch)p.catch(function(){});}catch(e){}};"
-                        + "if(v.paused)f();window.__smartPipWatch=setInterval(f,2600);})();", null);
+                        + "var f=function(){var m=window.__smartActiveVideo||v;if(!m||!m.paused||m.ended||window.__lumenManualPause)return;if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=m.play();if(p&&p.catch)p.catch(function(){});}};"
+                        + "if(v.paused)f();window.__smartPipWatch=setInterval(f,1200);})();", null);
                 }
                 setPlayerChromeVisible(false);
                 if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
@@ -1937,21 +1948,24 @@ public class MainActivity extends Activity {
             pipWv.onResume();
             if (pipIsPlaying && !bgPausedByNotification) startPipKeepAliveService(activePageTitle);
             pipWv.evaluateJavascript(
-                "if(window.__smartPrepPip)window.__smartPrepPip();",
+                "if(window.__smartPrepPip)window.__smartPrepPip();if(window.__smartEnsurePlaying)window.__smartEnsurePlaying(false);",
                 null
             );
-            // One lifecycle recovery only. Multiple rapid play() retries caused PiP
-            // surface churn and could fight the site's own player/ad transitions.
-            pipWv.postDelayed(() -> {
+            Runnable kickPip = () -> {
                 try {
-                    if (pipWv != null && !pipWv.isDestroyed()) {
+                    if (pipWv != null) {
+                        pipWv.resumeTimers();
+                        pipWv.onResume();
                         pipWv.evaluateJavascript(
-                            "(function(){try{var v=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video');if(v&&!window.__lumenManualPause&&!window.__lumenWasAd&&!v.ended&&v.__lumenWasPlaying&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
+                            "(function(){try{if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);return;}var v=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video');if(v&&!window.__lumenManualPause&&!v.ended&&v.__lumenWasPlaying&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
                             null
                         );
                     }
                 } catch (Throwable ignored) {}
-            }, 380);
+            };
+            pipWv.postDelayed(kickPip, 140);
+            pipWv.postDelayed(kickPip, 420);
+            pipWv.postDelayed(kickPip, 900);
             for (WebView wv : tabWebViews.values()) {
                 if (wv != null && wv != pipWv) {
                     wv.onPause();
@@ -1964,6 +1978,7 @@ public class MainActivity extends Activity {
             lastAudibleWebView = bgWv;
             if (bgTitle != null && !bgTitle.isEmpty()) lastAudibleTitle = bgTitle;
             injectBgPlayKeepAlive(bgWv);
+            bgWv.evaluateJavascript("window.__smartBgActive=true;", null);
             bgWv.resumeTimers();
             bgWv.onResume();
             if (!bgPausedByNotification) startBgService(bgTitle);
@@ -2014,8 +2029,12 @@ public class MainActivity extends Activity {
         if (nhCricketMatches.size() > 1) {
             mainHandler.postDelayed(cricketTicker, 5000L);
         }
+        final boolean stillInPip = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode());
         for (WebView wv : tabWebViews.values()) {
             wv.onResume();
+            try {
+                wv.evaluateJavascript(stillInPip ? "window.__smartBgActive=false;" : "window.__smartBgActive=false;window.__smartInPip=false;", null);
+            } catch (Throwable ignored) {}
         }
         if (backgroundedAtMs > 0 && (System.currentTimeMillis() - backgroundedAtMs) > 5000) {
             syncNativeUiNow();
@@ -2896,6 +2915,7 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 applySettingsToWebView(view);
+                injectBgPlayKeepAlive(view);
                 if (view == activeContentWebView) {
                     if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
                         activeTabShowingInternalError = false;
@@ -4208,6 +4228,11 @@ public class MainActivity extends Activity {
         if (wv == null) return;
         String js =
             "(function(){if(window.__lumenBgKeep){if(window.__lumenChkAud)window.__lumenChkAud();return;}window.__lumenBgKeep=true;" +
+            "try{if(!HTMLMediaElement.prototype.__sbOrigPause){" +
+            "HTMLMediaElement.prototype.__sbOrigPause=HTMLMediaElement.prototype.pause;" +
+            "HTMLMediaElement.prototype.pause=function(){" +
+            "try{if((window.__smartInPip||window.__smartBgActive)&&!window.__lumenManualPause&&!this.ended&&(!window.__smartActiveVideo||this===window.__smartActiveVideo)){return;}}catch(e){}" +
+            "return HTMLMediaElement.prototype.__sbOrigPause.apply(this,arguments);};}}catch(e){}" +
             "try{Object.defineProperty(document,'hidden',{get:function(){return false;},configurable:true});" +
             "Object.defineProperty(document,'webkitHidden',{get:function(){return false;},configurable:true});" +
             "Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';},configurable:true});" +
@@ -4223,8 +4248,6 @@ public class MainActivity extends Activity {
             "}catch(e){}}" +
             "function __isAdActive(){try{return !!document.querySelector('.ad-showing,.ad-interrupting,[class*=\"vast-ad\" i],[class*=\"preroll-ad\" i],[class*=\"ad-player\" i]');}catch(e){return false;}}" +
             "window.__lumenChkAud=__chkAud;" +
-            // Recover once after an ad-to-content transition, without retry loops.
-            "var __wasAd=__isAdActive();try{var __adObs=new MutationObserver(function(){var __nowAd=__isAdActive();if(__wasAd&&!__nowAd){setTimeout(function(){try{var v=window.__smartActiveVideo||document.querySelector('video');if(v&&v.__lumenWasPlaying&&v.paused&&!v.ended&&!window.__lumenManualPause&&!__isAdActive()){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}},850);}__wasAd=__nowAd;});__adObs.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});}catch(e){}" +
             "window.__lumenLastUserAct=0;" +
             "['pointerdown','touchstart','mousedown','click','keydown'].forEach(function(ev){document.addEventListener(ev,function(e){" +
             "var tg=e&&e.target;" +
@@ -4769,11 +4792,13 @@ public class MainActivity extends Activity {
         int rimCol;
         if (isDark) {
             if (amoled) {
-                fillCol = isDock ? Color.argb(200, 10, 12, 18) : Color.argb(168, 10, 12, 18);
+                fillCol = isDock ? Color.argb(242, 8, 10, 16) : Color.argb(182, 12, 15, 22);
+                rimCol  = Color.argb(54, 147, 197, 253);
             } else {
-                fillCol = isDock ? Color.argb(198, 18, 22, 36) : Color.argb(150, 18, 22, 36);
+                // v1.0.91: Midnight Aurora Glass — rich smoked navy glass + clean non-bleeding dock
+                fillCol = isDock ? Color.argb(242, 9, 15, 30) : Color.argb(178, 14, 24, 46);
+                rimCol  = isDock ? Color.argb(76, 147, 197, 253) : Color.argb(68, 147, 197, 253);
             }
-            rimCol = Color.argb(46, 255, 255, 255);
         } else {
             fillCol = isDock ? Color.argb(226, 255, 255, 255) : Color.argb(212, 255, 255, 255);
             rimCol  = Color.argb(175, 255, 255, 255);
@@ -12632,12 +12657,12 @@ public class MainActivity extends Activity {
 
                 if ("art_aurora".equals(wpId)) {
                     int[] cols = darkDim
-                        ? new int[]{ Color.parseColor("#3B2172"), Color.parseColor("#1E3A8A"), Color.parseColor("#6B2152") }
+                        ? new int[]{ Color.parseColor("#0C1C3E"), Color.parseColor("#070C1D"), Color.parseColor("#040712") }
                         : new int[]{ Color.parseColor("#A78BFA"), Color.parseColor("#60A5FA"), Color.parseColor("#F9A8D4") };
-                    paint.setShader(new android.graphics.LinearGradient(0, 0, w, h, cols, null, android.graphics.Shader.TileMode.CLAMP));
+                    paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h, cols, null, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, w, h, paint);
-                    paint.setShader(new android.graphics.RadialGradient(w * 0.18f, h * 0.18f, Math.max(w, h) * 0.55f,
-                        darkDim ? Color.argb(115, 139, 92, 246) : Color.argb(135, 196, 181, 253), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
+                    paint.setShader(new android.graphics.RadialGradient(w * 0.50f, h * 0.10f, Math.max(w, h) * 0.58f,
+                        darkDim ? Color.argb(110, 37, 99, 235) : Color.argb(135, 196, 181, 253), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, w, h, paint);
                     paint.setShader(new android.graphics.RadialGradient(w * 0.85f, h * 0.78f, Math.max(w, h) * 0.55f,
                         darkDim ? Color.argb(105, 219, 39, 119) : Color.argb(125, 251, 207, 232), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
@@ -14775,16 +14800,16 @@ public class MainActivity extends Activity {
             nativeWpBackdropColor = m3Surf;
         } else if (dark) {
             if (solid) {
-                nativeWpCardBgColor   = amoled ? Color.parseColor("#0E0E11") : Color.parseColor("#1E1F23");
-                nativeWpPillBgColor   = amoled ? Color.parseColor("#18181C") : Color.parseColor("#282A30");
-                nativeWpBorderColor   = amoled ? Color.parseColor("#2E3036") : Color.parseColor("#3F434A");
+                nativeWpCardBgColor   = amoled ? Color.parseColor("#0E0E11") : Color.parseColor("#111B33");
+                nativeWpPillBgColor   = amoled ? Color.parseColor("#18181C") : Color.parseColor("#182647");
+                nativeWpBorderColor   = amoled ? Color.parseColor("#2E3036") : Color.parseColor("#2A3F6E");
             } else {
-                nativeWpCardBgColor   = amoled ? Color.argb(148, 14, 16, 22) : Color.argb(138, 28, 34, 48);
-                nativeWpPillBgColor   = amoled ? Color.argb(156, 18, 20, 28) : Color.argb(144, 28, 34, 48);
-                nativeWpBorderColor   = amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255);
+                nativeWpCardBgColor   = amoled ? Color.argb(176, 12, 15, 22) : Color.argb(178, 14, 24, 46);
+                nativeWpPillBgColor   = amoled ? Color.argb(188, 16, 20, 30) : Color.argb(188, 18, 30, 56);
+                nativeWpBorderColor   = amoled ? Color.argb(54, 147, 197, 253) : Color.argb(68, 147, 197, 253);
             }
-            nativeWpAccentColor   = dynAccent;
-            nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#0D0D0F");
+            nativeWpAccentColor   = Color.parseColor("#38BDF8");
+            nativeWpBackdropColor = amoled ? Color.BLACK : Color.parseColor("#070B18");
         } else {
             if (solid) {
                 nativeWpCardBgColor   = Color.parseColor("#FFFFFF");
@@ -14838,8 +14863,8 @@ public class MainActivity extends Activity {
         boolean dark = nativeWpEffectiveDark;
         boolean amoled = dark && isAmoledBlackEnabled();
         boolean solid = isHomeCardsSolid();
-        int darkRim = solid ? (amoled ? Color.parseColor("#27272A") : Color.parseColor("#3C4043"))
-                            : (amoled ? Color.argb(52, 255, 255, 255) : Color.argb(48, 255, 255, 255));
+        int darkRim = solid ? (amoled ? Color.parseColor("#27272A") : Color.parseColor("#2A3F6E"))
+                            : (amoled ? Color.argb(54, 147, 197, 253) : Color.argb(68, 147, 197, 253));
         int rimUse = dark ? darkRim : cardStrk;
         if ("nhHeaderPill".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(cardBg, 28, rimUse, 1) : makeLumenGlassDrawable(dark, 28, false));
@@ -14886,7 +14911,13 @@ public class MainActivity extends Activity {
                 applyLumenFloatingShadow(v, dark, false);
             }
         } else if ("nhQpTile".equals(tag)) {
-            v.setBackground(null);
+            int qpTileBg = dark
+                ? (amoled ? Color.argb(220, 20, 22, 28) : Color.argb(218, 22, 34, 62))
+                : Color.argb(215, 241, 245, 249);
+            int qpTileRim = dark
+                ? (amoled ? Color.argb(56, 255, 255, 255) : Color.argb(72, 147, 197, 253))
+                : Color.argb(180, 203, 213, 225);
+            v.setBackground(makeRoundBg(qpTileBg, 14, qpTileRim, 1));
             if (Build.VERSION.SDK_INT >= 21) v.setElevation(0f);
         } else if ("nhQpAddTile".equals(tag)) {
             v.setBackground(makeRoundBg(pillBg, 14, Color.TRANSPARENT, 0));
@@ -14907,7 +14938,7 @@ public class MainActivity extends Activity {
         } else if ("nhDivider".equals(tag)) {
             v.setBackgroundColor(dark ? Color.argb(24, 255, 255, 255) : Color.argb(20, 15, 23, 42));
         } else if ("nhCatChip".equals(tag)) {
-            int chipBg = dark ? (amoled ? Color.argb(246, 16, 16, 19) : Color.argb(236, 30, 30, 34)) : Color.parseColor("#F1F5F9");
+            int chipBg = dark ? (amoled ? Color.argb(246, 16, 16, 19) : Color.argb(232, 18, 30, 56)) : Color.parseColor("#F1F5F9");
             v.setBackground(makeRoundBg(chipBg, 99, dark ? darkRim : 0, dark ? 1 : 0));
             if (v instanceof TextView) ((TextView) v).setTextColor(dark ? Color.parseColor("#E4E4E7") : Color.parseColor("#334155"));
         } else if ("nhPill".equals(tag)) {
@@ -15327,25 +15358,27 @@ public class MainActivity extends Activity {
 
             FrameLayout tile = new FrameLayout(this);
             tile.setTag("nhQpTile");
-            tile.setBackground(null);
+            int qpTileBg = dark ? Color.argb(218, 22, 34, 62) : Color.argb(215, 241, 245, 249);
+            int qpTileRim = dark ? Color.argb(72, 147, 197, 253) : Color.argb(180, 203, 213, 225);
+            tile.setBackground(makeRoundBg(qpTileBg, 14, qpTileRim, 1));
             if (Build.VERSION.SDK_INT >= 21) tile.setElevation(0f);
 
             if (brandKey != null && !brandKey.isEmpty()) {
                 NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey);
-                FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(dpToPx(46), dpToPx(46));
+                FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(dpToPx(30), dpToPx(30));
                 llp.gravity = android.view.Gravity.CENTER;
                 tile.addView(logo, llp);
             } else {
                 TextView mono = new TextView(this);
                 mono.setText(label.length() > 0 ? label.substring(0, 1).toUpperCase(java.util.Locale.US) : "W");
-                mono.setTextColor(nativeWpAccentColor); mono.setTextSize(22f); mono.setTypeface(null, android.graphics.Typeface.BOLD);
+                mono.setTextColor(nativeWpAccentColor); mono.setTextSize(20f); mono.setTypeface(null, android.graphics.Typeface.BOLD);
                 mono.setGravity(android.view.Gravity.CENTER);
                 tile.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
                 android.widget.ImageView favIv = new android.widget.ImageView(this);
                 favIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                 favIv.setVisibility(View.GONE);
-                FrameLayout.LayoutParams fLp = new FrameLayout.LayoutParams(dpToPx(44), dpToPx(44));
+                FrameLayout.LayoutParams fLp = new FrameLayout.LayoutParams(dpToPx(28), dpToPx(28));
                 fLp.gravity = android.view.Gravity.CENTER;
                 tile.addView(favIv, fLp);
                 try {
