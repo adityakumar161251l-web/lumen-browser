@@ -285,17 +285,6 @@ public class MainActivity extends Activity {
             }
             super.onWindowVisibilityChanged(visibility);
         }
-        @Override
-        public void onWindowFocusChanged(boolean hasWindowFocus) {
-            boolean inPip = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) || pipTransitionPending;
-            boolean keepPip = this == activeContentWebView && (inPip || smartPlayerActive || customFullscreenView != null);
-            boolean keepBg = bgPlayEnabled && ((!onHomeScreen) || ((hasActiveAudibleMedia || bgPausedByNotification) && this == lastAudibleWebView));
-            if ((keepPip || keepBg) && !hasWindowFocus) {
-                super.onWindowFocusChanged(true);
-                return;
-            }
-            super.onWindowFocusChanged(hasWindowFocus);
-        }
     }
 
     public static void notifyDnsStatusChanged(final boolean active, final String name, final int count) {
@@ -1683,8 +1672,8 @@ public class MainActivity extends Activity {
                         "(function(){clearInterval(window.__smartPipWatch);"
                         + "var v=window.__smartActiveVideo||document.querySelector('video');"
                         + "if(!v||window.__lumenManualPause||v.ended||(v.paused&&!v.__lumenWasPlaying))return;"
-                        + "var f=function(){var m=window.__smartActiveVideo||v;if(!m||!m.paused||m.ended||window.__lumenManualPause)return;if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=m.play();if(p&&p.catch)p.catch(function(){});}};"
-                        + "if(v.paused)f();window.__smartPipWatch=setInterval(f,1200);})();", null);
+                        + "var last=0;var f=function(){var m=window.__smartActiveVideo||v;if(!m||!m.paused||m.ended||window.__lumenManualPause||window.__lumenWasAd)return;var n=Date.now();if(n-last<2800)return;last=n;try{var p=m.play();if(p&&p.catch)p.catch(function(){});}catch(e){}};"
+                        + "if(v.paused)f();window.__smartPipWatch=setInterval(f,2600);})();", null);
                 }
                 setPlayerChromeVisible(false);
                 if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
@@ -1948,24 +1937,21 @@ public class MainActivity extends Activity {
             pipWv.onResume();
             if (pipIsPlaying && !bgPausedByNotification) startPipKeepAliveService(activePageTitle);
             pipWv.evaluateJavascript(
-                "if(window.__smartPrepPip)window.__smartPrepPip();if(window.__smartEnsurePlaying)window.__smartEnsurePlaying(false);",
+                "if(window.__smartPrepPip)window.__smartPrepPip();",
                 null
             );
-            Runnable kickPip = () -> {
+            // One lifecycle recovery only. Multiple rapid play() retries caused PiP
+            // surface churn and could fight the site's own player/ad transitions.
+            pipWv.postDelayed(() -> {
                 try {
-                    if (pipWv != null) {
-                        pipWv.resumeTimers();
-                        pipWv.onResume();
+                    if (pipWv != null && !pipWv.isDestroyed()) {
                         pipWv.evaluateJavascript(
-                            "(function(){try{if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);return;}var v=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video');if(v&&!window.__lumenManualPause&&!v.ended&&v.__lumenWasPlaying&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
+                            "(function(){try{var v=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video');if(v&&!window.__lumenManualPause&&!window.__lumenWasAd&&!v.ended&&v.__lumenWasPlaying&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
                             null
                         );
                     }
                 } catch (Throwable ignored) {}
-            };
-            pipWv.postDelayed(kickPip, 140);
-            pipWv.postDelayed(kickPip, 420);
-            pipWv.postDelayed(kickPip, 900);
+            }, 380);
             for (WebView wv : tabWebViews.values()) {
                 if (wv != null && wv != pipWv) {
                     wv.onPause();
@@ -1978,7 +1964,6 @@ public class MainActivity extends Activity {
             lastAudibleWebView = bgWv;
             if (bgTitle != null && !bgTitle.isEmpty()) lastAudibleTitle = bgTitle;
             injectBgPlayKeepAlive(bgWv);
-            bgWv.evaluateJavascript("window.__smartBgActive=true;", null);
             bgWv.resumeTimers();
             bgWv.onResume();
             if (!bgPausedByNotification) startBgService(bgTitle);
@@ -2029,12 +2014,8 @@ public class MainActivity extends Activity {
         if (nhCricketMatches.size() > 1) {
             mainHandler.postDelayed(cricketTicker, 5000L);
         }
-        final boolean stillInPip = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode());
         for (WebView wv : tabWebViews.values()) {
             wv.onResume();
-            try {
-                wv.evaluateJavascript(stillInPip ? "window.__smartBgActive=false;" : "window.__smartBgActive=false;window.__smartInPip=false;", null);
-            } catch (Throwable ignored) {}
         }
         if (backgroundedAtMs > 0 && (System.currentTimeMillis() - backgroundedAtMs) > 5000) {
             syncNativeUiNow();
@@ -2915,7 +2896,6 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 applySettingsToWebView(view);
-                injectBgPlayKeepAlive(view);
                 if (view == activeContentWebView) {
                     if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
                         activeTabShowingInternalError = false;
@@ -4228,11 +4208,6 @@ public class MainActivity extends Activity {
         if (wv == null) return;
         String js =
             "(function(){if(window.__lumenBgKeep){if(window.__lumenChkAud)window.__lumenChkAud();return;}window.__lumenBgKeep=true;" +
-            "try{if(!HTMLMediaElement.prototype.__sbOrigPause){" +
-            "HTMLMediaElement.prototype.__sbOrigPause=HTMLMediaElement.prototype.pause;" +
-            "HTMLMediaElement.prototype.pause=function(){" +
-            "try{if((window.__smartInPip||window.__smartBgActive)&&!window.__lumenManualPause&&!this.ended&&(!window.__smartActiveVideo||this===window.__smartActiveVideo)){return;}}catch(e){}" +
-            "return HTMLMediaElement.prototype.__sbOrigPause.apply(this,arguments);};}}catch(e){}" +
             "try{Object.defineProperty(document,'hidden',{get:function(){return false;},configurable:true});" +
             "Object.defineProperty(document,'webkitHidden',{get:function(){return false;},configurable:true});" +
             "Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';},configurable:true});" +
@@ -4248,6 +4223,8 @@ public class MainActivity extends Activity {
             "}catch(e){}}" +
             "function __isAdActive(){try{return !!document.querySelector('.ad-showing,.ad-interrupting,[class*=\"vast-ad\" i],[class*=\"preroll-ad\" i],[class*=\"ad-player\" i]');}catch(e){return false;}}" +
             "window.__lumenChkAud=__chkAud;" +
+            // Recover once after an ad-to-content transition, without retry loops.
+            "var __wasAd=__isAdActive();try{var __adObs=new MutationObserver(function(){var __nowAd=__isAdActive();if(__wasAd&&!__nowAd){setTimeout(function(){try{var v=window.__smartActiveVideo||document.querySelector('video');if(v&&v.__lumenWasPlaying&&v.paused&&!v.ended&&!window.__lumenManualPause&&!__isAdActive()){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}},850);}__wasAd=__nowAd;});__adObs.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});}catch(e){}" +
             "window.__lumenLastUserAct=0;" +
             "['pointerdown','touchstart','mousedown','click','keydown'].forEach(function(ev){document.addEventListener(ev,function(e){" +
             "var tg=e&&e.target;" +
