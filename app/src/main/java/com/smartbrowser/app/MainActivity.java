@@ -257,6 +257,7 @@ public class MainActivity extends Activity {
     private static WeakReference<MainActivity> currentInstanceRef = null;
     private boolean bgPlayEnabled = true;
     private WebView lastAudibleWebView = null;
+    private final java.util.Set<WebView> audibleWebViews = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
     private String lastAudibleTitle = "Smart Browser";
     private boolean bgPausedByNotification = false;
 
@@ -278,7 +279,7 @@ public class MainActivity extends Activity {
         protected void onWindowVisibilityChanged(int visibility) {
             boolean inPip = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) || pipTransitionPending;
             boolean keepPip = this == activeContentWebView && (inPip || smartPlayerActive || customFullscreenView != null);
-            boolean keepBg = bgPlayEnabled && ((!onHomeScreen) || ((hasActiveAudibleMedia || bgPausedByNotification) && this == lastAudibleWebView));
+            boolean keepBg = bgPlayEnabled && ((!onHomeScreen) || audibleWebViews.contains(this) || ((hasActiveAudibleMedia || bgPausedByNotification) && this == lastAudibleWebView));
             if ((keepPip || keepBg) && visibility != View.VISIBLE) {
                 super.onWindowVisibilityChanged(View.VISIBLE);
                 return;
@@ -289,7 +290,7 @@ public class MainActivity extends Activity {
         public void onWindowFocusChanged(boolean hasWindowFocus) {
             boolean inPip = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) || pipTransitionPending;
             boolean keepPip = this == activeContentWebView && (inPip || smartPlayerActive || customFullscreenView != null);
-            boolean keepBg = bgPlayEnabled && ((!onHomeScreen) || ((hasActiveAudibleMedia || bgPausedByNotification) && this == lastAudibleWebView));
+            boolean keepBg = bgPlayEnabled && ((!onHomeScreen) || audibleWebViews.contains(this) || ((hasActiveAudibleMedia || bgPausedByNotification) && this == lastAudibleWebView));
             if ((keepPip || keepBg) && !hasWindowFocus) {
                 super.onWindowFocusChanged(true);
                 return;
@@ -336,9 +337,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    public static void handleNotificationSeekTo(long posMs) {
+        MainActivity inst = getActiveInstance();
+        if (inst != null) {
+            inst.runMediaSeekOnActiveWebView(posMs);
+        }
+    }
+
+    private void runMediaSeekOnActiveWebView(final long posMs) {
+        runOnUiThread(() -> {
+            WebView targetWv = (lastAudibleWebView != null && tabWebViews.containsValue(lastAudibleWebView)) ? lastAudibleWebView : ((!onHomeScreen && activeContentWebView != null) ? activeContentWebView : null);
+            if (targetWv == null || !tabWebViews.containsValue(targetWv)) return;
+            double sec = Math.max(0.0, posMs / 1000.0);
+            String js = "(function(){try{" +
+                "var m=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video,audio');" +
+                "if(m&&isFinite(m.duration)&&m.duration>0){m.currentTime=Math.min(m.duration," + sec + ");}" +
+                "}catch(e){}})();";
+            targetWv.evaluateJavascript(js, null);
+        });
+    }
+
     private void runMediaActionOnActiveWebView(String action) {
         runOnUiThread(() -> {
-            WebView targetWv = (!onHomeScreen && activeContentWebView != null) ? activeContentWebView : lastAudibleWebView;
+            WebView targetWv = (lastAudibleWebView != null && tabWebViews.containsValue(lastAudibleWebView)) ? lastAudibleWebView : ((!onHomeScreen && activeContentWebView != null) ? activeContentWebView : null);
             if (targetWv == null || !tabWebViews.containsValue(targetWv)) return;
             if ("pause".equals(action)) {
                 bgPausedByNotification = true;
@@ -1925,6 +1946,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        isActivityBackgrounded = true;
         backgroundedAtMs = System.currentTimeMillis();
         lastBackgroundedMs = backgroundedAtMs;
         biometricUnlockedThisSession = false;
@@ -1937,9 +1959,11 @@ public class MainActivity extends Activity {
             || pipTransitionPending
             || smartPlayerActive
             || customFullscreenView != null;
-        final WebView candidateBgWv = (!onHomeScreen && activeContentWebView != null)
-            ? activeContentWebView
-            : ((lastAudibleWebView != null && tabWebViews.containsValue(lastAudibleWebView)) ? lastAudibleWebView : null);
+        final WebView validAudibleWv = (lastAudibleWebView != null && tabWebViews.containsValue(lastAudibleWebView))
+            ? lastAudibleWebView : null;
+        final WebView candidateBgWv = (validAudibleWv != null && (audibleWebViews.contains(validAudibleWv) || hasActiveAudibleMedia || bgPausedByNotification || BgMediaService.isRunning))
+            ? validAudibleWv
+            : ((!onHomeScreen && activeContentWebView != null) ? activeContentWebView : validAudibleWv);
         if (inPipOrSmartPlayer && activeContentWebView != null) {
             final WebView pipWv = activeContentWebView;
             BgMediaService.pipModeActive = true;
@@ -1971,10 +1995,12 @@ public class MainActivity extends Activity {
                     wv.onPause();
                 }
             }
-        } else if (!suppressNextBgPlayOnBack && bgPlayEnabled && (hasActiveAudibleMedia || bgPausedByNotification || bgAudioManualOn) && candidateBgWv != null) {
-            // v111: Keep Background Play alive even when user opened a New Tab / Home before pressing Home or Back
+        } else if (!suppressNextBgPlayOnBack && bgPlayEnabled && (hasActiveAudibleMedia || bgPausedByNotification || bgAudioManualOn || (BgMediaService.isRunning && lastAudibleWebView == candidateBgWv)) && candidateBgWv != null) {
+            // v1.0.92: Always-On Background Play + continuous watchdog for multi-app audio
             final WebView bgWv = candidateBgWv;
-            final String bgTitle = (bgWv == activeContentWebView && !onHomeScreen) ? activePageTitle : lastAudibleTitle;
+            final String bgTitle = (lastMediaTitle != null && !lastMediaTitle.isEmpty())
+                ? lastMediaTitle
+                : ((bgWv == activeContentWebView && !onHomeScreen) ? activePageTitle : lastAudibleTitle);
             lastAudibleWebView = bgWv;
             if (bgTitle != null && !bgTitle.isEmpty()) lastAudibleTitle = bgTitle;
             injectBgPlayKeepAlive(bgWv);
@@ -1983,7 +2009,7 @@ public class MainActivity extends Activity {
             bgWv.onResume();
             if (!bgPausedByNotification) startBgService(bgTitle);
             Runnable kickPlay = () -> {
-                if (bgPlayEnabled && bgWv != null) {
+                if (bgPlayEnabled && bgWv != null && !bgPausedByNotification) {
                     bgWv.resumeTimers();
                     bgWv.onResume();
                     bgWv.evaluateJavascript(
@@ -1995,9 +2021,11 @@ public class MainActivity extends Activity {
             bgWv.postDelayed(kickPlay, 180);
             bgWv.postDelayed(kickPlay, 550);
             bgWv.postDelayed(kickPlay, 1200);
-            // Pause only non-active background tabs so active tab audio keeps playing smoothly
+            mainHandler.removeCallbacks(bgKeepAliveTicker);
+            mainHandler.postDelayed(bgKeepAliveTicker, 2500L);
+            // Pause only silent non-active background tabs so audible tab(s) keep playing smoothly
             for (WebView wv : tabWebViews.values()) {
-                if (wv != null && wv != bgWv) {
+                if (wv != null && wv != bgWv && !audibleWebViews.contains(wv)) {
                     wv.onPause();
                 }
             }
@@ -2013,6 +2041,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        isActivityBackgrounded = false;
+        mainHandler.removeCallbacks(bgKeepAliveTicker);
         pipTransitionPending = false;
         if (!bgAudioManualOn) {
             stopBgService();
@@ -2136,28 +2166,148 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private volatile boolean isActivityBackgrounded = false;
+    private volatile String lastMediaTitle = "";
+    private volatile String lastMediaArtist = "";
+    private volatile String lastMediaArtworkUrl = "";
+    private volatile long lastMediaDurationMs = -1L;
+    private volatile long lastMediaPositionMs = 0L;
+
+    private final Runnable bgKeepAliveTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!isActivityBackgrounded || !bgPlayEnabled) return;
+            WebView wv = lastAudibleWebView;
+            if (wv == null || !tabWebViews.containsValue(wv)) return;
+            if (BgMediaService.isRunning || hasActiveAudibleMedia || bgAudioManualOn) {
+                try {
+                    wv.resumeTimers();
+                    wv.onResume();
+                    if (!bgPausedByNotification) {
+                        wv.evaluateJavascript(
+                            "(function(){try{if(window.__lumenManualPause)return;window.__smartBgActive=true;" +
+                            "var now=Date.now();if(window.__lumenBgCoolUntil&&now<window.__lumenBgCoolUntil)return;" +
+                            "var isAd=!!document.querySelector('.ad-showing,.ad-interrupting,[class*=\"vast-ad\" i],[class*=\"preroll-ad\" i],[class*=\"ad-player\" i]');" +
+                            "if(isAd)return;" +
+                            "var m=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video,audio');" +
+                            "if(m&&m.__lumenWasPlaying&&m.paused&&!m.ended&&m.readyState>=1){" +
+                            "window.__lumenResHist=(window.__lumenResHist||[]).filter(function(t){return now-t<8000;});" +
+                            "if(window.__lumenResHist.length>=8){window.__lumenBgCoolUntil=now+4000;return;}" +
+                            "window.__lumenResHist.push(now);var p=m.play();if(p&&p.catch)p.catch(function(){});" +
+                            "}}catch(e){}})();",
+                            null
+                        );
+                    }
+                } catch (Throwable ignored) {}
+                mainHandler.postDelayed(this, 2500L);
+            }
+        }
+    };
+
     private final Runnable delayedStopBgRunnable = () -> {
-        if (!hasActiveAudibleMedia && !BgMediaService.pipModeActive && !pipTransitionPending && !bgPausedByNotification && !bgAudioManualOn) {
+        // v1.0.92: Never auto-kill BgMediaService while app is backgrounded (prevents complete background stop on multi-app audio)
+        if (!isActivityBackgrounded && !hasActiveAudibleMedia && !BgMediaService.pipModeActive && !pipTransitionPending && !bgPausedByNotification && !bgAudioManualOn) {
             stopBgService();
         }
     };
 
     private void onMediaPlayingStateChanged(final boolean playing) {
+        onMediaPlayingStateChanged(activeContentWebView, playing);
+    }
+
+    private void onMediaPlayingStateChanged(final WebView sourceWv, final boolean playing) {
         final boolean prev = hasActiveAudibleMedia;
-        hasActiveAudibleMedia = playing;
         if (playing) {
+            if (sourceWv != null) {
+                audibleWebViews.add(sourceWv);
+                lastAudibleWebView = sourceWv;
+            }
+            hasActiveAudibleMedia = true;
             bgPausedByNotification = false;
             mainHandler.removeCallbacks(delayedStopBgRunnable);
             runOnUiThread(() -> {
-                if (!onHomeScreen && activeContentWebView != null) {
-                    lastAudibleWebView = activeContentWebView;
-                    if (activePageTitle != null && !activePageTitle.isEmpty()) lastAudibleTitle = activePageTitle;
+                WebView owner = (sourceWv != null && tabWebViews.containsValue(sourceWv))
+                    ? sourceWv
+                    : ((!onHomeScreen && activeContentWebView != null) ? activeContentWebView : lastAudibleWebView);
+                if (owner != null) {
+                    lastAudibleWebView = owner;
+                    String t = owner.getTitle();
+                    if (t != null && !t.trim().isEmpty()) {
+                        lastAudibleTitle = t.trim();
+                    } else if (owner == activeContentWebView && activePageTitle != null && !activePageTitle.isEmpty()) {
+                        lastAudibleTitle = activePageTitle;
+                    }
                 }
             });
-        } else if (prev && !bgPausedByNotification && !BgMediaService.pipModeActive && !pipTransitionPending) {
-            // Grace period so brief pauses during Home/PiP/ad transitions never kill Background Play
-            mainHandler.removeCallbacks(delayedStopBgRunnable);
-            mainHandler.postDelayed(delayedStopBgRunnable, 3500L);
+        } else {
+            if (sourceWv != null) {
+                audibleWebViews.remove(sourceWv);
+            }
+            // Prune closed tabs and check if another tab is still playing audio
+            WebView stillAudible = null;
+            for (WebView w : new java.util.ArrayList<>(audibleWebViews)) {
+                if (w != null && tabWebViews.containsValue(w)) {
+                    stillAudible = w;
+                    break;
+                } else {
+                    audibleWebViews.remove(w);
+                }
+            }
+            if (stillAudible != null) {
+                lastAudibleWebView = stillAudible;
+                hasActiveAudibleMedia = true;
+                return;
+            }
+            hasActiveAudibleMedia = false;
+            if (prev && !isActivityBackgrounded && !bgPausedByNotification && !BgMediaService.pipModeActive && !pipTransitionPending) {
+                mainHandler.removeCallbacks(delayedStopBgRunnable);
+                mainHandler.postDelayed(delayedStopBgRunnable, 3500L);
+            }
+        }
+    }
+
+    private void onMediaMetadataUpdated(
+            final String title,
+            final String artist,
+            final String artworkUrl,
+            final long durationMs,
+            final long positionMs,
+            final boolean playing
+    ) {
+        onMediaMetadataUpdated(activeContentWebView, title, artist, artworkUrl, durationMs, positionMs, playing);
+    }
+
+    private void onMediaMetadataUpdated(
+            final WebView sourceWv,
+            final String title,
+            final String artist,
+            final String artworkUrl,
+            final long durationMs,
+            final long positionMs,
+            final boolean playing
+    ) {
+        // Ignore silent tabs so they never overwrite the playing tab's title/artwork/seekbar
+        if (!playing && sourceWv != null && lastAudibleWebView != null && sourceWv != lastAudibleWebView && !audibleWebViews.isEmpty()) {
+            return;
+        }
+        if (playing && sourceWv != null) {
+            audibleWebViews.add(sourceWv);
+            lastAudibleWebView = sourceWv;
+        }
+        if (title != null && !title.trim().isEmpty()) lastMediaTitle = title.trim();
+        if (artist != null && !artist.trim().isEmpty()) lastMediaArtist = artist.trim();
+        if (artworkUrl != null && !artworkUrl.trim().isEmpty()) lastMediaArtworkUrl = artworkUrl.trim();
+        if (durationMs > 0) lastMediaDurationMs = durationMs;
+        if (positionMs >= 0) lastMediaPositionMs = positionMs;
+        if (BgMediaService.isRunning) {
+            BgMediaService.updateMetadata(
+                lastMediaTitle,
+                lastMediaArtist,
+                lastMediaArtworkUrl,
+                lastMediaDurationMs,
+                lastMediaPositionMs,
+                playing
+            );
         }
     }
 
@@ -2166,7 +2316,14 @@ public class MainActivity extends Activity {
             mainHandler.removeCallbacks(delayedStopBgRunnable);
             Intent i = new Intent(this, BgMediaService.class);
             i.setAction(BgMediaService.ACTION_START);
-            i.putExtra(BgMediaService.EXTRA_TITLE, title != null && !title.isEmpty() ? title : "Smart Browser");
+            String useTitle = (lastMediaTitle != null && !lastMediaTitle.isEmpty())
+                ? lastMediaTitle
+                : (title != null && !title.isEmpty() ? title : "Smart Browser");
+            i.putExtra(BgMediaService.EXTRA_TITLE, useTitle);
+            if (lastMediaArtist != null && !lastMediaArtist.isEmpty()) i.putExtra(BgMediaService.EXTRA_ARTIST, lastMediaArtist);
+            if (lastMediaArtworkUrl != null && !lastMediaArtworkUrl.isEmpty()) i.putExtra(BgMediaService.EXTRA_ARTWORK, lastMediaArtworkUrl);
+            if (lastMediaDurationMs > 0) i.putExtra(BgMediaService.EXTRA_DURATION, lastMediaDurationMs);
+            if (lastMediaPositionMs >= 0) i.putExtra(BgMediaService.EXTRA_POSITION, lastMediaPositionMs);
             if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(i);
             } else {
@@ -2180,7 +2337,14 @@ public class MainActivity extends Activity {
             mainHandler.removeCallbacks(delayedStopBgRunnable);
             Intent i = new Intent(this, BgMediaService.class);
             i.setAction(BgMediaService.ACTION_PIP_KEEPALIVE);
-            i.putExtra(BgMediaService.EXTRA_TITLE, title != null && !title.isEmpty() ? title : "Smart Browser");
+            String useTitle = (lastMediaTitle != null && !lastMediaTitle.isEmpty())
+                ? lastMediaTitle
+                : (title != null && !title.isEmpty() ? title : "Smart Browser");
+            i.putExtra(BgMediaService.EXTRA_TITLE, useTitle);
+            if (lastMediaArtist != null && !lastMediaArtist.isEmpty()) i.putExtra(BgMediaService.EXTRA_ARTIST, lastMediaArtist);
+            if (lastMediaArtworkUrl != null && !lastMediaArtworkUrl.isEmpty()) i.putExtra(BgMediaService.EXTRA_ARTWORK, lastMediaArtworkUrl);
+            if (lastMediaDurationMs > 0) i.putExtra(BgMediaService.EXTRA_DURATION, lastMediaDurationMs);
+            if (lastMediaPositionMs >= 0) i.putExtra(BgMediaService.EXTRA_POSITION, lastMediaPositionMs);
             if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(i);
             } else {
@@ -3318,7 +3482,10 @@ public class MainActivity extends Activity {
                     });
                 }
                 @JavascriptInterface public void setMediaPlayingState(final boolean playing) {
-                    onMediaPlayingStateChanged(playing);
+                    onMediaPlayingStateChanged(wv, playing);
+                }
+                @JavascriptInterface public void updateMediaMeta(final String title, final String artist, final String artworkUrl, final long durationMs, final long positionMs, final boolean playing) {
+                    onMediaMetadataUpdated(wv, title, artist, artworkUrl, durationMs, positionMs, playing);
                 }
                 @JavascriptInterface public void saveBase64Download(final String dataUrlOrBase64, final String fileName, final String mimeType) {
                     final String safeName = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "download.bin";
@@ -4241,12 +4408,39 @@ public class MainActivity extends Activity {
             "['visibilitychange','webkitvisibilitychange','pagehide','freeze','blur','focusout'].forEach(function(ev){" +
             "document.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);" +
             "window.addEventListener(ev,function(e){e.stopImmediatePropagation();},true);});" +
+            "function __isAdActive(){try{return !!document.querySelector('.ad-showing,.ad-interrupting,[class*=\"vast-ad\" i],[class*=\"preroll-ad\" i],[class*=\"ad-player\" i]');}catch(e){return false;}}" +
+            "function __pickBestMedia(){var els=document.querySelectorAll('video,audio'),best=null;" +
+            "if(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))best=window.__smartActiveVideo;" +
+            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&(!m.muted||m.tagName==='AUDIO')){return m;}if(!best&&m.__lumenWasPlaying)best=m;}" +
+            "return best||(els.length?els[0]:null);}" +
+            "function __pushMeta(m){try{if(!m)return;" +
+            "var ms=(navigator.mediaSession&&navigator.mediaSession.metadata)?navigator.mediaSession.metadata:null;" +
+            "var t=(ms&&ms.title)?String(ms.title):'';" +
+            "if(!t){var yEl=document.querySelector('h1.ytd-watch-metadata,h2.slim-video-information-title,.slim-video-information-title');if(yEl&&yEl.textContent)t=yEl.textContent.trim();}" +
+            "if(!t&&document.title)t=document.title.replace(/\\s*-\\s*YouTube$/i,'').trim();" +
+            "var a=(ms&&ms.artist)?String(ms.artist):'';" +
+            "if(!a){var cEl=document.querySelector('.slim-owner-channel-name,#channel-name a,ytd-channel-name a');if(cEl&&cEl.textContent)a=cEl.textContent.trim();}" +
+            "if(!a&&location.hostname)a=location.hostname.replace(/^(www\\.|m\\.)/i,'');" +
+            "var art='';" +
+            "if(ms&&ms.artwork&&ms.artwork.length){art=ms.artwork[ms.artwork.length-1].src||'';}" +
+            "if(!art&&/youtube\\.com|youtu\\.be/i.test(location.hostname)){var ym=location.href.match(/[?&]v=([a-zA-Z0-9_-]{11})|\\/shorts\\/([a-zA-Z0-9_-]{11})/);var yid=ym?(ym[1]||ym[2]):'';if(yid)art='https://i.ytimg.com/vi/'+yid+'/hqdefault.jpg';}" +
+            "if(!art&&m.poster)art=m.poster;" +
+            "if(!art){var og=document.querySelector('meta[property=\"og:image\"]');if(og&&og.content)art=og.content;}" +
+            "var dur=(isFinite(m.duration)&&m.duration>0)?Math.round(m.duration*1000):-1;" +
+            "var pos=(isFinite(m.currentTime)&&m.currentTime>=0)?Math.round(m.currentTime*1000):0;" +
+            "var pl=!m.paused&&!m.ended;" +
+            "if(window.SmartErr&&window.SmartErr.updateMediaMeta){window.SmartErr.updateMediaMeta(t,a,art,dur,pos,pl);}" +
+            "else if(window.LumenNative&&window.LumenNative.updateMediaMeta){window.LumenNative.updateMediaMeta(t,a,art,dur,pos,pl);}" +
+            "}catch(e){}}" +
             "function __chkAud(){try{var els=document.querySelectorAll('video,audio'),ok=false;" +
-            "for(var i=0;i<els.length;i++){var m=els[i];if(!m.paused&&!m.ended&&(m.readyState>=1||m.currentTime>0)){m.__lumenWasPlaying=true;if(!m.muted&&m.volume>0.01)ok=true;}else if(m.ended&&!window.__smartReparenting){m.__lumenWasPlaying=false;}}" +
+            "for(var i=0;i<els.length;i++){var m=els[i];" +
+            "if(!m.paused&&!m.ended&&(m.readyState>=1||m.currentTime>0)){m.__lumenWasPlaying=true;if(!m.muted&&m.volume>0.01)ok=true;}" +
+            "else if(window.__smartBgActive&&!window.__lumenManualPause&&m.__lumenWasPlaying&&!m.ended){ok=true;}" +
+            "else if(m.ended&&!window.__smartReparenting){m.__lumenWasPlaying=false;}}" +
             "if(window.SmartErr&&window.SmartErr.setMediaPlayingState){window.SmartErr.setMediaPlayingState(ok);}" +
             "else if(window.LumenNative&&window.LumenNative.setMediaPlayingState){window.LumenNative.setMediaPlayingState(ok);}" +
+            "var bm=__pickBestMedia();if(bm&&(ok||bm.__lumenWasPlaying))__pushMeta(bm);" +
             "}catch(e){}}" +
-            "function __isAdActive(){try{return !!document.querySelector('.ad-showing,.ad-interrupting,[class*=\"vast-ad\" i],[class*=\"preroll-ad\" i],[class*=\"ad-player\" i]');}catch(e){return false;}}" +
             "window.__lumenChkAud=__chkAud;" +
             "window.__lumenLastUserAct=0;" +
             "['pointerdown','touchstart','mousedown','click','keydown'].forEach(function(ev){document.addEventListener(ev,function(e){" +
@@ -4256,14 +4450,20 @@ public class MainActivity extends Activity {
             "document.addEventListener('pause',function(e){try{var t=e.target;if(!t||(t.tagName!=='VIDEO'&&t.tagName!=='AUDIO'))return;" +
             "if(window.__smartReparenting)return;" +
             "var recentUser=(Date.now()-(window.__lumenLastUserAct||0))<900;" +
-            "if(!window.__smartInPip&&(recentUser||window.__lumenManualPause)){t.__lumenWasPlaying=false;return;}" +
-            "if(window.__smartInPip&&window.__lumenManualPause){t.__lumenWasPlaying=false;return;}" +
-            "if(t.tagName==='VIDEO'&&t.muted&&!window.__smartInPip&&t!==window.__smartActiveVideo)return;" +
+            "if(!window.__smartInPip&&!window.__smartBgActive&&(recentUser||window.__lumenManualPause)){t.__lumenWasPlaying=false;return;}" +
+            "if((window.__smartInPip||window.__smartBgActive)&&window.__lumenManualPause){t.__lumenWasPlaying=false;return;}" +
+            "if(t.tagName==='VIDEO'&&t.muted&&!window.__smartInPip&&!window.__smartBgActive&&t!==window.__smartActiveVideo)return;" +
             "if(t.tagName==='VIDEO'&&window.__smartActiveVideo&&t!==window.__smartActiveVideo)return;" +
-            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=1&&!__isAdActive()){var now=Date.now();if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>1100){t.__lumenLastAutoRes=now;setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!__isAdActive()){if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=t.play();if(p&&p.catch)p.catch(function(){});}}}catch(er){}},180);}}" +
+            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=1&&!__isAdActive()){" +
+            "var now=Date.now();" +
+            "if(window.__lumenBgCoolUntil&&now<window.__lumenBgCoolUntil)return;" +
+            "window.__lumenResHist=(window.__lumenResHist||[]).filter(function(x){return now-x<8000;});" +
+            "if(window.__lumenResHist.length>=8){window.__lumenBgCoolUntil=now+4000;return;}" +
+            "if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>350){t.__lumenLastAutoRes=now;window.__lumenResHist.push(now);" +
+            "setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!__isAdActive()){if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=t.play();if(p&&p.catch)p.catch(function(){});}}}catch(er){}},220);}}" +
             "}catch(err){}},true);" +
-            "['play','playing','pause','ended','volumechange','emptied'].forEach(function(ev){" +
-            "document.addEventListener(ev,__chkAud,true);});" +
+            "['play','playing','waiting','pause','ended','volumechange','emptied','loadedmetadata','seeked'].forEach(function(ev){" +
+            "document.addEventListener(ev,function(e){try{if((ev==='play'||ev==='playing'||ev==='waiting')&&e.target&&(e.target.tagName==='VIDEO'||e.target.tagName==='AUDIO')){e.target.__lumenWasPlaying=true;}}catch(er){}__chkAud();},true);});" +
             "if(window.__lumenBgTimer){clearInterval(window.__lumenBgTimer);}" +
             "window.__lumenBgTimer=setInterval(__chkAud,1500);" +
             "__chkAud();" +
@@ -4315,7 +4515,7 @@ public class MainActivity extends Activity {
             } else if (Build.VERSION.SDK_INT >= 29) {
                 s.setForceDark(forceDarkEnabled ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
             }
-            wv.setBackgroundColor((appDark && forceDarkEnabled) ? Color.parseColor("#121316") : Color.WHITE);
+            wv.setBackgroundColor(appDark ? Color.parseColor("#0F1117") : Color.WHITE);
         } catch (Throwable ignored) {}
     }
 
@@ -4341,11 +4541,15 @@ public class MainActivity extends Activity {
     private void injectForceDark(WebView wv, boolean on) {
         if (wv == null) return;
         if (Build.VERSION.SDK_INT >= 33) {
+            // Use Chromium's native algorithmic darkening ONLY (never stack CSS invert on top, which caused white-on-white on YouTube)
             try { wv.getSettings().setAlgorithmicDarkeningAllowed(on); } catch (Throwable ignored) {}
+            wv.evaluateJavascript(SmartAddonsManager.buildForceDarkScript(false), null);
         } else if (Build.VERSION.SDK_INT >= 29) {
             try { wv.getSettings().setForceDark(on ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF); } catch (Throwable ignored) {}
+            wv.evaluateJavascript(SmartAddonsManager.buildForceDarkScript(false), null);
+        } else {
+            wv.evaluateJavascript(SmartAddonsManager.buildForceDarkScript(on), null);
         }
-        wv.evaluateJavascript(SmartAddonsManager.buildForceDarkScript(on), null);
     }
 
     private void injectZapper(WebView wv, boolean on) {
@@ -19092,6 +19296,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setMediaPlayingState(boolean playing) {
             onMediaPlayingStateChanged(playing);
+        }
+
+        @JavascriptInterface
+        public void updateMediaMeta(String title, String artist, String artworkUrl, long durationMs, long positionMs, boolean playing) {
+            onMediaMetadataUpdated(title, artist, artworkUrl, durationMs, positionMs, playing);
         }
 
         @JavascriptInterface
