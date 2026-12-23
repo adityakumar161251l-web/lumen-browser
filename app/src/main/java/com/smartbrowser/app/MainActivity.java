@@ -3139,14 +3139,27 @@ public class MainActivity extends Activity {
                             if (!enter) setPlayerChromeVisible(true);
                             updateContentHostMargins();
                             if (enter) {
+                                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN | android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                                if (Build.VERSION.SDK_INT >= 28) {
+                                    android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                                    lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                                    getWindow().setAttributes(lp);
+                                }
                                 if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+                                    getWindow().setDecorFitsSystemWindows(false);
                                     getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars());
                                     getWindow().getInsetsController().setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                                } else {
+                                    getWindow().getDecorView().setSystemUiVisibility(
+                                        View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
                                 }
                             } else {
+                                getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN | android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                                 setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                                 if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
                                     getWindow().getInsetsController().show(android.view.WindowInsets.Type.systemBars());
+                                } else {
+                                    getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
                                 }
                             }
                         } catch (Throwable ignored) {}
@@ -3504,30 +3517,50 @@ public class MainActivity extends Activity {
             } else if (headLen >= 12 && b0 == 0x52 && b1 == 0x49 && b2 == 0x46 && b3 == 0x46
                     && head[8] == 'W' && head[9] == 'E' && head[10] == 'B' && head[11] == 'P') {
                 detectedExt = "webp"; detectedMime = "image/webp";
+            } else if (headLen >= 12 && b0 == 0x52 && b1 == 0x49 && b2 == 0x46 && b3 == 0x46
+                    && head[8] == 'W' && head[9] == 'A' && head[10] == 'V' && head[11] == 'E') {
+                detectedExt = "wav"; detectedMime = "audio/wav";
+            } else if ((b0 == 0x49 && b1 == 0x44 && b2 == 0x33) || (b0 == 0xFF && (b1 & 0xE0) == 0xE0)) {
+                detectedExt = "mp3"; detectedMime = "audio/mpeg";
+            } else if (b0 == 0x4F && b1 == 0x67 && b2 == 0x67 && b3 == 0x53) {
+                detectedExt = "ogg"; detectedMime = "audio/ogg";
+            } else if (b0 == 0x66 && b1 == 0x4C && b2 == 0x61 && b3 == 0x43) {
+                detectedExt = "flac"; detectedMime = "audio/flac";
+            } else if (b0 == 0x1A && b1 == 0x45 && b2 == 0xDF && b3 == 0xA3) {
+                detectedExt = "webm"; detectedMime = "video/webm";
             } else if (headLen >= 8 && head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p') {
                 detectedExt = "mp4"; detectedMime = "video/mp4";
             }
         }
-        if (detectedMime != null && ("application/octet-stream".equalsIgnoreCase(mime) || "*/*".equals(mime) || mime.isEmpty())) {
+        if (detectedMime != null && ("application/octet-stream".equalsIgnoreCase(mime) || "*/*".equals(mime) || mime.isEmpty() || "text/plain".equalsIgnoreCase(mime))) {
             mime = detectedMime;
         }
         String lower = name.toLowerCase(java.util.Locale.US);
-        boolean needsExt = !name.contains(".") || lower.endsWith(".bin") || lower.endsWith(".blob") || lower.endsWith(".tmp");
+        String mimeLow = mime.toLowerCase(java.util.Locale.US);
+        boolean isMediaMime = mimeLow.startsWith("audio/") || mimeLow.startsWith("video/") || mimeLow.startsWith("image/");
+        boolean wrongTxtExt = lower.endsWith(".txt") && (detectedExt != null || isMediaMime);
+        boolean needsExt = !name.contains(".") || lower.endsWith(".bin") || lower.endsWith(".blob") || lower.endsWith(".tmp") || wrongTxtExt;
         if (needsExt) {
             String ext = detectedExt;
             if (ext == null || ext.isEmpty()) {
                 ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
             }
             if (ext == null || ext.isEmpty()) {
-                if (mime.contains("zip")) ext = "zip";
-                else if (mime.contains("png")) ext = "png";
-                else if (mime.contains("jpeg") || mime.contains("jpg")) ext = "jpg";
-                else if (mime.contains("webp")) ext = "webp";
-                else if (mime.contains("mp4")) ext = "mp4";
-                else if (mime.contains("pdf")) ext = "pdf";
+                if (mimeLow.contains("wav")) ext = "wav";
+                else if (mimeLow.contains("mpeg") || mimeLow.contains("mp3")) ext = "mp3";
+                else if (mimeLow.contains("ogg")) ext = "ogg";
+                else if (mimeLow.contains("flac")) ext = "flac";
+                else if (mimeLow.contains("audio/mp4") || mimeLow.contains("m4a")) ext = "m4a";
+                else if (mimeLow.contains("webm")) ext = "webm";
+                else if (mimeLow.contains("zip")) ext = "zip";
+                else if (mimeLow.contains("png")) ext = "png";
+                else if (mimeLow.contains("jpeg") || mimeLow.contains("jpg")) ext = "jpg";
+                else if (mimeLow.contains("webp")) ext = "webp";
+                else if (mimeLow.contains("mp4")) ext = "mp4";
+                else if (mimeLow.contains("pdf")) ext = "pdf";
             }
             if (ext != null && !ext.isEmpty()) {
-                if (lower.endsWith(".bin") || lower.endsWith(".tmp")) {
+                if (lower.endsWith(".bin") || lower.endsWith(".tmp") || wrongTxtExt) {
                     name = name.substring(0, name.length() - 4) + "." + ext;
                 } else if (lower.endsWith(".blob")) {
                     name = name.substring(0, name.length() - 5) + "." + ext;
@@ -3555,7 +3588,7 @@ public class MainActivity extends Activity {
             sess.out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(sess.tempFile), 65536);
             activeBlobSessions.put(token, sess);
             final String sizeHint = totalBytes > 0 ? (" (" + SmartDownloadManager.formatSize(totalBytes) + ")") : "";
-            runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saving download" + sizeHint + "...", Toast.LENGTH_SHORT).show());
+            showChromeDownloadBar("Saving download" + sizeHint + "...", "Details", Color.parseColor("#0A84FF"), v -> openNativeDownloadsDialog("{}"));
             return true;
         } catch (Throwable e) {
             return false;
@@ -3610,8 +3643,7 @@ public class MainActivity extends Activity {
                 String[] fixed = resolveMagicFileNameAndMime(sess.fileName, sess.mimeType, sess.header, sess.headerLen);
                 SmartDownloadManager.DownloadItem saved = SmartDownloadManager.getInstance(MainActivity.this)
                     .registerSavedOfflineFile(sess.tempFile, fixed[0], fixed[1]);
-                final String finalName = saved != null ? saved.fileName : fixed[0];
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved: " + finalName, Toast.LENGTH_SHORT).show());
+                // Global download listener already displays the sleek bottom Open bar (no duplicate Toast overlap)
             } catch (Throwable e) {
                 if (sess.tempFile != null && sess.tempFile.exists()) { try { sess.tempFile.delete(); } catch (Throwable ignored) {} }
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
@@ -22042,16 +22074,45 @@ public class MainActivity extends Activity {
                 int vCnt = 0, iCnt = 0, aCnt = 0;
                 for (int i = 0; i < arr.length(); i++) {
                     org.json.JSONObject o = arr.getJSONObject(i);
-                    allItems.add(o);
                     String t = o.optString("t", "MEDIA");
+                    String uLow = o.optString("u", "").toLowerCase(java.util.Locale.US);
+                    if ("VIDEO".equals(t)) {
+                        if (uLow.contains("/init-") || uLow.contains("/init_") || uLow.contains("_tpl_")
+                                || uLow.contains(".m4s") || uLow.contains("/seg-") || uLow.contains("/chunk-")) {
+                            continue;
+                        }
+                    }
+                    allItems.add(o);
                     if ("VIDEO".equals(t)) vCnt++;
                     else if ("IMAGE".equals(t)) iCnt++;
                     else if ("AUDIO".equals(t)) aCnt++;
                 }
+                java.util.Collections.sort(allItems, (a, b) -> {
+                    String ta = a.optString("t", "MEDIA"), tb = b.optString("t", "MEDIA");
+                    if (!"VIDEO".equals(ta) && !"VIDEO".equals(tb)) return 0;
+                    if ("VIDEO".equals(ta) && !"VIDEO".equals(tb)) return -1;
+                    if (!"VIDEO".equals(ta) && "VIDEO".equals(tb)) return 1;
+                    String ua = a.optString("u", "").toLowerCase(java.util.Locale.US);
+                    String ub = b.optString("u", "").toLowerCase(java.util.Locale.US);
+                    int sa = ua.contains("2160") ? 2160 : ua.contains("1440") ? 1440 : ua.contains("1080") ? 1080 : ua.contains("720") ? 720 : ua.contains("480") ? 480 : ua.contains("360") ? 360 : ua.contains("240") ? 240 : ua.contains("144") ? 144 : a.optInt("h", 0);
+                    int sb = ub.contains("2160") ? 2160 : ub.contains("1440") ? 1440 : ub.contains("1080") ? 1080 : ub.contains("720") ? 720 : ub.contains("480") ? 480 : ub.contains("360") ? 360 : ub.contains("240") ? 240 : ub.contains("144") ? 144 : b.optInt("h", 0);
+                    return Integer.compare(sb, sa);
+                });
 
                 final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
                 final android.app.Dialog mDlg = createLiquidNativeSheet(
                     isDark, "Media Sniffer (" + allItems.size() + ")", null, 0, null, "Done", false, 0.78f, bodyRef);
+                try {
+                    if (mDlg.getWindow() != null) mDlg.getWindow().setDimAmount(0.88f);
+                    mDlg.setOnDismissListener(di -> {
+                        if (smartPlayerActive && Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+                            try {
+                                getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars());
+                                getWindow().getInsetsController().setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                            } catch (Throwable ignored) {}
+                        }
+                    });
+                } catch (Throwable ignored) {}
                 final android.widget.LinearLayout body = bodyRef[0];
                 final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
                 final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
