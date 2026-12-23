@@ -29,7 +29,8 @@ import android.os.PowerManager;
  */
 public class BgMediaService extends Service {
 
-    public static final String ACTION_START      = "com.smartbrowser.app.BG_MEDIA_START";
+    public static final String ACTION_START         = "com.smartbrowser.app.BG_MEDIA_START";
+    public static final String ACTION_PIP_KEEPALIVE = "com.smartbrowser.app.BG_MEDIA_PIP_KEEPALIVE";
     public static final String ACTION_STOP       = "com.smartbrowser.app.BG_MEDIA_STOP";
     public static final String ACTION_PLAY_PAUSE = "com.smartbrowser.app.BG_MEDIA_PLAY_PAUSE";
     public static final String ACTION_PREV       = "com.smartbrowser.app.BG_MEDIA_PREV";
@@ -37,6 +38,7 @@ public class BgMediaService extends Service {
     public static final String EXTRA_TITLE       = "title";
 
     public static volatile boolean isRunning = false;
+    public static volatile boolean pipModeActive = false;
 
     private static final String CHANNEL_ID = "lumen_bg_media_v2";
     private static final int NOTIF_ID = 4101;
@@ -118,28 +120,11 @@ public class BgMediaService extends Service {
     }
 
     private void requestAudioFocus() {
-        if (audioManager == null || hasAudioFocus) return;
-        try {
-            int res;
-            if (Build.VERSION.SDK_INT >= 26) {
-                if (audioFocusRequest == null) {
-                    AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build();
-                    audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                        .setAudioAttributes(attrs)
-                        .setAcceptsDelayedFocusGain(true)
-                        .setOnAudioFocusChangeListener(focusListener)
-                        .build();
-                }
-                res = audioManager.requestAudioFocus(audioFocusRequest);
-            } else {
-                res = audioManager.requestAudioFocus(
-                    focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
-            }
-            hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
-        } catch (Throwable ignored) {}
+        // v1.0.87: Intentionally no-op. Chromium WebView manages Android AudioFocus natively
+        // for all HTML5 video/audio playback. Requesting AUDIOFOCUS_GAIN here caused a
+        // bidirectional self-conflict where WebView and BgMediaService paused each other on
+        // unmute, autoplay, PiP, and background transitions.
+        hasAudioFocus = false;
     }
 
     private void abandonAudioFocus() {
@@ -341,6 +326,11 @@ public class BgMediaService extends Service {
             String t = intent.getStringExtra(EXTRA_TITLE).trim();
             if (!t.isEmpty()) currentTitle = t;
         }
+        if (ACTION_PIP_KEEPALIVE.equals(act)) {
+            pipModeActive = true;
+        } else if (ACTION_START.equals(act)) {
+            pipModeActive = false;
+        }
         isPlaying = true;
         pausedByFocusLoss = false;
 
@@ -392,6 +382,7 @@ public class BgMediaService extends Service {
     @Override
     public void onDestroy() {
         isRunning = false;
+        pipModeActive = false;
         abandonAudioFocus();
         unregisterNoisyReceiver();
         releaseWakeLock();
