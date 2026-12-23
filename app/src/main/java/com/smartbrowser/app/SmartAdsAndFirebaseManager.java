@@ -19,7 +19,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Modular AdMob, UMP Privacy Consent (v4.0.0) & Firebase Suite Manager (v1.0.72 Step 3).
+ * Modular AdMob, UMP Privacy Consent (v4.0.0) & Firebase Suite Manager (v1.0.85).
+ * Includes safe non-EEA fallback so AdMob initializes reliably after a phone factory reset.
  */
 public final class SmartAdsAndFirebaseManager {
     public static final String NATIVE_UNIT_ID = BuildConfig.DEBUG
@@ -163,7 +164,8 @@ public final class SmartAdsAndFirebaseManager {
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(
                         act,
                         formError -> {
-                            if (umpConsentInformation != null && umpConsentInformation.canRequestAds()) {
+                            boolean canReq = umpConsentInformation != null && umpConsentInformation.canRequestAds();
+                            if (canReq || (formError != null && !isPrivacyOptionsRequired())) {
                                 startMobileAdsIfAllowed(act, bgExecutor, mainHandler, cb);
                             }
                         }
@@ -171,13 +173,21 @@ public final class SmartAdsAndFirebaseManager {
                 },
                 requestConsentError -> {
                     Log.w("SmartUMP", "Consent update error: " + (requestConsentError != null ? requestConsentError.getMessage() : "unknown"));
-                    if (umpConsentInformation != null && umpConsentInformation.canRequestAds()) {
+                    // Non-EEA / reset-device safe fallback so AdMob never stays permanently dead
+                    if (!isPrivacyOptionsRequired()) {
                         startMobileAdsIfAllowed(act, bgExecutor, mainHandler, cb);
                     }
                 }
             );
             if (umpConsentInformation.canRequestAds()) {
                 startMobileAdsIfAllowed(act, bgExecutor, mainHandler, cb);
+            } else if (mainHandler != null) {
+                // Safety timeout fallback if UMP callback stalls on a freshly reset device (non-EEA only)
+                mainHandler.postDelayed(() -> {
+                    if (!mobileAdsInitialized.get() && !isPrivacyOptionsRequired() && !act.isFinishing() && !act.isDestroyed()) {
+                        startMobileAdsIfAllowed(act, bgExecutor, mainHandler, cb);
+                    }
+                }, 4000L);
             }
         } catch (Throwable t) {
             Log.w("SmartUMP", "UMP init fallback", t);

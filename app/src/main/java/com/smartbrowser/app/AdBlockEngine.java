@@ -1,16 +1,32 @@
 package com.smartbrowser.app;
 
+import android.content.Context;
 import android.net.Uri;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * High-performance Ad & Tracker Blocker (v1.0.85 Pro).
- * Uses O(labels) dot-split suffix lookup instead of linear O(N) scanning across every network request,
- * expands coverage for adult/live-cam/popunder/mirror ad networks, adds safe cosmetic hiding and
- * lightweight non-YouTube pre-roll skip/mute support, and cleans up intervals on disable/pagehide.
+ * High-performance AdGuard + uBlock Origin Filter-List Ad & Tracker Blocker (v1.0.85).
+ * - O(labels) suffix lookup using thread-safe ConcurrentHashMap sets.
+ * - Preloads curated offline AdGuard Mobile + EasyList + EasyPrivacy + Popunder rules from assets.
+ * - Supports live online filter list updates (AdGuard Mobile & Peter Lowe ABP/hosts syntax).
+ * - Never blocks critical user/CDN/media/Google Play/AdMob-native hosts.
  */
 public class AdBlockEngine {
 
@@ -20,67 +36,255 @@ public class AdBlockEngine {
         TRACKER
     }
 
-    private static final Set<String> AD_HOSTS = new HashSet<>(Arrays.asList(
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
-        "googletagservices.com", "adservice.google.com",
-        "pagead2.googlesyndication.com", "tpc.googlesyndication.com",
-        "ads.youtube.com", "ad.doubleclick.net", "an.facebook.com",
-        "ads-twitter.com", "static.ads-twitter.com",
-        "taboola.com", "outbrain.com", "adnxs.com", "criteo.com", "criteo.net",
-        "pubmatic.com", "rubiconproject.com", "openx.net", "casalemedia.com",
-        "amazon-adsystem.com", "aax.amazon-adsystem.com", "fls-na.amazon.com",
-        "mgid.com", "revcontent.com", "zedo.com", "popads.net", "popcash.net",
-        "propellerads.com", "adcolony.com", "unityads.unity3d.com", "vungle.com",
-        "applovin.com", "chartboost.com", "inmobi.com", "moatads.com",
-        "advertising.com", "adroll.com", "bingads.microsoft.com",
-        "media.net", "bidswitch.net", "smartadserver.com", "yieldmo.com",
-        "sharethrough.com", "teads.tv", "spotxchange.com", "adform.net",
-        "adsterra.com", "highperformanceformat.com", "exoclick.com",
-        "hilltopads.net", "juicyads.com", "clickadu.com", "admaven.com",
-        "adskeeper.co.uk", "doubleverify.com", "adsafeprotected.com",
-        "adsrvr.org", "smartclip.net", "pub.network",
-        "colombiaonline.com", "clmbtech.com", "ade.clmbtech.com", "popunder.net",
-        "onclickads.net", "onclkds.com", "exosrv.com", "realsrv.com", "tsyndicate.com",
-        "trafficjunky.net", "trafficfactory.biz", "adskeeper.com", "mgid.net",
-        "outbrainimg.com", "taboola.net", "criteo.io", "c1exchange.com",
-        "pubgalaxy.com", "ezoic.net", "ezojs.com", "mediavine.com", "adthrive.com",
-        "raptive.com", "freestar.com", "nitropay.com", "snigelweb.com", "playwire.com",
-        "kargo.com", "gumgum.com", "33across.com", "triplelift.com", "indexww.com",
-        "sonobi.com", "sovrn.com", "lijit.com", "undertone.com", "connatix.com",
-        "primis.tech", "anyclip.com", "adserver.adtech.de",
-        // Adult / live-cam / mirror / popunder / redirect ad networks (v1.0.85)
-        "magsrv.com", "pemsrv.com", "stripchat.com", "stripst.com", "doppiocdn.com",
-        "xhspot.com", "xlirdr.com", "go.xlirdr.com", "creative.xlirdr.com",
-        "mnaspm.com", "trafficstars.com", "plugrush.com", "jads.co",
-        "bongacams.com", "chaturbate.com", "livejasmin.com", "camsoda.com",
-        "myfreecams.com", "cam4.com", "adtng.com", "rmhfrtnd.com", "sacdnssedge.com",
-        "ero-advertising.com", "eroadvertising.com", "adxpansion.com", "etahub.com",
-        "wpushsdk.com", "a-ads.com", "popmyads.com", "adspyglass.com",
-        "twinrdengine.com", "syndication.exosrv.com", "syndication.realsrv.com",
-        "s.magsrv.com", "s.pemsrv.com", "a.magsrv.com", "a.realsrv.com",
-        "a.exosrv.com", "cdn.tsyndicate.com", "pxl-eu.tsyndicate.com",
-        "xhpingcdn.com", "xhlive.com", "xlivrdr.com", "myavlive.com",
-        "livehdcams.com", "jerkmate.com", "flirt4free.com", "adultadworld.com",
-        "awempire.com", "exoclick.net", "juicyads.net", "clickaine.com",
-        "galaksion.com", "richads.com", "pushground.com", "mondiad.com",
-        "rollerads.com", "evadav.com", "bidvertiser.com", "traffichunt.com",
-        "trafficjunky.com", "retarget.com", "rtbhouse.com"
+    public interface UpdateCallback {
+        void onComplete(int addedRules, int totalRules);
+    }
+
+    private static final String ASSET_FILTER_FILE = "adblock_filters.txt";
+    private static final String ONLINE_CACHE_FILE = "adblock_online_filters.txt";
+    private static final int MAX_ONLINE_RULES = 25000;
+
+    // Live AdGuard Mobile + Peter Lowe lists (standard ABP & hosts syntax)
+    private static final String[] ONLINE_FILTER_URLS = new String[] {
+        "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext",
+        "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_11_Mobile/filter.txt"
+    };
+
+    // Never accidentally block core user/auth/video/CDN domains even if present in third-party lists
+    private static final Set<String> SAFE_PROTECTED_HOSTS = new HashSet<>(Arrays.asList(
+        "google.com", "google.co.in", "youtube.com", "youtu.be", "googlevideo.com",
+        "ytimg.com", "ggpht.com", "googleapis.com", "gstatic.com", "googleusercontent.com",
+        "aistudio.google.com", "gemini.google.com", "accounts.google.com", "play.google.com",
+        "github.com", "raw.githubusercontent.com", "cloudflare.com", "wikipedia.org",
+        "whatsapp.com", "instagram.com", "facebook.com", "x.com", "twitter.com",
+        "linkedin.com", "pinterest.com", "tiktok.com", "amazon.in", "amazon.com",
+        "flipkart.com", "paytm.com", "phonepe.com", "upi.org", "npci.org.in"
     ));
 
-    private static final Set<String> TRACKER_HOSTS = new HashSet<>(Arrays.asList(
-        "google-analytics.com", "googletagmanager.com", "stats.g.doubleclick.net",
-        "connect.facebook.net", "pixel.facebook.com", "analytics.twitter.com",
-        "scorecardresearch.com", "quantserve.com", "hotjar.com", "mixpanel.com",
-        "segment.io", "segment.com", "amplitude.com", "clarity.ms",
-        "bat.bing.com", "branch.io", "appsflyer.com", "adjust.com", "kochava.com",
-        "newrelic.com", "bam.nr-data.net", "fullstory.com", "heapanalytics.com",
-        "sentry.io", "bugsnag.com", "omtrdc.net", "demdex.net",
-        "chartbeat.com", "chartbeat.net", "parsely.com", "comscore.com",
-        "krxd.net", "bluekai.com", "tapad.com", "rlcdn.com", "crwdcntrl.net"
-    ));
+    private static final Set<String> AD_HOSTS = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    private static final Set<String> TRACKER_HOSTS = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    private static final AtomicBoolean initialized = new AtomicBoolean(false);
+    private static final AtomicBoolean updating = new AtomicBoolean(false);
+
+    static {
+        AD_HOSTS.addAll(Arrays.asList(
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+            "googletagservices.com", "adservice.google.com",
+            "pagead2.googlesyndication.com", "tpc.googlesyndication.com",
+            "ads.youtube.com", "ad.doubleclick.net", "an.facebook.com",
+            "ads-twitter.com", "static.ads-twitter.com",
+            "taboola.com", "outbrain.com", "adnxs.com", "criteo.com", "criteo.net",
+            "pubmatic.com", "rubiconproject.com", "openx.net", "casalemedia.com",
+            "amazon-adsystem.com", "aax.amazon-adsystem.com", "fls-na.amazon.com",
+            "mgid.com", "revcontent.com", "zedo.com", "popads.net", "popcash.net",
+            "propellerads.com", "adcolony.com", "unityads.unity3d.com", "vungle.com",
+            "applovin.com", "chartboost.com", "inmobi.com", "moatads.com",
+            "advertising.com", "adroll.com", "bingads.microsoft.com",
+            "media.net", "bidswitch.net", "smartadserver.com", "yieldmo.com",
+            "sharethrough.com", "teads.tv", "spotxchange.com", "adform.net",
+            "adsterra.com", "highperformanceformat.com", "exoclick.com",
+            "hilltopads.net", "juicyads.com", "clickadu.com", "admaven.com",
+            "adskeeper.co.uk", "doubleverify.com", "adsafeprotected.com",
+            "adsrvr.org", "smartclip.net", "pub.network",
+            "colombiaonline.com", "clmbtech.com", "ade.clmbtech.com", "popunder.net",
+            "onclickads.net", "onclkds.com", "exosrv.com", "realsrv.com", "tsyndicate.com",
+            "trafficjunky.net", "trafficfactory.biz", "adskeeper.com", "mgid.net",
+            "outbrainimg.com", "taboola.net", "criteo.io", "c1exchange.com",
+            "pubgalaxy.com", "ezoic.net", "ezojs.com", "mediavine.com", "adthrive.com",
+            "raptive.com", "freestar.com", "nitropay.com", "snigelweb.com", "playwire.com",
+            "kargo.com", "gumgum.com", "33across.com", "triplelift.com", "indexww.com",
+            "sonobi.com", "sovrn.com", "lijit.com", "undertone.com", "connatix.com",
+            "primis.tech", "anyclip.com", "adserver.adtech.de",
+            "magsrv.com", "pemsrv.com", "stripchat.com", "stripst.com", "doppiocdn.com",
+            "xhspot.com", "xlirdr.com", "go.xlirdr.com", "creative.xlirdr.com",
+            "mnaspm.com", "trafficstars.com", "plugrush.com", "jads.co",
+            "bongacams.com", "chaturbate.com", "livejasmin.com", "camsoda.com",
+            "myfreecams.com", "cam4.com", "adtng.com", "rmhfrtnd.com", "sacdnssedge.com",
+            "ero-advertising.com", "eroadvertising.com", "adxpansion.com", "etahub.com",
+            "wpushsdk.com", "a-ads.com", "popmyads.com", "adspyglass.com",
+            "twinrdengine.com", "syndication.exosrv.com", "syndication.realsrv.com",
+            "s.magsrv.com", "s.pemsrv.com", "a.magsrv.com", "a.realsrv.com",
+            "a.exosrv.com", "cdn.tsyndicate.com", "pxl-eu.tsyndicate.com",
+            "xhpingcdn.com", "xhlive.com", "xlivrdr.com", "myavlive.com",
+            "livehdcams.com", "jerkmate.com", "flirt4free.com", "adultadworld.com",
+            "awempire.com", "exoclick.net", "juicyads.net", "clickaine.com",
+            "galaksion.com", "richads.com", "pushground.com", "mondiad.com",
+            "rollerads.com", "evadav.com", "bidvertiser.com", "traffichunt.com",
+            "trafficjunky.com", "retarget.com", "rtbhouse.com"
+        ));
+
+        TRACKER_HOSTS.addAll(Arrays.asList(
+            "google-analytics.com", "googletagmanager.com", "stats.g.doubleclick.net",
+            "connect.facebook.net", "pixel.facebook.com", "analytics.twitter.com",
+            "scorecardresearch.com", "quantserve.com", "hotjar.com", "mixpanel.com",
+            "segment.io", "segment.com", "amplitude.com", "clarity.ms",
+            "bat.bing.com", "branch.io", "appsflyer.com", "adjust.com", "kochava.com",
+            "newrelic.com", "bam.nr-data.net", "fullstory.com", "heapanalytics.com",
+            "sentry.io", "bugsnag.com", "omtrdc.net", "demdex.net",
+            "chartbeat.com", "chartbeat.net", "parsely.com", "comscore.com",
+            "krxd.net", "bluekai.com", "tapad.com", "rlcdn.com", "crwdcntrl.net"
+        ));
+    }
 
     /**
-     * O(labels) HashSet lookup (typically 2-4 checks vs 100+ string allocations per request).
+     * Loads offline curated AdGuard/uBlock asset list + any cached online filter list asynchronously.
+     */
+    public static void init(final Context context) {
+        if (context == null || !initialized.compareAndSet(false, true)) return;
+        final Context appCtx = context.getApplicationContext();
+        Thread t = new Thread(() -> {
+            try (InputStream is = appCtx.getAssets().open(ASSET_FILTER_FILE)) {
+                parseFilterStream(is, null);
+            } catch (Throwable ignored) {}
+            try {
+                File cached = new File(appCtx.getFilesDir(), ONLINE_CACHE_FILE);
+                if (cached.exists() && cached.length() > 0) {
+                    try (InputStream fis = new FileInputStream(cached)) {
+                        parseFilterStream(fis, null);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }, "SmartAdBlockInit");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    public static int getTotalRuleCount() {
+        return AD_HOSTS.size() + TRACKER_HOSTS.size();
+    }
+
+    /**
+     * Parses plain domains, hosts-file lines (0.0.0.0/127.0.0.1 domain),
+     * and AdGuard / uBlock Origin ABP domain rules (||domain.com^).
+     */
+    private static int parseFilterStream(InputStream is, Set<String> collectOut) {
+        if (is == null) return 0;
+        int added = 0;
+        boolean inTrackers = false;
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String raw;
+            while ((raw = br.readLine()) != null) {
+                String line = raw.trim();
+                if (line.isEmpty()) continue;
+                if (line.equalsIgnoreCase("[TRACKERS]")) {
+                    inTrackers = true;
+                    continue;
+                }
+                if (line.equalsIgnoreCase("[ADS]")) {
+                    inTrackers = false;
+                    continue;
+                }
+                char c0 = line.charAt(0);
+                if (c0 == '#' || c0 == '!' || c0 == '[' || c0 == '@' || c0 == '/' || c0 == '.') continue;
+                if (line.contains("##") || line.contains("#@#") || line.contains("#?#")) continue;
+
+                String dom = extractDomainFromRule(line);
+                if (dom == null || SAFE_PROTECTED_HOSTS.contains(dom)) continue;
+
+                if (collectOut != null) {
+                    if (collectOut.size() < MAX_ONLINE_RULES) collectOut.add(dom);
+                }
+                Set<String> target = inTrackers ? TRACKER_HOSTS : AD_HOSTS;
+                if (target.add(dom)) added++;
+            }
+        } catch (Throwable ignored) {}
+        return added;
+    }
+
+    private static String extractDomainFromRule(String line) {
+        String s = line;
+        // AdGuard / uBlock Origin ABP rule: ||example.com^ or ||example.com^$third-party
+        if (s.startsWith("||")) {
+            s = s.substring(2);
+            int end = s.length();
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c == '^' || c == '$' || c == '/' || c == '*' || c == ' ') {
+                    end = i;
+                    break;
+                }
+            }
+            // Skip path-specific rules like ||example.com/ads.js to avoid blocking whole domain
+            if (end < s.length() && s.charAt(end) == '/') return null;
+            s = s.substring(0, end);
+        } else if (s.startsWith("0.0.0.0") || s.startsWith("127.0.0.1")) {
+            // Hosts file format: 0.0.0.0 ads.example.com
+            String[] toks = s.split("\\s+");
+            if (toks.length < 2) return null;
+            s = toks[1];
+        } else if (s.contains(" ") || s.contains("/") || s.contains("*") || s.contains("$")) {
+            return null;
+        }
+
+        s = s.toLowerCase(Locale.ROOT).trim();
+        if (s.startsWith("www.")) s = s.substring(4);
+        int dot = s.indexOf('.');
+        if (dot <= 0 || dot >= s.length() - 2 || s.length() > 120) return null;
+        if ("localhost".equals(s) || "localhost.localdomain".equals(s)) return null;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+            if (!ok) return null;
+        }
+        return s;
+    }
+
+    /**
+     * Fetches fresh live AdGuard Mobile + Peter Lowe filter lists in background and caches them locally.
+     */
+    public static void updateOnlineFilters(final Context context, final UpdateCallback cb) {
+        if (context == null) return;
+        if (!updating.compareAndSet(false, true)) {
+            if (cb != null) cb.onComplete(0, getTotalRuleCount());
+            return;
+        }
+        final Context appCtx = context.getApplicationContext();
+        Thread t = new Thread(() -> {
+            int totalAdded = 0;
+            Set<String> downloaded = new HashSet<>();
+            try {
+                for (String u : ONLINE_FILTER_URLS) {
+                    HttpURLConnection conn = null;
+                    try {
+                        conn = (HttpURLConnection) new URL(u).openConnection();
+                        conn.setConnectTimeout(10000);
+                        conn.setReadTimeout(12000);
+                        conn.setRequestProperty("User-Agent", "SmartBrowser/1.0.85");
+                        if (conn.getResponseCode() == 200) {
+                            try (InputStream is = conn.getInputStream()) {
+                                totalAdded += parseFilterStream(is, downloaded);
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (conn != null) {
+                            try { conn.disconnect(); } catch (Throwable ignored) {}
+                        }
+                    }
+                }
+                if (!downloaded.isEmpty()) {
+                    File outFile = new File(appCtx.getFilesDir(), ONLINE_CACHE_FILE);
+                    try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(outFile), StandardCharsets.UTF_8))) {
+                        bw.write("# Cached AdGuard Mobile + Peter Lowe Filters\n[ADS]\n");
+                        for (String d : downloaded) {
+                            bw.write(d);
+                            bw.newLine();
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            } finally {
+                updating.set(false);
+                if (cb != null) {
+                    cb.onComplete(totalAdded, getTotalRuleCount());
+                }
+            }
+        }, "SmartAdBlockUpdate");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
+     * O(labels) HashSet lookup (typically 2-4 checks vs thousands of rules).
      */
     private static boolean matchesSet(String host, Set<String> set) {
         if (host == null || host.isEmpty()) return false;
@@ -101,6 +305,7 @@ public class AdBlockEngine {
             String host = uri.getHost();
             if (host == null || host.isEmpty()) return BlockType.NONE;
             host = host.toLowerCase(Locale.ROOT);
+            if (SAFE_PROTECTED_HOSTS.contains(host)) return BlockType.NONE;
 
             if (blockTrackers && matchesSet(host, TRACKER_HOSTS)) {
                 return BlockType.TRACKER;
@@ -108,7 +313,6 @@ public class AdBlockEngine {
             if (blockAds) {
                 if (matchesSet(host, AD_HOSTS)) return BlockType.AD;
                 String lower = url.toLowerCase(Locale.ROOT);
-                // Safe ad/VAST/promo path checks (avoid breaking genuine .m3u8/.mp4 video streams)
                 boolean isMediaStream = lower.contains(".m3u8") || lower.contains(".m4s") || lower.contains(".ts?");
                 if (lower.contains("/pagead/") || lower.contains("/adsense/")
                     || lower.contains("ad_break") || lower.contains("/ptracking")
@@ -140,11 +344,11 @@ public class AdBlockEngine {
                 "})();";
         }
         String css =
-            "ins.adsbygoogle,[id^='div-gpt-ad'],[id*='google_ads_iframe'],.taboola-widget,.OUTBRAIN,.mgbox,.mgid-widget," +
-            ".ad-container,.ad-banner,.sticky-ad,.ads-wrapper,[class*='colombia-ad']," +
+            "ins.adsbygoogle,[id^='div-gpt-ad'],[id*='google_ads_iframe'],[data-ad-slot],[data-google-query-id]," +
+            ".taboola-widget,#taboola-below-article-thumbnails,.OUTBRAIN,[id^='outbrain_widget'],.mgbox,.mgid-widget,.rc-wc-widget," +
+            ".ad-container,.ad-banner,.sticky-ad,.ads-wrapper,.sponsored-post,[class*='colombia-ad']," +
             "ytd-ad-slot-renderer,ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer," +
             "ytm-companion-ad-renderer,.ad-showing .ytp-ad-overlay-container,.ytp-ad-module .ytp-ad-overlay-slot," +
-            // Adult / live-cam / native promo widgets (xHamster, Stripchat, mirror sites)
             "iframe[src*='stripchat' i],iframe[src*='magsrv' i],iframe[src*='pemsrv' i],iframe[src*='xlirdr' i]," +
             "iframe[src*='exosrv' i],iframe[src*='realsrv' i],iframe[src*='tsyndicate' i],iframe[src*='trafficjunky' i]," +
             "iframe[src*='trafficstars' i],iframe[src*='bongacams' i],iframe[src*='chaturbate' i],iframe[src*='livejasmin' i]," +
@@ -175,7 +379,6 @@ public class AdBlockEngine {
             "if(adShowing&&v){window.__lumenWasAd=true;try{v.muted=true;v.playbackRate=16;if(isFinite(v.duration)&&v.duration>0.4){v.currentTime=Math.max(0,v.duration-0.15);}}catch(e){}}" +
             "else if(window.__lumenWasAd&&v){window.__lumenWasAd=false;try{v.muted=false;v.playbackRate=1;var rPlay=function(){try{var v2=document.querySelector('video.html5-main-video, video');if(v2&&v2.paused&&!v2.ended&&!window.__lumenManualPause&&!document.querySelector('.ad-showing,.ad-interrupting')){v2.muted=false;v2.playbackRate=1;var p2=v2.play();if(p2&&p2.catch)p2.catch(function(){});}}catch(e){}};rPlay();setTimeout(rPlay,350);setTimeout(rPlay,900);}catch(e){}}" +
             "}else{" +
-            // Lightweight non-YT pre-roll skip/mute guard (never touches main content video)
             "var gSkip=document.querySelector('[class*=\"skip-ad\" i],[class*=\"skip_ad\" i],[class*=\"ad-skip\" i],button[data-role*=\"skip\" i],[class*=\"vast-skip\" i]');" +
             "if(gSkip&&gSkip.offsetParent!==null){try{gSkip.click();}catch(e){}}" +
             "var adBox=document.querySelector('[class*=\"vast-ad\" i],[class*=\"preroll-ad\" i],[class*=\"ad-player\" i],[data-role*=\"ad-player\" i]');" +

@@ -886,6 +886,7 @@ public class MainActivity extends Activity {
         rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(bootBgColor);
         setContentView(rootLayout);
+        AdBlockEngine.init(getApplicationContext());
         initSmartNativeAd();
         enableEdgeToEdge();
         try { setSystemBarIconsDark(!bootDark); } catch (Throwable ignored) {}
@@ -8413,8 +8414,18 @@ public class MainActivity extends Activity {
             grp4.addView(makeGroupedIconNavRow(isDark, "lock", "#1DA1FF", "#0A7BFF", "Site Settings & Permissions", "App & Site Permissions · Camera, Mic, JS & Cookies", 0, false,
                 v -> { dlg.dismiss(); openNativeSitePermissionsDialog(false); }));
             grp4.addView(makeGroupedDivider(isDark));
-            grp4.addView(makeGroupedIconSwitchRow(isDark, "shield", "#22C55E", "#10B981", "Ad Shield", "Block intrusive ads & trackers", adOn,
+            grp4.addView(makeGroupedIconSwitchRow(isDark, "shield", "#22C55E", "#10B981", "Ad Shield", "AdGuard & uBlock engine · " + AdBlockEngine.getTotalRuleCount() + " rules", adOn,
                 on -> emitSheetAction("setAdBlock", on ? "1" : "0")));
+            grp4.addView(makeGroupedDivider(isDark));
+            grp4.addView(makeGroupedIconNavRow(isDark, "shield", "#10B981", "#059669", "Update AdGuard & uBlock Filters", "Download latest ad & tracker filter lists", 0, false,
+                v -> {
+                    Toast.makeText(this, "Updating AdGuard & uBlock filters...", Toast.LENGTH_SHORT).show();
+                    AdBlockEngine.updateOnlineFilters(getApplicationContext(), (added, total) -> runOnUiThread(() -> {
+                        Toast.makeText(this, added > 0
+                            ? ("Filters updated! " + total + " rules active")
+                            : ("Filters ready (" + total + " rules active)"), Toast.LENGTH_SHORT).show();
+                    }));
+                }));
             grp4.addView(makeGroupedDivider(isDark));
             grp4.addView(makeGroupedIconSwitchRow(isDark, "clock", "#8B5CF6", "#6D28D9", "Don't Save History", "Pause saving browsing history (Default ON)", dontSave,
                 on -> emitSheetAction("setDontSaveHistory", on ? "1" : "0")));
@@ -22905,10 +22916,26 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
                 return;
             }
-            SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(tmp, outName, outMime);
+            // Remux fragmented fMP4 / MPEG-TS into a standard seekable MP4 (fixes Google Photos 0:00 seek lock)
+            java.io.File finalFile = tmp;
+            String finalOutName = outName;
+            String finalOutMime = outMime;
+            java.io.File remuxFile = new java.io.File(getCacheDir(), "remux_" + System.currentTimeMillis() + ".mp4");
+            if (remuxToSeekableMp4(tmp, remuxFile)) {
+                finalFile = remuxFile;
+                try { tmp.delete(); } catch (Throwable ignored) {}
+                if (!finalOutName.toLowerCase(java.util.Locale.US).endsWith(".mp4")) {
+                    int dot = finalOutName.lastIndexOf('.');
+                    finalOutName = (dot > 0 ? finalOutName.substring(0, dot) : finalOutName) + ".mp4";
+                }
+                finalOutMime = "video/mp4";
+            } else {
+                try { remuxFile.delete(); } catch (Throwable ignored) {}
+            }
+            SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(finalFile, finalOutName, finalOutMime);
             final String finalMsg = (okSegs < totalSegs || truncated)
-                ? ("Saved video (" + okSegs + "/" + totalSegs + " parts): " + outName)
-                : ("Saved video: " + outName);
+                ? ("Saved video (" + okSegs + "/" + totalSegs + " parts): " + finalOutName)
+                : ("Saved video: " + finalOutName);
             runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, finalMsg, android.widget.Toast.LENGTH_LONG).show());
         } catch (Throwable t) {
             if (nm != null) {
@@ -22916,6 +22943,87 @@ public class MainActivity extends Activity {
             }
             android.util.Log.w("SmartAddons", "downloadHlsMediaPlaylistNow failed", t);
             runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
+        }
+    }
+
+    /**
+     * Lossless packet-copy remux using Android MediaExtractor + MediaMuxer so downloaded
+     * HLS (fMP4 / MPEG-TS) videos have a proper MP4 moov/stss seek index for Google Photos & all players.
+     */
+    private boolean remuxToSeekableMp4(java.io.File srcFile, java.io.File dstFile) {
+        android.media.MediaExtractor extractor = null;
+        android.media.MediaMuxer muxer = null;
+        boolean muxerStarted = false;
+        try {
+            extractor = new android.media.MediaExtractor();
+            extractor.setDataSource(srcFile.getAbsolutePath());
+            int trackCount = extractor.getTrackCount();
+            if (trackCount <= 0) return false;
+
+            muxer = new android.media.MediaMuxer(dstFile.getAbsolutePath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            android.util.SparseIntArray trackMap = new android.util.SparseIntArray();
+            int maxBufSize = 1024 * 1024;
+            int addedTracks = 0;
+
+            for (int i = 0; i < trackCount; i++) {
+                android.media.MediaFormat fmt = extractor.getTrackFormat(i);
+                String mime = fmt.getString(android.media.MediaFormat.KEY_MIME);
+                if (mime == null) continue;
+                if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+                    try {
+                        int dstIdx = muxer.addTrack(fmt);
+                        trackMap.put(i, dstIdx);
+                        extractor.selectTrack(i);
+                        addedTracks++;
+                        if (fmt.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                            int mSz = fmt.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE);
+                            if (mSz > maxBufSize && mSz <= 8 * 1024 * 1024) maxBufSize = mSz;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+            if (addedTracks == 0) return false;
+
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(maxBufSize);
+            android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+            muxer.start();
+            muxerStarted = true;
+
+            while (true) {
+                info.offset = 0;
+                info.size = extractor.readSampleData(buffer, 0);
+                if (info.size < 0) break;
+                int srcIdx = extractor.getSampleTrackIndex();
+                int dstIdx = trackMap.get(srcIdx, -1);
+                if (dstIdx >= 0) {
+                    long pts = extractor.getSampleTime();
+                    info.presentationTimeUs = pts < 0L ? 0L : pts;
+                    int sampleFlags = extractor.getSampleFlags();
+                    int codecFlags = 0;
+                    if ((sampleFlags & android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                        codecFlags |= android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME;
+                    }
+                    info.flags = codecFlags;
+                    muxer.writeSampleData(dstIdx, buffer, info);
+                }
+                extractor.advance();
+            }
+            muxer.stop();
+            muxerStarted = false;
+            return dstFile.exists() && dstFile.length() > Math.max(2048L, srcFile.length() / 4L);
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "remuxToSeekableMp4 fallback to raw stream", t);
+            return false;
+        } finally {
+            if (muxer != null) {
+                if (muxerStarted) {
+                    try { muxer.stop(); } catch (Throwable ignored) {}
+                }
+                try { muxer.release(); } catch (Throwable ignored) {}
+            }
+            if (extractor != null) {
+                try { extractor.release(); } catch (Throwable ignored) {}
+            }
         }
     }
 
