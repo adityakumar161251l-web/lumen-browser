@@ -1664,16 +1664,10 @@ public class MainActivity extends Activity {
                     activeContentWebView.onResume();
                     if (pipIsPlaying) {
                         activeContentWebView.evaluateJavascript(
-                            "if(window.__smartPrepPip)window.__smartPrepPip();if(window.__smartEnsurePlaying)window.__smartEnsurePlaying(false);",
+                            "if(window.__smartPrepPip)window.__smartPrepPip();",
                             null
                         );
                     }
-                    activeContentWebView.evaluateJavascript(
-                        "(function(){clearInterval(window.__smartPipWatch);"
-                        + "var v=window.__smartActiveVideo||document.querySelector('video');"
-                        + "if(!v||window.__lumenManualPause||v.ended||(v.paused&&!v.__lumenWasPlaying))return;"
-                        + "var f=function(){var m=window.__smartActiveVideo||v;if(!m||!m.paused||m.ended||window.__lumenManualPause)return;if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=m.play();if(p&&p.catch)p.catch(function(){});}};"
-                        + "if(v.paused)f();window.__smartPipWatch=setInterval(f,1200);})();", null);
                 }
                 setPlayerChromeVisible(false);
                 if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
@@ -1952,9 +1946,7 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable ignored) {}
             };
-            pipWv.postDelayed(kickPip, 140);
             pipWv.postDelayed(kickPip, 420);
-            pipWv.postDelayed(kickPip, 900);
             for (WebView wv : tabWebViews.values()) {
                 if (wv != null && wv != pipWv) {
                     wv.onPause();
@@ -4238,7 +4230,7 @@ public class MainActivity extends Activity {
             "if(window.__smartInPip&&window.__lumenManualPause){t.__lumenWasPlaying=false;return;}" +
             "if(t.tagName==='VIDEO'&&t.muted&&!window.__smartInPip&&t!==window.__smartActiveVideo)return;" +
             "if(t.tagName==='VIDEO'&&window.__smartActiveVideo&&t!==window.__smartActiveVideo)return;" +
-            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=1&&!__isAdActive()){var now=Date.now();if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>1100){t.__lumenLastAutoRes=now;setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!__isAdActive()){if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=t.play();if(p&&p.catch)p.catch(function(){});}}}catch(er){}},180);}}" +
+            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=1&&!__isAdActive()){var now=Date.now();if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>(window.__smartInPip?10000:1100)){t.__lumenLastAutoRes=now;setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!__isAdActive()){if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=t.play();if(p&&p.catch)p.catch(function(){});}}}catch(er){}},180);}}" +
             "}catch(err){}},true);" +
             "['play','playing','pause','ended','volumechange','emptied'].forEach(function(ev){" +
             "document.addEventListener(ev,__chkAud,true);});" +
