@@ -1620,15 +1620,23 @@ public class MainActivity extends Activity {
         return b.build();
     }
 
+    private volatile boolean pipTransitionPending = false;
+
     private void enterPipModeNow() {
         if (Build.VERSION.SDK_INT < 26) {
             Toast.makeText(this, "PiP requires Android 8+", Toast.LENGTH_SHORT).show();
             return;
         }
         try {
+            pipTransitionPending = true;
             registerPipReceiver();
+            if (activeContentWebView != null) {
+                injectBgPlayKeepAlive(activeContentWebView);
+                activeContentWebView.resumeTimers();
+            }
             enterPictureInPictureMode(buildPipParams(pipIsPlaying));
         } catch (Throwable e) {
+            pipTransitionPending = false;
             Toast.makeText(this, "Picture-in-Picture unavailable", Toast.LENGTH_SHORT).show();
         }
     }
@@ -1638,12 +1646,18 @@ public class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         try {
             if (isInPictureInPictureMode) {
+                pipTransitionPending = false;
                 registerPipReceiver();
+                if (activeContentWebView != null) {
+                    activeContentWebView.resumeTimers();
+                    activeContentWebView.onResume();
+                }
                 setPlayerChromeVisible(false);
                 if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
                 if (tabUndoBar != null) tabUndoBar.setVisibility(View.GONE);
                 updateContentHostMargins();
             } else {
+                pipTransitionPending = false;
                 unregisterPipReceiver();
                 if (activeContentWebView != null) {
                     try { activeContentWebView.evaluateJavascript("if(window.__smartExitPip)window.__smartExitPip();", null); } catch (Throwable ignored) {}
@@ -1884,10 +1898,39 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.removeCallbacks(liveClockTicker);
         mainHandler.removeCallbacks(cricketTicker);
+        final boolean inPipOrSmartPlayer = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode())
+            || pipTransitionPending
+            || smartPlayerActive
+            || customFullscreenView != null;
         final WebView candidateBgWv = (!onHomeScreen && activeContentWebView != null)
             ? activeContentWebView
             : ((lastAudibleWebView != null && tabWebViews.containsValue(lastAudibleWebView)) ? lastAudibleWebView : null);
-        if (!suppressNextBgPlayOnBack && bgPlayEnabled && (hasActiveAudibleMedia || bgPausedByNotification) && candidateBgWv != null) {
+        if (inPipOrSmartPlayer && activeContentWebView != null) {
+            final WebView pipWv = activeContentWebView;
+            injectBgPlayKeepAlive(pipWv);
+            pipWv.resumeTimers();
+            pipWv.onResume();
+            Runnable kickPip = () -> {
+                try {
+                    if (pipWv != null) {
+                        pipWv.resumeTimers();
+                        pipWv.onResume();
+                        pipWv.evaluateJavascript(
+                            "(function(){try{var v=(window.__smartActiveVideo&&document.contains(window.__smartActiveVideo))?window.__smartActiveVideo:document.querySelector('video');if(v&&!window.__lumenManualPause&&!v.ended&&v.__lumenWasPlaying&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
+                            null
+                        );
+                    }
+                } catch (Throwable ignored) {}
+            };
+            pipWv.postDelayed(kickPip, 150);
+            pipWv.postDelayed(kickPip, 450);
+            pipWv.postDelayed(kickPip, 900);
+            for (WebView wv : tabWebViews.values()) {
+                if (wv != null && wv != pipWv) {
+                    wv.onPause();
+                }
+            }
+        } else if (!suppressNextBgPlayOnBack && bgPlayEnabled && (hasActiveAudibleMedia || bgPausedByNotification || bgAudioManualOn) && candidateBgWv != null) {
             // v111: Keep Background Play alive even when user opened a New Tab / Home before pressing Home or Back
             final WebView bgWv = candidateBgWv;
             final String bgTitle = (bgWv == activeContentWebView && !onHomeScreen) ? activePageTitle : lastAudibleTitle;
@@ -1926,6 +1969,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        pipTransitionPending = false;
         if (!bgAudioManualOn) {
             stopBgService();
         }
@@ -2337,7 +2381,8 @@ public class MainActivity extends Activity {
         final int showThresh = dpToPx(48);
         final int triggerThresh = dpToPx(150);
         wv.setOnTouchListener((v, ev) -> {
-            if (onHomeScreen || wv != activeContentWebView || customFullscreenView != null) return false;
+            boolean inPip = (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode());
+            if (onHomeScreen || wv != activeContentWebView || customFullscreenView != null || smartPlayerActive || inPip) return false;
             int act = ev.getActionMasked();
             if (act == android.view.MotionEvent.ACTION_DOWN) {
                 boolean blocked = isPullToRefreshBlockedUrl(wv.getUrl());
@@ -2347,7 +2392,7 @@ public class MainActivity extends Activity {
                 startXY[1] = ev.getRawY();
             } else if (act == android.view.MotionEvent.ACTION_MOVE) {
                 if (!tracking[0]) return false;
-                if (ev.getPointerCount() > 1 || wv.getScrollY() > 0 || wv.canScrollVertically(-1) || customFullscreenView != null) {
+                if (ev.getPointerCount() > 1 || wv.getScrollY() > 0 || wv.canScrollVertically(-1) || customFullscreenView != null || smartPlayerActive || inPip) {
                     tracking[0] = false;
                     armed[0] = false;
                     if (pullRefreshPill != null) pullRefreshPill.setVisibility(View.GONE);
@@ -2754,8 +2799,25 @@ public class MainActivity extends Activity {
                                 }
                             });
                         }
-                        return new WebResourceResponse("text/plain", "utf-8",
-                            new ByteArrayInputStream("".getBytes(StandardCharsets.UTF_8)));
+                        String lowU = url.toLowerCase(java.util.Locale.US);
+                        String pathU = lowU;
+                        int qIdx = pathU.indexOf('?');
+                        if (qIdx >= 0) pathU = pathU.substring(0, qIdx);
+                        String rMime = "text/plain";
+                        String rBody = "";
+                        if (pathU.endsWith(".js") || pathU.endsWith(".mjs")) {
+                            rMime = "application/javascript";
+                        } else if (pathU.endsWith(".css")) {
+                            rMime = "text/css";
+                        } else if (pathU.endsWith(".json")) {
+                            rMime = "application/json";
+                            rBody = "{}";
+                        } else if (lowU.contains("vast") || pathU.endsWith(".xml")) {
+                            rMime = "application/xml";
+                            rBody = "<VAST version=\"3.0\"/>";
+                        }
+                        return new WebResourceResponse(rMime, "utf-8",
+                            new ByteArrayInputStream(rBody.getBytes(StandardCharsets.UTF_8)));
                     }
                 }
                 return super.shouldInterceptRequest(view, request);
@@ -2785,6 +2847,9 @@ public class MainActivity extends Activity {
                 }
                 if (view == activeContentWebView) {
                     showLoadingCover(false);
+                }
+                if (adBlockEnabled && !isCurrentSiteAdWhitelisted()) {
+                    view.evaluateJavascript(AdBlockEngine.getCosmeticAdHideJs(true), null);
                 }
                 injectBlobDownloadHook(view);
                 injectVideoAssistantHook(view);
@@ -2824,7 +2889,7 @@ public class MainActivity extends Activity {
                 if (forceDarkEnabled) injectForceDark(view, true);
                 if (zapperEnabled) injectZapper(view, true);
                 injectPasswordManagerHook(view, url);
-                if (adBlockEnabled) view.evaluateJavascript(AdBlockEngine.getCosmeticAdHideJs(true), null);
+                if (adBlockEnabled && !isCurrentSiteAdWhitelisted()) view.evaluateJavascript(AdBlockEngine.getCosmeticAdHideJs(true), null);
                 if (blockPopups || isSmartAddonEnabled("addon_cookie_blocker", true)) {
                     view.evaluateJavascript(AdBlockEngine.getCookiePopupHideJs(true), null);
                 }
@@ -4076,18 +4141,21 @@ public class MainActivity extends Activity {
             "if(window.SmartErr&&window.SmartErr.setMediaPlayingState){window.SmartErr.setMediaPlayingState(ok);}" +
             "else if(window.LumenNative&&window.LumenNative.setMediaPlayingState){window.LumenNative.setMediaPlayingState(ok);}" +
             "}catch(e){}}" +
+            "function __isAdActive(){try{return !!document.querySelector('.ad-showing,.ad-interrupting,[class*=\"vast-ad\" i],[class*=\"preroll-ad\" i],[class*=\"ad-player\" i]');}catch(e){return false;}}" +
             "window.__lumenChkAud=__chkAud;" +
             "window.__lumenLastUserAct=0;" +
-            "['pointerdown','touchstart','mousedown','click','keydown'].forEach(function(ev){document.addEventListener(ev,function(){window.__lumenLastUserAct=Date.now();window.__lumenManualPause=false;},true);});" +
+            "['pointerdown','touchstart','mousedown','click','keydown'].forEach(function(ev){document.addEventListener(ev,function(){window.__lumenLastUserAct=Date.now();},true);});" +
             "document.addEventListener('pause',function(e){try{var t=e.target;if(!t||(t.tagName!=='VIDEO'&&t.tagName!=='AUDIO'))return;" +
-            "var recentUser=(Date.now()-(window.__lumenLastUserAct||0))<650;" +
+            "var recentUser=(Date.now()-(window.__lumenLastUserAct||0))<1200;" +
             "if(recentUser||window.__lumenManualPause){t.__lumenWasPlaying=false;return;}" +
-            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=1&&!document.querySelector('.ad-showing,.ad-interrupting')){var now=Date.now();if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>1600){t.__lumenLastAutoRes=now;setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!document.querySelector('.ad-showing,.ad-interrupting')){var p=t.play();if(p&&p.catch)p.catch(function(){});}}catch(er){}},220);}}" +
+            "if(t.tagName==='VIDEO'&&t.muted)return;" +
+            "if(t.tagName==='VIDEO'&&window.__smartActiveVideo&&t!==window.__smartActiveVideo)return;" +
+            "if(t.__lumenWasPlaying&&!t.ended&&t.readyState>=2&&!__isAdActive()){var now=Date.now();if(!t.__lumenLastAutoRes||(now-t.__lumenLastAutoRes)>2200){t.__lumenLastAutoRes=now;setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!__isAdActive()){var p=t.play();if(p&&p.catch)p.catch(function(){});}}catch(er){}},260);}}" +
             "}catch(err){}},true);" +
-            "['play','playing','pause','ended','volumechange','emptied','timeupdate'].forEach(function(ev){" +
+            "['play','playing','pause','ended','volumechange','emptied'].forEach(function(ev){" +
             "document.addEventListener(ev,__chkAud,true);});" +
             "if(window.__lumenBgTimer){clearInterval(window.__lumenBgTimer);}" +
-            "window.__lumenBgTimer=setInterval(__chkAud,1000);" +
+            "window.__lumenBgTimer=setInterval(__chkAud,1500);" +
             "__chkAud();" +
             "})();";
         wv.evaluateJavascript(js, null);
