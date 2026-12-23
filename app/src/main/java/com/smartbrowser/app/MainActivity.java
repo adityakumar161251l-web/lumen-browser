@@ -277,7 +277,8 @@ public class MainActivity extends Activity {
         @Override
         protected void onWindowVisibilityChanged(int visibility) {
             boolean keepBg = bgPlayEnabled && ((!onHomeScreen) || ((hasActiveAudibleMedia || bgPausedByNotification) && this == lastAudibleWebView));
-            if (keepBg && visibility != View.VISIBLE) {
+            boolean pip = pipTransitionPending || (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode());
+            if ((keepBg || pip) && visibility != View.VISIBLE) {
                 super.onWindowVisibilityChanged(View.VISIBLE);
                 return;
             }
@@ -1652,6 +1653,12 @@ public class MainActivity extends Activity {
                 if (activeContentWebView != null) {
                     activeContentWebView.resumeTimers();
                     activeContentWebView.onResume();
+                    activeContentWebView.evaluateJavascript(
+                        "(function(){clearInterval(window.__smartPipWatch);"
+                        + "var v=window.__smartActiveVideo||document.querySelector('video');"
+                        + "if(!v||window.__lumenManualPause||v.ended||(v.paused&&!v.__lumenWasPlaying))return;"
+                        + "var f=function(){var m=window.__smartActiveVideo||v;if(m.paused&&!m.ended&&!window.__lumenManualPause){var p=m.play();if(p&&p.catch)p.catch(function(){});}};"
+                        + "f();window.__smartPipWatch=setInterval(f,500);})();", null);
                 }
                 setPlayerChromeVisible(false);
                 if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
@@ -1661,7 +1668,7 @@ public class MainActivity extends Activity {
                 pipTransitionPending = false;
                 unregisterPipReceiver();
                 if (activeContentWebView != null) {
-                    try { activeContentWebView.evaluateJavascript("if(window.__smartExitPip)window.__smartExitPip();", null); } catch (Throwable ignored) {}
+                    try { activeContentWebView.evaluateJavascript("clearInterval(window.__smartPipWatch);if(window.__smartExitPip)window.__smartExitPip();", null); } catch (Throwable ignored) {}
                 }
                 if (!smartPlayerActive) setPlayerChromeVisible(true);
                 updateContentHostMargins();
