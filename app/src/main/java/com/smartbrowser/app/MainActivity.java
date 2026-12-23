@@ -1145,6 +1145,11 @@ public class MainActivity extends Activity {
         if (smartState != null && "auto".equals(smartState.theme)) {
             applyThemeNative(sysDark);
         }
+        if (activeContentWebView != null) {
+            try {
+                activeContentWebView.evaluateJavascript("if(window.__smartMarkRotate)window.__smartMarkRotate();", null);
+            } catch (Throwable ignored) {}
+        }
     }
 
     private void showLoadingCover(boolean show) {
@@ -1667,8 +1672,8 @@ public class MainActivity extends Activity {
                         "(function(){clearInterval(window.__smartPipWatch);"
                         + "var v=window.__smartActiveVideo||document.querySelector('video');"
                         + "if(!v||window.__lumenManualPause||v.ended||(v.paused&&!v.__lumenWasPlaying))return;"
-                        + "var f=function(){if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);return;}var m=window.__smartActiveVideo||v;if(m.paused&&!m.ended&&!window.__lumenManualPause){var p=m.play();if(p&&p.catch)p.catch(function(){});}};"
-                        + "f();window.__smartPipWatch=setInterval(f,600);})();", null);
+                        + "var f=function(){var m=window.__smartActiveVideo||v;if(!m||!m.paused||m.ended||window.__lumenManualPause)return;if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=m.play();if(p&&p.catch)p.catch(function(){});}};"
+                        + "if(v.paused)f();window.__smartPipWatch=setInterval(f,1200);})();", null);
                 }
                 setPlayerChromeVisible(false);
                 if (nativeFloatBall != null) nativeFloatBall.setVisibility(View.GONE);
@@ -3344,6 +3349,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> enterPipModeNow());
                 }
                 @JavascriptInterface public void notifyPipPlayState(final boolean playing) {
+                    if (playing == pipIsPlaying) return;
                     pipIsPlaying = playing;
                     runOnUiThread(() -> {
                         try {
@@ -3354,11 +3360,14 @@ public class MainActivity extends Activity {
                     });
                 }
                 @JavascriptInterface public void notifyPipPlayStateEx(final boolean playing, final int videoW, final int videoH) {
+                    boolean changed = (playing != pipIsPlaying);
                     pipIsPlaying = playing;
-                    if (videoW > 0 && videoH > 0) {
+                    if (videoW > 0 && videoH > 0 && (videoW != pipVideoWidth || videoH != pipVideoHeight)) {
                         pipVideoWidth = videoW;
                         pipVideoHeight = videoH;
+                        changed = true;
                     }
+                    if (!changed) return;
                     runOnUiThread(() -> {
                         try {
                             if (Build.VERSION.SDK_INT >= 31) {
@@ -23029,6 +23038,8 @@ public class MainActivity extends Activity {
             int maxBufSize = 1024 * 1024;
             int addedTracks = 0;
 
+            int videoSrcIdx = -1;
+            android.util.SparseBooleanArray isAudioTrack = new android.util.SparseBooleanArray();
             for (int i = 0; i < trackCount; i++) {
                 android.media.MediaFormat fmt = extractor.getTrackFormat(i);
                 String mime = fmt.getString(android.media.MediaFormat.KEY_MIME);
@@ -23037,6 +23048,8 @@ public class MainActivity extends Activity {
                     try {
                         int dstIdx = muxer.addTrack(fmt);
                         trackMap.put(i, dstIdx);
+                        if (mime.startsWith("video/") && videoSrcIdx < 0) videoSrcIdx = i;
+                        if (mime.startsWith("audio/")) isAudioTrack.put(dstIdx, true);
                         extractor.selectTrack(i);
                         addedTracks++;
                         if (fmt.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
@@ -23053,6 +23066,14 @@ public class MainActivity extends Activity {
             muxer.start();
             muxerStarted = true;
 
+            // v1.0.88: Normalize MPEG-TS/HLS starting PTS to 0:00 and begin on first video keyframe
+            // so strict ExoPlayer (Google Photos) plays & seeks immediately from 0:00.
+            long basePtsUs = -1L;
+            boolean sawVideoSync = (videoSrcIdx < 0);
+            long[] lastPtsByDst = new long[addedTracks];
+            java.util.Arrays.fill(lastPtsByDst, -1L);
+            int writtenSamples = 0;
+
             while (true) {
                 info.offset = 0;
                 info.size = extractor.readSampleData(buffer, 0);
@@ -23060,18 +23081,44 @@ public class MainActivity extends Activity {
                 int srcIdx = extractor.getSampleTrackIndex();
                 int dstIdx = trackMap.get(srcIdx, -1);
                 if (dstIdx >= 0) {
-                    long pts = extractor.getSampleTime();
-                    info.presentationTimeUs = pts < 0L ? 0L : pts;
+                    long rawPts = extractor.getSampleTime();
                     int sampleFlags = extractor.getSampleFlags();
-                    int codecFlags = 0;
-                    if ((sampleFlags & android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
-                        codecFlags |= android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME;
+                    boolean isSync = (sampleFlags & android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0;
+                    if (!sawVideoSync) {
+                        if (srcIdx == videoSrcIdx && isSync && rawPts >= 0L) {
+                            sawVideoSync = true;
+                            basePtsUs = rawPts;
+                        } else {
+                            extractor.advance();
+                            continue;
+                        }
                     }
-                    info.flags = codecFlags;
+                    if (basePtsUs < 0L) {
+                        basePtsUs = rawPts >= 0L ? rawPts : 0L;
+                    }
+                    // Skip stray pre-keyframe audio samples far earlier than basePtsUs
+                    if (rawPts >= 0L && rawPts < basePtsUs - 200000L) {
+                        extractor.advance();
+                        continue;
+                    }
+                    long normPts = rawPts >= basePtsUs ? (rawPts - basePtsUs) : 0L;
+                    if (dstIdx < lastPtsByDst.length) {
+                        long prevPts = lastPtsByDst[dstIdx];
+                        if (isAudioTrack.get(dstIdx, false)) {
+                            if (prevPts >= 0L && normPts <= prevPts) normPts = prevPts + 1L;
+                        } else if (prevPts >= 0L && normPts == prevPts) {
+                            normPts = prevPts + 1L;
+                        }
+                        if (normPts > prevPts) lastPtsByDst[dstIdx] = normPts;
+                    }
+                    info.presentationTimeUs = normPts;
+                    info.flags = isSync ? android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
                     muxer.writeSampleData(dstIdx, buffer, info);
+                    writtenSamples++;
                 }
                 extractor.advance();
             }
+            if (writtenSamples == 0) return false;
             muxer.stop();
             muxerStarted = false;
             return dstFile.exists() && dstFile.length() > Math.max(2048L, srcFile.length() / 4L);
