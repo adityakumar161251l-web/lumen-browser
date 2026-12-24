@@ -23724,7 +23724,7 @@ public class MainActivity extends Activity {
                         row.addView(dlBtn, dlp);
 
                         View.OnClickListener doDl = v -> {
-                            if ("VIDEO".equals(t)) {
+                            if ("VIDEO".equals(type)) {
                                 if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
                                     downloadHlsStreamToFile(u, dlName);
                                 } else {
@@ -25451,7 +25451,7 @@ public class MainActivity extends Activity {
                     frameRimP.setStyle(android.graphics.Paint.Style.STROKE);
                     frameRimP.setStrokeWidth(dpToPx(1));
                     frameRimP.setColor(Color.argb(55, 255, 255, 255));
-                    lineP.setStrokeWidth(dpToPx(2.4f));
+                    lineP.setStrokeWidth(dpToPx(2));
                     lineP.setStrokeCap(android.graphics.Paint.Cap.ROUND);
                 }
                 @Override
