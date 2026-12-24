@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class SmartAdsAndFirebaseManager {
     // v1.0.98: Test Ads enabled per user request for safe testing (flip to false before store release)
-    public static final boolean FORCE_TEST_ADS = true;
+    public static final boolean FORCE_TEST_ADS = false;
 
     public static final String NATIVE_UNIT_ID = (FORCE_TEST_ADS || BuildConfig.DEBUG)
         ? "ca-app-pub-3940256099942544/2247696110"

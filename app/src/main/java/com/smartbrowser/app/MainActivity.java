@@ -5091,16 +5091,16 @@ public class MainActivity extends Activity {
         int rimCol;
         if (isDark) {
             if (amoled) {
-                fillCol = isDock ? Color.argb(242, 8, 10, 16) : Color.argb(182, 12, 15, 22);
+                fillCol = isDock ? Color.argb(248, 10, 12, 18) : Color.argb(182, 12, 15, 22);
                 rimCol  = Color.argb(54, 147, 197, 253);
             } else {
-                // v1.0.91: Midnight Aurora Glass — rich smoked navy glass + clean non-bleeding dock
-                fillCol = isDock ? Color.argb(242, 9, 15, 30) : Color.argb(178, 14, 24, 46);
+                // v2.0.0: Midnight Aurora Glass — crisp frosted navy glass + clean non-bleeding dock
+                fillCol = isDock ? Color.argb(248, 12, 18, 34) : Color.argb(178, 14, 24, 46);
                 rimCol  = isDock ? Color.argb(76, 147, 197, 253) : Color.argb(68, 147, 197, 253);
             }
         } else {
-            fillCol = isDock ? Color.argb(246, 255, 255, 255) : Color.argb(212, 255, 255, 255);
-            rimCol  = Color.argb(175, 255, 255, 255);
+            fillCol = isDock ? Color.argb(252, 255, 255, 255) : Color.argb(216, 255, 255, 255);
+            rimCol  = isDock ? Color.argb(220, 226, 232, 240) : Color.argb(185, 255, 255, 255);
         }
         return makeHairlineBg(fillCol, radiusDp, rimCol);
     }
@@ -9846,7 +9846,7 @@ public class MainActivity extends Activity {
                 applyLiquidElevation(nativeDockCard, 4, effDark ? Color.argb(85, 0, 0, 0) : Color.argb(24, 15, 23, 42));
             } else {
                 if (inc) {
-                    nativeDockCard.setBackground(makeHairlineBg(Color.argb(188, 30, 21, 52), 28, Color.argb(135, 168, 85, 247)));
+                    nativeDockCard.setBackground(makeHairlineBg(Color.argb(248, 28, 22, 46), 28, Color.argb(150, 168, 85, 247)));
                 } else {
                     nativeDockCard.setBackground(makeLumenGlassDrawable(effDark, 28, true));
                 }
@@ -10411,12 +10411,12 @@ public class MainActivity extends Activity {
         nhGreetTv = new TextView(this);
         nhGreetTv.setText(getNativeGreeting());
         nhGreetTv.setTextSize(11.5f);
-        nhGreetTv.setTag("nhWpInk2");
+        nhGreetTv.setTag("nhInk2");
         TextView brandTv = new TextView(this);
         brandTv.setText("Smart Browser");
         brandTv.setTextSize(15f);
         brandTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        brandTv.setTag("nhWpInk1");
+        brandTv.setTag("nhInk1");
         titleCol.addView(nhGreetTv);
         titleCol.addView(brandTv);
         hdr.addView(titleCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -10612,9 +10612,10 @@ public class MainActivity extends Activity {
         ydHead.addView(ydTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ydCust = new TextView(this);
         ydCust.setText("Customize");
-        ydCust.setTag("nhWpAccent");
-        ydCust.setTextColor(Color.parseColor("#4C4ACA")); ydCust.setTextSize(13f); ydCust.setTypeface(null, android.graphics.Typeface.BOLD);
-        ydCust.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
+        ydCust.setTag("nhCustomizePill");
+        ydCust.setTextColor(Color.parseColor("#007AFF")); ydCust.setTextSize(12.5f); ydCust.setTypeface(null, android.graphics.Typeface.BOLD);
+        ydCust.setPadding(dpToPx(12), dpToPx(5), dpToPx(12), dpToPx(5));
+        ydCust.setBackground(makeHairlineBg(Color.argb(228, 255, 255, 255), 99, Color.argb(215, 255, 255, 255)));
         ydCust.setOnClickListener(v -> emitSheetAction("openYourDay", ""));
         ydHead.addView(ydCust);
         nhYdHeadView = ydHead;
@@ -13083,7 +13084,7 @@ public class MainActivity extends Activity {
     // 12 Lumen Browser v56 System Wallpapers (6 Offline Vector Art + 6 Colour Gradients) with Adaptive Palette:
     // {id, name, grad1, grad2, grad3, isDarkTone("1"/"0"), accentHex, tintCardHex, backdropHex}
     private static final String[][] NATIVE_ART_WPS = new String[][]{
-        {"art_aurora",     "Aurora Glass",  "#A78BFA", "#60A5FA", "#F9A8D4", "0", "#4F46E5", "#F8F6FF", "#ECE9FE"},
+        {"art_aurora",     "Sky Glass",     "#E6F0FF", "#CFE2FF", "#EAF3FF", "0", "#007AFF", "#FFFFFF", "#E6F0FF"},
         {"art_dusk",       "Mountain Dusk", "#1E1B4B", "#6D28D9", "#F472B6", "1", "#C4B5FD", "#1B1638", "#14102B"},
         {"art_waves",      "Silk Waves",    "#0EA5E9", "#2563EB", "#4F46E5", "1", "#7DD3FC", "#0F294D", "#0E2242"},
         {"art_cosmos",     "Starry Cosmos", "#090D1A", "#3B1C6E", "#073558", "1", "#A78BFA", "#0F1528", "#090D1A"},
@@ -13124,15 +13125,15 @@ public class MainActivity extends Activity {
 
                 if ("art_aurora".equals(wpId)) {
                     int[] cols = darkDim
-                        ? new int[]{ Color.parseColor("#0C1C3E"), Color.parseColor("#070C1D"), Color.parseColor("#040712") }
-                        : new int[]{ Color.parseColor("#A78BFA"), Color.parseColor("#60A5FA"), Color.parseColor("#F9A8D4") };
+                        ? new int[]{ Color.parseColor("#0B162E"), Color.parseColor("#070D1D"), Color.parseColor("#040712") }
+                        : new int[]{ Color.parseColor("#E6F0FF"), Color.parseColor("#CFE2FF"), Color.parseColor("#EAF3FF") };
                     paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h, cols, null, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, w, h, paint);
-                    paint.setShader(new android.graphics.RadialGradient(w * 0.50f, h * 0.10f, Math.max(w, h) * 0.58f,
-                        darkDim ? Color.argb(110, 37, 99, 235) : Color.argb(135, 196, 181, 253), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
+                    paint.setShader(new android.graphics.RadialGradient(w * 0.50f, h * 0.08f, Math.max(w, h) * 0.55f,
+                        darkDim ? Color.argb(95, 37, 99, 235) : Color.argb(145, 255, 255, 255), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, w, h, paint);
-                    paint.setShader(new android.graphics.RadialGradient(w * 0.85f, h * 0.78f, Math.max(w, h) * 0.55f,
-                        darkDim ? Color.argb(105, 219, 39, 119) : Color.argb(125, 251, 207, 232), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
+                    paint.setShader(new android.graphics.RadialGradient(w * 0.85f, h * 0.82f, Math.max(w, h) * 0.55f,
+                        darkDim ? Color.argb(80, 56, 189, 248) : Color.argb(120, 191, 219, 254), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, w, h, paint);
                 } else if ("art_dusk".equals(wpId)) {
                     paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
@@ -13392,7 +13393,7 @@ public class MainActivity extends Activity {
             boolean photoDark = nativeToolbarDark;
             nhDominantColor = Color.rgb(avgR, avgG, avgB);
             nativeWpEffectiveDark = photoDark;
-            nativeWpWallpaperDark = nativeToolbarDark || (lum < 148.0);
+            nativeWpWallpaperDark = nativeToolbarDark || (lum < 175.0);
             if (photoDark) {
                 int rD = Math.max(14, Math.min(42, avgR / 3));
                 int gD = Math.max(18, Math.min(48, avgG / 3));
@@ -13453,7 +13454,7 @@ public class MainActivity extends Activity {
                 nativeWpEffectiveDark = dark;
                 int ac1 = Color.parseColor(w[2]), ac2 = Color.parseColor(w[3]);
                 double aLum = (0.299 * ((Color.red(ac1) + Color.red(ac2)) / 2.0) + 0.587 * ((Color.green(ac1) + Color.green(ac2)) / 2.0) + 0.114 * ((Color.blue(ac1) + Color.blue(ac2)) / 2.0));
-                nativeWpWallpaperDark = dark || "1".equals(w[5]) || (aLum < 148.0);
+                nativeWpWallpaperDark = dark || "1".equals(w[5]) || (aLum < 175.0);
                 nativeHomeRoot.setBackground(createLumenArtWallpaperDrawable(w[0], nativeToolbarDark, 0f));
                 configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", w[7], w[8]);
                 applyCurrentHomeGlassPalette();
@@ -13475,7 +13476,7 @@ public class MainActivity extends Activity {
                 double gLum = (0.299 * ((Color.red(c1) + Color.red(c2) + Color.red(c3)) / 3.0)
                              + 0.587 * ((Color.green(c1) + Color.green(c2) + Color.green(c3)) / 3.0)
                              + 0.114 * ((Color.blue(c1) + Color.blue(c2) + Color.blue(c3)) / 3.0));
-                nativeWpWallpaperDark = dark || "1".equals(w[5]) || (gLum < 148.0);
+                nativeWpWallpaperDark = dark || "1".equals(w[5]) || (gLum < 175.0);
                 nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2, c3 }));
                 configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", w[7], w[8]);
@@ -13492,7 +13493,7 @@ public class MainActivity extends Activity {
                 nativeWpEffectiveDark = dark;
                 int nc1 = Color.parseColor(w[2]), nc2 = Color.parseColor(w[3]);
                 double nLum = (0.299 * ((Color.red(nc1) + Color.red(nc2)) / 2.0) + 0.587 * ((Color.green(nc1) + Color.green(nc2)) / 2.0) + 0.114 * ((Color.blue(nc1) + Color.blue(nc2)) / 2.0));
-                nativeWpWallpaperDark = dark || (nLum < 148.0);
+                nativeWpWallpaperDark = dark || (nLum < 175.0);
                 nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                     new int[]{ nc1, nc2 }));
@@ -15783,18 +15784,28 @@ public class MainActivity extends Activity {
         } else if ("nhAccentBg".equals(tag)) {
             int avBg = dark ? Color.parseColor("#6366F1") : nativeWpAccentColor;
             v.setBackground(makeRoundBg(avBg, 99, 0, 0));
+        } else if ("nhCustomizePill".equals(tag) && v instanceof TextView) {
+            TextView tv = (TextView) v;
+            int cpBg = solid
+                ? (dark ? (amoled ? Color.parseColor("#18181C") : Color.parseColor("#182647")) : Color.parseColor("#FFFFFF"))
+                : (dark ? (amoled ? Color.argb(225, 18, 20, 28) : Color.argb(214, 18, 30, 56)) : Color.argb(232, 255, 255, 255));
+            int cpRim = dark ? Color.argb(72, 147, 197, 253) : Color.argb(225, 255, 255, 255);
+            tv.setBackground(makeHairlineBg(cpBg, 99, cpRim));
+            tv.setTextColor(dark ? Color.parseColor("#38BDF8") : Color.parseColor("#007AFF"));
+            tv.setShadowLayer(0f, 0f, 0f, 0);
+            if (Build.VERSION.SDK_INT >= 21) tv.setElevation(dark ? 0f : dpToPx(2));
         } else if ("nhWpInk1".equals(tag) && v instanceof TextView) {
             TextView tv = (TextView) v;
             tv.setTextColor(nativeWpWallpaperDark ? Color.WHITE : Color.parseColor("#0F172A"));
-            tv.setShadowLayer(nativeWpWallpaperDark ? 4f : 0f, 0f, nativeWpWallpaperDark ? 1.5f : 0f, nativeWpWallpaperDark ? Color.argb(150, 0, 0, 0) : 0);
+            tv.setShadowLayer(nativeWpWallpaperDark ? 6f : 0f, 0f, nativeWpWallpaperDark ? 1.5f : 0f, nativeWpWallpaperDark ? Color.argb(180, 0, 0, 0) : 0);
         } else if ("nhWpInk2".equals(tag) && v instanceof TextView) {
             TextView tv = (TextView) v;
-            tv.setTextColor(nativeWpWallpaperDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
-            tv.setShadowLayer(nativeWpWallpaperDark ? 3f : 0f, 0f, nativeWpWallpaperDark ? 1f : 0f, nativeWpWallpaperDark ? Color.argb(135, 0, 0, 0) : 0);
+            tv.setTextColor(nativeWpWallpaperDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#334155"));
+            tv.setShadowLayer(nativeWpWallpaperDark ? 5f : 0f, 0f, nativeWpWallpaperDark ? 1.2f : 0f, nativeWpWallpaperDark ? Color.argb(165, 0, 0, 0) : 0);
         } else if ("nhWpAccent".equals(tag) && v instanceof TextView) {
             TextView tv = (TextView) v;
-            tv.setTextColor(nativeWpWallpaperDark ? Color.parseColor("#7DD3FC") : Color.parseColor("#007AFF"));
-            tv.setShadowLayer(nativeWpWallpaperDark ? 3f : 0f, 0f, nativeWpWallpaperDark ? 1f : 0f, nativeWpWallpaperDark ? Color.argb(135, 0, 0, 0) : 0);
+            tv.setTextColor(nativeWpWallpaperDark ? Color.WHITE : Color.parseColor("#007AFF"));
+            tv.setShadowLayer(nativeWpWallpaperDark ? 5f : 0f, 0f, nativeWpWallpaperDark ? 1.2f : 0f, nativeWpWallpaperDark ? Color.argb(165, 0, 0, 0) : 0);
         } else if ("nhAccentTxt".equals(tag) && v instanceof TextView) {
             ((TextView) v).setTextColor(dark ? Color.parseColor("#38BDF8") : Color.parseColor("#007AFF"));
         } else if ("nhInk1".equals(tag) && v instanceof TextView) {
