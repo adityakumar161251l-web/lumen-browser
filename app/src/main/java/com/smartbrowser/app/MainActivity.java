@@ -5326,11 +5326,17 @@ public class MainActivity extends Activity {
     /** Authentic Canvas-drawn Brand Logos (4-color Google G, YouTube, Wikipedia, Amazon, Instagram, X, GitHub) */
     private class NativeBrandLogoView extends View {
         private final String brand;
+        private final boolean fullSquircle;
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
         NativeBrandLogoView(android.content.Context ctx, String brand) {
+            this(ctx, brand, false);
+        }
+
+        NativeBrandLogoView(android.content.Context ctx, String brand, boolean fullSquircle) {
             super(ctx);
             this.brand = brand;
+            this.fullSquircle = fullSquircle;
         }
 
         @Override
@@ -5342,6 +5348,160 @@ public class MainActivity extends Activity {
             float oy = (h - 24f * s) * 0.5f;
             c.save();
             c.translate(ox, oy);
+
+            if (fullSquircle) {
+                android.graphics.RectF sq = new android.graphics.RectF(0f, 0f, 24f * s, 24f * s);
+                float cr = 5.8f * s;
+                p.setShader(null);
+                if ("wikipedia".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#CBD5E1"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setColor(Color.parseColor("#111827"));
+                    p.setTypeface(android.graphics.Typeface.SERIF);
+                    p.setTextSize(13.6f * s);
+                    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    c.drawText("W", 12f * s, 16.6f * s, p);
+                } else if ("amazon".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#131921"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setColor(Color.WHITE);
+                    p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD));
+                    p.setTextSize(14.5f * s);
+                    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    c.drawText("a", 12f * s, 14.3f * s, p);
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setColor(Color.parseColor("#FF9900"));
+                    p.setStrokeWidth(1.85f * s);
+                    p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    android.graphics.Path sm = new android.graphics.Path();
+                    sm.moveTo(5.8f * s, 16.8f * s);
+                    sm.quadTo(12f * s, 20.4f * s, 18.2f * s, 16.6f * s);
+                    c.drawPath(sm, p);
+                    c.drawLine(16.5f * s, 16.1f * s, 18.5f * s, 16.4f * s, p);
+                    c.drawLine(18.5f * s, 16.4f * s, 17.5f * s, 18.5f * s, p);
+                } else if ("instagram".equals(brand)) {
+                    android.graphics.Shader sh = new android.graphics.LinearGradient(
+                        0f, 24f * s, 24f * s, 0f,
+                        new int[]{ Color.parseColor("#FEDA75"), Color.parseColor("#FA7E1E"), Color.parseColor("#D62976"), Color.parseColor("#962FBF"), Color.parseColor("#4F5BD5") },
+                        null, android.graphics.Shader.TileMode.CLAMP);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setShader(sh);
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setShader(null);
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setColor(Color.WHITE);
+                    p.setStrokeWidth(1.8f * s);
+                    c.drawRoundRect(new android.graphics.RectF(5.2f * s, 5.2f * s, 18.8f * s, 18.8f * s), 3.8f * s, 3.8f * s, p);
+                    c.drawCircle(12f * s, 12f * s, 3.3f * s, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    c.drawCircle(16.2f * s, 7.8f * s, 1.05f * s, p);
+                } else if ("x".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#0B0F19"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setColor(Color.WHITE);
+                    p.setStrokeWidth(1.45f * s);
+                    p.setStrokeCap(android.graphics.Paint.Cap.SQUARE);
+                    android.graphics.Path xp = new android.graphics.Path();
+                    xp.moveTo(6.2f * s, 6.2f * s);
+                    xp.lineTo(9.3f * s, 6.2f * s);
+                    xp.lineTo(17.8f * s, 17.8f * s);
+                    xp.lineTo(14.7f * s, 17.8f * s);
+                    xp.close();
+                    c.drawPath(xp, p);
+                    p.setStrokeWidth(1.75f * s);
+                    c.drawLine(17.2f * s, 6.2f * s, 6.8f * s, 17.8f * s, p);
+                } else if ("github".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#181717"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setColor(Color.WHITE);
+                    c.drawCircle(12f * s, 11.2f * s, 5.1f * s, p);
+                    android.graphics.Path ears = new android.graphics.Path();
+                    ears.moveTo(7.8f * s, 9.2f * s); ears.lineTo(8.1f * s, 5.6f * s); ears.lineTo(10.7f * s, 7.2f * s); ears.close();
+                    ears.moveTo(16.2f * s, 9.2f * s); ears.lineTo(15.9f * s, 5.6f * s); ears.lineTo(13.3f * s, 7.2f * s); ears.close();
+                    c.drawPath(ears, p);
+                    c.drawRoundRect(new android.graphics.RectF(9.0f * s, 15.2f * s, 15.0f * s, 21.2f * s), 2.4f * s, 2.4f * s, p);
+                    p.setColor(Color.parseColor("#181717"));
+                    c.drawCircle(10.3f * s, 11.2f * s, 0.95f * s, p);
+                    c.drawCircle(13.7f * s, 11.2f * s, 0.95f * s, p);
+                } else if ("youtube".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#FF0000"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setColor(Color.WHITE);
+                    android.graphics.Path tri = new android.graphics.Path();
+                    tri.moveTo(9.4f * s, 7.6f * s);
+                    tri.lineTo(17.4f * s, 12f * s);
+                    tri.lineTo(9.4f * s, 16.4f * s);
+                    tri.close();
+                    c.drawPath(tri, p);
+                } else if ("google_g".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(nativeWpEffectiveDark ? Color.WHITE : Color.parseColor("#EEF2F7"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    android.graphics.RectF oval = new android.graphics.RectF(5.4f * s, 5.4f * s, 18.6f * s, 18.6f * s);
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setStrokeWidth(2.85f * s);
+                    p.setStrokeCap(android.graphics.Paint.Cap.BUTT);
+                    p.setColor(Color.parseColor("#EA4335"));
+                    c.drawArc(oval, 205f, 110f, false, p);
+                    p.setColor(Color.parseColor("#FBBC05"));
+                    c.drawArc(oval, 140f, 68f, false, p);
+                    p.setColor(Color.parseColor("#34A853"));
+                    c.drawArc(oval, 45f, 98f, false, p);
+                    p.setColor(Color.parseColor("#4285F4"));
+                    c.drawArc(oval, -5f, 54f, false, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    c.drawRect(12f * s, 10.8f * s, 19.3f * s, 13.5f * s, p);
+                } else if ("ddg".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#DE5833"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setColor(Color.WHITE);
+                    c.drawCircle(12f * s, 12.2f * s, 6.0f * s, p);
+                    p.setColor(Color.parseColor("#F59E0B"));
+                    c.drawRoundRect(new android.graphics.RectF(10.2f * s, 12.6f * s, 17.6f * s, 15.5f * s), 1.4f * s, 1.4f * s, p);
+                    p.setColor(Color.parseColor("#0F172A"));
+                    c.drawCircle(10.4f * s, 10.4f * s, 0.95f * s, p);
+                    c.drawCircle(13.4f * s, 10.4f * s, 0.95f * s, p);
+                    p.setColor(Color.parseColor("#22C55E"));
+                    c.drawRoundRect(new android.graphics.RectF(9.5f * s, 16.9f * s, 14.5f * s, 19.1f * s), 1f * s, 1f * s, p);
+                } else if ("bing".equals(brand)) {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#008373"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setColor(Color.WHITE);
+                    android.graphics.Path bp = new android.graphics.Path();
+                    bp.moveTo(7.4f * s, 4.8f * s);
+                    bp.lineTo(10.8f * s, 6.0f * s);
+                    bp.lineTo(10.8f * s, 15.2f * s);
+                    bp.lineTo(14.9f * s, 12.8f * s);
+                    bp.lineTo(12.6f * s, 11.7f * s);
+                    bp.lineTo(11.8f * s, 9.1f * s);
+                    bp.lineTo(17.8f * s, 11.2f * s);
+                    bp.lineTo(17.8f * s, 14.8f * s);
+                    bp.lineTo(10.8f * s, 19.2f * s);
+                    bp.lineTo(7.4f * s, 17.2f * s);
+                    bp.close();
+                    c.drawPath(bp, p);
+                } else {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(Color.parseColor("#334155"));
+                    c.drawRoundRect(sq, cr, cr, p);
+                    p.setColor(Color.WHITE);
+                    p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD));
+                    p.setTextSize(12f * s);
+                    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    String ch = (brand != null && !brand.isEmpty()) ? brand.substring(0, 1).toUpperCase(java.util.Locale.US) : "W";
+                    c.drawText(ch, 12f * s, 16f * s, p);
+                }
+                c.restore();
+                return;
+            }
 
             if ("google_g".equals(brand)) {
                 android.graphics.RectF oval = new android.graphics.RectF(4.2f*s, 4.2f*s, 19.8f*s, 19.8f*s);
@@ -10757,21 +10917,21 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout wxBox = new android.widget.LinearLayout(this);
         wxBox.setOrientation(android.widget.LinearLayout.VERTICAL);
         wxBox.setGravity(android.view.Gravity.CENTER);
-        wxBox.setBackground(makeRoundBg(Color.argb(30, 14, 165, 233), 14, Color.argb(48, 14, 165, 233), 1));
-        wxBox.setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6));
+        wxBox.setBackground(null);
+        wxBox.setPadding(dpToPx(4), dpToPx(2), dpToPx(4), dpToPx(2));
 
         NativeLineIconView sunIco = new NativeLineIconView(this, "sun_filled", Color.parseColor("#F59E0B"), 1.9f);
-        wxBox.addView(sunIco, new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22)));
+        wxBox.addView(sunIco, new android.widget.LinearLayout.LayoutParams(dpToPx(24), dpToPx(24)));
 
         nhWxTv = new TextView(this);
         nhWxTv.setText("--°");
         nhWxTv.setTag("nhInk1");
-        nhWxTv.setTextSize(13.5f);
+        nhWxTv.setTextSize(14.5f);
         nhWxTv.setTypeface(null, android.graphics.Typeface.BOLD);
         nhWxTv.setPadding(0, dpToPx(2), 0, 0);
         wxBox.addView(nhWxTv);
 
-        mid.addView(wxBox, new android.widget.LinearLayout.LayoutParams(dpToPx(56), dpToPx(56)));
+        mid.addView(wxBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(mid, midLp);
 
         View div = new View(this);
@@ -15175,10 +15335,7 @@ public class MainActivity extends Activity {
         } else if ("nhQpTile".equals(tag)) {
             int qpTileBg = dark
                 ? (amoled ? Color.argb(220, 20, 22, 28) : Color.argb(218, 22, 34, 62))
-                : Color.argb(215, 241, 245, 249);
-            int qpTileRim = dark
-                ? (amoled ? Color.argb(56, 255, 255, 255) : Color.argb(72, 147, 197, 253))
-                : Color.argb(180, 203, 213, 225);
+                : Color.parseColor("#E2E8F0");
             v.setBackground(makeRoundBg(qpTileBg, 14, Color.TRANSPARENT, 0));
             if (Build.VERSION.SDK_INT >= 21) v.setElevation(0f);
         } else if ("nhQpAddTile".equals(tag)) {
@@ -15619,18 +15776,17 @@ public class MainActivity extends Activity {
             item.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
 
             FrameLayout tile = new FrameLayout(this);
-            tile.setTag("nhQpTile");
-            int qpTileBg = dark ? Color.argb(218, 22, 34, 62) : Color.argb(215, 241, 245, 249);
-            int qpTileRim = dark ? Color.argb(72, 147, 197, 253) : Color.argb(180, 203, 213, 225);
-            tile.setBackground(makeRoundBg(qpTileBg, 14, Color.TRANSPARENT, 0));
             if (Build.VERSION.SDK_INT >= 21) tile.setElevation(0f);
 
             if (brandKey != null && !brandKey.isEmpty()) {
-                NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey);
-                FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(dpToPx(38), dpToPx(38));
-                llp.gravity = android.view.Gravity.CENTER;
-                tile.addView(logo, llp);
+                tile.setTag("nhQpBrandTile");
+                tile.setBackground(null);
+                NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey, true);
+                tile.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             } else {
+                tile.setTag("nhQpTile");
+                int qpTileBg = dark ? Color.argb(218, 22, 34, 62) : Color.parseColor("#E2E8F0");
+                tile.setBackground(makeRoundBg(qpTileBg, 14, Color.TRANSPARENT, 0));
                 TextView mono = new TextView(this);
                 mono.setText(label.length() > 0 ? label.substring(0, 1).toUpperCase(java.util.Locale.US) : "W");
                 mono.setTextColor(nativeWpAccentColor); mono.setTextSize(20f); mono.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -21404,18 +21560,18 @@ public class MainActivity extends Activity {
             item.setClipToPadding(false);
 
             FrameLayout circle = new FrameLayout(this);
-            android.graphics.drawable.GradientDrawable tileGrad = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{ tileTop, tileBot });
-            tileGrad.setCornerRadius(dpToPx(17));
-            circle.setBackground(tileGrad);
-            applyLiquidElevation(circle, 8, dark ? Color.argb(215, 0, 0, 0) : Color.argb(145, 22, 25, 38));
             if (brandKey != null && !brandKey.isEmpty()) {
-                NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey);
-                FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(dpToPx(31), dpToPx(31));
-                llp.gravity = android.view.Gravity.CENTER;
-                circle.addView(logo, llp);
+                circle.setBackground(null);
+                if (Build.VERSION.SDK_INT >= 21) circle.setElevation(0f);
+                NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey, true);
+                circle.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             } else {
+                android.graphics.drawable.GradientDrawable tileGrad = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    new int[]{ tileTop, tileBot });
+                tileGrad.setCornerRadius(dpToPx(14));
+                circle.setBackground(tileGrad);
+                if (Build.VERSION.SDK_INT >= 21) circle.setElevation(0f);
                 TextView mono = new TextView(this);
                 mono.setText(label.length() > 0 ? label.substring(0, 1).toUpperCase(java.util.Locale.US) : "W");
                 mono.setTextColor(nativeWpAccentColor); mono.setTextSize(19f); mono.setTypeface(null, android.graphics.Typeface.BOLD);
