@@ -588,9 +588,10 @@ public class MainActivity extends Activity {
     private final java.util.ArrayList<String[]> nhCachedVideos = new java.util.ArrayList<>();
     private android.widget.LinearLayout nhNewsList = null;
     private String nhActiveCat = "foryou";
+    private TextView nhYdCustBtn = null;
     private Runnable nhSyncCats = null;
     private final java.util.LinkedHashSet<String> nhInterests = new java.util.LinkedHashSet<>(
-        java.util.Arrays.asList("Tech", "Finance", "India"));
+        java.util.Arrays.asList("Tech", "Finance", "World"));
     private final android.util.LruCache<String, android.graphics.Bitmap> nativeImgCache =
         new android.util.LruCache<String, android.graphics.Bitmap>(160);
     private ExecutorService imageExecutor = null;
@@ -10522,10 +10523,10 @@ public class MainActivity extends Activity {
         pillRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         pillRow.setPadding(dpToPx(1), dpToPx(2), dpToPx(1), dpToPx(4));
         String[][] pills = new String[][]{
-            {"currency",    "#0EA5E9", "Currency","https://www.google.com/search?q=currency+converter"},
-            {"trend_up",    "#10B981", "Markets", "https://www.google.com/finance"},
-            {"sun",         "#0EA5E9", "Weather", "https://www.google.com/search?q=weather"},
-            {"scores_plus", "#7C3AED", "Scores",  "https://m.cricbuzz.com/"}
+            {"currency", "#0EA5E9", "Currency",  "https://www.google.com/search?q=currency+converter"},
+            {"qr",       "#10B981", "QR Scan",   "action:qr"},
+            {"file_doc", "#F59E0B", "Notes",     "action:notes"},
+            {"sliders",  "#007AFF", "Customize", "action:customize"}
         };
         for (int i = 0; i < pills.length; i++) {
             final String icoK = pills[i][0];
@@ -10551,7 +10552,12 @@ public class MainActivity extends Activity {
             tv.setTag("nhInk1");
             p.addView(tv);
 
-            p.setOnClickListener(v -> emitToolbarAction("navigate", u));
+            p.setOnClickListener(v -> {
+                if ("action:qr".equals(u)) openInAppQrScannerDialog();
+                else if ("action:notes".equals(u)) openPageNotesSheet(nativeToolbarDark);
+                else if ("action:customize".equals(u)) emitSheetAction("openYourDay", "");
+                else emitToolbarAction("navigate", u);
+            });
             attachIosSpringPress(p);
             android.widget.LinearLayout.LayoutParams plp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) plp.leftMargin = dpToPx(8);
@@ -10617,6 +10623,7 @@ public class MainActivity extends Activity {
         ydCust.setPadding(dpToPx(12), dpToPx(5), dpToPx(12), dpToPx(5));
         ydCust.setBackground(makeHairlineBg(Color.argb(228, 255, 255, 255), 99, Color.argb(215, 255, 255, 255)));
         ydCust.setOnClickListener(v -> emitSheetAction("openYourDay", ""));
+        nhYdCustBtn = ydCust;
         ydHead.addView(ydCust);
         nhYdHeadView = ydHead;
         addHomeBlock(ydHead, 10);
@@ -12773,7 +12780,7 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog dlg = createBaseNativeSheet(nativeToolbarDark, "Your Interests", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
-            String[] topics = new String[]{ "Tech", "Finance", "India", "Cricket", "World", "Science", "Entertainment", "Business" };
+            String[] topics = new String[]{ "Tech", "Finance", "World", "Science", "Sports", "Entertainment", "Business", "Cricket" };
             for (final String tp : topics) {
                 boolean isOn = nhInterests.contains(tp);
                 addSpacedRow(body, makeNativeSwitchRow(nativeToolbarDark, tp, "Show in For You headlines", isOn, on -> {
@@ -12980,7 +12987,7 @@ public class MainActivity extends Activity {
             else if ("finance".equals(cat) || "business".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms" : "https://feeds.bbci.co.uk/news/business/rss.xml"; enSrc = isIndia ? "TOI Business" : "BBC Business"; }
             else if ("world".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/world/rss.xml"; enSrc = "BBC World"; }
             else if ("india".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms" : cp[11]; enSrc = isIndia ? "Times of India" : cp[12]; }
-            else if ("cricket".equals(cat)) { enFeed = "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms"; enSrc = "Sports News"; }
+            else if ("cricket".equals(cat) || "sports".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms" : "https://feeds.bbci.co.uk/sport/rss.xml"; enSrc = isIndia ? "Sports News" : "BBC Sport"; }
             else if ("science".equals(cat)) { enFeed = "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"; enSrc = "BBC Science"; }
             else if ("entertainment".equals(cat)) { enFeed = isIndia ? "https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms" : "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"; enSrc = isIndia ? "TOI Entertainment" : "BBC Entertainment"; }
             enList.addAll(parseRssWithPhotos(enFeed, enSrc, 10));
@@ -21678,6 +21685,7 @@ public class MainActivity extends Activity {
         if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartQpCard != null) nhSmartQpCard.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartPillHsv != null) nhSmartPillHsv.setVisibility(chrome ? View.GONE : View.VISIBLE);
+        if (nhYdCustBtn != null) nhYdCustBtn.setVisibility(chrome ? View.VISIBLE : View.GONE);
         applyHomeSectionVisibility();
         if (chrome) {
             if (nhBentoGreetTv != null) nhBentoGreetTv.setText(getNativeGreeting());
