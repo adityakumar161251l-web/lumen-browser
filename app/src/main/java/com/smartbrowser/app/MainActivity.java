@@ -2231,6 +2231,31 @@ public class MainActivity extends Activity {
         final boolean prev = hasActiveAudibleMedia;
         if (playing) {
             if (sourceWv != null) {
+                // v1.0.97: When another tab starts playing audio, cleanly pause previous audible tab(s)
+                // so their auto-resume guard never steals Chromium AudioFocus back from the new site.
+                final java.util.ArrayList<WebView> othersToPause = new java.util.ArrayList<>();
+                for (WebView w : new java.util.ArrayList<>(audibleWebViews)) {
+                    if (w != null && w != sourceWv) {
+                        audibleWebViews.remove(w);
+                        if (tabWebViews.containsValue(w)) {
+                            othersToPause.add(w);
+                        }
+                    }
+                }
+                if (!othersToPause.isEmpty()) {
+                    runOnUiThread(() -> {
+                        for (WebView ow : othersToPause) {
+                            try {
+                                ow.evaluateJavascript(
+                                    "(function(){try{window.__lumenManualPause=true;window.__smartBgActive=false;" +
+                                    "document.querySelectorAll('video,audio').forEach(function(m){m.__lumenWasPlaying=false;if(!m.paused)m.pause();});" +
+                                    "}catch(e){}})();",
+                                    null
+                                );
+                            } catch (Throwable ignored) {}
+                        }
+                    });
+                }
                 audibleWebViews.add(sourceWv);
                 lastAudibleWebView = sourceWv;
             }
@@ -4529,7 +4554,7 @@ public class MainActivity extends Activity {
             "setTimeout(function(){try{if(t.paused&&!t.ended&&!window.__lumenManualPause&&!__isAdActive()){if(window.__smartEnsurePlaying){window.__smartEnsurePlaying(false);}else{var p=t.play();if(p&&p.catch)p.catch(function(){});}}}catch(er){}},220);}}" +
             "}catch(err){}},true);" +
             "['play','playing','waiting','pause','ended','volumechange','emptied','loadedmetadata','seeked'].forEach(function(ev){" +
-            "document.addEventListener(ev,function(e){try{if((ev==='play'||ev==='playing'||ev==='waiting')&&e.target&&(e.target.tagName==='VIDEO'||e.target.tagName==='AUDIO')){e.target.__lumenWasPlaying=true;}}catch(er){}__chkAud();},true);});" +
+            "document.addEventListener(ev,function(e){try{if((ev==='play'||ev==='playing'||ev==='waiting')&&e.target&&(e.target.tagName==='VIDEO'||e.target.tagName==='AUDIO')){e.target.__lumenWasPlaying=true;if((ev==='play'||ev==='playing')&&!e.target.muted&&e.target.volume>0.01){window.__lumenManualPause=false;}}}catch(er){}__chkAud();},true);});" +
             "if(window.__lumenBgTimer){clearInterval(window.__lumenBgTimer);}" +
             "window.__lumenBgTimer=setInterval(__chkAud,1500);" +
             "__chkAud();" +
@@ -10095,20 +10120,69 @@ public class MainActivity extends Activity {
 
     private String nativeGameAssetPath = null;
     private android.widget.ImageView nhGameCoverIv = null;
+    private final java.util.List<String> nhLiveGameCovers = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+    private volatile boolean nhGameCoversFetched = false;
+    private int nhLiveGameCoverIdx = 0;
     private final Runnable gameCoverTicker = new Runnable() {
         @Override
         public void run() {
             if (isFinishing() || isDestroyed()) return;
             if (onHomeScreen && nhGameCoverIv != null && nativeHomeRoot != null && nativeHomeRoot.getVisibility() == View.VISIBLE) {
-                final String nextAsset = advanceOfflineGameCoverAsset();
+                final String nextUrl = advanceOfflineGameCoverAsset();
                 nhGameCoverIv.animate().alpha(0.35f).setDuration(180).withEndAction(() -> {
-                    loadImageAsync(nextAsset, nhGameCoverIv);
+                    loadImageAsync(nextUrl, nhGameCoverIv);
                     nhGameCoverIv.animate().alpha(1f).setDuration(220).start();
                 }).start();
-                mainHandler.postDelayed(this, 12000L);
             }
+            mainHandler.postDelayed(this, 120000L);
         }
     };
+
+    private void fetchLiveCrazyGamesCoversAsync() {
+        if (nhGameCoversFetched) return;
+        nhGameCoversFetched = true;
+        suggestionExecutor.execute(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://www.crazygames.com/").openConnection();
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(7000);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
+                if (c.getResponseCode() == 200) {
+                    java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null && sb.length() < 320000) {
+                        sb.append(line).append('\n');
+                    }
+                    br.close();
+                    java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                        "https://imgs\\.crazygames\\.com/[^\"'\\s<>\\\\]+\\.(?:png|jpg|jpeg|webp)"
+                    ).matcher(sb.toString());
+                    while (m.find() && found.size() < 24) {
+                        String u = m.group().replace("\\u002F", "/").replace("\\/", "/");
+                        String lo = u.toLowerCase(java.util.Locale.US);
+                        if (lo.contains("logo") || lo.contains("icon") || lo.contains("avatar") || lo.contains("sprite") || lo.contains("badge")) continue;
+                        if (lo.contains("cover") || lo.contains("/games/")) {
+                            found.add(u + "?metadata=none&quality=75&width=400&height=400&fit=crop");
+                        }
+                    }
+                    if (!found.isEmpty()) {
+                        nhLiveGameCovers.clear();
+                        nhLiveGameCovers.addAll(found);
+                        final String firstLive = nhLiveGameCovers.get(0);
+                        nativeGameAssetPath = firstLive;
+                        runOnUiThread(() -> {
+                            if (nhGameCoverIv != null && !isFinishing() && !isDestroyed()) {
+                                loadImageAsync(firstLive, nhGameCoverIv);
+                            }
+                        });
+                    }
+                }
+                c.disconnect();
+            } catch (Throwable ignored) {}
+        });
+    }
 
     private final java.util.ArrayList<String[]> nhShortsPool = new java.util.ArrayList<>();
     private android.widget.ImageView nhShortsCoverIv = null;
@@ -10160,14 +10234,23 @@ public class MainActivity extends Activity {
     };
 
     private String advanceOfflineGameCoverAsset() {
+        fetchLiveCrazyGamesCoversAsync();
         try {
-            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
-            int idx = sp.getInt("game_cover_idx", 0);
-            int next = (idx % 27) + 1;
-            sp.edit().putInt("game_cover_idx", next).apply();
-            nativeGameAssetPath = String.format(java.util.Locale.US, "asset://games/game_%02d.webp", next);
+            synchronized (nhLiveGameCovers) {
+                if (!nhLiveGameCovers.isEmpty()) {
+                    nhLiveGameCoverIdx = (nhLiveGameCoverIdx + 1) % nhLiveGameCovers.size();
+                    nativeGameAssetPath = nhLiveGameCovers.get(nhLiveGameCoverIdx);
+                    return nativeGameAssetPath;
+                }
+            }
+            String[] fallbackCrazy = new String[]{
+                "https://imgs.crazygames.com/games/1v1-lol/cover-1585728351086.png?metadata=none&quality=75&width=400&height=400&fit=crop",
+                "https://imgs.crazygames.com/games/line-rider/cover-1608201310534.png?metadata=none&quality=75&width=400&height=400&fit=crop"
+            };
+            nhLiveGameCoverIdx = (nhLiveGameCoverIdx + 1) % fallbackCrazy.length;
+            nativeGameAssetPath = fallbackCrazy[nhLiveGameCoverIdx];
         } catch (Throwable ignored) {
-            nativeGameAssetPath = "asset://games/game_01.webp";
+            nativeGameAssetPath = "https://imgs.crazygames.com/games/1v1-lol/cover-1585728351086.png?metadata=none&quality=75&width=400&height=400&fit=crop";
         }
         return nativeGameAssetPath;
     }
@@ -10817,7 +10900,7 @@ public class MainActivity extends Activity {
             if (cachedTr != null && cachedTr.length() > 20) updateNativeHomeTrending(cachedTr);
         } catch (Throwable ignored) {}
         mainHandler.removeCallbacks(gameCoverTicker);
-        mainHandler.postDelayed(gameCoverTicker, 12000L);
+        mainHandler.postDelayed(gameCoverTicker, 120000L);
 
         // Kick off live Native data fetches (Weather, Markets, Your Day Auto Cards, Trending Photos, News)
         loadNativeHomeWeather();
@@ -12899,7 +12982,7 @@ public class MainActivity extends Activity {
             loadNewsPhotoWithFallback(it.length > 3 ? it[3] : "", it[2], photoIv);
 
             row.addView(thumb, new android.widget.LinearLayout.LayoutParams(dpToPx(64), dpToPx(64)));
-            row.setOnClickListener(v -> emitToolbarAction("navigate", it[2]));
+            row.setOnClickListener(v -> openNativeReadHubDialog(it[2]));
             nhNewsList.addView(row);
             if (i < showCount - 1) {
                 View d = new View(MainActivity.this);
@@ -15698,7 +15781,7 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams fLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             fLp.gravity = android.view.Gravity.BOTTOM;
             card.addView(foot, fLp);
-            card.setOnClickListener(view -> emitToolbarAction("navigate", v[2]));
+            card.setOnClickListener(view -> openNativeWatchHubDialog(v[2]));
 
             android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(cardW, dpToPx(176));
             if (i > 0) cLp.leftMargin = dpToPx(10);
@@ -16364,6 +16447,10 @@ public class MainActivity extends Activity {
 
     /** 100% Native JioSphere-Style Full Read Hub (14728–14729 + Inline AdMob!) */
     private void openNativeReadHubDialog() {
+        openNativeReadHubDialog(null);
+    }
+
+    private void openNativeReadHubDialog(final String focusUrl) {
         try {
             final boolean isDark = nativeToolbarDark;
             final int bgCol  = isDark ? Color.parseColor("#0B0E14") : Color.parseColor("#F4F6FB");
@@ -16407,6 +16494,15 @@ public class MainActivity extends Activity {
 
             java.util.ArrayList<String[]> news = new java.util.ArrayList<>(nhCachedNews);
             if (news.isEmpty()) news.addAll(loadNewsFromDiskCache(nhActiveCat));
+            if (focusUrl != null && !focusUrl.isEmpty()) {
+                for (int fi = 1; fi < news.size(); fi++) {
+                    if (focusUrl.equals(news.get(fi)[2])) {
+                        String[] picked = news.remove(fi);
+                        news.add(0, picked);
+                        break;
+                    }
+                }
+            }
 
             // 1. Top News Featured Hero Carousel
             TextView h1 = new TextView(this);
@@ -16609,6 +16705,10 @@ public class MainActivity extends Activity {
 
     /** 100% Native JioSphere-Style Full Watch Hub (14725–14727 + Inline AdMob!) */
     private void openNativeWatchHubDialog() {
+        openNativeWatchHubDialog(null);
+    }
+
+    private void openNativeWatchHubDialog(final String focusUrl) {
         try {
             final boolean isDark = nativeToolbarDark;
             final int bgCol  = isDark ? Color.parseColor("#0B0E14") : Color.parseColor("#F4F6FB");
@@ -16649,6 +16749,15 @@ public class MainActivity extends Activity {
             body.setPadding(dpToPx(14), dpToPx(4), dpToPx(14), dpToPx(26));
 
             java.util.ArrayList<String[]> vids = new java.util.ArrayList<>(nhCachedVideos);
+            if (focusUrl != null && !focusUrl.isEmpty()) {
+                for (int fi = 1; fi < vids.size(); fi++) {
+                    if (focusUrl.equals(vids.get(fi)[2])) {
+                        String[] picked = vids.remove(fi);
+                        vids.add(0, picked);
+                        break;
+                    }
+                }
+            }
 
             // 1. Trending Video Carousel (14725.png)
             TextView h1 = new TextView(this);

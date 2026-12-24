@@ -23,11 +23,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Includes safe non-EEA fallback so AdMob initializes reliably after a phone factory reset.
  */
 public final class SmartAdsAndFirebaseManager {
-    public static final String NATIVE_UNIT_ID = BuildConfig.DEBUG
+    // v1.0.98: Test Ads enabled per user request for safe testing (flip to false before store release)
+    public static final boolean FORCE_TEST_ADS = true;
+
+    public static final String NATIVE_UNIT_ID = (FORCE_TEST_ADS || BuildConfig.DEBUG)
         ? "ca-app-pub-3940256099942544/2247696110"
         : "ca-app-pub-5893817975557872/5182633666";
 
-    public static final String INTERSTITIAL_UNIT_ID = BuildConfig.DEBUG
+    public static final String INTERSTITIAL_UNIT_ID = (FORCE_TEST_ADS || BuildConfig.DEBUG)
         ? "ca-app-pub-3940256099942544/1033173712"
         : "ca-app-pub-5893817975557872/3510459342";
 
