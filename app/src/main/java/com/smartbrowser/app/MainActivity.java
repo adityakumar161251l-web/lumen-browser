@@ -517,7 +517,8 @@ public class MainActivity extends Activity {
     private View nativeHomeBlurOverlay = null;
     private int nativeNetWpBatch = 0;
     private boolean nativeWpEffectiveDark = false;
-    private int nativeWpAccentColor = Color.parseColor("#4C4ACA");
+    private boolean nativeWpWallpaperDark = false;
+    private int nativeWpAccentColor = Color.parseColor("#007AFF");
     private int nativeWpCardBgColor = Color.argb(174, 255, 255, 255);
     private int nativeWpPillBgColor = Color.argb(170, 255, 255, 255);
     private int nativeWpBorderColor = Color.argb(235, 255, 255, 255);
@@ -3004,7 +3005,7 @@ public class MainActivity extends Activity {
         try {
             CookieManager cm = getCookieManagerForIncognito(isIncTab);
             cm.setAcceptCookie(true);
-            boolean block3p = isSmartAddonEnabled("addon_cookie_blocker", true);
+            boolean block3p = isSmartAddonEnabled("addon_cookie_blocker", false);
             cm.setAcceptThirdPartyCookies(wv, !block3p);
         } catch (Throwable ignored) {}
         wv.setBackgroundColor(Color.WHITE);
@@ -3141,7 +3142,7 @@ public class MainActivity extends Activity {
                     if (url != null) {
                         String host = Uri.parse(url).getHost();
                         boolean govHost = AdBlockEngine.isGovExemptHost(host);
-                        boolean block3p = !govHost && isSmartAddonEnabled("addon_cookie_blocker", true);
+                        boolean block3p = !govHost && isSmartAddonEnabled("addon_cookie_blocker", false);
                         getCookieManagerForIncognito(isIncTab).setAcceptThirdPartyCookies(view, !block3p);
                     }
                 } catch (Throwable ignored) {}
@@ -3213,7 +3214,7 @@ public class MainActivity extends Activity {
                 if (zapperEnabled) injectZapper(view, true);
                 injectPasswordManagerHook(view, url);
                 if (adBlockEnabled && !isCurrentSiteAdWhitelisted()) view.evaluateJavascript(AdBlockEngine.getCosmeticAdHideJs(true), null);
-                if (blockPopups || isSmartAddonEnabled("addon_cookie_blocker", true)) {
+                if (blockPopups || isSmartAddonEnabled("addon_cookie_blocker", false)) {
                     view.evaluateJavascript(AdBlockEngine.getCookiePopupHideJs(true), null);
                 }
                 injectSmartNativeAddons(view, url);
@@ -6038,7 +6039,7 @@ public class MainActivity extends Activity {
                     tc.setOnClickListener(v -> {
                         dlg.dismiss();
                         if ("native_pdf".equals(act)) saveCurrentPageAsPdf();
-                        else if ("native_translate".equals(act)) translateCurrentPage();
+                        else if ("native_translate".equals(act)) openNativePageTranslatorSheet();
                         else if ("native_pip".equals(act)) enterPipModeNow();
                         else if ("native_persite".equals(act)) openPerSiteSettingsDialog();
                         else if ("native_ai".equals(act)) openNativeAiChatDialog();
@@ -7026,7 +7027,7 @@ public class MainActivity extends Activity {
             win.setGravity(android.view.Gravity.BOTTOM);
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             win.setDimAmount(0.42f);
-            win.setWindowAnimations(android.R.style.Animation_Dialog);
+            win.setWindowAnimations(android.R.style.Animation_InputMethod);
         }
         outBody[0] = body;
         activeNativeSheetDialog = dlg;
@@ -9135,16 +9136,7 @@ public class MainActivity extends Activity {
             hcRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             addSpacedRow(body, hcRow);
 
-            // 1. Global Accent Theme Picker (Material You + 6 Palettes)
-            body.addView(makeSectionHdr(isDark, "ACCENT COLOUR THEME"));
-            android.widget.HorizontalScrollView accHsv = new android.widget.HorizontalScrollView(this);
-            accHsv.setHorizontalScrollBarEnabled(false);
-            final android.widget.LinearLayout accRow = new android.widget.LinearLayout(this);
-            accRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            accHsv.addView(accRow);
-            addSpacedRow(body, accHsv);
-
-            // 2. True AMOLED Pure Black UI Switch
+            // True AMOLED Pure Black UI Switch
             android.widget.LinearLayout amoGrp = makeGroupedCardContainer(isDark);
             amoGrp.addView(makeGroupedIconSwitchRow(isDark, "moon", "#000000", "#111827", "True AMOLED Pure Black", "Pure #000000 OLED dark surfaces & glass borders", isAmoledBlackEnabled(),
                 on -> {
@@ -9152,13 +9144,6 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, on ? "True AMOLED Black ON" : "Standard Dark Mode ON", Toast.LENGTH_SHORT).show();
                 }));
             addSpacedRow(body, amoGrp);
-
-            // 3. Home Screen 3 Layout Presets (Minimal / Balanced / Full Portal)
-            body.addView(makeSectionHdr(isDark, "HOME SCREEN PRESET"));
-            final android.content.SharedPreferences pSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
-            final android.widget.LinearLayout preRow = new android.widget.LinearLayout(this);
-            preRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            addSpacedRow(body, preRow);
 
             final String[][] uiDefs = new String[][]{
                 {"android", "Android Style", "Material You Dynamic"},
@@ -9172,20 +9157,7 @@ public class MainActivity extends Activity {
                 {"solid",       "Solid Cards",       "Clean opaque cards"},
                 {"transparent", "Transparent Cards", "Frosted glass look"}
             };
-            final String[][] accDefs = new String[][]{
-                {"dynamic", "Dynamic", "#3B82F6"},
-                {"ocean",   "Ocean",   "#0A84FF"},
-                {"emerald", "Emerald", "#10B981"},
-                {"coral",   "Coral",   "#F97316"},
-                {"violet",  "Violet",  "#6366F1"},
-                {"rose",    "Rose",    "#EC4899"},
-                {"mono",    "Mono",    "#334155"}
-            };
-            final String[][] preDefs = new String[][]{
-                {"minimal",  "Minimal",  "Clean Focus"},
-                {"balanced", "Balanced", "+ Your Day"},
-                {"full",     "Full",     "All Feeds"}
-            };
+
 
             refreshCustRows[0] = () -> {
                 int actC = getActiveAccentColor(isDark);
@@ -9260,55 +9232,7 @@ public class MainActivity extends Activity {
                     hcRow.addView(cc, cLp);
                 }
 
-                accRow.removeAllViews();
-                String curAcc = getAccentThemeKey();
-                for (final String[] ad : accDefs) {
-                    boolean sel = ad[0].equals(curAcc);
-                    int swCol = Color.parseColor(ad[2]);
-                    TextView pill = new TextView(this);
-                    pill.setText((sel ? "✓ " : "") + ad[1]);
-                    pill.setTextSize(12.2f);
-                    pill.setTypeface(null, android.graphics.Typeface.BOLD);
-                    pill.setTextColor(sel ? Color.WHITE : ink1);
-                    pill.setBackground(makeRoundBg(sel ? swCol : cardBg, 99, sel ? 0 : swCol, sel ? 0 : 1));
-                    pill.setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8));
-                    pill.setOnClickListener(v -> {
-                        setAccentThemeKey(ad[0]);
-                        Toast.makeText(MainActivity.this, "Accent: " + ad[1], Toast.LENGTH_SHORT).show();
-                        refreshCustRows[0].run();
-                    });
-                    android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    pLp.rightMargin = dpToPx(8);
-                    accRow.addView(pill, pLp);
-                }
 
-                preRow.removeAllViews();
-                String curPreset = pSp.getString("home_preset", "full");
-                for (int pi = 0; pi < preDefs.length; pi++) {
-                    final String pk = preDefs[pi][0], pLabel = preDefs[pi][1];
-                    boolean sel = pk.equals(curPreset);
-                    android.widget.LinearLayout pc = new android.widget.LinearLayout(this);
-                    pc.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    pc.setGravity(android.view.Gravity.CENTER);
-                    pc.setBackground(makeRoundBg(sel ? selFill : cardBg, 16, sel ? actC : cardStroke, sel ? 2 : 1));
-                    pc.setPadding(dpToPx(8), dpToPx(11), dpToPx(8), dpToPx(11));
-                    TextView pt1 = new TextView(this); pt1.setText(preDefs[pi][1]); pt1.setTextColor(sel ? actC : ink1); pt1.setTextSize(13f); pt1.setTypeface(null, android.graphics.Typeface.BOLD); pt1.setGravity(android.view.Gravity.CENTER);
-                    TextView pt2 = new TextView(this); pt2.setText(preDefs[pi][2]); pt2.setTextColor(ink2); pt2.setTextSize(10.5f); pt2.setGravity(android.view.Gravity.CENTER);
-                    pc.addView(pt1); pc.addView(pt2);
-                    pc.setOnClickListener(v -> {
-                        boolean yd = !"minimal".equals(pk);
-                        boolean feed = "full".equals(pk);
-                        pSp.edit().putString("home_preset", pk)
-                            .putBoolean("sec_yd", yd).putBoolean("sec_tr", feed)
-                            .putBoolean("sec_rd", feed).putBoolean("sec_wt", feed).apply();
-                        applyHomeSectionVisibility();
-                        Toast.makeText(MainActivity.this, "Home Preset: " + pLabel, Toast.LENGTH_SHORT).show();
-                        refreshCustRows[0].run();
-                    });
-                    android.widget.LinearLayout.LayoutParams pcLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    if (pi > 0) pcLp.leftMargin = dpToPx(8);
-                    preRow.addView(pc, pcLp);
-                }
             };
             refreshCustRows[0].run();
 
@@ -10487,12 +10411,12 @@ public class MainActivity extends Activity {
         nhGreetTv = new TextView(this);
         nhGreetTv.setText(getNativeGreeting());
         nhGreetTv.setTextSize(11.5f);
-        nhGreetTv.setTag("nhInk2");
+        nhGreetTv.setTag("nhWpInk2");
         TextView brandTv = new TextView(this);
         brandTv.setText("Smart Browser");
         brandTv.setTextSize(15f);
         brandTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        brandTv.setTag("nhInk1");
+        brandTv.setTag("nhWpInk1");
         titleCol.addView(nhGreetTv);
         titleCol.addView(brandTv);
         hdr.addView(titleCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -10684,11 +10608,11 @@ public class MainActivity extends Activity {
         ydHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView ydTitle = new TextView(this);
         ydTitle.setText("Your Day");
-        ydTitle.setTextSize(19.5f); ydTitle.setTypeface(null, android.graphics.Typeface.BOLD); ydTitle.setTag("nhInk1");
+        ydTitle.setTextSize(19.5f); ydTitle.setTypeface(null, android.graphics.Typeface.BOLD); ydTitle.setTag("nhWpInk1");
         ydHead.addView(ydTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ydCust = new TextView(this);
         ydCust.setText("Customize");
-        ydCust.setTag("nhAccentTxt");
+        ydCust.setTag("nhWpAccent");
         ydCust.setTextColor(Color.parseColor("#4C4ACA")); ydCust.setTextSize(13f); ydCust.setTypeface(null, android.graphics.Typeface.BOLD);
         ydCust.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
         ydCust.setOnClickListener(v -> emitSheetAction("openYourDay", ""));
@@ -13468,6 +13392,7 @@ public class MainActivity extends Activity {
             boolean photoDark = nativeToolbarDark;
             nhDominantColor = Color.rgb(avgR, avgG, avgB);
             nativeWpEffectiveDark = photoDark;
+            nativeWpWallpaperDark = nativeToolbarDark || (lum < 148.0);
             if (photoDark) {
                 int rD = Math.max(14, Math.min(42, avgR / 3));
                 int gD = Math.max(18, Math.min(48, avgG / 3));
@@ -13475,7 +13400,7 @@ public class MainActivity extends Activity {
                 nativeWpCardBgColor = Color.argb(176, rD, gD, bD);
                 nativeWpPillBgColor = Color.argb(172, rD, gD, bD);
                 nativeWpBorderColor = Color.argb(66, 255, 255, 255);
-                nativeWpAccentColor = Color.parseColor("#93C5FD");
+                nativeWpAccentColor = Color.parseColor("#38BDF8");
                 nativeWpBackdropColor = Color.rgb(rD, gD, bD);
             } else {
                 int rL = Math.min(255, (avgR + 255 * 3) / 4);
@@ -13484,7 +13409,7 @@ public class MainActivity extends Activity {
                 nativeWpCardBgColor = Color.argb(178, rL, gL, bL);
                 nativeWpPillBgColor = Color.argb(174, rL, gL, bL);
                 nativeWpBorderColor = Color.argb(232, 255, 255, 255);
-                nativeWpAccentColor = Color.parseColor("#4C4ACA");
+                nativeWpAccentColor = Color.parseColor("#007AFF");
                 nativeWpBackdropColor = Color.rgb(rL, gL, bL);
             }
             applyCurrentHomeGlassPalette();
@@ -13526,8 +13451,11 @@ public class MainActivity extends Activity {
                 if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
                 boolean dark = nativeToolbarDark;
                 nativeWpEffectiveDark = dark;
+                int ac1 = Color.parseColor(w[2]), ac2 = Color.parseColor(w[3]);
+                double aLum = (0.299 * ((Color.red(ac1) + Color.red(ac2)) / 2.0) + 0.587 * ((Color.green(ac1) + Color.green(ac2)) / 2.0) + 0.114 * ((Color.blue(ac1) + Color.blue(ac2)) / 2.0));
+                nativeWpWallpaperDark = dark || "1".equals(w[5]) || (aLum < 148.0);
                 nativeHomeRoot.setBackground(createLumenArtWallpaperDrawable(w[0], nativeToolbarDark, 0f));
-                configureSystemWpPalette(dark, w[6], w[7], w[8]);
+                configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", w[7], w[8]);
                 applyCurrentHomeGlassPalette();
                 styleNativeToolbar();
                 return;
@@ -13544,9 +13472,13 @@ public class MainActivity extends Activity {
                 if (nativeToolbarDark && "0".equals(w[5])) {
                     c1 = darkenColor(c1, 0.24f); c2 = darkenColor(c2, 0.20f); c3 = darkenColor(c3, 0.24f);
                 }
+                double gLum = (0.299 * ((Color.red(c1) + Color.red(c2) + Color.red(c3)) / 3.0)
+                             + 0.587 * ((Color.green(c1) + Color.green(c2) + Color.green(c3)) / 3.0)
+                             + 0.114 * ((Color.blue(c1) + Color.blue(c2) + Color.blue(c3)) / 3.0));
+                nativeWpWallpaperDark = dark || "1".equals(w[5]) || (gLum < 148.0);
                 nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2, c3 }));
-                configureSystemWpPalette(dark, w[6], w[7], w[8]);
+                configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", w[7], w[8]);
                 applyCurrentHomeGlassPalette();
                 styleNativeToolbar();
                 return;
@@ -13558,10 +13490,13 @@ public class MainActivity extends Activity {
             if (w[0].equals(nativeActiveWpId)) {
                 boolean dark = nativeToolbarDark;
                 nativeWpEffectiveDark = dark;
+                int nc1 = Color.parseColor(w[2]), nc2 = Color.parseColor(w[3]);
+                double nLum = (0.299 * ((Color.red(nc1) + Color.red(nc2)) / 2.0) + 0.587 * ((Color.green(nc1) + Color.green(nc2)) / 2.0) + 0.114 * ((Color.blue(nc1) + Color.blue(nc2)) / 2.0));
+                nativeWpWallpaperDark = dark || (nLum < 148.0);
                 nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]) }));
-                configureSystemWpPalette(dark, dark ? "#93C5FD" : "#4C4ACA", dark ? "#141D2E" : "#FFFFFF", dark ? "#101726" : "#EEF3FC");
+                    new int[]{ nc1, nc2 }));
+                configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", dark ? "#141D2E" : "#FFFFFF", dark ? "#101726" : "#EEF3FC");
                 applyCurrentHomeGlassPalette();
                 styleNativeToolbar();
                 if (nativeHomeBgImg != null) {
@@ -13581,8 +13516,9 @@ public class MainActivity extends Activity {
         // Fallback to Aurora Glass (Lumen default)
         if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
         nativeWpEffectiveDark = nativeToolbarDark;
+        nativeWpWallpaperDark = nativeToolbarDark;
         nativeHomeRoot.setBackground(createLumenArtWallpaperDrawable("art_aurora", nativeToolbarDark, 0f));
-        configureSystemWpPalette(nativeToolbarDark, "#4F46E5", "#F8F6FF", "#ECE9FE");
+        configureSystemWpPalette(nativeToolbarDark, nativeToolbarDark ? "#38BDF8" : "#007AFF", "#F8FAFC", "#EFF6FF");
         applyCurrentHomeGlassPalette();
         styleNativeToolbar();
     }
@@ -13620,21 +13556,7 @@ public class MainActivity extends Activity {
 
     private int getActiveAccentColor(boolean dark) {
         if (nativeToolbarIncognito) return Color.parseColor("#A855F7");
-        String k = getAccentThemeKey();
-        if ("dynamic".equals(k) && Build.VERSION.SDK_INT >= 31) {
-            try {
-                return getColor(dark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600);
-            } catch (Throwable ignored) {}
-        }
-        switch (k) {
-            case "emerald": return Color.parseColor(dark ? "#34D399" : "#10B981");
-            case "coral":   return Color.parseColor(dark ? "#FB923C" : "#F97316");
-            case "violet":  return Color.parseColor(dark ? "#818CF8" : "#6366F1");
-            case "rose":    return Color.parseColor(dark ? "#F472B6" : "#EC4899");
-            case "mono":    return Color.parseColor(dark ? "#E2E8F0" : "#1F2937");
-            case "ocean":
-            default:        return Color.parseColor(dark ? "#60A5FA" : "#0A84FF");
-        }
+        return Color.parseColor(dark ? "#38BDF8" : "#007AFF");
     }
 
     private String getActiveAccentName() {
@@ -15762,7 +15684,7 @@ public class MainActivity extends Activity {
         applyNativeWallpaperBlur();
         if (nhSyncCats != null) nhSyncCats.run();
         applySmartAdTheme(dark);
-        if (nativeToolbarOnHome) updateSystemStatusBarForTone(dark);
+        if (nativeToolbarOnHome) updateSystemStatusBarForTone(nativeWpWallpaperDark);
     }
 
     private void restyleTree(View v, int cardBg, int cardStrk, int pillBg, int ink1, int ink2) {
@@ -15861,8 +15783,20 @@ public class MainActivity extends Activity {
         } else if ("nhAccentBg".equals(tag)) {
             int avBg = dark ? Color.parseColor("#6366F1") : nativeWpAccentColor;
             v.setBackground(makeRoundBg(avBg, 99, 0, 0));
+        } else if ("nhWpInk1".equals(tag) && v instanceof TextView) {
+            TextView tv = (TextView) v;
+            tv.setTextColor(nativeWpWallpaperDark ? Color.WHITE : Color.parseColor("#0F172A"));
+            tv.setShadowLayer(nativeWpWallpaperDark ? 4f : 0f, 0f, nativeWpWallpaperDark ? 1.5f : 0f, nativeWpWallpaperDark ? Color.argb(150, 0, 0, 0) : 0);
+        } else if ("nhWpInk2".equals(tag) && v instanceof TextView) {
+            TextView tv = (TextView) v;
+            tv.setTextColor(nativeWpWallpaperDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
+            tv.setShadowLayer(nativeWpWallpaperDark ? 3f : 0f, 0f, nativeWpWallpaperDark ? 1f : 0f, nativeWpWallpaperDark ? Color.argb(135, 0, 0, 0) : 0);
+        } else if ("nhWpAccent".equals(tag) && v instanceof TextView) {
+            TextView tv = (TextView) v;
+            tv.setTextColor(nativeWpWallpaperDark ? Color.parseColor("#7DD3FC") : Color.parseColor("#007AFF"));
+            tv.setShadowLayer(nativeWpWallpaperDark ? 3f : 0f, 0f, nativeWpWallpaperDark ? 1f : 0f, nativeWpWallpaperDark ? Color.argb(135, 0, 0, 0) : 0);
         } else if ("nhAccentTxt".equals(tag) && v instanceof TextView) {
-            ((TextView) v).setTextColor(nativeWpAccentColor);
+            ((TextView) v).setTextColor(dark ? Color.parseColor("#38BDF8") : Color.parseColor("#007AFF"));
         } else if ("nhInk1".equals(tag) && v instanceof TextView) {
             ((TextView) v).setTextColor(ink1);
         } else if ("nhInk2".equals(tag) && v instanceof TextView) {
@@ -17721,11 +17655,7 @@ public class MainActivity extends Activity {
                         if (activeContentWebView != null) activeContentWebView.reload();
                     }));
 
-                addSpacedRow(body, makeSiteInfoRow(isDark, "globe", "#0A84FF",
-                    "Translate page (English ↔ Hindi)",
-                    "1-tap instant page translation",
-                    cardBg, cardStroke, ink1, ink2,
-                    v -> { dlg.dismiss(); translateCurrentPage(); }));
+
             }
 
             sheet.addView(body);
@@ -21829,7 +21759,7 @@ public class MainActivity extends Activity {
         nhChromeLogoTv.setText("Smart Browser");
         nhChromeLogoTv.setTextSize(19.5f);
         nhChromeLogoTv.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
-        nhChromeLogoTv.setTag("nhInk1");
+        nhChromeLogoTv.setTag("nhWpInk1");
         if (Build.VERSION.SDK_INT >= 21) nhChromeLogoTv.setLetterSpacing(-0.02f);
         nhChromeLogoTv.setOnClickListener(v -> openNativeSearchEngineDialog());
         titleCol.addView(nhChromeLogoTv);
@@ -21837,7 +21767,7 @@ public class MainActivity extends Activity {
         nhBentoGreetTv = new TextView(this);
         nhBentoGreetTv.setText(getNativeGreeting());
         nhBentoGreetTv.setTextSize(12.5f);
-        nhBentoGreetTv.setTag("nhInk2");
+        nhBentoGreetTv.setTag("nhWpInk2");
         titleCol.addView(nhBentoGreetTv);
         hdr.addView(titleCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -23907,7 +23837,7 @@ public class MainActivity extends Activity {
     }
 
     private void injectVideoAssistantHook(final WebView wv) {
-        if (wv == null || !isSmartAddonEnabled("addon_video_assistant", true)) return;
+        if (wv == null || !isSmartAddonEnabled("addon_video_assistant", false)) return;
         try { wv.evaluateJavascript(SmartVideoPlayerScript.buildScript(), null); } catch (Throwable ignored) {}
     }
 
@@ -24275,8 +24205,11 @@ public class MainActivity extends Activity {
             String outMime = isFmp4 ? "video/mp4" : "video/mp2t";
             String outName = baseName.toLowerCase(java.util.Locale.US).endsWith(ext) ? baseName : (baseName + ext);
 
+            final SmartDownloadManager dm = SmartDownloadManager.getInstance(MainActivity.this);
+            final SmartDownloadManager.DownloadItem dlItem = dm.beginExternalStreamDownload(mediaPlaylistUrl, outName, outMime);
+
             runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                "Downloading HLS (" + totalSegs + " segments" + (truncated ? ", capped" : "") + ")...", android.widget.Toast.LENGTH_SHORT).show());
+                "Downloading video (" + totalSegs + " parts)...", android.widget.Toast.LENGTH_SHORT).show());
 
             java.io.File tmp = new java.io.File(getCacheDir(), outName);
             java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp);
@@ -24286,28 +24219,45 @@ public class MainActivity extends Activity {
             }
             int okSegs = 0;
             long lastNotifMs = 0L;
+            long startMs = System.currentTimeMillis();
+            boolean cancelled = false;
             for (int i = 0; i < totalSegs; i++) {
+                if (dlItem != null && dlItem.cancelRequested) {
+                    cancelled = true;
+                    break;
+                }
                 boolean segOk = false;
                 for (int attempt = 0; attempt < 2 && !segOk; attempt++) {
                     segOk = downloadSegmentWithHeaders(segs.get(i), refUrl, originHdr, cookieHdr, fos, buf);
                 }
                 if (segOk) okSegs++;
                 long nowMs = System.currentTimeMillis();
-                if (nm != null && (nowMs - lastNotifMs >= 900L || i == totalSegs - 1)) {
+                if (nowMs - lastNotifMs >= 700L || i == totalSegs - 1) {
                     lastNotifMs = nowMs;
                     int pct = Math.round(((i + 1) * 100f) / totalSegs);
-                    try {
-                        android.app.Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
-                            ? new android.app.Notification.Builder(MainActivity.this, notifChannel)
-                            : new android.app.Notification.Builder(MainActivity.this);
-                        nb.setContentTitle(outName)
-                          .setContentText("Downloading stream " + pct + "% (" + (i + 1) + "/" + totalSegs + ")")
-                          .setSmallIcon(R.drawable.ic_stat_smart_browser)
-                          .setProgress(100, pct, false)
-                          .setOnlyAlertOnce(true)
-                          .setOngoing(true);
-                        nm.notify(notifId, nb.build());
-                    } catch (Throwable ignored) {}
+                    try { fos.flush(); } catch (Throwable ignored) {}
+                    long bytesNow = tmp.length();
+                    long estTotal = Math.max(bytesNow, (long) (bytesNow * ((double) totalSegs / Math.max(1, i + 1))));
+                    long elapsedMs = Math.max(200L, nowMs - startMs);
+                    long speedBps = (bytesNow * 1000L) / elapsedMs;
+                    long etaSec = speedBps > 0 ? Math.max(0L, (estTotal - bytesNow) / speedBps) : -1L;
+                    if (dlItem != null) {
+                        dm.updateExternalStreamProgress(dlItem, bytesNow, estTotal, speedBps, etaSec);
+                    }
+                    if (nm != null) {
+                        try {
+                            android.app.Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
+                                ? new android.app.Notification.Builder(MainActivity.this, notifChannel)
+                                : new android.app.Notification.Builder(MainActivity.this);
+                            nb.setContentTitle(outName)
+                              .setContentText("Downloading video " + pct + "% (" + (i + 1) + "/" + totalSegs + ")")
+                              .setSmallIcon(R.drawable.ic_stat_smart_browser)
+                              .setProgress(100, pct, false)
+                              .setOnlyAlertOnce(true)
+                              .setOngoing(true);
+                            nm.notify(notifId, nb.build());
+                        } catch (Throwable ignored) {}
+                    }
                 }
             }
             fos.flush();
@@ -24315,8 +24265,14 @@ public class MainActivity extends Activity {
             if (nm != null) {
                 try { nm.cancel(notifId); } catch (Throwable ignored) {}
             }
+            if (cancelled) {
+                try { tmp.delete(); } catch (Throwable ignored) {}
+                if (dlItem != null) dm.failExternalStreamDownload(dlItem, "Cancelled");
+                return;
+            }
             if (okSegs == 0 || tmp.length() < 1024) {
                 try { tmp.delete(); } catch (Throwable ignored) {}
+                if (dlItem != null) dm.failExternalStreamDownload(dlItem, "Stream download failed");
                 runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
                 return;
             }
@@ -24336,7 +24292,12 @@ public class MainActivity extends Activity {
             } else {
                 try { remuxFile.delete(); } catch (Throwable ignored) {}
             }
-            SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(finalFile, finalOutName, finalOutMime);
+            if (dlItem != null) {
+                dlItem.fileName = finalOutName;
+                dm.finishExternalStreamDownload(dlItem, finalFile, finalOutMime);
+            } else {
+                dm.registerSavedOfflineFile(finalFile, finalOutName, finalOutMime);
+            }
             final String finalMsg = (okSegs < totalSegs || truncated)
                 ? ("Saved video (" + okSegs + "/" + totalSegs + " parts): " + finalOutName)
                 : ("Saved video: " + finalOutName);
@@ -26417,6 +26378,207 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private void openPageNotesSheet(final boolean isDark) {
+        try {
+            final String curUrl = (!onHomeScreen && activeContentWebView != null && activeContentWebView.getUrl() != null)
+                ? activeContentWebView.getUrl().trim() : "";
+            final String curTitle = (!onHomeScreen && activePageTitle != null && !activePageTitle.trim().isEmpty())
+                ? activePageTitle.trim() : (curUrl.isEmpty() ? "Quick Note" : curUrl.replaceFirst("^https?://(www\\.|m\\.)?", ""));
+            final android.content.SharedPreferences sp = getSharedPreferences("smart_page_notes", MODE_PRIVATE);
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog nDlg = createLiquidNativeSheet(
+                isDark, "Page Notes", null, 0, null, "Done", false, 0.78f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int cardBg = isDark ? Color.parseColor("#162033") : Color.parseColor("#FFFFFF");
+            final int cardRim = isDark ? Color.argb(30, 255, 255, 255) : Color.parseColor("#E2E8F0");
+            final int accent = getActiveAccentColor(isDark);
+
+            // Composer card for current webpage / quick note
+            android.widget.LinearLayout compCard = new android.widget.LinearLayout(this);
+            compCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            compCard.setBackground(makeRoundBg(cardBg, 18, cardRim, 1));
+            compCard.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+
+            TextView ctxTv = new TextView(this);
+            ctxTv.setText(curUrl.isEmpty() ? "New Quick Note" : ("Note for: " + curTitle));
+            ctxTv.setTextColor(accent);
+            ctxTv.setTextSize(12f);
+            ctxTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            ctxTv.setSingleLine(true);
+            ctxTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            compCard.addView(ctxTv);
+
+            final android.widget.EditText noteEt = new android.widget.EditText(this);
+            noteEt.setHint("Write your note here...");
+            noteEt.setTextColor(ink1);
+            noteEt.setHintTextColor(ink2);
+            noteEt.setTextSize(14f);
+            noteEt.setMinLines(2);
+            noteEt.setMaxLines(5);
+            noteEt.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+            noteEt.setBackground(null);
+            noteEt.setPadding(0, dpToPx(8), 0, dpToPx(8));
+            compCard.addView(noteEt);
+
+            TextView saveBtn = new TextView(this);
+            saveBtn.setText("Save Note");
+            saveBtn.setTextColor(Color.WHITE);
+            saveBtn.setTextSize(13.5f);
+            saveBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            saveBtn.setGravity(android.view.Gravity.CENTER);
+            saveBtn.setBackground(makeRoundBg(accent, 12, 0, 0));
+            saveBtn.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+            compCard.addView(saveBtn);
+
+            android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cLp.bottomMargin = dpToPx(14);
+            body.addView(compCard, cLp);
+
+            final TextView savedHdr = new TextView(this);
+            savedHdr.setText("SAVED NOTES");
+            savedHdr.setTextColor(ink2);
+            savedHdr.setTextSize(11.2f);
+            savedHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+            savedHdr.setLetterSpacing(0.06f);
+            savedHdr.setPadding(dpToPx(4), 0, 0, dpToPx(8));
+            body.addView(savedHdr);
+
+            final android.widget.LinearLayout listWrap = new android.widget.LinearLayout(this);
+            listWrap.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.addView(listWrap);
+
+            final Runnable[] renderNotes = new Runnable[1];
+            renderNotes[0] = () -> {
+                listWrap.removeAllViews();
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray(sp.getString("notes_json", "[]"));
+                    savedHdr.setText("SAVED NOTES (" + arr.length() + ")");
+                    if (arr.length() == 0) {
+                        TextView emp = new TextView(MainActivity.this);
+                        emp.setText("No saved page notes yet.");
+                        emp.setTextColor(ink2);
+                        emp.setTextSize(13f);
+                        emp.setGravity(android.view.Gravity.CENTER);
+                        emp.setPadding(0, dpToPx(18), 0, dpToPx(18));
+                        listWrap.addView(emp);
+                        return;
+                    }
+                    for (int i = 0; i < arr.length(); i++) {
+                        final int idx = i;
+                        org.json.JSONObject jo = arr.optJSONObject(i);
+                        if (jo == null) continue;
+                        final String nText = jo.optString("text", "");
+                        final String nUrl = jo.optString("url", "");
+                        final String nTitle = jo.optString("title", "Quick Note");
+
+                        android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
+                        row.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        row.setBackground(makeRoundBg(cardBg, 16, cardRim, 1));
+                        row.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+
+                        TextView t1 = new TextView(MainActivity.this);
+                        t1.setText(nTitle);
+                        t1.setTextColor(accent);
+                        t1.setTextSize(12f);
+                        t1.setTypeface(null, android.graphics.Typeface.BOLD);
+                        t1.setSingleLine(true);
+                        t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        row.addView(t1);
+
+                        TextView t2 = new TextView(MainActivity.this);
+                        t2.setText(nText);
+                        t2.setTextColor(ink1);
+                        t2.setTextSize(13.8f);
+                        t2.setPadding(0, dpToPx(4), 0, dpToPx(8));
+                        row.addView(t2);
+
+                        android.widget.LinearLayout actRow = new android.widget.LinearLayout(MainActivity.this);
+                        actRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        TextView cpBtn = new TextView(MainActivity.this);
+                        cpBtn.setText("Copy");
+                        cpBtn.setTextColor(ink1); cpBtn.setTextSize(12f); cpBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                        cpBtn.setBackground(makeRoundBg(isDark ? Color.parseColor("#24324D") : Color.parseColor("#EEF2F7"), 99, 0, 0));
+                        cpBtn.setPadding(dpToPx(12), dpToPx(5), dpToPx(12), dpToPx(5));
+                        cpBtn.setOnClickListener(v -> {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("note", nText));
+                            Toast.makeText(MainActivity.this, "Note copied", Toast.LENGTH_SHORT).show();
+                        });
+                        android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        bLp.rightMargin = dpToPx(8);
+                        actRow.addView(cpBtn, bLp);
+
+                        if (!nUrl.isEmpty() && nUrl.startsWith("http")) {
+                            TextView opBtn = new TextView(MainActivity.this);
+                            opBtn.setText("Open Page");
+                            opBtn.setTextColor(accent); opBtn.setTextSize(12f); opBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                            opBtn.setBackground(makeRoundBg(Color.argb(isDark ? 36 : 20, Color.red(accent), Color.green(accent), Color.blue(accent)), 99, 0, 0));
+                            opBtn.setPadding(dpToPx(12), dpToPx(5), dpToPx(12), dpToPx(5));
+                            opBtn.setOnClickListener(v -> { nDlg.dismiss(); navigateNative(nUrl); });
+                            actRow.addView(opBtn, bLp);
+                        }
+
+                        TextView delBtn = new TextView(MainActivity.this);
+                        delBtn.setText("Delete");
+                        delBtn.setTextColor(Color.parseColor("#EF4444")); delBtn.setTextSize(12f); delBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                        delBtn.setBackground(makeRoundBg(Color.argb(isDark ? 36 : 20, 239, 68, 68), 99, 0, 0));
+                        delBtn.setPadding(dpToPx(12), dpToPx(5), dpToPx(12), dpToPx(5));
+                        delBtn.setOnClickListener(v -> {
+                            try {
+                                org.json.JSONArray cur = new org.json.JSONArray(sp.getString("notes_json", "[]"));
+                                org.json.JSONArray next = new org.json.JSONArray();
+                                for (int k = 0; k < cur.length(); k++) {
+                                    if (k != idx) next.put(cur.get(k));
+                                }
+                                sp.edit().putString("notes_json", next.toString()).apply();
+                                renderNotes[0].run();
+                            } catch (Throwable ignored) {}
+                        });
+                        actRow.addView(delBtn);
+                        row.addView(actRow);
+
+                        android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        rlp.bottomMargin = dpToPx(8);
+                        listWrap.addView(row, rlp);
+                    }
+                } catch (Throwable ignored) {}
+            };
+
+            saveBtn.setOnClickListener(v -> {
+                String txt = noteEt.getText() != null ? noteEt.getText().toString().trim() : "";
+                if (txt.isEmpty()) {
+                    Toast.makeText(MainActivity.this, "Write a note first", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                try {
+                    org.json.JSONArray cur = new org.json.JSONArray(sp.getString("notes_json", "[]"));
+                    org.json.JSONArray next = new org.json.JSONArray();
+                    org.json.JSONObject item = new org.json.JSONObject();
+                    item.put("title", curTitle);
+                    item.put("url", curUrl);
+                    item.put("text", txt);
+                    item.put("ts", System.currentTimeMillis());
+                    next.put(item);
+                    for (int k = 0; k < Math.min(cur.length(), 49); k++) next.put(cur.get(k));
+                    sp.edit().putString("notes_json", next.toString()).apply();
+                    noteEt.setText("");
+                    hideSoftKeyboard(noteEt);
+                    Toast.makeText(MainActivity.this, "Note saved", Toast.LENGTH_SHORT).show();
+                    renderNotes[0].run();
+                } catch (Throwable ignored) {}
+            });
+
+            renderNotes[0].run();
+            nDlg.show();
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "openPageNotesSheet failed", t);
+        }
+    }
+
     private void openSmartAddonsHubDialog(final boolean isDark) {
         try {
             final android.app.Dialog hubDlg = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
@@ -26427,7 +26589,7 @@ public class MainActivity extends Activity {
                 hubDlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 hubDlg.getWindow().setStatusBarColor(Color.TRANSPARENT);
                 hubDlg.getWindow().setNavigationBarColor(Color.TRANSPARENT);
-                hubDlg.getWindow().setWindowAnimations(android.R.style.Animation_Dialog);
+                hubDlg.getWindow().setWindowAnimations(android.R.style.Animation_InputMethod);
             }
 
             final int sheetBg = isDark ? Color.parseColor("#0B1120") : Color.parseColor("#F2F5FA");
@@ -26496,10 +26658,10 @@ public class MainActivity extends Activity {
 
             final Runnable updateActiveCount = () -> {
                 int cnt = 0;
-                if (isSmartAddonEnabled("addon_video_assistant", true)) cnt++;
-                if (isSmartAddonEnabled("addon_yt_sponsorblock", true)) cnt++;
+                if (isSmartAddonEnabled("addon_video_assistant", false)) cnt++;
+                if (isSmartAddonEnabled("addon_yt_sponsorblock", false)) cnt++;
                 if (forceDarkEnabled) cnt++;
-                if (isSmartAddonEnabled("addon_cookie_blocker", true)) cnt++;
+                if (isSmartAddonEnabled("addon_cookie_blocker", false)) cnt++;
                 activeSubTv.setText(cnt + (cnt == 1 ? " extension active" : " extensions active"));
             };
             updateActiveCount.run();
@@ -26524,7 +26686,7 @@ public class MainActivity extends Activity {
                 {"image",    "Screenshot",    "#F3E8FF", "#9333EA", "#A855F7"},
                 {"audio_wave", "Listen Page",   "#CCFBF1", "#0D9488", "#14B8A6"},
                 {"qr",       "QR Scanner",    "#E0E7FF", "#4F46E5", "#6366F1"},
-                {"globe",    "Translate",     "#DBEAFE", "#2563EB", "#38BDF8"},
+                {"file_doc", "Page Notes",    "#FEF3C7", "#D97706", "#F59E0B"},
                 {"download", "Media Sniffer", "#FCE7F3", "#DB2777", "#EC4899"}
             };
             final Runnable[] toolActions = new Runnable[]{
@@ -26532,7 +26694,7 @@ public class MainActivity extends Activity {
                 () -> captureFullPageScreenshot(),
                 () -> openListenToWebpageTtsSheet(isDark),
                 () -> openQrToolsSheet(isDark),
-                () -> openNativePageTranslatorSheet(),
+                () -> openPageNotesSheet(isDark),
                 () -> openNativeMediaSnifferDialog(isDark)
             };
 
@@ -26647,7 +26809,7 @@ public class MainActivity extends Activity {
             // 1. Video Assistant
             addExtToggle.accept(
                 new String[]{"video_cam", "#22C55E", "Video Assistant", "Floating speed, seek, PiP & controls",
-                    String.valueOf(isSmartAddonEnabled("addon_video_assistant", true))},
+                    String.valueOf(isSmartAddonEnabled("addon_video_assistant", false))},
                 on -> {
                     setSmartAddonEnabled("addon_video_assistant", on);
                     if (activeContentWebView != null) {
@@ -26662,7 +26824,7 @@ public class MainActivity extends Activity {
             // 2. YouTube SponsorBlock
             addExtToggle.accept(
                 new String[]{"play_filled", "#EF4444", "YouTube SponsorBlock", "Auto-skip sponsors & show dislikes",
-                    String.valueOf(isSmartAddonEnabled("addon_yt_sponsorblock", true))},
+                    String.valueOf(isSmartAddonEnabled("addon_yt_sponsorblock", false))},
                 on -> {
                     setSmartAddonEnabled("addon_yt_sponsorblock", on);
                     android.widget.Toast.makeText(this, on ? "YouTube SponsorBlock ON" : "YouTube SponsorBlock OFF", android.widget.Toast.LENGTH_SHORT).show();
@@ -26684,7 +26846,7 @@ public class MainActivity extends Activity {
             // 4. Cookie Banner Blocker
             addExtToggle.accept(
                 new String[]{"cookie", "#F59E0B", "Cookie Banner Blocker", "Hide annoying GDPR & cookie popups",
-                    String.valueOf(isSmartAddonEnabled("addon_cookie_blocker", true))},
+                    String.valueOf(isSmartAddonEnabled("addon_cookie_blocker", false))},
                 on -> {
                     setSmartAddonEnabled("addon_cookie_blocker", on);
                     if (on && activeContentWebView != null) {

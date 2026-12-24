@@ -277,6 +277,91 @@ public class SmartDownloadManager {
         return item;
     }
 
+    public DownloadItem beginExternalStreamDownload(String url, String rawFileName, String mimeType) {
+        try {
+            String safeName = makeUniqueFileName(sanitizeFileName(rawFileName));
+            String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "video/mp4";
+            DownloadItem item = new DownloadItem();
+            item.id = UUID.randomUUID().toString();
+            item.url = url != null ? url : "";
+            item.userAgent = "";
+            item.cookies = "";
+            item.mimeType = safeMime;
+            item.fileName = safeName;
+            item.downloadedBytes = 0L;
+            item.totalBytes = -1L;
+            item.speedBytesPerSec = 0L;
+            item.etaSeconds = -1L;
+            item.status = STATUS_RUNNING;
+            item.createdAt = System.currentTimeMillis();
+            item.completedAt = 0L;
+            item.tempPath = "";
+            item.savedUri = "";
+            item.errorMsg = "";
+            synchronized (items) {
+                items.add(0, item);
+            }
+            savePersisted();
+            startForegroundServiceSafe();
+            notifyUpdated();
+            SmartDownloadService.notifyProgress(appCtx);
+            return item;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    public void updateExternalStreamProgress(DownloadItem item, long downloadedBytes, long estimatedTotalBytes, long speedBytesPerSec, long etaSeconds) {
+        if (item == null || item.cancelRequested) return;
+        item.downloadedBytes = Math.max(0L, downloadedBytes);
+        item.totalBytes = estimatedTotalBytes > 0 ? Math.max(estimatedTotalBytes, downloadedBytes) : -1L;
+        item.speedBytesPerSec = Math.max(0L, speedBytesPerSec);
+        item.etaSeconds = etaSeconds;
+        item.status = STATUS_RUNNING;
+        notifyUpdated();
+        SmartDownloadService.notifyProgress(appCtx);
+    }
+
+    public void finishExternalStreamDownload(DownloadItem item, File srcFile, String mimeType) {
+        if (item == null || srcFile == null || !srcFile.exists()) return;
+        try {
+            String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : item.mimeType;
+            String savedUri = publishToPublicDownloads(srcFile, item.fileName, safeMime);
+            long len = srcFile.length();
+            try { srcFile.delete(); } catch (Throwable ignored) {}
+            item.mimeType = safeMime;
+            item.downloadedBytes = len;
+            item.totalBytes = len;
+            item.speedBytesPerSec = 0L;
+            item.etaSeconds = 0L;
+            item.status = STATUS_COMPLETED;
+            item.completedAt = System.currentTimeMillis();
+            item.savedUri = savedUri;
+            item.errorMsg = "";
+            savePersisted();
+            notifyUpdated();
+            notifyCompleted(item);
+            SmartDownloadService.notifyCompleted(appCtx, item);
+        } catch (Throwable e) {
+            failExternalStreamDownload(item, "Could not save video file");
+        }
+    }
+
+    public void failExternalStreamDownload(DownloadItem item, String errorMsg) {
+        if (item == null) return;
+        if (item.cancelRequested || item.status == STATUS_CANCELLED) {
+            item.status = STATUS_CANCELLED;
+        } else {
+            item.status = STATUS_FAILED;
+            item.errorMsg = errorMsg != null ? errorMsg : "Download failed";
+        }
+        item.speedBytesPerSec = 0L;
+        item.etaSeconds = -1L;
+        savePersisted();
+        notifyUpdated();
+        SmartDownloadService.notifyProgress(appCtx);
+    }
+
     public DownloadItem registerSavedOfflineFile(File srcFile, String rawFileName, String mimeType) {
         try {
             if (srcFile == null || !srcFile.exists()) return null;
