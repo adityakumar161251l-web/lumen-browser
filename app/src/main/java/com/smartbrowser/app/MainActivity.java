@@ -10553,7 +10553,7 @@ public class MainActivity extends Activity {
             p.addView(tv);
 
             p.setOnClickListener(v -> {
-                if ("action:qr".equals(u)) openInAppQrScannerDialog();
+                if ("action:qr".equals(u)) openQrToolsSheet(nativeToolbarDark);
                 else if ("action:notes".equals(u)) openPageNotesSheet(nativeToolbarDark);
                 else if ("action:customize".equals(u)) emitSheetAction("openYourDay", "");
                 else emitToolbarAction("navigate", u);
@@ -16276,7 +16276,7 @@ public class MainActivity extends Activity {
         tile.setBackground(buildUniformQuickPageTileBg(dark));
         if (Build.VERSION.SDK_INT >= 21) tile.setElevation(dark ? 0f : dpToPx(2));
 
-        int iconDp = Math.max(28, Math.round(tileDp * 0.60f));
+        int iconDp = Math.max(34, Math.round(tileDp * 0.72f));
         if (brandKey != null && !brandKey.isEmpty()) {
             NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey, false);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dpToPx(iconDp), dpToPx(iconDp));
@@ -16286,7 +16286,7 @@ public class MainActivity extends Activity {
             TextView mono = new TextView(this);
             mono.setText(label != null && label.length() > 0 ? label.substring(0, 1).toUpperCase(java.util.Locale.US) : "W");
             mono.setTextColor(dark ? Color.parseColor("#E2E8F0") : nativeWpAccentColor);
-            mono.setTextSize(19f);
+            mono.setTextSize(22f);
             mono.setTypeface(null, android.graphics.Typeface.BOLD);
             mono.setGravity(android.view.Gravity.CENTER);
             tile.addView(mono, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
