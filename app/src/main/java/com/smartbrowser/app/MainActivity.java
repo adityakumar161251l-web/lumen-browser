@@ -1149,7 +1149,7 @@ public class MainActivity extends Activity {
                 }
                 final String finalTarget = target;
                 Runnable openShared = () -> {
-                    boolean coldBlank = (activeContentWebView == null && onHomeScreen && smartState != null && smartState.tabs.size() <= 1);
+                    boolean coldBlank = (activeContentWebView == null && onHomeScreen && smartState != null && smartState.normalTabs.size() <= 1);
                     if (!coldBlank && smartState != null) {
                         smartState.createTab(false);
                     }
@@ -1164,7 +1164,7 @@ public class MainActivity extends Activity {
             final String url = intent.getDataString();
             if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
                 Runnable openUrl = () -> {
-                    boolean coldBlank = (activeContentWebView == null && onHomeScreen && smartState != null && smartState.tabs.size() <= 1);
+                    boolean coldBlank = (activeContentWebView == null && onHomeScreen && smartState != null && smartState.normalTabs.size() <= 1);
                     if (!coldBlank && smartState != null) {
                         smartState.createTab(false);
                     }
