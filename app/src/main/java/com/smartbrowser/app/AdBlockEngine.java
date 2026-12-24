@@ -1,7 +1,10 @@
 package com.smartbrowser.app;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -42,12 +45,27 @@ public class AdBlockEngine {
 
     private static final String ASSET_FILTER_FILE = "adblock_filters.txt";
     private static final String ONLINE_CACHE_FILE = "adblock_online_filters.txt";
-    private static final int MAX_ONLINE_RULES = 25000;
+    private static final String PREF_NAME = "smart_adblock_lists_v1";
+    private static final String KEY_LISTS_JSON = "lists_json";
+    private static final int MAX_ONLINE_RULES = 35000;
 
-    // Live AdGuard Mobile + Peter Lowe lists (standard ABP & hosts syntax)
-    private static final String[] ONLINE_FILTER_URLS = new String[] {
-        "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext",
-        "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_11_Mobile/filter.txt"
+    public static class FilterListItem {
+        public String id;
+        public String name;
+        public String url;
+        public boolean enabled;
+        public boolean builtIn;
+        public long sizeBytes;
+        public long lastUpdatedMs;
+        public int ruleCount;
+    }
+
+    private static final String[] BUILTIN_LISTS_ID = new String[] { "easylist", "adguard_mobile", "peter_lowe" };
+    private static final String[] BUILTIN_LISTS_NAME = new String[] { "EasyList", "Mobile ads filter", "Peter Lowe Ad List" };
+    private static final String[] BUILTIN_LISTS_URL = new String[] {
+        "https://easylist-downloads.adblockplus.org/easylist.txt",
+        "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_11_Mobile/filter.txt",
+        "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext"
     };
 
     // Never accidentally block core user/auth/video/CDN domains even if present in third-party lists
@@ -129,6 +147,125 @@ public class AdBlockEngine {
     /**
      * Loads offline curated AdGuard/uBlock asset list + any cached online filter list asynchronously.
      */
+    public static boolean isGovExemptHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.endsWith(".gov.in") || h.equals("gov.in") || h.endsWith(".nic.in") || h.equals("nic.in");
+    }
+
+    public static synchronized java.util.List<FilterListItem> getFilterLists(Context context) {
+        java.util.ArrayList<FilterListItem> out = new java.util.ArrayList<>();
+        if (context == null) return out;
+        SharedPreferences sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String raw = sp.getString(KEY_LISTS_JSON, "");
+        java.util.HashMap<String, FilterListItem> byId = new java.util.HashMap<>();
+        try {
+            if (raw != null && !raw.isEmpty()) {
+                JSONArray arr = new JSONArray(raw);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    FilterListItem it = new FilterListItem();
+                    it.id = o.optString("id", "");
+                    it.name = o.optString("name", "");
+                    it.url = o.optString("url", "");
+                    it.enabled = o.optBoolean("enabled", true);
+                    it.builtIn = o.optBoolean("builtIn", false);
+                    it.sizeBytes = o.optLong("sizeBytes", 0L);
+                    it.lastUpdatedMs = o.optLong("lastUpdatedMs", 0L);
+                    it.ruleCount = o.optInt("ruleCount", 0);
+                    if (!it.id.isEmpty() && !it.url.isEmpty()) {
+                        out.add(it);
+                        byId.put(it.id, it);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        boolean dirty = false;
+        for (int i = 0; i < BUILTIN_LISTS_ID.length; i++) {
+            String bid = BUILTIN_LISTS_ID[i];
+            if (!byId.containsKey(bid)) {
+                FilterListItem it = new FilterListItem();
+                it.id = bid;
+                it.name = BUILTIN_LISTS_NAME[i];
+                it.url = BUILTIN_LISTS_URL[i];
+                it.enabled = true;
+                it.builtIn = true;
+                it.sizeBytes = 0L;
+                it.lastUpdatedMs = 0L;
+                it.ruleCount = 0;
+                out.add(i <= out.size() ? i : out.size(), it);
+                dirty = true;
+            }
+        }
+        if (dirty) saveFilterLists(context, out);
+        return out;
+    }
+
+    private static synchronized void saveFilterLists(Context context, java.util.List<FilterListItem> list) {
+        try {
+            JSONArray arr = new JSONArray();
+            for (FilterListItem it : list) {
+                JSONObject o = new JSONObject();
+                o.put("id", it.id);
+                o.put("name", it.name);
+                o.put("url", it.url);
+                o.put("enabled", it.enabled);
+                o.put("builtIn", it.builtIn);
+                o.put("sizeBytes", it.sizeBytes);
+                o.put("lastUpdatedMs", it.lastUpdatedMs);
+                o.put("ruleCount", it.ruleCount);
+                arr.put(o);
+            }
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .edit().putString(KEY_LISTS_JSON, arr.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public static FilterListItem addCustomFilterList(Context context, String name, String url) {
+        if (context == null || url == null) return null;
+        String cleanUrl = url.trim();
+        if (!(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://"))) return null;
+        String cleanName = (name != null && !name.trim().isEmpty()) ? name.trim() : "Custom Filter";
+        java.util.List<FilterListItem> lists = getFilterLists(context);
+        FilterListItem it = new FilterListItem();
+        it.id = "custom_" + System.currentTimeMillis();
+        it.name = cleanName;
+        it.url = cleanUrl;
+        it.enabled = true;
+        it.builtIn = false;
+        lists.add(it);
+        saveFilterLists(context, lists);
+        return it;
+    }
+
+    public static boolean removeCustomFilterList(Context context, String id) {
+        if (context == null || id == null) return false;
+        java.util.List<FilterListItem> lists = getFilterLists(context);
+        for (int i = 0; i < lists.size(); i++) {
+            FilterListItem it = lists.get(i);
+            if (id.equals(it.id) && !it.builtIn) {
+                lists.remove(i);
+                saveFilterLists(context, lists);
+                try { new File(context.getFilesDir(), "ab_list_" + id + ".txt").delete(); } catch (Throwable ignored) {}
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void setFilterListEnabled(Context context, String id, boolean enabled) {
+        if (context == null || id == null) return;
+        java.util.List<FilterListItem> lists = getFilterLists(context);
+        for (FilterListItem it : lists) {
+            if (id.equals(it.id)) {
+                it.enabled = enabled;
+                break;
+            }
+        }
+        saveFilterLists(context, lists);
+    }
+
     public static void init(final Context context) {
         if (context == null || !initialized.compareAndSet(false, true)) return;
         final Context appCtx = context.getApplicationContext();
@@ -141,6 +278,17 @@ public class AdBlockEngine {
                 if (cached.exists() && cached.length() > 0) {
                     try (InputStream fis = new FileInputStream(cached)) {
                         parseFilterStream(fis, null);
+                    }
+                }
+            } catch (Throwable ignored) {}
+            try {
+                for (FilterListItem it : getFilterLists(appCtx)) {
+                    if (!it.enabled) continue;
+                    File f = new File(appCtx.getFilesDir(), "ab_list_" + it.id + ".txt");
+                    if (f.exists() && f.length() > 0) {
+                        try (InputStream fis = new FileInputStream(f)) {
+                            parseFilterStream(fis, null);
+                        }
                     }
                 }
             } catch (Throwable ignored) {}
@@ -179,7 +327,7 @@ public class AdBlockEngine {
                 if (line.contains("##") || line.contains("#@#") || line.contains("#?#")) continue;
 
                 String dom = extractDomainFromRule(line);
-                if (dom == null || SAFE_PROTECTED_HOSTS.contains(dom)) continue;
+                if (dom == null || SAFE_PROTECTED_HOSTS.contains(dom) || isGovExemptHost(dom)) continue;
 
                 if (collectOut != null) {
                     if (collectOut.size() < MAX_ONLINE_RULES) collectOut.add(dom);
@@ -241,18 +389,34 @@ public class AdBlockEngine {
         final Context appCtx = context.getApplicationContext();
         Thread t = new Thread(() -> {
             int totalAdded = 0;
-            Set<String> downloaded = new HashSet<>();
             try {
-                for (String u : ONLINE_FILTER_URLS) {
+                java.util.List<FilterListItem> lists = getFilterLists(appCtx);
+                for (FilterListItem it : lists) {
+                    if (!it.enabled) continue;
+                    Set<String> listDomains = new HashSet<>();
                     HttpURLConnection conn = null;
                     try {
-                        conn = (HttpURLConnection) new URL(u).openConnection();
+                        conn = (HttpURLConnection) new URL(it.url).openConnection();
                         conn.setConnectTimeout(10000);
-                        conn.setReadTimeout(12000);
-                        conn.setRequestProperty("User-Agent", "SmartBrowser/1.0.85");
+                        conn.setReadTimeout(18000);
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setRequestProperty("User-Agent", "SmartBrowser/1.0.95");
                         if (conn.getResponseCode() == 200) {
                             try (InputStream is = conn.getInputStream()) {
-                                totalAdded += parseFilterStream(is, downloaded);
+                                totalAdded += parseFilterStream(is, listDomains);
+                            }
+                            if (!listDomains.isEmpty()) {
+                                File outFile = new File(appCtx.getFilesDir(), "ab_list_" + it.id + ".txt");
+                                try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(outFile), StandardCharsets.UTF_8))) {
+                                    bw.write("# " + it.name + "\n[ADS]\n");
+                                    for (String d : listDomains) {
+                                        bw.write(d);
+                                        bw.newLine();
+                                    }
+                                } catch (Throwable ignored) {}
+                                it.sizeBytes = outFile.length();
+                                it.lastUpdatedMs = System.currentTimeMillis();
+                                it.ruleCount = listDomains.size();
                             }
                         }
                     } catch (Throwable ignored) {
@@ -262,16 +426,7 @@ public class AdBlockEngine {
                         }
                     }
                 }
-                if (!downloaded.isEmpty()) {
-                    File outFile = new File(appCtx.getFilesDir(), ONLINE_CACHE_FILE);
-                    try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(outFile), StandardCharsets.UTF_8))) {
-                        bw.write("# Cached AdGuard Mobile + Peter Lowe Filters\n[ADS]\n");
-                        for (String d : downloaded) {
-                            bw.write(d);
-                            bw.newLine();
-                        }
-                    } catch (Throwable ignored) {}
-                }
+                saveFilterLists(appCtx, lists);
             } finally {
                 updating.set(false);
                 if (cb != null) {
@@ -305,7 +460,7 @@ public class AdBlockEngine {
             String host = uri.getHost();
             if (host == null || host.isEmpty()) return BlockType.NONE;
             host = host.toLowerCase(Locale.ROOT);
-            if (SAFE_PROTECTED_HOSTS.contains(host)) return BlockType.NONE;
+            if (SAFE_PROTECTED_HOSTS.contains(host) || isGovExemptHost(host)) return BlockType.NONE;
 
             if (blockTrackers && matchesSet(host, TRACKER_HOSTS)) {
                 return BlockType.TRACKER;
