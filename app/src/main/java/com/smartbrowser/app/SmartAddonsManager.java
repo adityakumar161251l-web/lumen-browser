@@ -77,11 +77,16 @@ public final class SmartAddonsManager {
     public static String buildForceDarkScript(boolean on) {
         String js = on
             ? "(function(){try{" +
-              "var nodes=[document.body,document.documentElement,document.querySelector('ytm-app,ytd-app,#app,main,.mat-app-background')];" +
+              "var rm=function(){var ex=document.getElementById('lumen_dark');if(ex)ex.remove();};" +
+              "var htmlEl=document.documentElement;" +
+              "if(htmlEl&&(htmlEl.hasAttribute('dark')||/\\b(dark|theme-dark|dark-theme)\\b/i.test(htmlEl.className||'')||/dark/i.test(getComputedStyle(htmlEl).colorScheme||''))){rm();return;}" +
+              "var metaCs=document.querySelector('meta[name=color-scheme]');" +
+              "if(metaCs&&/^\\s*dark\\b/i.test(metaCs.content||'')){rm();return;}" +
+              "var nodes=[document.body,htmlEl,document.querySelector('ytm-app,ytd-app,#app,main,.mat-app-background')];" +
               "for(var i=0;i<nodes.length;i++){var n=nodes[i];if(!n)continue;var bg=getComputedStyle(n).backgroundColor||'';" +
               "var m=bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);" +
               "if(m){var a=m[4]!==undefined?parseFloat(m[4]):1;var lum=(0.299*+m[1]+0.587*+m[2]+0.114*+m[3]);" +
-              "if(a>0.5&&lum<85){var ex=document.getElementById('lumen_dark');if(ex)ex.remove();return;}}}" +
+              "if(a>0.5&&lum<95){rm();return;}}}" +
               "var s=document.getElementById('lumen_dark');if(!s){s=document.createElement('style');s.id='lumen_dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#121212!important}img,video,picture,svg,iframe,canvas,#__smart_va_pill,#__smart_player_ov{filter:invert(1) hue-rotate(180deg)!important}#__smart_player_ov video,#__smart_player_ov svg,#__smart_va_pill svg{filter:none!important}';(document.head||document.documentElement).appendChild(s);}" +
               "}catch(e){}})();"
             : "(function(){var s=document.getElementById('lumen_dark');if(s)s.remove();})();";

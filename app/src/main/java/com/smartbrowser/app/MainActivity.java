@@ -704,9 +704,16 @@ public class MainActivity extends Activity {
             boolean inFs = (customFullscreenView != null);
             boolean onHome = (nativeToolbarOnHome || onHomeScreen);
             boolean amoled = darkBars && isAmoledBlackEnabled();
-            int barCol = darkBars
-                ? (amoled ? Color.BLACK : Color.parseColor("#0D111C"))
-                : Color.parseColor("#F4F7FC");
+            int barCol;
+            if (readerEnabled && !onHome) {
+                if ("dark".equals(readerTheme) || "amoled".equals(readerTheme)) barCol = Color.parseColor("#0B1120");
+                else if ("sepia".equals(readerTheme)) barCol = Color.parseColor("#F4ECD8");
+                else barCol = Color.parseColor("#F7F8FB");
+            } else {
+                barCol = darkBars
+                    ? (amoled ? Color.BLACK : Color.parseColor("#0D111C"))
+                    : Color.parseColor("#F4F7FC");
+            }
             if (systemStatusBarScrim != null) {
                 FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) systemStatusBarScrim.getLayoutParams();
                 if (slp.height != statusInsetPx) {
@@ -761,6 +768,12 @@ public class MainActivity extends Activity {
             boolean darkTop;
             if (nativeToolbarOnHome || onHomeScreen) {
                 darkTop = nativeWpEffectiveDark;
+            } else if (readerEnabled) {
+                darkTop = ("dark".equals(readerTheme) || "amoled".equals(readerTheme));
+                if (rootLayout != null) {
+                    int rBg = darkTop ? Color.parseColor("#0B1120") : ("sepia".equals(readerTheme) ? Color.parseColor("#F4ECD8") : Color.parseColor("#F7F8FB"));
+                    rootLayout.setBackgroundColor(rBg);
+                }
             } else {
                 darkTop = currentDarkUi || nativeToolbarDark || nativeToolbarIncognito;
                 if (rootLayout != null) {
@@ -810,7 +823,7 @@ public class MainActivity extends Activity {
             return;
         }
         FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) contentHost.getLayoutParams();
-        boolean showTopOnWeb = !onHomeScreen && (nativeToolbarTopMode || topBarHeightDp > 0) && !floatModeActive && !topBarHidden;
+        boolean showTopOnWeb = !onHomeScreen && !readerEnabled && (nativeToolbarTopMode || topBarHeightDp > 0) && !floatModeActive && !topBarHidden;
         clp.topMargin = showTopOnWeb ? (statusInsetPx + dp(56)) : statusInsetPx;
         clp.bottomMargin = Math.max(navInsetPx, imeInsetPx);
         contentHost.setLayoutParams(clp);
@@ -3983,6 +3996,17 @@ public class MainActivity extends Activity {
                         } catch (Throwable ignored) {}
                     });
                 }
+                @JavascriptInterface public void setReaderTheme(final String theme) {
+                    runOnUiThread(() -> {
+                        try {
+                            if (theme != null && !theme.isEmpty()) {
+                                readerTheme = theme;
+                                readerSepia = "sepia".equals(theme);
+                                syncSystemStatusBarAppearance();
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                }
                 @JavascriptInterface public void setMediaPlayingState(final boolean playing) {
                     onMediaPlayingStateChanged(wv, playing);
                 }
@@ -5173,14 +5197,14 @@ public class MainActivity extends Activity {
     private void injectForceDark(WebView wv, boolean on) {
         if (wv == null) return;
         boolean appDark = isCurrentDark();
+        boolean useNativeDark = (Build.VERSION.SDK_INT >= 33 && appDark);
         if (Build.VERSION.SDK_INT >= 33) {
-            // Enable native algorithmic darkening only when app is in Dark Mode;
-            // always run luminance-guarded CSS Force Dark so Light Mode & bright sites (like AI Studio) darken cleanly without ever double-inverting already-dark sites like YouTube Dark.
+            // Android 13+ Dark Mode: rely solely on Chromium native algorithmic darkening so already-dark sites (like YouTube) never double-invert.
             try { wv.getSettings().setAlgorithmicDarkeningAllowed(on && appDark); } catch (Throwable ignored) {}
         } else if (Build.VERSION.SDK_INT >= 29) {
-            try { wv.getSettings().setForceDark((on && appDark) ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF); } catch (Throwable ignored) {}
+            try { wv.getSettings().setForceDark(WebSettings.FORCE_DARK_OFF); } catch (Throwable ignored) {}
         }
-        wv.evaluateJavascript(SmartAddonsManager.buildForceDarkScript(on), null);
+        wv.evaluateJavascript(SmartAddonsManager.buildForceDarkScript(on && !useNativeDark), null);
     }
 
     private void injectZapper(WebView wv, boolean on) {
@@ -5268,11 +5292,30 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    private void syncReaderChromeVisibility() {
+        try {
+            if (readerEnabled) {
+                if (nativeDockWrap != null) nativeDockWrap.setVisibility(View.GONE);
+                if (nativeTopBarHost != null) nativeTopBarHost.setVisibility(View.GONE);
+            } else {
+                if (!smartPlayerActive) {
+                    if (nativeDockWrap != null) nativeDockWrap.setVisibility(View.VISIBLE);
+                    if (nativeTopBarHost != null && !onHomeScreen && nativeToolbarTopMode && !floatModeActive && !topBarHidden) {
+                        nativeTopBarHost.setVisibility(View.VISIBLE);
+                    }
+                }
+            }
+            updateContentHostMargins();
+            syncSystemStatusBarAppearance();
+        } catch (Throwable ignored) {}
+    }
+
     private void exitReaderModeNow(WebView wv) {
         readerEnabled = false;
         readerModeUrl = "";
         if (smartState != null) smartState.readerEnabled = false;
         injectReaderMode(wv != null ? wv : activeContentWebView, false, readerFontSize, readerTheme);
+        syncReaderChromeVisibility();
     }
 
     private void injectReaderMode(WebView wv, boolean on, int fontSize, String themeMode) {
@@ -5283,7 +5326,9 @@ public class MainActivity extends Activity {
             return;
         }
         String mode = themeMode != null ? themeMode : (readerSepia ? "sepia" : "light");
+        readerTheme = mode;
         wv.evaluateJavascript(SmartReaderScript.buildOnScript(fontSize, mode), null);
+        syncReaderChromeVisibility();
     }
 
     private int dp(int v) {
@@ -8766,11 +8811,14 @@ public class MainActivity extends Activity {
             final int accent = Color.parseColor("#007AFF");
             final int shadowCol = isDark ? Color.argb(120, 0, 0, 0) : Color.argb(28, 15, 23, 42);
 
-            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
             if (dlg.getWindow() != null) {
+                dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                 dlg.getWindow().setStatusBarColor(Color.TRANSPARENT);
                 dlg.getWindow().setNavigationBarColor(Color.TRANSPARENT);
-                dlg.getWindow().setWindowAnimations(android.R.style.Animation_Activity);
+                dlg.getWindow().setWindowAnimations(0);
                 if (Build.VERSION.SDK_INT >= 30) {
                     dlg.getWindow().setDecorFitsSystemWindows(false);
                 }
@@ -8816,8 +8864,21 @@ public class MainActivity extends Activity {
             navBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
             navBar.setPadding(dpToPx(14), statusH + dpToPx(10), dpToPx(16), dpToPx(8));
 
+            final boolean[] dlClosing = new boolean[]{ false };
+            final Runnable closeDlSmooth = () -> {
+                if (dlClosing[0]) return;
+                dlClosing[0] = true;
+                float dy = Math.max(dpToPx(90), getResources().getDisplayMetrics().heightPixels * 0.16f);
+                rootFrame.animate()
+                    .translationY(dy)
+                    .alpha(0f)
+                    .setDuration(240)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator(1.5f))
+                    .withEndAction(() -> { try { dlg.dismiss(); } catch (Throwable ignored) {} })
+                    .start();
+            };
             FrameLayout backBtn = makeIconBox("back", ink1, Color.TRANSPARENT, 36, 21, 99);
-            backBtn.setOnClickListener(v -> dlg.dismiss());
+            backBtn.setOnClickListener(v -> closeDlSmooth.run());
             navBar.addView(backBtn);
 
             TextView titleTv = new TextView(this);
@@ -9355,8 +9416,23 @@ public class MainActivity extends Activity {
             mgr.addListener(dlListener);
             dlg.setOnDismissListener(di -> mgr.removeListener(dlListener));
             refreshRef[0].run();
+            dlg.setOnKeyListener((di, keyCode, event) -> {
+                if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    closeDlSmooth.run();
+                    return true;
+                }
+                return false;
+            });
+            float startDy = Math.max(dpToPx(96), getResources().getDisplayMetrics().heightPixels * 0.16f);
+            rootFrame.setTranslationY(startDy);
+            rootFrame.setAlpha(0f);
             dlg.show();
-            animateFullScreenIn(rootFrame);
+            rootFrame.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(300)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f))
+                .start();
         } catch (Throwable t) {
             android.util.Log.w("SmartDL", "openNativeDownloadsDialog failed", t);
         }
@@ -17021,12 +17097,16 @@ public class MainActivity extends Activity {
             // 2. SCROLLABLE QUICK-ACTION CHIPS (Summarize Page, Key Points, Explain, Translate)
             final android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(this);
             chipScroll.setHorizontalScrollBarEnabled(false);
-            chipScroll.setPadding(dpToPx(14), dpToPx(9), dpToPx(14), dpToPx(6));
+            chipScroll.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
             chipScroll.setClipToPadding(false);
             android.widget.LinearLayout chipRow = new android.widget.LinearLayout(this);
             chipRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             chipScroll.addView(chipRow);
             sheet.addView(chipScroll);
+
+            View chipsDiv = new View(this);
+            chipsDiv.setBackgroundColor(isDark ? Color.argb(26, 148, 163, 184) : Color.argb(18, 15, 23, 42));
+            sheet.addView(chipsDiv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
 
             // 3. SCROLLABLE MIDDLE CHAT BUBBLES (layout_weight = 1 -> composer stays ALWAYS visible!)
             final android.widget.ScrollView chatScroll = new android.widget.ScrollView(this);
@@ -17034,7 +17114,7 @@ public class MainActivity extends Activity {
             chatScroll.setVerticalScrollBarEnabled(false);
             final android.widget.LinearLayout chatList = new android.widget.LinearLayout(this);
             chatList.setOrientation(android.widget.LinearLayout.VERTICAL);
-            chatList.setPadding(dpToPx(14), dpToPx(6), dpToPx(14), dpToPx(10));
+            chatList.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             chatScroll.addView(chatList, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             sheet.addView(chatScroll, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -17058,8 +17138,8 @@ public class MainActivity extends Activity {
                 TextView tv = new TextView(this);
                 tv.setText(initialText);
                 tv.setTextColor(ink1);
-                tv.setTextSize(14.6f);
-                tv.setLineSpacing(dpToPx(3), 1.18f);
+                tv.setTextSize(15.6f);
+                tv.setLineSpacing(dpToPx(4), 1.24f);
                 tv.setTextIsSelectable(true);
                 wrap.addView(tv);
 
@@ -17123,7 +17203,7 @@ public class MainActivity extends Activity {
                 TextView uv = new TextView(this);
                 uv.setText(msgText);
                 uv.setTextColor(Color.WHITE);
-                uv.setTextSize(13.8f);
+                uv.setTextSize(14.6f);
                 uv.setTypeface(null, android.graphics.Typeface.BOLD);
                 uv.setLineSpacing(dpToPx(2), 1.1f);
                 android.graphics.drawable.GradientDrawable ug = new android.graphics.drawable.GradientDrawable(
@@ -17280,21 +17360,21 @@ public class MainActivity extends Activity {
                 ctxPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 ctxPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 ctxPill.setBackground(makeRefCard(isDark, 99, "#FFFFFF"));
-                ctxPill.setPadding(dpToPx(11), dpToPx(5), dpToPx(6), dpToPx(5));
-                NativeLineIconView ctxIco = new NativeLineIconView(this, "file_doc", ink2, 1.8f);
-                android.widget.LinearLayout.LayoutParams ciLp = new android.widget.LinearLayout.LayoutParams(dpToPx(14), dpToPx(14));
-                ciLp.rightMargin = dpToPx(6);
+                ctxPill.setPadding(dpToPx(13), dpToPx(6), dpToPx(7), dpToPx(6));
+                NativeLineIconView ctxIco = new NativeLineIconView(this, "file_doc", ink2, 1.85f);
+                android.widget.LinearLayout.LayoutParams ciLp = new android.widget.LinearLayout.LayoutParams(dpToPx(15), dpToPx(15));
+                ciLp.rightMargin = dpToPx(7);
                 ctxPill.addView(ctxIco, ciLp);
                 TextView ctxTv = new TextView(this);
                 ctxTv.setText("Page Context");
                 ctxTv.setTextColor(ink1);
-                ctxTv.setTextSize(11.6f);
+                ctxTv.setTextSize(12.5f);
                 ctxTv.setTypeface(null, android.graphics.Typeface.BOLD);
                 ctxPill.addView(ctxTv);
 
                 FrameLayout ctxSw = makeRefSwitch(isDark, includePageCtx[0], "#1EB960", "#22C55E", on -> includePageCtx[0] = on);
-                android.widget.LinearLayout.LayoutParams csLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(24));
-                csLp.leftMargin = dpToPx(8);
+                android.widget.LinearLayout.LayoutParams csLp = new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(28));
+                csLp.leftMargin = dpToPx(10);
                 ctxPill.addView(ctxSw, csLp);
                 ctxPill.setOnClickListener(v -> ctxSw.performClick());
 
@@ -17409,9 +17489,14 @@ public class MainActivity extends Activity {
                 w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
                 w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
                 w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
+                w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
                 w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                 w.setStatusBarColor(Color.TRANSPARENT);
                 w.setNavigationBarColor(Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    w.setStatusBarContrastEnforced(false);
+                    w.setNavigationBarContrastEnforced(false);
+                }
                 if (Build.VERSION.SDK_INT >= 30) {
                     w.setDecorFitsSystemWindows(false);
                 }
@@ -28077,89 +28162,124 @@ public class MainActivity extends Activity {
             int resSt = getResources().getIdentifier("status_bar_height", "dimen", "android");
             if (resSt > 0) stH = Math.max(dpToPx(24), getResources().getDimensionPixelSize(resSt));
 
-            // Frosted Glass Top Bar: [Close]   "QR Code Scanner"   [Flash]
+            // Layout 1 — Liquid Glass Smart Dock Top Bar: [✕]   [Smart Scanner pill]   [⚡]
             android.widget.LinearLayout topBar = new android.widget.LinearLayout(this);
             topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            topBar.setPadding(dpToPx(16), stH + dpToPx(12), dpToPx(16), dpToPx(12));
+            topBar.setPadding(dpToPx(18), stH + dpToPx(12), dpToPx(18), dpToPx(12));
 
             FrameLayout closeBtn = new FrameLayout(this);
-            closeBtn.setBackground(makeRoundBg(Color.argb(150, 15, 23, 42), 99, Color.argb(75, 255, 255, 255), 1));
-            NativeLineIconView clIc = new NativeLineIconView(this, "close", Color.WHITE, 2.2f);
+            closeBtn.setBackground(makeRoundBg(Color.argb(128, 30, 41, 59), 99, Color.argb(95, 255, 255, 255), 1));
+            NativeLineIconView clIc = new NativeLineIconView(this, "close", Color.WHITE, 2.1f);
             FrameLayout.LayoutParams clIcLp = new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18));
             clIcLp.gravity = android.view.Gravity.CENTER;
             closeBtn.addView(clIc, clIcLp);
+            attachIosSpringPress(closeBtn);
             closeBtn.setOnClickListener(v -> scanDlg.dismiss());
-            topBar.addView(closeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)));
+            topBar.addView(closeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44)));
 
+            FrameLayout hdrWrap = new FrameLayout(this);
+            android.widget.LinearLayout hdrPill = new android.widget.LinearLayout(this);
+            hdrPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hdrPill.setGravity(android.view.Gravity.CENTER);
+            hdrPill.setBackground(makeRoundBg(Color.argb(128, 30, 41, 59), 99, Color.argb(90, 255, 255, 255), 1));
+            hdrPill.setPadding(dpToPx(14), dpToPx(9), dpToPx(16), dpToPx(9));
+            NativeLineIconView hdrIc = new NativeLineIconView(this, "qr", Color.WHITE, 1.9f);
+            android.widget.LinearLayout.LayoutParams hiLp = new android.widget.LinearLayout.LayoutParams(dpToPx(17), dpToPx(17));
+            hiLp.rightMargin = dpToPx(8);
+            hdrPill.addView(hdrIc, hiLp);
             TextView hdrTv = new TextView(this);
-            hdrTv.setText("QR & Barcode Scanner");
+            hdrTv.setText("Smart Scanner");
             hdrTv.setTextColor(Color.WHITE);
-            hdrTv.setTextSize(17.5f);
+            hdrTv.setTextSize(14.5f);
             hdrTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            hdrTv.setGravity(android.view.Gravity.CENTER);
-            topBar.addView(hdrTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            hdrPill.addView(hdrTv);
+            hdrWrap.addView(hdrPill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+            topBar.addView(hdrWrap, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             final boolean[] torchOn = new boolean[]{ false };
             final FrameLayout flashBtn = new FrameLayout(this);
-            flashBtn.setBackground(makeRoundBg(Color.argb(150, 15, 23, 42), 99, Color.argb(75, 255, 255, 255), 1));
+            flashBtn.setBackground(makeRoundBg(Color.argb(128, 30, 41, 59), 99, Color.argb(95, 255, 255, 255), 1));
             final NativeLineIconView flIc = new NativeLineIconView(this, "bolt", Color.WHITE, 2.1f);
             FrameLayout.LayoutParams flIcLp = new FrameLayout.LayoutParams(dpToPx(19), dpToPx(19));
             flIcLp.gravity = android.view.Gravity.CENTER;
             flashBtn.addView(flIc, flIcLp);
-            topBar.addView(flashBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)));
+            attachIosSpringPress(flashBtn);
+            topBar.addView(flashBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44)));
             root.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP));
 
-            // Bottom Floating Glass Controls: Helper pill + 1x/2x Zoom pill + Centered "Scan from Gallery" pill
+            // Bottom Floating Liquid Glass Smart Dock: [1x · 2x] + "Point at any QR or Barcode" + 3-button Glass Capsule
             android.widget.LinearLayout botBox = new android.widget.LinearLayout(this);
             botBox.setOrientation(android.widget.LinearLayout.VERTICAL);
             botBox.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            botBox.setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(44));
-
-            android.widget.LinearLayout pillRow = new android.widget.LinearLayout(this);
-            pillRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            pillRow.setGravity(android.view.Gravity.CENTER);
-
-            TextView hintTv = new TextView(this);
-            hintTv.setText("Align QR or Barcode inside frame");
-            hintTv.setTextColor(Color.argb(235, 241, 245, 249));
-            hintTv.setTextSize(12.5f);
-            hintTv.setBackground(makeRoundBg(Color.argb(135, 15, 23, 42), 99, Color.argb(55, 255, 255, 255), 1));
-            hintTv.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
-            android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hLp.rightMargin = dpToPx(8);
-            pillRow.addView(hintTv, hLp);
+            botBox.setPadding(dpToPx(20), dpToPx(10), dpToPx(20), dpToPx(34));
 
             final boolean[] zoom2x = new boolean[]{ false };
-            final TextView zoomBtn = new TextView(this);
-            zoomBtn.setText("1×");
-            zoomBtn.setTextColor(Color.WHITE);
-            zoomBtn.setTextSize(12.5f);
-            zoomBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            zoomBtn.setBackground(makeRoundBg(Color.argb(150, 15, 23, 42), 99, Color.argb(75, 255, 255, 255), 1));
-            zoomBtn.setPadding(dpToPx(13), dpToPx(7), dpToPx(13), dpToPx(7));
-            pillRow.addView(zoomBtn);
+            final android.widget.LinearLayout zoomBtn = new android.widget.LinearLayout(this);
+            zoomBtn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            zoomBtn.setGravity(android.view.Gravity.CENTER);
+            zoomBtn.setBackground(makeRoundBg(Color.argb(135, 30, 41, 59), 99, Color.argb(90, 255, 255, 255), 1));
+            zoomBtn.setPadding(dpToPx(16), dpToPx(7), dpToPx(16), dpToPx(7));
+            final TextView z1Tv = new TextView(this);
+            z1Tv.setText("1x");
+            z1Tv.setTextColor(Color.WHITE);
+            z1Tv.setTextSize(13.2f);
+            z1Tv.setTypeface(null, android.graphics.Typeface.BOLD);
+            TextView zDot = new TextView(this);
+            zDot.setText("  ·  ");
+            zDot.setTextColor(Color.argb(145, 255, 255, 255));
+            zDot.setTextSize(13f);
+            final TextView z2Tv = new TextView(this);
+            z2Tv.setText("2x");
+            z2Tv.setTextColor(Color.argb(150, 255, 255, 255));
+            z2Tv.setTextSize(13.2f);
+            z2Tv.setTypeface(null, android.graphics.Typeface.NORMAL);
+            zoomBtn.addView(z1Tv); zoomBtn.addView(zDot); zoomBtn.addView(z2Tv);
+            attachIosSpringPress(zoomBtn);
+            android.widget.LinearLayout.LayoutParams zbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            zbLp.bottomMargin = dpToPx(12);
+            botBox.addView(zoomBtn, zbLp);
 
-            android.widget.LinearLayout.LayoutParams prLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            prLp.bottomMargin = dpToPx(16);
-            botBox.addView(pillRow, prLp);
+            TextView hintTv = new TextView(this);
+            hintTv.setText("Point at any QR or Barcode");
+            hintTv.setTextColor(Color.argb(242, 248, 250, 252));
+            hintTv.setTextSize(13.8f);
+            hintTv.setShadowLayer(dpToPx(4), 0f, dpToPx(1), Color.argb(165, 0, 0, 0));
+            android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hLp.bottomMargin = dpToPx(18);
+            botBox.addView(hintTv, hLp);
 
-            android.widget.LinearLayout galBtn = new android.widget.LinearLayout(this);
-            galBtn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            galBtn.setGravity(android.view.Gravity.CENTER);
-            galBtn.setBackground(makeRoundBg(Color.argb(185, 37, 99, 235), 99, Color.argb(120, 255, 255, 255), 1));
-            galBtn.setPadding(dpToPx(22), dpToPx(12), dpToPx(24), dpToPx(12));
-            NativeLineIconView galIc = new NativeLineIconView(this, "image", Color.WHITE, 2.0f);
-            android.widget.LinearLayout.LayoutParams gIcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(18), dpToPx(18));
-            gIcLp.rightMargin = dpToPx(9);
-            galBtn.addView(galIc, gIcLp);
+            // Floating Dark Frosted Liquid Glass Capsule Dock: [Gallery]  (Glowing Blue QR)  [Flash]
+            android.widget.LinearLayout dockCap = new android.widget.LinearLayout(this);
+            dockCap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            dockCap.setGravity(android.view.Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable dockGd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{ Color.argb(175, 24, 34, 54), Color.argb(215, 11, 17, 32) });
+            dockGd.setCornerRadius(dpToPx(42));
+            dockGd.setStroke(Math.max(1, dpToPx(1)), Color.argb(90, 255, 255, 255));
+            dockCap.setBackground(dockGd);
+            dockCap.setPadding(dpToPx(24), dpToPx(12), dpToPx(24), dpToPx(12));
+            applyLiquidElevation(dockCap, 14, Color.argb(145, 0, 0, 0));
+
+            // 1. Gallery circular button + label
+            android.widget.LinearLayout galCol = new android.widget.LinearLayout(this);
+            galCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            galCol.setGravity(android.view.Gravity.CENTER);
+            FrameLayout galCirc = new FrameLayout(this);
+            galCirc.setBackground(makeRoundBg(Color.argb(135, 51, 65, 85), 99, Color.argb(75, 255, 255, 255), 1));
+            galCirc.addView(new NativeLineIconView(this, "image", Color.WHITE, 2.0f),
+                new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), android.view.Gravity.CENTER));
+            galCol.addView(galCirc, new android.widget.LinearLayout.LayoutParams(dpToPx(46), dpToPx(46)));
             TextView galTv = new TextView(this);
-            galTv.setText("Scan from Gallery");
-            galTv.setTextColor(Color.WHITE);
-            galTv.setTextSize(14.2f);
-            galTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            galBtn.addView(galTv);
-            galBtn.setOnClickListener(v -> {
+            galTv.setText("Gallery");
+            galTv.setTextColor(Color.argb(225, 241, 245, 249));
+            galTv.setTextSize(11.5f);
+            android.widget.LinearLayout.LayoutParams gtlp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            gtlp.topMargin = dpToPx(5);
+            galCol.addView(galTv, gtlp);
+            attachIosSpringPress(galCol);
+            galCol.setOnClickListener(v -> {
                 scanDlg.dismiss();
                 try {
                     Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
@@ -28167,7 +28287,49 @@ public class MainActivity extends Activity {
                     startActivityForResult(Intent.createChooser(pick, "Select QR or Barcode Image"), REQ_QR_GALLERY);
                 } catch (Throwable ignored) {}
             });
-            botBox.addView(galBtn, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            dockCap.addView(galCol, new android.widget.LinearLayout.LayoutParams(dpToPx(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            // 2. Center Glowing Blue QR Action Button
+            FrameLayout qrCenterBtn = new FrameLayout(this);
+            android.graphics.drawable.GradientDrawable qrGd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ Color.parseColor("#38BDF8"), Color.parseColor("#2563EB") });
+            qrGd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            qrGd.setStroke(Math.max(1, dpToPx(1)), Color.argb(145, 255, 255, 255));
+            qrCenterBtn.setBackground(qrGd);
+            applyLiquidElevation(qrCenterBtn, 12, Color.argb(140, 56, 189, 248));
+            qrCenterBtn.addView(new NativeLineIconView(this, "qr", Color.WHITE, 2.1f),
+                new FrameLayout.LayoutParams(dpToPx(26), dpToPx(26), android.view.Gravity.CENTER));
+            attachIosSpringPress(qrCenterBtn);
+            qrCenterBtn.setOnClickListener(v -> {
+                try { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); } catch (Throwable ignored) {}
+                Toast.makeText(this, "Scanning active — hold steady", Toast.LENGTH_SHORT).show();
+            });
+            android.widget.LinearLayout.LayoutParams qcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(62), dpToPx(62));
+            qcLp.leftMargin = dpToPx(22); qcLp.rightMargin = dpToPx(22);
+            dockCap.addView(qrCenterBtn, qcLp);
+
+            // 3. Flash circular button + label (synced with top-right flash button)
+            android.widget.LinearLayout flCol = new android.widget.LinearLayout(this);
+            flCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            flCol.setGravity(android.view.Gravity.CENTER);
+            final FrameLayout dockFlashCirc = new FrameLayout(this);
+            dockFlashCirc.setBackground(makeRoundBg(Color.argb(135, 51, 65, 85), 99, Color.argb(75, 255, 255, 255), 1));
+            dockFlashCirc.addView(new NativeLineIconView(this, "bolt", Color.WHITE, 2.0f),
+                new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), android.view.Gravity.CENTER));
+            flCol.addView(dockFlashCirc, new android.widget.LinearLayout.LayoutParams(dpToPx(46), dpToPx(46)));
+            TextView flTv = new TextView(this);
+            flTv.setText("Flash");
+            flTv.setTextColor(Color.argb(225, 241, 245, 249));
+            flTv.setTextSize(11.5f);
+            android.widget.LinearLayout.LayoutParams ftlp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ftlp.topMargin = dpToPx(5);
+            flCol.addView(flTv, ftlp);
+            attachIosSpringPress(flCol);
+            flCol.setOnClickListener(v -> flashBtn.performClick());
+            dockCap.addView(flCol, new android.widget.LinearLayout.LayoutParams(dpToPx(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            botBox.addView(dockCap, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             root.addView(botBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM));
 
             scanDlg.setContentView(root);
@@ -28211,7 +28373,10 @@ public class MainActivity extends Activity {
                                        : android.hardware.camera2.CaptureRequest.FLASH_MODE_OFF);
                         sessRef[0].setRepeatingRequest(reqRef[0].build(), null, bgHandler);
                         flashBtn.setBackground(makeRoundBg(
-                            torchOn[0] ? Color.argb(225, 245, 158, 11) : Color.argb(150, 15, 23, 42),
+                            torchOn[0] ? Color.argb(225, 245, 158, 11) : Color.argb(128, 30, 41, 59),
+                            99, torchOn[0] ? Color.parseColor("#FDE68A") : Color.argb(95, 255, 255, 255), 1));
+                        dockFlashCirc.setBackground(makeRoundBg(
+                            torchOn[0] ? Color.argb(225, 245, 158, 11) : Color.argb(135, 51, 65, 85),
                             99, torchOn[0] ? Color.parseColor("#FDE68A") : Color.argb(75, 255, 255, 255), 1));
                     }
                 } catch (Throwable ignored) {}
@@ -28234,10 +28399,10 @@ public class MainActivity extends Activity {
                             reqRef[0].set(android.hardware.camera2.CaptureRequest.SCALER_CROP_REGION,
                                 new android.graphics.Rect(cx, cy, cx + cw, cy + ch));
                             sessRef[0].setRepeatingRequest(reqRef[0].build(), null, bgHandler);
-                            zoomBtn.setText(zoom2x[0] ? "2×" : "1×");
-                            zoomBtn.setBackground(makeRoundBg(
-                                zoom2x[0] ? Color.parseColor("#007AFF") : Color.argb(150, 15, 23, 42),
-                                99, Color.argb(85, 255, 255, 255), 1));
+                            z1Tv.setTextColor(zoom2x[0] ? Color.argb(150, 255, 255, 255) : Color.WHITE);
+                            z1Tv.setTypeface(null, zoom2x[0] ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
+                            z2Tv.setTextColor(zoom2x[0] ? Color.WHITE : Color.argb(150, 255, 255, 255));
+                            z2Tv.setTypeface(null, zoom2x[0] ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
                         }
                     }
                 } catch (Throwable ignored) {}
