@@ -77,22 +77,17 @@ public final class SmartAddonsManager {
     public static String buildForceDarkScript(boolean on) {
         String js = on
             ? "(function(){try{" +
-              "var html=document.documentElement,body=document.body;" +
-              "var alreadyDark=false;" +
-              "if(html&&html.hasAttribute('dark'))alreadyDark=true;" +
-              "var cls=((html&&html.className&&typeof html.className==='string')?html.className:'')+' '+((body&&body.className&&typeof body.className==='string')?body.className:'');" +
-              "if(/(^|\\s)(dark|dark-theme|theme-dark|darkmode|dark-mode|night|night-mode|yt-dark|skin-theme-clientpref-night)(\\s|$)/i.test(cls))alreadyDark=true;" +
-              "if(html){var cs=(getComputedStyle(html).colorScheme||'').toLowerCase().trim();if(cs==='dark'||(cs.indexOf('dark')>=0&&cs.indexOf('light')<0))alreadyDark=true;}" +
-              "var meta=document.querySelector('meta[name=\"color-scheme\"]');" +
-              "if(meta){var mc=(meta.getAttribute('content')||'').toLowerCase().trim();if(mc==='dark'||(mc.indexOf('dark')>=0&&mc.indexOf('light')<0))alreadyDark=true;}" +
-              "var nodes=[body,html,document.querySelector('ytm-app'),document.querySelector('ytd-app'),document.querySelector('#app'),document.querySelector('main')];" +
-              "for(var i=0;i<nodes.length&&!alreadyDark;i++){var n=nodes[i];if(!n)continue;var bg=getComputedStyle(n).backgroundColor||'';" +
+              "var rm=function(){var ex=document.getElementById('lumen_dark');if(ex)ex.remove();};" +
+              "var htmlEl=document.documentElement;" +
+              "if(htmlEl&&(htmlEl.hasAttribute('dark')||/\\b(dark|theme-dark|dark-theme)\\b/i.test(htmlEl.className||'')||/dark/i.test(getComputedStyle(htmlEl).colorScheme||''))){rm();return;}" +
+              "var metaCs=document.querySelector('meta[name=color-scheme]');" +
+              "if(metaCs&&/^\\s*dark\\b/i.test(metaCs.content||'')){rm();return;}" +
+              "var nodes=[document.body,htmlEl,document.querySelector('ytm-app,ytd-app,#app,main,.mat-app-background')];" +
+              "for(var i=0;i<nodes.length;i++){var n=nodes[i];if(!n)continue;var bg=getComputedStyle(n).backgroundColor||'';" +
               "var m=bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);" +
               "if(m){var a=m[4]!==undefined?parseFloat(m[4]):1;var lum=(0.299*+m[1]+0.587*+m[2]+0.114*+m[3]);" +
-              "if(a>0.5&&lum<95){alreadyDark=true;break;}}}" +
-              "var ex=document.getElementById('lumen_dark');" +
-              "if(alreadyDark){if(ex)ex.remove();return;}" +
-              "if(!ex){var s=document.createElement('style');s.id='lumen_dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#121212!important}img,video,picture,svg,iframe,canvas,#__smart_va_pill,#__smart_player_ov{filter:invert(1) hue-rotate(180deg)!important}#__smart_player_ov video,#__smart_player_ov svg,#__smart_va_pill svg{filter:none!important}';(document.head||html).appendChild(s);}" +
+              "if(a>0.5&&lum<95){rm();return;}}}" +
+              "var s=document.getElementById('lumen_dark');if(!s){s=document.createElement('style');s.id='lumen_dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#121212!important}img,video,picture,svg,iframe,canvas,#__smart_va_pill,#__smart_player_ov{filter:invert(1) hue-rotate(180deg)!important}#__smart_player_ov video,#__smart_player_ov svg,#__smart_va_pill svg{filter:none!important}';(document.head||document.documentElement).appendChild(s);}" +
               "}catch(e){}})();"
             : "(function(){var s=document.getElementById('lumen_dark');if(s)s.remove();})();";
         return js;

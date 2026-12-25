@@ -101,9 +101,13 @@ public final class SmartReaderScript {
             "    +bodyHtml+'</article>';" +
             "  document.body.appendChild(ov);document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden';" +
             "  var prog=document.createElement('div');prog.id='lumen_rdr_prog';prog.style.cssText='position:fixed;top:0;left:0;height:2.5px;width:0%;background:linear-gradient(90deg,#38BDF8,#2563EB);z-index:2147483647;transition:width .1s linear;';document.body.appendChild(prog);" +
+            "  var lastSt=0,chromeHidden=false;" +
+            "  function setChromeHidden(h){chromeHidden=!!h;var tp=document.getElementById('lumen_rdr_top');var br=document.getElementById('lumen_rdr_bar');if(tp){tp.style.transform=h?'translateY(-140%)':'translateY(0)';tp.style.opacity=h?'0':'1';tp.style.pointerEvents=h?'none':'auto';}if(br){br.style.transform=h?'translateY(150%)':'translateY(0)';br.style.opacity=h?'0':'1';br.style.pointerEvents=h?'none':'auto';}}" +
+            "  ov.addEventListener('scroll',function(){var st=ov.scrollTop;var mh=Math.max(1,ov.scrollHeight-ov.clientHeight);prog.style.width=Math.min(100,Math.round((st/mh)*100))+'%';if(st<36){if(chromeHidden)setChromeHidden(false);}else if(st>lastSt+14){if(!chromeHidden)setChromeHidden(true);}else if(st<lastSt-10){if(chromeHidden)setChromeHidden(false);}lastSt=st;},{passive:true});" +
+            "  ov.addEventListener('click',function(ev){if(ev.target&&ev.target.closest&&ev.target.closest('a,button'))return;setChromeHidden(!chromeHidden);});" +
             // Floating Top Liquid Glass Pill (<- | domain · N min read | Aa)
             "  var top=document.createElement('div');top.id='lumen_rdr_top';" +
-            "  top.style.cssText='position:fixed;left:16px;right:16px;top:max(12px,calc(env(safe-area-inset-top,0px) + 10px));z-index:2147483647;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 7px;border-radius:999px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-family:-apple-system,system-ui,sans-serif;box-sizing:border-box;transition:transform .24s ease,opacity .22s ease;';" +
+            "  top.style.cssText='position:fixed;left:16px;right:16px;top:max(12px,calc(env(safe-area-inset-top,0px) + 10px));z-index:2147483647;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 7px;border-radius:999px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-family:-apple-system,system-ui,sans-serif;box-sizing:border-box;transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .22s ease;';" +
             "  top.innerHTML=" +
             "    '<button id=\"lr_back\" type=\"button\" style=\"border:0;width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;cursor:pointer;padding:0\">←</button>'" +
             "    +'<div id=\"lumen_rdr_meta\" style=\"flex:1;text-align:center;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.1px\">'+host+' · '+mins+' min read</div>'" +
@@ -111,7 +115,7 @@ public final class SmartReaderScript {
             "  document.body.appendChild(top);" +
             // Floating Bottom Liquid Glass Reader Dock (A- / A+ | 3 circular swatches | Speaker | X)
             "  var bar=document.createElement('div');bar.id='lumen_rdr_bar';" +
-            "  bar.style.cssText='position:fixed;left:16px;right:16px;bottom:max(18px,calc(env(safe-area-inset-bottom,0px) + 14px));z-index:2147483647;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:999px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-family:-apple-system,system-ui,sans-serif;box-sizing:border-box;transition:transform .24s ease,opacity .22s ease;';" +
+            "  bar.style.cssText='position:fixed;left:16px;right:16px;bottom:max(18px,calc(env(safe-area-inset-bottom,0px) + 14px));z-index:2147483647;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:999px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-family:-apple-system,system-ui,sans-serif;box-sizing:border-box;transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .22s ease;';" +
             "  var spSvg='<svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polygon points=\"11 5 6 9 2 9 2 15 6 15 11 19 11 5\" fill=\"currentColor\"></polygon><path d=\"M15.54 8.46a5 5 0 0 1 0 7.07\"></path><path d=\"M19.07 4.93a10 10 0 0 1 0 14.14\"></path></svg>';" +
             "  var xSvg='<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"></line><line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"></line></svg>';" +
             "  bar.innerHTML=" +
@@ -129,10 +133,6 @@ public final class SmartReaderScript {
             "      +'<button id=\"lr_ex\" type=\"button\" style=\"border:0;width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0\">'+xSvg+'</button>'" +
             "    +'</div>';" +
             "  document.body.appendChild(bar);" +
-            "  var barsHidden=false, lastY=0;" +
-            "  function setBarsHidden(hide){if(barsHidden===hide)return;barsHidden=hide;top.style.transform=hide?'translateY(-130%)':'translateY(0)';top.style.opacity=hide?'0':'1';top.style.pointerEvents=hide?'none':'auto';bar.style.transform=hide?'translateY(140%)':'translateY(0)';bar.style.opacity=hide?'0':'1';bar.style.pointerEvents=hide?'none':'auto';}" +
-            "  ov.addEventListener('scroll',function(){var y=ov.scrollTop||0;var mh=Math.max(1,ov.scrollHeight-ov.clientHeight);prog.style.width=Math.min(100,Math.round((y/mh)*100))+'%';var dy=y-lastY;if(y<40){setBarsHidden(false);}else if(dy>12){setBarsHidden(true);}else if(dy<-10){setBarsHidden(false);}if(Math.abs(dy)>6)lastY=y;},{passive:true});" +
-            "  ov.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('button,a'))return;setBarsHidden(!barsHidden);});" +
             "  var curFs=" + safeFont + ",isSerif=true;" +
             "  document.getElementById('lr_back').onclick=exitNow;" +
             "  document.getElementById('lr_ex').onclick=exitNow;" +
