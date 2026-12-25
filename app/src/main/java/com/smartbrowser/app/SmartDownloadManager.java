@@ -528,6 +528,64 @@ public class SmartDownloadManager {
         pool.execute(() -> runDownload(item));
     }
 
+    private boolean isSingleStreamPreferredHost(String url) {
+        if (url == null) return false;
+        String low = url.toLowerCase(Locale.US);
+        return low.contains("cdninstagram.com") || low.contains("fbcdn.net")
+            || low.contains("tiktokcdn") || low.contains("byteoversea")
+            || low.contains("twimg.com") || low.contains("xhcdn")
+            || low.contains("xhamster") || low.contains("xvideos")
+            || low.contains("pornhub") || low.contains("phncdn");
+    }
+
+    private String resolveCookiesForHop(String hopUrl, String fallbackCookies) {
+        try {
+            String ck = android.webkit.CookieManager.getInstance().getCookie(hopUrl);
+            if (ck != null && !ck.isEmpty()) return ck;
+        } catch (Throwable ignored) {}
+        return fallbackCookies != null ? fallbackCookies : "";
+    }
+
+    private String extractOriginForUrl(String rawUrl) {
+        try {
+            URL u = new URL(rawUrl);
+            int p = u.getPort();
+            return u.getProtocol() + "://" + u.getHost() + (p > 0 ? ":" + p : "") + "/";
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private HttpURLConnection openDownloadConn(String targetUrl, DownloadItem item, long rangeStart, String refererToSend, boolean followRedirects) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(targetUrl).openConnection();
+        c.setInstanceFollowRedirects(followRedirects);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(25000);
+        c.setRequestProperty("Accept", "*/*");
+        String ua = (item.userAgent != null && !item.userAgent.isEmpty())
+            ? item.userAgent
+            : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+        c.setRequestProperty("User-Agent", ua);
+        String ck = resolveCookiesForHop(targetUrl, item.cookies);
+        if (!ck.isEmpty()) c.setRequestProperty("Cookie", ck);
+        if (refererToSend != null && refererToSend.startsWith("http")) {
+            c.setRequestProperty("Referer", refererToSend);
+        }
+        if (rangeStart > 0) {
+            c.setRequestProperty("Range", "bytes=" + rangeStart + "-");
+        }
+        c.connect();
+        return c;
+    }
+
+    private String formatHttpFailure(int code) {
+        if (code == 403) return "HTTP 403 (link expired or blocked)";
+        if (code == 404) return "HTTP 404 (file not found)";
+        if (code == 410) return "HTTP 410 (link expired)";
+        if (code == 416) return "HTTP 416 (range rejected)";
+        return "HTTP " + code;
+    }
+
     private void runDownload(DownloadItem item) {
         HttpURLConnection conn = null;
         InputStream in = null;
@@ -541,39 +599,41 @@ public class SmartDownloadManager {
             boolean hasMultiResumeMeta = metaFile.exists() && partFile.exists() && item.totalBytes > 0 && partFile.length() == item.totalBytes;
             long existingLen = (!hasMultiResumeMeta && partFile.exists()) ? partFile.length() : 0L;
             String currentUrl = item.url;
+            String activeRef = (item.referer != null && item.referer.startsWith("http")) ? item.referer : "";
 
             // Follow redirects manually (up to 6 hops) so headers/Range stay intact
             int code = -1;
-            for (int hop = 0; hop < 6; hop++) {
+            boolean retried416 = false;
+            boolean retried403 = false;
+            for (int hop = 0; hop < 8; hop++) {
                 if (item.pauseRequested || item.cancelRequested) break;
-                URL u = new URL(currentUrl);
-                conn = (HttpURLConnection) u.openConnection();
-                conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(25000);
-                if (item.userAgent != null && !item.userAgent.isEmpty()) {
-                    conn.setRequestProperty("User-Agent", item.userAgent);
-                }
-                if (item.cookies != null && !item.cookies.isEmpty()) {
-                    conn.setRequestProperty("Cookie", item.cookies);
-                }
-                if (item.referer != null && !item.referer.isEmpty() && item.referer.startsWith("http")) {
-                    conn.setRequestProperty("Referer", item.referer);
-                }
-                if (existingLen > 0) {
-                    conn.setRequestProperty("Range", "bytes=" + existingLen + "-");
-                }
-                conn.connect();
+                conn = openDownloadConn(currentUrl, item, existingLen, activeRef, false);
                 code = conn.getResponseCode();
                 if (code == HttpURLConnection.HTTP_MOVED_PERM
                         || code == HttpURLConnection.HTTP_MOVED_TEMP
                         || code == HttpURLConnection.HTTP_SEE_OTHER
                         || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");
+                    URL baseU = new URL(currentUrl);
                     conn.disconnect();
                     conn = null;
                     if (loc == null || loc.isEmpty()) break;
-                    currentUrl = new URL(u, loc).toString();
+                    currentUrl = new URL(baseU, loc).toString();
+                    continue;
+                }
+                if (code == 416 && existingLen > 0 && !retried416) {
+                    retried416 = true;
+                    conn.disconnect();
+                    conn = null;
+                    existingLen = 0L;
+                    try { if (partFile.exists()) partFile.delete(); } catch (Throwable ignored) {}
+                    continue;
+                }
+                if ((code == 403 || code == 401) && !retried403) {
+                    retried403 = true;
+                    conn.disconnect();
+                    conn = null;
+                    activeRef = activeRef.isEmpty() ? extractOriginForUrl(currentUrl) : "";
                     continue;
                 }
                 break;
@@ -598,7 +658,7 @@ public class SmartDownloadManager {
             }
 
             if (conn == null || (code != 200 && code != 206)) {
-                throw new Exception("HTTP " + code);
+                throw new Exception(formatHttpFailure(code));
             }
 
             boolean append = (code == 206 && existingLen > 0);
@@ -629,13 +689,14 @@ public class SmartDownloadManager {
 
             String acceptRanges = conn.getHeaderField("Accept-Ranges");
             long multiTotalLen = hasMultiResumeMeta ? item.totalBytes : contentLen;
-            boolean canMulti = (hasMultiResumeMeta && code == 200)
+            boolean allowMultiHost = !isSingleStreamPreferredHost(currentUrl);
+            boolean canMulti = allowMultiHost && ((hasMultiResumeMeta && code == 200)
                     || (isFastDownloadEnabled()
                     && !append
                     && code == 200
                     && contentLen >= (2L * 1024L * 1024L)
                     && acceptRanges != null
-                    && acceptRanges.toLowerCase(Locale.US).contains("bytes"));
+                    && acceptRanges.toLowerCase(Locale.US).contains("bytes")));
 
             if (canMulti) {
                 try { conn.disconnect(); } catch (Throwable ignored) {}
@@ -656,7 +717,7 @@ public class SmartDownloadManager {
                     SmartDownloadService.notifyProgress(appCtx);
                     return;
                 }
-                if (multiOk) {
+                if (multiOk && partFile.exists() && partFile.length() > 0L) {
                     String finalUri = publishToPublicDownloads(partFile, item.fileName, item.mimeType);
                     if (item.totalBytes <= 0) item.totalBytes = item.downloadedBytes;
                     item.savedUri = finalUri;
@@ -673,18 +734,20 @@ public class SmartDownloadManager {
                 }
                 // Seamless fallback to single-stream download if server rejected parallel Range requests
                 deleteTempFile(item);
+                append = false;
+                existingLen = 0L;
                 item.downloadedBytes = 0L;
-                URL fallbackUrl = new URL(currentUrl);
-                conn = (HttpURLConnection) fallbackUrl.openConnection();
-                conn.setInstanceFollowRedirects(true);
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(25000);
-                if (item.userAgent != null && !item.userAgent.isEmpty()) conn.setRequestProperty("User-Agent", item.userAgent);
-                if (item.cookies != null && !item.cookies.isEmpty()) conn.setRequestProperty("Cookie", item.cookies);
-                if (item.referer != null && !item.referer.isEmpty() && item.referer.startsWith("http")) conn.setRequestProperty("Referer", item.referer);
-                conn.connect();
+                conn = openDownloadConn(currentUrl, item, 0L, activeRef, true);
                 int fCode = conn.getResponseCode();
-                if (fCode != 200 && fCode != 206) throw new Exception("HTTP " + fCode);
+                if (fCode == 403 || fCode == 401) {
+                    conn.disconnect();
+                    String altRef = activeRef.isEmpty() ? extractOriginForUrl(currentUrl) : "";
+                    conn = openDownloadConn(currentUrl, item, 0L, altRef, true);
+                    fCode = conn.getResponseCode();
+                }
+                if (fCode != 200 && fCode != 206) throw new Exception(formatHttpFailure(fCode));
+                long fLen = conn.getContentLengthLong();
+                if (fLen > 0) item.totalBytes = fLen;
             }
 
             int bufSize = isFastDownloadEnabled() ? 65536 : 16384;
@@ -751,6 +814,9 @@ public class SmartDownloadManager {
                 notifyUpdated();
                 SmartDownloadService.notifyProgress(appCtx);
                 return;
+            }
+            if (!partFile.exists() || partFile.length() <= 0L) {
+                throw new Exception("Empty response (0 B)");
             }
 
             // Copy finished temp file into public Downloads folder
