@@ -31,6 +31,7 @@ public class SmartState {
         public boolean onHome = true;
         public String url = "";
         public String title = "Start Page";
+        public String parentTabId = "";
         public long lastActiveAt = System.currentTimeMillis();
 
         public TabItem(String id) {
