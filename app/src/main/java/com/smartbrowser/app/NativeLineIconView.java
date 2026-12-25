@@ -553,6 +553,105 @@ public class NativeLineIconView extends View {
                 c.drawLine(4*s, 17*s, 20*s, 17*s, p);
                 c.drawCircle(10*s, 17*s, 2.1f*s, fillP);
                 break;
+            case "arrow_left":
+                c.drawLine(19*s, 12*s, 5.5f*s, 12*s, p);
+                path.moveTo(11.5f*s, 6*s);
+                path.lineTo(5.2f*s, 12*s);
+                path.lineTo(11.5f*s, 18*s);
+                c.drawPath(path, p);
+                break;
+            case "arrow_right":
+                c.drawLine(5*s, 12*s, 18.5f*s, 12*s, p);
+                path.moveTo(12.5f*s, 6*s);
+                path.lineTo(18.8f*s, 12*s);
+                path.lineTo(12.5f*s, 18*s);
+                c.drawPath(path, p);
+                break;
+            case "chevron_right":
+                path.moveTo(9.2f*s, 6.2f*s);
+                path.lineTo(15.2f*s, 12*s);
+                path.lineTo(9.2f*s, 17.8f*s);
+                c.drawPath(path, p);
+                break;
+            case "info":
+                c.drawCircle(12*s, 12*s, 8.6f*s, p);
+                c.drawLine(12*s, 11.2f*s, 12*s, 16.2f*s, p);
+                c.drawCircle(12*s, 7.8f*s, 0.9f*s, fillP);
+                break;
+            case "minus":
+                c.drawLine(5.5f*s, 12*s, 18.5f*s, 12*s, p);
+                break;
+            case "check":
+                path.moveTo(5.5f*s, 12.6f*s);
+                path.lineTo(10.0f*s, 17.0f*s);
+                path.lineTo(18.8f*s, 7.6f*s);
+                c.drawPath(path, p);
+                break;
+            case "palette":
+                path.moveTo(12*s, 3.6f*s);
+                path.cubicTo(6.9f*s, 3.6f*s, 3.5f*s, 7.2f*s, 3.5f*s, 12f*s);
+                path.cubicTo(3.5f*s, 16.8f*s, 7.1f*s, 20.4f*s, 11.8f*s, 20.4f*s);
+                path.cubicTo(13.6f*s, 20.4f*s, 14.5f*s, 19.3f*s, 14.5f*s, 18.1f*s);
+                path.cubicTo(14.5f*s, 17.1f*s, 13.9f*s, 16.2f*s, 14.6f*s, 15.2f*s);
+                path.cubicTo(15.2f*s, 14.4f*s, 16.3f*s, 14.4f*s, 17.5f*s, 14.4f*s);
+                path.cubicTo(19.4f*s, 14.4f*s, 20.6f*s, 13.1f*s, 20.6f*s, 11.3f*s);
+                path.cubicTo(20.6f*s, 6.8f*s, 16.8f*s, 3.6f*s, 12*s, 3.6f*s);
+                path.close();
+                c.drawPath(path, p);
+                c.drawCircle(8.2f*s, 10.6f*s, 1.25f*s, fillP);
+                c.drawCircle(11.3f*s, 7.8f*s, 1.25f*s, fillP);
+                c.drawCircle(15.4f*s, 8.8f*s, 1.25f*s, fillP);
+                c.drawCircle(8.8f*s, 15.0f*s, 1.25f*s, fillP);
+                break;
+            case "cloud_filled":
+                path.moveTo(7.2f*s, 17.4f*s);
+                path.lineTo(17.2f*s, 17.4f*s);
+                path.cubicTo(19.6f*s, 17.4f*s, 21.2f*s, 15.7f*s, 21.2f*s, 13.6f*s);
+                path.cubicTo(21.2f*s, 11.7f*s, 19.9f*s, 10.2f*s, 18.1f*s, 9.9f*s);
+                path.cubicTo(17.6f*s, 7.1f*s, 15.2f*s, 5.2f*s, 12.2f*s, 5.2f*s);
+                path.cubicTo(9.1f*s, 5.2f*s, 6.7f*s, 7.3f*s, 6.3f*s, 10.2f*s);
+                path.cubicTo(4.3f*s, 10.5f*s, 2.8f*s, 12.1f*s, 2.8f*s, 14.0f*s);
+                path.cubicTo(2.8f*s, 15.9f*s, 4.7f*s, 17.4f*s, 7.2f*s, 17.4f*s);
+                path.close();
+                c.drawPath(path, fillP);
+                break;
+            case "users":
+                c.drawCircle(9.1f*s, 8.6f*s, 2.5f*s, fillP);
+                c.drawCircle(15.2f*s, 9.4f*s, 2.1f*s, fillP);
+                path.moveTo(4.6f*s, 17.6f*s);
+                path.cubicTo(4.6f*s, 14.3f*s, 6.6f*s, 12.6f*s, 9.1f*s, 12.6f*s);
+                path.cubicTo(11.6f*s, 12.6f*s, 13.6f*s, 14.3f*s, 13.6f*s, 17.6f*s);
+                path.close();
+                c.drawPath(path, fillP);
+                android.graphics.Path p2 = new android.graphics.Path();
+                p2.moveTo(13.4f*s, 17.6f*s);
+                p2.cubicTo(13.5f*s, 14.9f*s, 14.5f*s, 13.3f*s, 16.0f*s, 13.1f*s);
+                p2.cubicTo(17.9f*s, 12.9f*s, 19.6f*s, 14.6f*s, 19.6f*s, 17.6f*s);
+                p2.close();
+                c.drawPath(p2, fillP);
+                break;
+            case "location_pin":
+                path.moveTo(12*s, 20.6f*s);
+                path.cubicTo(12*s, 20.6f*s, 6.0f*s, 14.8f*s, 6.0f*s, 10.2f*s);
+                path.cubicTo(6.0f*s, 6.7f*s, 8.7f*s, 4.0f*s, 12*s, 4.0f*s);
+                path.cubicTo(15.3f*s, 4.0f*s, 18.0f*s, 6.7f*s, 18.0f*s, 10.2f*s);
+                path.cubicTo(18.0f*s, 14.8f*s, 12*s, 20.6f*s, 12*s, 20.6f*s);
+                path.close();
+                c.drawPath(path, p);
+                c.drawCircle(12*s, 10.1f*s, 2.3f*s, p);
+                break;
+            case "opendns_shield":
+                c.drawCircle(12*s, 12*s, 7.6f*s, p);
+                c.drawCircle(12*s, 12*s, 3.3f*s, p);
+                c.drawLine(12*s, 4.4f*s, 12*s, 8.7f*s, p);
+                c.drawLine(12*s, 15.3f*s, 12*s, 19.6f*s, p);
+                c.drawLine(4.4f*s, 12*s, 8.7f*s, 12*s, p);
+                c.drawLine(15.3f*s, 12*s, 19.6f*s, 12*s, p);
+                c.drawLine(6.8f*s, 6.8f*s, 9.7f*s, 9.7f*s, p);
+                c.drawLine(14.3f*s, 14.3f*s, 17.2f*s, 17.2f*s, p);
+                c.drawLine(17.2f*s, 6.8f*s, 14.3f*s, 9.7f*s, p);
+                c.drawLine(9.7f*s, 14.3f*s, 6.8f*s, 17.2f*s, p);
+                break;
         }
         c.restore();
     }
