@@ -1,0 +1,75 @@
+name: Build Smart Browser APK (Debug + Signed Release)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read App Version
+        run: |
+          VERSION=$(grep -E 'versionName\s+"' app/build.gradle | head -n 1 | sed -E 's/.*"(.*)".*/\1/')
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "Detected Smart Browser version: ${VERSION}"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Accept Android SDK Licenses (API 37)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Run Unit Tests
+        run: gradle testDebugUnitTest --no-daemon
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare Debug APK artifact
+        run: cp app/build/outputs/apk/debug/app-debug.apk "SmartBrowser-v${VERSION}-Debug.apk"
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartBrowser-v${{ env.VERSION }}-Debug
+          path: SmartBrowser-v${{ env.VERSION }}-Debug.apk
+
+      - name: Build Signed Release APK (if Secrets configured)
+        id: release_build
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_FILE: smartbrowser-release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > app/smartbrowser-release.jks
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "SmartBrowser-v${VERSION}-Release-Signed.apk"
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release secrets not configured yet; skipping Release APK."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload Signed Release APK
+        if: steps.release_build.outputs.built == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartBrowser-v${{ env.VERSION }}-Release-Signed
+          path: SmartBrowser-v${{ env.VERSION }}-Release-Signed.apk
+
