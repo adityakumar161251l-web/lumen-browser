@@ -29935,6 +29935,7 @@ public class MainActivity extends Activity {
                 group.addView(r);
             };
 
+            addAct.accept(new String[]{"download", "#0EA5E9", "Video Downloader (Link)", ""}, () -> openUniversalVideoDownloaderDialog(isDark));
             addAct.accept(new String[]{"download", "#DB2777", "Media Sniffer", ""}, onOpenSniffer);
             addAct.accept(new String[]{"reload",   "#0284C7", "Refresh List", ""}, onRefresh);
             addAct.accept(new String[]{"trash",    "#F59E0B", "Clear Completed", ""}, () -> { mgr.clearCompleted(); onRefresh.run(); });
@@ -30261,6 +30262,370 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** v2.0.7: Universal Link Video & Audio Downloader with Quality Picker */
+    private void openUniversalVideoDownloaderDialog(final boolean isDark) {
+        try {
+            final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
+            final android.app.Dialog dlg = createLiquidNativeSheet(
+                isDark, "Video Downloader", null, 0, null, "Done", false, 0.80f, bodyRef);
+            final android.widget.LinearLayout body = bodyRef[0];
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+            final int accent = getActiveAccentColor(isDark);
+
+            TextView subTv = new TextView(this);
+            subTv.setText("Paste any video link from any website or app to download Video or Audio.");
+            subTv.setTextColor(ink2);
+            subTv.setTextSize(12.5f);
+            android.widget.LinearLayout.LayoutParams sLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sLp.bottomMargin = dpToPx(12);
+            body.addView(subTv, sLp);
+
+            // URL input row + Paste button
+            android.widget.LinearLayout inRow = new android.widget.LinearLayout(this);
+            inRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            inRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            inRow.setBackground(makeRefCard(isDark, 18, "#FFFFFF"));
+            inRow.setPadding(dpToPx(12), dpToPx(6), dpToPx(8), dpToPx(6));
+
+            final android.widget.EditText urlEt = new android.widget.EditText(this);
+            urlEt.setHint("https://... paste video link here");
+            urlEt.setTextColor(ink1);
+            urlEt.setHintTextColor(ink2);
+            urlEt.setTextSize(13.5f);
+            urlEt.setSingleLine(true);
+            urlEt.setBackground(null);
+            urlEt.setPadding(dpToPx(2), dpToPx(8), dpToPx(8), dpToPx(8));
+            inRow.addView(urlEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView pasteBtn = new TextView(this);
+            pasteBtn.setText("Paste");
+            pasteBtn.setTextColor(isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#0284C7"));
+            pasteBtn.setTextSize(12.5f);
+            pasteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            pasteBtn.setBackground(makeRoundBg(isDark ? Color.argb(45, 56, 189, 248) : Color.argb(26, 2, 132, 199), 99, 0, 0));
+            pasteBtn.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
+            attachIosSpringPress(pasteBtn);
+            pasteBtn.setOnClickListener(v -> {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                        CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                        if (cs != null && !cs.toString().trim().isEmpty()) {
+                            urlEt.setText(cs.toString().trim());
+                            urlEt.setSelection(urlEt.getText().length());
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            });
+            inRow.addView(pasteBtn);
+
+            android.widget.LinearLayout.LayoutParams irLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            irLp.bottomMargin = dpToPx(10);
+            body.addView(inRow, irLp);
+
+            // Format selector row: [Video (MP4)] [Audio (M4A/MP3)]  +  [Fetch] button
+            android.widget.LinearLayout modeRow = new android.widget.LinearLayout(this);
+            modeRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            modeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+            final boolean[] audioMode = new boolean[]{ false };
+            final TextView vidTab = new TextView(this);
+            vidTab.setText("Video");
+            vidTab.setTextSize(12.8f);
+            vidTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            vidTab.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
+            attachIosSpringPress(vidTab);
+
+            final TextView audTab = new TextView(this);
+            audTab.setText("Audio");
+            audTab.setTextSize(12.8f);
+            audTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            audTab.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
+            attachIosSpringPress(audTab);
+
+            android.widget.LinearLayout.LayoutParams tLp1 = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tLp1.rightMargin = dpToPx(8);
+            modeRow.addView(vidTab, tLp1);
+            modeRow.addView(audTab, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            View spacer = new View(this);
+            modeRow.addView(spacer, new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+
+            final TextView fetchBtn = new TextView(this);
+            fetchBtn.setText("Fetch Qualities");
+            fetchBtn.setTextColor(Color.WHITE);
+            fetchBtn.setTextSize(13f);
+            fetchBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            fetchBtn.setBackground(makeRoundBg(accent, 99, 0, 0));
+            fetchBtn.setPadding(dpToPx(16), dpToPx(9), dpToPx(16), dpToPx(9));
+            attachIosSpringPress(fetchBtn);
+            modeRow.addView(fetchBtn);
+
+            android.widget.LinearLayout.LayoutParams mrLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mrLp.bottomMargin = dpToPx(14);
+            body.addView(modeRow, mrLp);
+
+            final TextView statusTv = new TextView(this);
+            statusTv.setTextColor(ink2);
+            statusTv.setTextSize(12.5f);
+            statusTv.setVisibility(View.GONE);
+            android.widget.LinearLayout.LayoutParams stLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            stLp.bottomMargin = dpToPx(10);
+            body.addView(statusTv, stLp);
+
+            final android.widget.LinearLayout resultsBox = new android.widget.LinearLayout(this);
+            resultsBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.addView(resultsBox);
+
+            // Store last resolved results: [kind("VIDEO"|"AUDIO"), label, url, fileName, referer]
+            final java.util.ArrayList<String[]> resolvedItems = new java.util.ArrayList<>();
+            final String[] lastInputUrl = new String[]{ "" };
+            final String[] lastTitle = new String[]{ "" };
+
+            final Runnable[] renderResults = new Runnable[1];
+            final Runnable syncModePills = () -> {
+                vidTab.setBackground(makeRoundBg(!audioMode[0] ? accent : (isDark ? Color.argb(40, 148, 163, 184) : Color.argb(26, 15, 23, 42)), 99, 0, 0));
+                vidTab.setTextColor(!audioMode[0] ? Color.WHITE : ink2);
+                audTab.setBackground(makeRoundBg(audioMode[0] ? accent : (isDark ? Color.argb(40, 148, 163, 184) : Color.argb(26, 15, 23, 42)), 99, 0, 0));
+                audTab.setTextColor(audioMode[0] ? Color.WHITE : ink2);
+                if (renderResults[0] != null) renderResults[0].run();
+            };
+
+            renderResults[0] = () -> {
+                resultsBox.removeAllViews();
+                if (resolvedItems.isEmpty()) return;
+                if (!lastTitle[0].isEmpty()) {
+                    TextView tt = new TextView(this);
+                    tt.setText(lastTitle[0]);
+                    tt.setTextColor(ink1);
+                    tt.setTextSize(13.8f);
+                    tt.setTypeface(null, android.graphics.Typeface.BOLD);
+                    tt.setMaxLines(2);
+                    tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    android.widget.LinearLayout.LayoutParams ttLp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    ttLp.bottomMargin = dpToPx(10);
+                    resultsBox.addView(tt, ttLp);
+                }
+                String wantKind = audioMode[0] ? "AUDIO" : "VIDEO";
+                int shown = 0;
+                for (final String[] it : resolvedItems) {
+                    if (!wantKind.equals(it[0])) continue;
+                    shown++;
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    row.setBackground(makeRefCard(isDark, 16, "#FFFFFF"));
+                    row.setPadding(dpToPx(14), dpToPx(11), dpToPx(12), dpToPx(11));
+
+                    android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
+                    txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    TextView l1 = new TextView(this);
+                    l1.setText(it[1]);
+                    l1.setTextColor(ink1); l1.setTextSize(13.8f); l1.setTypeface(null, android.graphics.Typeface.BOLD);
+                    TextView l2 = new TextView(this);
+                    l2.setText(audioMode[0] ? "Audio Download (M4A / MP3)" : (it[2].toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS Stream · Tap to download" : "Direct Video Download"));
+                    l2.setTextColor(ink2); l2.setTextSize(11.6f);
+                    txtCol.addView(l1); txtCol.addView(l2);
+                    row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    FrameLayout dlBtn = new FrameLayout(this);
+                    dlBtn.setBackground(makeRoundBg(accent, 12, 0, 0));
+                    dlBtn.addView(new NativeLineIconView(this, "download", Color.WHITE, 2.2f),
+                        new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), android.view.Gravity.CENTER));
+                    row.addView(dlBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(36)));
+                    attachIosSpringPress(row);
+
+                    row.setOnClickListener(v -> {
+                        String u = it[2];
+                        String fn = it[3];
+                        if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
+                            downloadHlsStreamToFile(u, fn);
+                        } else {
+                            String ua = getActiveWebViewUserAgent();
+                            String ck = "";
+                            try {
+                                android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                                ck = cm.getCookie(u);
+                                if ((ck == null || ck.isEmpty()) && !it[4].isEmpty()) ck = cm.getCookie(it[4]);
+                            } catch (Throwable ignored) {}
+                            String mime = audioMode[0] ? "audio/mp4" : "video/mp4";
+                            SmartDownloadManager.getInstance(MainActivity.this)
+                                .enqueue(u, ua, ck != null ? ck : "", mime, fn, -1L, it[4]);
+                            android.widget.Toast.makeText(MainActivity.this, "Downloading " + fn, android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                        dlg.dismiss();
+                    });
+
+                    android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rLp.bottomMargin = dpToPx(8);
+                    resultsBox.addView(row, rLp);
+                }
+                if (shown == 0) {
+                    TextView em = new TextView(this);
+                    em.setText(audioMode[0] ? "No separate audio track found for this link — switch to Video tab." : "No video stream found — switch to Audio tab or open in browser.");
+                    em.setTextColor(ink2); em.setTextSize(12.5f);
+                    em.setPadding(dpToPx(4), dpToPx(8), dpToPx(4), dpToPx(8));
+                    resultsBox.addView(em);
+                }
+            };
+
+            vidTab.setOnClickListener(v -> { audioMode[0] = false; syncModePills.run(); });
+            audTab.setOnClickListener(v -> { audioMode[0] = true; syncModePills.run(); });
+            syncModePills.run();
+
+            fetchBtn.setOnClickListener(v -> {
+                String rawIn = urlEt.getText() != null ? urlEt.getText().toString().trim() : "";
+                // Extract first http(s) URL if user pasted share text like "Check this out https://..."
+                java.util.regex.Matcher um = java.util.regex.Pattern.compile("https?://[^\\s\"'<>]+").matcher(rawIn);
+                if (um.find()) rawIn = um.group();
+                if (!rawIn.startsWith("http://") && !rawIn.startsWith("https://")) {
+                    android.widget.Toast.makeText(this, "Please paste a valid http/https video link", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String lowIn = rawIn.toLowerCase(java.util.Locale.US);
+                if (lowIn.contains("youtube.com") || lowIn.contains("youtu.be")) {
+                    statusTv.setText("YouTube downloads are not supported.");
+                    statusTv.setVisibility(View.VISIBLE);
+                    resultsBox.removeAllViews();
+                    return;
+                }
+                final String targetUrl = rawIn;
+                lastInputUrl[0] = targetUrl;
+                resolvedItems.clear();
+                resultsBox.removeAllViews();
+                statusTv.setText("Analyzing link & finding qualities…");
+                statusTv.setVisibility(View.VISIBLE);
+                fetchBtn.setEnabled(false);
+                fetchBtn.setAlpha(0.6f);
+
+                new Thread(() -> {
+                    final java.util.ArrayList<String[]> found = new java.util.ArrayList<>();
+                    String pageTitle = "";
+                    try {
+                        String low = targetUrl.toLowerCase(java.util.Locale.US);
+                        String cleanDirect = stripByteRangeParams(targetUrl);
+                        String tsName = "SmartVideo_" + System.currentTimeMillis();
+                        // 1. Direct .m3u8 master playlist
+                        if (low.contains(".m3u8")) {
+                            found.add(new String[]{"VIDEO", "Auto / Best Quality (HLS)", cleanDirect, tsName + ".mp4", targetUrl});
+                        } else if (low.matches(".*\\.(mp4|m4v|webm|mkv)(\\?.*)?$")) {
+                            found.add(new String[]{"VIDEO", "Original Video Quality (MP4)", cleanDirect, tsName + ".mp4", targetUrl});
+                        } else if (low.matches(".*\\.(mp3|m4a|aac|ogg|wav)(\\?.*)?$")) {
+                            found.add(new String[]{"AUDIO", "Original Audio Track", cleanDirect, tsName + ".m4a", targetUrl});
+                        } else {
+                            // 2. Fetch webpage HTML with Cookies + User-Agent to extract video & audio URLs
+                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(targetUrl).openConnection();
+                            conn.setConnectTimeout(12000);
+                            conn.setReadTimeout(15000);
+                            conn.setInstanceFollowRedirects(true);
+                            conn.setRequestProperty("User-Agent", getActiveWebViewUserAgent());
+                            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                            String ck = android.webkit.CookieManager.getInstance().getCookie(targetUrl);
+                            if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                            int code = conn.getResponseCode();
+                            String finalUrl = conn.getURL() != null ? conn.getURL().toString() : targetUrl;
+                            String ct = conn.getContentType() != null ? conn.getContentType().toLowerCase(java.util.Locale.US) : "";
+                            if (ct.startsWith("video/")) {
+                                found.add(new String[]{"VIDEO", "Original Video Quality (MP4)", stripByteRangeParams(finalUrl), tsName + ".mp4", targetUrl});
+                            } else if (ct.startsWith("audio/")) {
+                                found.add(new String[]{"AUDIO", "Original Audio Track", stripByteRangeParams(finalUrl), tsName + ".m4a", targetUrl});
+                            } else if (code >= 200 && code < 400) {
+                                java.io.InputStream is = conn.getInputStream();
+                                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                                byte[] buf = new byte[8192];
+                                int n, total = 0;
+                                while ((n = is.read(buf)) > 0 && total < 1200000) { bos.write(buf, 0, n); total += n; }
+                                is.close();
+                                String html = bos.toString("UTF-8");
+                                // Title
+                                java.util.regex.Matcher tm = java.util.regex.Pattern.compile("property=[\"']og:title[\"'][^>]*content=[\"']([^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                if (tm.find()) pageTitle = android.text.Html.fromHtml(tm.group(1)).toString().trim();
+                                else {
+                                    java.util.regex.Matcher tm2 = java.util.regex.Pattern.compile("<title[^>]*>([^<]+)</title>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                    if (tm2.find()) pageTitle = android.text.Html.fromHtml(tm2.group(1)).toString().trim();
+                                }
+                                // Unescape JSON slashes
+                                String unesc = html.replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&");
+                                java.util.LinkedHashSet<String> seenU = new java.util.LinkedHashSet<>();
+                                String[] pats = new String[]{
+                                    "property=[\"']og:video(?::secure_url)?[\"'][^>]*content=[\"'](https?://[^\"']+)[\"']",
+                                    "\"(?:playable_url_quality_hd|browser_native_hd_url|playable_url|browser_native_sd_url|video_url|contentUrl)\"\\s*:\\s*\"(https?://[^\"]+)\"",
+                                    "<BaseURL>(https?://[^<]+)</BaseURL>",
+                                    "(https?://[^\\s\"'<>\\\\]+\\.(?:mp4|m3u8|webm|m4a|mp3)(?:\\?[^\\s\"'<>\\\\]*)?)"
+                                };
+                                for (String pat : pats) {
+                                    java.util.regex.Matcher mm = java.util.regex.Pattern.compile(pat, java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
+                                    while (mm.find() && seenU.size() < 12) {
+                                        String cand = stripByteRangeParams(mm.group(1));
+                                        String cl = cand.toLowerCase(java.util.Locale.US);
+                                        if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
+                                        if (cl.contains(".jpg") || cl.contains(".png") || cl.contains(".webp") || cl.contains(".heic") || cl.contains(".js") || cl.contains(".css")) continue;
+                                        if (!seenU.add(cand)) continue;
+                                        String cls = classifyMediaUrl(cand);
+                                        boolean isAud = "AUDIO".equals(cls) || cl.contains(".mp3") || cl.contains(".m4a") || cl.contains("dash_baseline_audio");
+                                        if (isAud) {
+                                            found.add(new String[]{"AUDIO", "Audio Track (" + (found.size() + 1) + ")", cand, tsName + ".m4a", finalUrl});
+                                        } else {
+                                            String ql = cl.contains("1080") || cl.contains("_hd") ? "1080p Full HD"
+                                                : (cl.contains("720") ? "720p HD"
+                                                : (cl.contains("480") ? "480p SD"
+                                                : (cl.contains("360") ? "360p"
+                                                : (cl.contains(".m3u8") ? "HLS Stream (Auto Quality)" : "HD Video (" + (found.size() + 1) + ")"))));
+                                            found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl});
+                                        }
+                                    }
+                                }
+                            }
+                            conn.disconnect();
+                        }
+                    } catch (Throwable ignored) {}
+
+                    final String finalTitle = pageTitle;
+                    runOnUiThread(() -> {
+                        fetchBtn.setEnabled(true);
+                        fetchBtn.setAlpha(1f);
+                        lastTitle[0] = finalTitle;
+                        resolvedItems.clear();
+                        resolvedItems.addAll(found);
+                        if (found.isEmpty()) {
+                            statusTv.setText("Direct stream protected by site JS — open it in browser to auto-capture!");
+                            resultsBox.removeAllViews();
+                            TextView openBtn = new TextView(MainActivity.this);
+                            openBtn.setText("Open in Browser & Capture Video");
+                            openBtn.setTextColor(Color.WHITE);
+                            openBtn.setTextSize(13.5f);
+                            openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                            openBtn.setGravity(android.view.Gravity.CENTER);
+                            openBtn.setBackground(makeRoundBg(accent, 16, 0, 0));
+                            openBtn.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
+                            attachIosSpringPress(openBtn);
+                            openBtn.setOnClickListener(ov -> {
+                                dlg.dismiss();
+                                emitToolbarAction("navigate", targetUrl);
+                            });
+                            resultsBox.addView(openBtn, new android.widget.LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        } else {
+                            statusTv.setText("Found " + found.size() + " downloadable stream(s). Tap any quality to download:");
+                            renderResults[0].run();
+                        }
+                    });
+                }).start();
+            });
+
+            dlg.show();
+        } catch (Throwable t) {
+            android.util.Log.w("SmartVDL", "openUniversalVideoDownloaderDialog failed", t);
+        }
+    }
+
     private void openSmartAddonsHubDialog(final boolean isDark) {
         try {
             final android.app.Dialog hubDlg = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
@@ -30420,6 +30785,39 @@ public class MainActivity extends Activity {
                 grLp.bottomMargin = dpToPx(11);
                 body.addView(gRow, grLp);
             }
+
+            // Featured Add-on: Universal Video Downloader (Paste any link -> Video / Audio + Quality)
+            android.widget.LinearLayout vdlCard = new android.widget.LinearLayout(this);
+            vdlCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            vdlCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            vdlCard.setBackground(makeGeminiGlassCard(isDark, 22));
+            vdlCard.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            applyLiquidElevation(vdlCard, 6, shadowCol);
+            attachIosSpringPress(vdlCard);
+            FrameLayout vdlBadge = makeGeminiCircleBadge(isDark, "download", isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#0284C7"), Color.parseColor("#38BDF8"), 42, 20);
+            android.widget.LinearLayout.LayoutParams vbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
+            vbLp.rightMargin = dpToPx(12);
+            vdlCard.addView(vdlBadge, vbLp);
+            android.widget.LinearLayout vdlCol = new android.widget.LinearLayout(this);
+            vdlCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            TextView vdlT1 = new TextView(this);
+            vdlT1.setText("Video Downloader (Link)");
+            vdlT1.setTextColor(ink1); vdlT1.setTextSize(14.2f); vdlT1.setTypeface(null, android.graphics.Typeface.BOLD);
+            TextView vdlT2 = new TextView(this);
+            vdlT2.setText("Paste any video link · Video / Audio · Quality picker");
+            vdlT2.setTextColor(ink2); vdlT2.setTextSize(11.6f);
+            vdlCol.addView(vdlT1); vdlCol.addView(vdlT2);
+            vdlCard.addView(vdlCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView vdlArr = new TextView(this);
+            vdlArr.setText("›"); vdlArr.setTextColor(ink2); vdlArr.setTextSize(22f);
+            vdlCard.addView(vdlArr);
+            vdlCard.setOnClickListener(v -> {
+                hubDlg.dismiss();
+                openUniversalVideoDownloaderDialog(isDark);
+            });
+            android.widget.LinearLayout.LayoutParams vcLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            vcLp.bottomMargin = dpToPx(12);
+            body.addView(vdlCard, vcLp);
 
             // SECTION 2: Extensions (Unified Frosted Glass Card with Circular Glossy Icon Badges)
             TextView exLbl = new TextView(this);
