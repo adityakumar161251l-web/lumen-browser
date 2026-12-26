@@ -9619,38 +9619,39 @@ public class MainActivity extends Activity {
                             meta.addView(subTv);
                             row.addView(meta, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                            // Inline Glossy Liquid Glass Action Pill Button ("Open" / "‖ Pause" / "Resume")
-                            TextView actBtn = new TextView(MainActivity.this);
-                            actBtn.setText(isDone ? "Open" : (isRun ? "\u2016 Pause" : "Resume"));
-                            actBtn.setTextSize(12.5f);
-                            actBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                            if (isRun) {
-                                actBtn.setTextColor(isDark ? Color.parseColor("#E5BA67") : Color.parseColor("#9A5B13"));
-                                actBtn.setBackground(makeRoundBg(
-                                    isDark ? Color.parseColor("#33291A") : Color.parseColor("#FBF0D9"),
-                                    99,
-                                    isDark ? Color.parseColor("#4F3F26") : Color.parseColor("#F2DFB6"), 1));
-                            } else {
-                                actBtn.setTextColor(Color.WHITE);
-                                android.graphics.drawable.GradientDrawable opGd = new android.graphics.drawable.GradientDrawable(
-                                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                                    isDark
-                                        ? new int[]{ Color.parseColor("#3B7DD8"), Color.parseColor("#2F6BC2") }
-                                        : new int[]{ Color.parseColor("#3376DB"), Color.parseColor("#2563C2") });
-                                opGd.setCornerRadius(dpToPx(99));
-                                actBtn.setBackground(opGd);
-                                applyLiquidElevation(actBtn, 4, Color.argb(64, 37, 99, 194));
+                            // Show Pause/Resume pill only for active/paused downloads; completed rows open directly on tap
+                            if (!isDone) {
+                                TextView actBtn = new TextView(MainActivity.this);
+                                actBtn.setText(isRun ? "\u2016 Pause" : "Resume");
+                                actBtn.setTextSize(12.5f);
+                                actBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                                if (isRun) {
+                                    actBtn.setTextColor(isDark ? Color.parseColor("#E5BA67") : Color.parseColor("#9A5B13"));
+                                    actBtn.setBackground(makeRoundBg(
+                                        isDark ? Color.parseColor("#33291A") : Color.parseColor("#FBF0D9"),
+                                        99,
+                                        isDark ? Color.parseColor("#4F3F26") : Color.parseColor("#F2DFB6"), 1));
+                                } else {
+                                    actBtn.setTextColor(Color.WHITE);
+                                    android.graphics.drawable.GradientDrawable opGd = new android.graphics.drawable.GradientDrawable(
+                                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                                        isDark
+                                            ? new int[]{ Color.parseColor("#10B981"), Color.parseColor("#059669") }
+                                            : new int[]{ Color.parseColor("#059669"), Color.parseColor("#047857") });
+                                    opGd.setCornerRadius(dpToPx(99));
+                                    actBtn.setBackground(opGd);
+                                    applyLiquidElevation(actBtn, 4, Color.argb(64, 5, 150, 105));
+                                }
+                                actBtn.setPadding(dpToPx(16), dpToPx(7), dpToPx(16), dpToPx(7));
+                                attachIosSpringPress(actBtn);
+                                actBtn.setOnClickListener(v -> {
+                                    if (isRun) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
+                                    else { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
+                                });
+                                android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                                aLp.leftMargin = dpToPx(8);
+                                row.addView(actBtn, aLp);
                             }
-                            actBtn.setPadding(dpToPx(16), dpToPx(7), dpToPx(16), dpToPx(7));
-                            attachIosSpringPress(actBtn);
-                            actBtn.setOnClickListener(v -> {
-                                if (isDone) openDownloadedItemSmart(it);
-                                else if (isRun) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
-                                else { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
-                            });
-                            android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                            aLp.leftMargin = dpToPx(8);
-                            row.addView(actBtn, aLp);
 
                             FrameLayout rMenu = makeIconBox("more", ink2, Color.TRANSPARENT, 30, 15, 10);
                             rMenu.setOnClickListener(v -> {
@@ -9694,6 +9695,7 @@ public class MainActivity extends Activity {
                                 }
                             }
 
+                            attachIosSpringPress(card);
                             card.setOnClickListener(v -> {
                                 if (isDone) openDownloadedItemSmart(it);
                                 else if (isRun) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
@@ -31119,6 +31121,22 @@ public class MainActivity extends Activity {
             || low.contains("click.mp3") || low.contains("pop.mp3") || low.contains("emoji");
     }
 
+    private boolean isLikelyPreviewOrJunkVideoUrl(String url) {
+        if (url == null || url.isEmpty()) return true;
+        String low = url.toLowerCase(java.util.Locale.US);
+        if (low.contains(".m3u8")) return false;
+        String pathOnly = getUrlPathLower(url);
+        return low.contains("preview") || low.contains("trailer") || low.contains("teaser")
+            || low.contains("thumb") || low.contains("sprite") || low.contains("hover")
+            || low.contains("preroll") || low.contains("midroll") || low.contains("/ads/")
+            || low.contains("adserver") || low.contains("promo") || low.contains("banner")
+            || low.contains("webp.mp4") || low.contains("gif.mp4")
+            || pathOnly.contains("/t/") || pathOnly.contains("/t1/") || pathOnly.contains("/t2/")
+            || pathOnly.endsWith("_t.mp4") || pathOnly.endsWith("-t.mp4")
+            || pathOnly.matches(".*/t[_-][0-9a-z_-]+\.mp4$")
+            || pathOnly.matches(".*(?:160|180|240|320)x(?:90|120|135|180).*\.mp4$");
+    }
+
     private String extractIgShortcodeFromUrl(String rawUrl) {
         if (rawUrl == null || rawUrl.isEmpty()) return "";
         try {
@@ -31227,10 +31245,11 @@ public class MainActivity extends Activity {
         if (l.contains("4k") || l.contains("2160")) return 2160;
         if (l.contains("2k") || l.contains("1440")) return 1440;
         if (l.contains("no watermark") && l.contains("hd")) return 1085;
-        if (l.contains("hd")) return 720;
+        if (l.contains("hd")) return 710;
         if (l.contains("original")) return 600;
         if (l.contains("sd")) return 480;
         if (l.contains("mobile")) return 360;
+        if (l.equals("mp4") || l.equals("auto hls")) return 350;
         return 100;
     }
 
@@ -31687,16 +31706,18 @@ public class MainActivity extends Activity {
     private void openUniversalVideoDownloaderDialog(final boolean isDark, final String initialUrl) {
         try {
             final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
-            // Clean neutral white (Day) / calm matte slate (Night) — 100% solid opaque, zero pink/beige tint
-            final int bgPage = isDark ? (isAmoledBlackEnabled() ? Color.parseColor("#07090D") : Color.parseColor("#131720")) : Color.parseColor("#F5F6F8");
-            final int cardBg = isDark ? (isAmoledBlackEnabled() ? Color.parseColor("#11151D") : Color.parseColor("#1C222D")) : Color.parseColor("#FFFFFF");
-            final int cardBorder = isDark ? (isAmoledBlackEnabled() ? Color.parseColor("#1E2532") : Color.parseColor("#262E3D")) : Color.TRANSPARENT;
-            final int softWell = isDark ? Color.parseColor("#151B26") : Color.parseColor("#EEF0F4");
-            final int ink1 = isDark ? Color.parseColor("#E2E6EC") : Color.parseColor("#1E293B");
-            final int ink2 = isDark ? Color.parseColor("#8D99AE") : Color.parseColor("#64748B");
-            final int accent = Color.parseColor(isDark ? "#3B7DD8" : "#2B6FD6");
-            final int accentDeep = Color.parseColor(isDark ? "#2F6BC2" : "#215EC0");
-            final int shadowCol = getVidDepthShadowColor(isDark);
+            // Design 2: Warm Porcelain & Emerald Green (Light) / Harmonious Dark Emerald Slate (Dark)
+            final int bgPage = isDark ? (isAmoledBlackEnabled() ? Color.parseColor("#070A09") : Color.parseColor("#0F1513")) : Color.parseColor("#F7F7F4");
+            final int cardBg = isDark ? (isAmoledBlackEnabled() ? Color.parseColor("#111715") : Color.parseColor("#17201D")) : Color.parseColor("#FFFFFF");
+            final int cardBorder = isDark ? Color.parseColor("#24312C") : Color.parseColor("#E8E8E3");
+            final int softWell = isDark ? Color.parseColor("#1D2824") : Color.parseColor("#EFEFE9");
+            final int ink1 = isDark ? Color.parseColor("#F1F5F3") : Color.parseColor("#111827");
+            final int ink2 = isDark ? Color.parseColor("#94A39D") : Color.parseColor("#6B7280");
+            final int accent = Color.parseColor(isDark ? "#10B981" : "#059669");
+            final int accentDeep = Color.parseColor(isDark ? "#059669" : "#047857");
+            final int accentSoft = Color.parseColor(isDark ? "#122E24" : "#ECFDF5");
+            final int ctaPrimary = Color.parseColor(isDark ? "#10B981" : "#111827");
+            final int shadowCol = isDark ? Color.argb(90, 0, 0, 0) : Color.argb(18, 17, 24, 39);
 
             final FrameLayout root = new FrameLayout(this);
             root.setBackgroundColor(bgPage);
@@ -31717,7 +31738,7 @@ public class MainActivity extends Activity {
             mainCol.setPadding(0, topPad, 0, 0);
             root.addView(mainCol, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            // 1. Header (Ref 1 & 2): <- Downloader        [History] [Downloads •]
+            // 1. Minimal Header: <- Downloader [Ready]      [History] [Downloads •]
             android.widget.LinearLayout hdr = new android.widget.LinearLayout(this);
             hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -31728,21 +31749,38 @@ public class MainActivity extends Activity {
             FrameLayout backBtn = new FrameLayout(this);
             backBtn.addView(new NativeLineIconView(this, "back", ink1, 2.2f),
                 new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22), android.view.Gravity.CENTER));
-            backBtn.setOnClickListener(v -> dismissAnim.run());
             attachIosSpringPress(backBtn);
             hdr.addView(backBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
+
+            android.widget.LinearLayout titleWrap = new android.widget.LinearLayout(this);
+            titleWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            titleWrap.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            titleWrap.setPadding(dpToPx(6), 0, 0, 0);
 
             TextView titleTv = new TextView(this);
             titleTv.setText("Downloader");
             titleTv.setTextColor(ink1);
             titleTv.setTextSize(22f);
             titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            titleTv.setPadding(dpToPx(6), 0, 0, 0);
-            hdr.addView(titleTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            titleWrap.addView(titleTv);
+
+            final TextView readyBadge = new TextView(this);
+            readyBadge.setText("Ready");
+            readyBadge.setTextColor(accent);
+            readyBadge.setTextSize(11f);
+            readyBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+            readyBadge.setBackground(makeRoundBg(accentSoft, 99, 0, 0));
+            readyBadge.setPadding(dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3));
+            readyBadge.setVisibility(View.GONE);
+            android.widget.LinearLayout.LayoutParams rbLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rbLp.leftMargin = dpToPx(8);
+            titleWrap.addView(readyBadge, rbLp);
+            hdr.addView(titleWrap, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             FrameLayout histBtn = new FrameLayout(this);
-            histBtn.setBackground(makeRoundBg(cardBg, 99, cardBorder, isDark ? 1 : 0));
-            applyLiquidElevation(histBtn, isDark ? 6 : 7, shadowCol);
+            histBtn.setBackground(makeRoundBg(cardBg, 99, cardBorder, 1));
+            applyLiquidElevation(histBtn, isDark ? 4 : 5, shadowCol);
             histBtn.addView(new NativeLineIconView(this, "clock", ink1, 1.95f),
                 new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), android.view.Gravity.CENTER));
             attachIosSpringPress(histBtn);
@@ -31751,8 +31789,8 @@ public class MainActivity extends Activity {
             hdr.addView(histBtn, hbLp);
 
             final FrameLayout dlBtn = new FrameLayout(this);
-            dlBtn.setBackground(makeRoundBg(cardBg, 99, cardBorder, isDark ? 1 : 0));
-            applyLiquidElevation(dlBtn, isDark ? 6 : 7, shadowCol);
+            dlBtn.setBackground(makeRoundBg(cardBg, 99, cardBorder, 1));
+            applyLiquidElevation(dlBtn, isDark ? 4 : 5, shadowCol);
             dlBtn.addView(new NativeLineIconView(this, "download", ink1, 2.0f),
                 new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), android.view.Gravity.CENTER));
             final View dlDot = new View(this);
@@ -31765,7 +31803,7 @@ public class MainActivity extends Activity {
             hdr.addView(dlBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40)));
             mainCol.addView(hdr);
 
-            // Scrollable body (padding on contentCol + clipToPadding(false) so card shadows never clip)
+            // Scrollable body
             android.widget.ScrollView sv = new android.widget.ScrollView(this);
             sv.setVerticalScrollBarEnabled(false);
             sv.setClipChildren(false);
@@ -31778,19 +31816,32 @@ public class MainActivity extends Activity {
             sv.addView(contentCol);
             mainCol.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-            // 2. Top URL Pill (Ref 2 & 3): [link | Paste video link... | Paste] + [Fetch]
+            // =====================================================================
+            // LAYOUT 1: BEFORE FETCH (Clean Paste & Fetch Card + Recent Downloads)
+            // =====================================================================
+            final android.widget.LinearLayout beforeFetchGroup = new android.widget.LinearLayout(this);
+            beforeFetchGroup.setOrientation(android.widget.LinearLayout.VERTICAL);
+            beforeFetchGroup.setClipChildren(false);
+            beforeFetchGroup.setClipToPadding(false);
+
+            android.widget.LinearLayout fetchCard = new android.widget.LinearLayout(this);
+            fetchCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            fetchCard.setBackground(makeRoundBg(cardBg, 24, cardBorder, 1));
+            fetchCard.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
+            applyLiquidElevation(fetchCard, isDark ? 6 : 8, shadowCol);
+
+            // URL Input Pill inside Hero Card
             android.widget.LinearLayout urlPill = new android.widget.LinearLayout(this);
             urlPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             urlPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            urlPill.setBackground(makeRoundBg(cardBg, 99, cardBorder, isDark ? 1 : 0));
-            urlPill.setPadding(dpToPx(14), dpToPx(5), dpToPx(6), dpToPx(5));
-            applyLiquidElevation(urlPill, isDark ? 8 : 9, shadowCol);
+            urlPill.setBackground(makeRoundBg(softWell, 16, cardBorder, 1));
+            urlPill.setPadding(dpToPx(12), dpToPx(4), dpToPx(6), dpToPx(4));
             urlPill.addView(new NativeLineIconView(this, "link", ink2, 2.0f),
                 new android.widget.LinearLayout.LayoutParams(dpToPx(18), dpToPx(18)));
 
             final android.widget.EditText urlEt = new android.widget.EditText(this);
             urlEt.setHint("Paste video link...");
-            urlEt.setTextColor(ink1); urlEt.setHintTextColor(ink2); urlEt.setTextSize(13.6f);
+            urlEt.setTextColor(ink1); urlEt.setHintTextColor(ink2); urlEt.setTextSize(13.8f);
             urlEt.setSingleLine(true); urlEt.setBackground(null);
             urlEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
             urlEt.setPadding(dpToPx(10), dpToPx(10), dpToPx(8), dpToPx(10));
@@ -31800,67 +31851,96 @@ public class MainActivity extends Activity {
             pasteBtn.setText("Paste");
             pasteBtn.setTextColor(accent);
             pasteBtn.setTextSize(12.6f); pasteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            pasteBtn.setBackground(makeRoundBg(isDark ? Color.parseColor("#222B3B") : Color.parseColor("#EDF3FB"), 99, 0, 0));
-            pasteBtn.setPadding(dpToPx(14), dpToPx(8), dpToPx(14), dpToPx(8));
+            pasteBtn.setBackground(makeRoundBg(cardBg, 12, cardBorder, 1));
+            pasteBtn.setPadding(dpToPx(13), dpToPx(7), dpToPx(13), dpToPx(7));
             attachIosSpringPress(pasteBtn);
             urlPill.addView(pasteBtn);
 
             android.widget.LinearLayout.LayoutParams upLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            upLp.bottomMargin = dpToPx(10);
-            contentCol.addView(urlPill, upLp);
+            upLp.bottomMargin = dpToPx(12);
+            fetchCard.addView(urlPill, upLp);
 
-            // Full-width Fetch CTA (Ref 3)
+            // Emerald Green Fetch CTA Button
             final TextView fetchBtn = new TextView(this);
-            fetchBtn.setText("Fetch");
-            fetchBtn.setTextColor(Color.WHITE); fetchBtn.setTextSize(14.6f); fetchBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            fetchBtn.setText("Fetch  →");
+            fetchBtn.setTextColor(Color.WHITE); fetchBtn.setTextSize(14.8f); fetchBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             fetchBtn.setGravity(android.view.Gravity.CENTER);
             android.graphics.drawable.GradientDrawable fetchGd = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{ accent, accentDeep });
-            fetchGd.setCornerRadius(dpToPx(99));
+            fetchGd.setCornerRadius(dpToPx(16));
             fetchBtn.setBackground(fetchGd);
-            fetchBtn.setPadding(dpToPx(18), dpToPx(12), dpToPx(18), dpToPx(12));
-            applyLiquidElevation(fetchBtn, 6, Color.argb(66, 37, 99, 194));
+            fetchBtn.setPadding(dpToPx(18), dpToPx(13), dpToPx(18), dpToPx(13));
+            applyLiquidElevation(fetchBtn, 5, Color.argb(60, 5, 150, 105));
             attachIosSpringPress(fetchBtn);
-            android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            fbLp.bottomMargin = dpToPx(12);
-            contentCol.addView(fetchBtn, fbLp);
+            fetchCard.addView(fetchBtn, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            // Optional "Use Active Tab" chip when browsing a webpage
+            // Supported platforms subtle caption
+            TextView platCaption = new TextView(this);
+            platCaption.setText("Instagram • X • Reddit • TikTok • Vimeo • Facebook • HLS");
+            platCaption.setTextColor(ink2); platCaption.setTextSize(11.4f);
+            platCaption.setGravity(android.view.Gravity.CENTER);
+            platCaption.setPadding(dpToPx(4), dpToPx(12), dpToPx(4), dpToPx(2));
+            fetchCard.addView(platCaption);
+
+            // Optional "Capture Current Tab" pill inside/below Hero Card
             final String activeTabUrl = (!onHomeScreen && activeContentWebView != null && activeContentWebView.getUrl() != null
                 && activeContentWebView.getUrl().startsWith("http")) ? activeContentWebView.getUrl() : "";
-            final android.widget.LinearLayout quickChipsRow = new android.widget.LinearLayout(this);
-            quickChipsRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            quickChipsRow.setGravity(android.view.Gravity.CENTER);
-            quickChipsRow.setClipChildren(false);
-            quickChipsRow.setClipToPadding(false);
             final TextView useTabChip = new TextView(this);
             if (!activeTabUrl.isEmpty()) {
                 useTabChip.setText("Capture Current Tab · " + formatVdlPlatform(activeTabUrl));
                 useTabChip.setTextColor(accent);
-                useTabChip.setTextSize(11.8f); useTabChip.setTypeface(null, android.graphics.Typeface.BOLD);
-                useTabChip.setBackground(makeRoundBg(cardBg, 99, cardBorder, isDark ? 1 : 0));
-                useTabChip.setPadding(dpToPx(13), dpToPx(6), dpToPx(13), dpToPx(6));
-                applyLiquidElevation(useTabChip, 4, shadowCol);
+                useTabChip.setTextSize(12.2f); useTabChip.setTypeface(null, android.graphics.Typeface.BOLD);
+                useTabChip.setGravity(android.view.Gravity.CENTER);
+                useTabChip.setBackground(makeRoundBg(accentSoft, 99, 0, 0));
+                useTabChip.setPadding(dpToPx(14), dpToPx(8), dpToPx(14), dpToPx(8));
                 attachIosSpringPress(useTabChip);
-                quickChipsRow.addView(useTabChip);
                 android.widget.LinearLayout.LayoutParams qcLp = new android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                qcLp.bottomMargin = dpToPx(14);
-                contentCol.addView(quickChipsRow, qcLp);
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                qcLp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+                qcLp.topMargin = dpToPx(10);
+                fetchCard.addView(useTabChip, qcLp);
             }
 
-            // 3. Unified Solid Plush Preview + Controls Card (Ref 1, 2 & 3)
+            android.widget.LinearLayout.LayoutParams fcLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            fcLp.bottomMargin = dpToPx(20);
+            beforeFetchGroup.addView(fetchCard, fcLp);
+
+            // Recent Downloads Strip (Before Fetch)
+            final TextView recHdr = new TextView(this);
+            recHdr.setText("Recent Downloads");
+            recHdr.setTextColor(ink1); recHdr.setTextSize(14.5f); recHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+            recHdr.setPadding(dpToPx(4), 0, dpToPx(4), dpToPx(10));
+            beforeFetchGroup.addView(recHdr);
+
+            final android.widget.LinearLayout recList = new android.widget.LinearLayout(this);
+            recList.setOrientation(android.widget.LinearLayout.VERTICAL);
+            recList.setClipChildren(false);
+            recList.setClipToPadding(false);
+            beforeFetchGroup.addView(recList);
+
+            contentCol.addView(beforeFetchGroup);
+
+            // =====================================================================
+            // LAYOUT 2: AFTER FETCH (Preview Card + Video/Audio + Multi-Quality Grid + CTA)
+            // =====================================================================
+            final android.widget.LinearLayout afterFetchGroup = new android.widget.LinearLayout(this);
+            afterFetchGroup.setOrientation(android.widget.LinearLayout.VERTICAL);
+            afterFetchGroup.setClipChildren(false);
+            afterFetchGroup.setClipToPadding(false);
+            afterFetchGroup.setVisibility(View.GONE);
+
             final android.widget.LinearLayout mainCard = new android.widget.LinearLayout(this);
             mainCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            mainCard.setBackground(makeRoundBg(cardBg, 24, cardBorder, isDark ? 1 : 0));
+            mainCard.setBackground(makeRoundBg(cardBg, 24, cardBorder, 1));
             mainCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(16));
-            applyLiquidElevation(mainCard, isDark ? 8 : 10, shadowCol);
+            applyLiquidElevation(mainCard, isDark ? 6 : 8, shadowCol);
 
             FrameLayout thumbBox = new FrameLayout(this);
-            thumbBox.setBackground(makeRoundBg(isDark ? Color.parseColor("#141A24") : Color.parseColor("#ECEFF3"), 16, 0, 0));
+            thumbBox.setBackground(makeRoundBg(softWell, 16, 0, 0));
             if (Build.VERSION.SDK_INT >= 21) {
                 thumbBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
                     @Override public void getOutline(View view, android.graphics.Outline outline) {
@@ -31870,11 +31950,11 @@ public class MainActivity extends Activity {
                 thumbBox.setClipToOutline(true);
             }
             final FrameLayout thumbPlaceholder = new FrameLayout(this);
-            thumbPlaceholder.setBackground(makeRoundBg(isDark ? Color.parseColor("#232C3D") : Color.parseColor("#FFFFFF"), 99, 0, 0));
+            thumbPlaceholder.setBackground(makeRoundBg(cardBg, 99, 0, 0));
             thumbPlaceholder.addView(new NativeLineIconView(this, "play_filled", accent, 2.0f),
                 new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24), android.view.Gravity.CENTER));
-            applyLiquidElevation(thumbPlaceholder, 4, Color.argb(isDark ? 95 : 28, 15, 23, 42));
-            thumbBox.addView(thumbPlaceholder, new FrameLayout.LayoutParams(dpToPx(54), dpToPx(54), android.view.Gravity.CENTER));
+            applyLiquidElevation(thumbPlaceholder, 4, shadowCol);
+            thumbBox.addView(thumbPlaceholder, new FrameLayout.LayoutParams(dpToPx(52), dpToPx(52), android.view.Gravity.CENTER));
 
             final android.widget.ImageView thumbIv = new android.widget.ImageView(this);
             thumbIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
@@ -31883,65 +31963,61 @@ public class MainActivity extends Activity {
 
             final TextView durBadge = new TextView(this);
             durBadge.setTextColor(Color.WHITE); durBadge.setTextSize(11.2f); durBadge.setTypeface(null, android.graphics.Typeface.BOLD);
-            durBadge.setBackground(makeRoundBg(Color.parseColor("#CC141A24"), 8, 0, 0));
+            durBadge.setBackground(makeRoundBg(Color.parseColor("#CC111827"), 8, 0, 0));
             durBadge.setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3));
             durBadge.setVisibility(View.GONE);
             FrameLayout.LayoutParams dbLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM | android.view.Gravity.END);
             dbLp.bottomMargin = dpToPx(9); dbLp.rightMargin = dpToPx(9);
             thumbBox.addView(durBadge, dbLp);
 
-            mainCard.addView(thumbBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(174)));
+            mainCard.addView(thumbBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(172)));
 
             final TextView prevTitle = new TextView(this);
-            prevTitle.setText("Paste a link & tap Fetch");
-            prevTitle.setTextColor(ink1); prevTitle.setTextSize(16.5f); prevTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            prevTitle.setText("Analyzing link…");
+            prevTitle.setTextColor(ink1); prevTitle.setTextSize(16f); prevTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             prevTitle.setMaxLines(2); prevTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            prevTitle.setPadding(dpToPx(2), dpToPx(13), dpToPx(2), dpToPx(3));
+            prevTitle.setPadding(dpToPx(2), dpToPx(12), dpToPx(2), dpToPx(3));
             mainCard.addView(prevTitle);
 
             final TextView metaTv = new TextView(this);
-            metaTv.setText("Instagram • X • Reddit • TikTok • Vimeo • Facebook • HLS & Web");
+            metaTv.setText("");
             metaTv.setTextColor(ink2); metaTv.setTextSize(12.2f);
             metaTv.setMaxLines(1); metaTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             metaTv.setPadding(dpToPx(2), 0, dpToPx(2), dpToPx(14));
             mainCard.addView(metaTv);
 
-            // Segmented Video | Audio toggle (Ref 2)
+            // Segmented Video | Audio toggle (Emerald active pill)
             android.widget.LinearLayout segWrap = new android.widget.LinearLayout(this);
             segWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            segWrap.setBackground(makeRoundBg(softWell, 99, 0, 0));
+            segWrap.setBackground(makeRoundBg(softWell, 14, 0, 0));
             segWrap.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
 
             final boolean[] audioMode = new boolean[]{ false };
             final TextView vidTab = new TextView(this);
-            vidTab.setText("Video"); vidTab.setTextSize(13.2f); vidTab.setTypeface(null, android.graphics.Typeface.BOLD);
-            vidTab.setGravity(android.view.Gravity.CENTER); vidTab.setPadding(0, dpToPx(8), 0, dpToPx(8));
+            vidTab.setText("Video"); vidTab.setTextSize(13.4f); vidTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            vidTab.setGravity(android.view.Gravity.CENTER); vidTab.setPadding(0, dpToPx(9), 0, dpToPx(9));
             final TextView audTab = new TextView(this);
-            audTab.setText("Audio"); audTab.setTextSize(13.2f); audTab.setTypeface(null, android.graphics.Typeface.BOLD);
-            audTab.setGravity(android.view.Gravity.CENTER); audTab.setPadding(0, dpToPx(8), 0, dpToPx(8));
+            audTab.setText("Audio"); audTab.setTextSize(13.4f); audTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            audTab.setGravity(android.view.Gravity.CENTER); audTab.setPadding(0, dpToPx(9), 0, dpToPx(9));
             segWrap.addView(vidTab, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             segWrap.addView(audTab, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             android.widget.LinearLayout.LayoutParams swLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            swLp.bottomMargin = dpToPx(12);
+            swLp.bottomMargin = dpToPx(14);
             mainCard.addView(segWrap, swLp);
 
-            // Quality Chips Grid
+            // 2-Column Multi-Quality Chips Grid
             final android.widget.LinearLayout gridBox = new android.widget.LinearLayout(this);
             gridBox.setOrientation(android.widget.LinearLayout.VERTICAL);
             mainCard.addView(gridBox);
 
-            // Primary Download CTA inside Card (Ref 2 & 3)
+            // Primary Download CTA (Matte Charcoal in Light / Emerald in Dark)
             final android.widget.LinearLayout ctaBtn = new android.widget.LinearLayout(this);
             ctaBtn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             ctaBtn.setGravity(android.view.Gravity.CENTER);
-            android.graphics.drawable.GradientDrawable ctaGd = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{ accent, accentDeep });
-            ctaGd.setCornerRadius(dpToPx(99));
-            ctaBtn.setBackground(ctaGd);
-            ctaBtn.setPadding(dpToPx(18), dpToPx(13), dpToPx(18), dpToPx(13));
-            applyLiquidElevation(ctaBtn, 6, Color.argb(66, 37, 99, 194));
+            ctaBtn.setBackground(makeRoundBg(ctaPrimary, 16, 0, 0));
+            ctaBtn.setPadding(dpToPx(18), dpToPx(14), dpToPx(18), dpToPx(14));
+            applyLiquidElevation(ctaBtn, 5, shadowCol);
             attachIosSpringPress(ctaBtn);
             ctaBtn.addView(new NativeLineIconView(this, "download", Color.WHITE, 2.2f),
                 new android.widget.LinearLayout.LayoutParams(dpToPx(18), dpToPx(18)));
@@ -31953,12 +32029,12 @@ public class MainActivity extends Activity {
             ctaBtn.setEnabled(false);
             android.widget.LinearLayout.LayoutParams ctaLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ctaLp.topMargin = dpToPx(6);
+            ctaLp.topMargin = dpToPx(8);
             mainCard.addView(ctaBtn, ctaLp);
 
-            // Compact Status & Collapsible Resolver Log (YTDLnis-inspired!)
+            // Compact Status & Collapsible Resolver Log
             final TextView statusTv = new TextView(this);
-            statusTv.setTextColor(ink2); statusTv.setTextSize(11.8f);
+            statusTv.setTextColor(ink2); statusTv.setTextSize(11.6f);
             statusTv.setGravity(android.view.Gravity.CENTER);
             statusTv.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(2));
             statusTv.setVisibility(View.GONE);
@@ -31984,24 +32060,37 @@ public class MainActivity extends Activity {
                 logBoxTv.setVisibility(logExpanded[0] ? View.VISIBLE : View.GONE);
             });
 
-            android.widget.LinearLayout.LayoutParams mcLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mcLp.bottomMargin = dpToPx(18);
-            contentCol.addView(mainCard, mcLp);
+            afterFetchGroup.addView(mainCard, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            // 4. Compact Live DOWNLOADS Strip at bottom (Ref 3)
-            final TextView recHdr = new TextView(this);
-            recHdr.setText("DOWNLOADS");
-            recHdr.setTextColor(ink2); recHdr.setTextSize(11.4f); recHdr.setTypeface(null, android.graphics.Typeface.BOLD);
-            if (Build.VERSION.SDK_INT >= 21) recHdr.setLetterSpacing(0.06f);
-            recHdr.setPadding(dpToPx(4), 0, dpToPx(4), dpToPx(8));
-            contentCol.addView(recHdr);
+            // Quiet "New Link" button below After-Fetch Card
+            final TextView newLinkBtn = new TextView(this);
+            newLinkBtn.setText("←  Paste another link");
+            newLinkBtn.setTextColor(ink2); newLinkBtn.setTextSize(13f); newLinkBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            newLinkBtn.setGravity(android.view.Gravity.CENTER);
+            newLinkBtn.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), dpToPx(8));
+            attachIosSpringPress(newLinkBtn);
+            afterFetchGroup.addView(newLinkBtn, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            final android.widget.LinearLayout recList = new android.widget.LinearLayout(this);
-            recList.setOrientation(android.widget.LinearLayout.VERTICAL);
-            recList.setClipChildren(false);
-            recList.setClipToPadding(false);
-            contentCol.addView(recList);
+            contentCol.addView(afterFetchGroup);
+
+            final boolean[] inAfterFetch = new boolean[]{ false };
+            final Runnable showBeforeFetchLayout = () -> {
+                inAfterFetch[0] = false;
+                beforeFetchGroup.setVisibility(View.VISIBLE);
+                afterFetchGroup.setVisibility(View.GONE);
+                readyBadge.setVisibility(View.GONE);
+                fetchBtn.setEnabled(true);
+                fetchBtn.setAlpha(1f);
+                fetchBtn.setText("Fetch  →");
+            };
+            final Runnable showAfterFetchLayout = () -> {
+                inAfterFetch[0] = true;
+                beforeFetchGroup.setVisibility(View.GONE);
+                afterFetchGroup.setVisibility(View.VISIBLE);
+            };
+            newLinkBtn.setOnClickListener(v -> showBeforeFetchLayout.run());
 
             final SmartDownloadManager dlMgr = SmartDownloadManager.getInstance(this);
             final Runnable syncMiniDownloads = () -> {
@@ -32015,7 +32104,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     recHdr.setVisibility(View.VISIBLE);
-                    int maxShow = Math.min(2, all.size());
+                    int maxShow = Math.min(4, all.size());
                     for (int i = 0; i < maxShow; i++) {
                         final SmartDownloadManager.DownloadItem it = all.get(i);
                         boolean isDone = it.status == SmartDownloadManager.STATUS_COMPLETED;
@@ -32023,41 +32112,42 @@ public class MainActivity extends Activity {
                         android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
                         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                        row.setBackground(makeRoundBg(cardBg, 18, cardBorder, isDark ? 1 : 0));
-                        row.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
-                        applyLiquidElevation(row, isDark ? 6 : 7, shadowCol);
+                        row.setBackground(makeRoundBg(cardBg, 18, cardBorder, 1));
+                        row.setPadding(dpToPx(12), dpToPx(11), dpToPx(14), dpToPx(11));
+                        applyLiquidElevation(row, isDark ? 4 : 5, shadowCol);
+                        attachIosSpringPress(row);
 
                         FrameLayout ico = makeGeminiFileCircleTile(isDark, SmartDownloadManager.getCategory(it), 38);
                         android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
-                        icLp.rightMargin = dpToPx(11);
+                        icLp.rightMargin = dpToPx(12);
                         row.addView(ico, icLp);
 
                         android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
                         col.setOrientation(android.widget.LinearLayout.VERTICAL);
                         TextView nm = new TextView(MainActivity.this);
                         nm.setText(it.fileName != null ? it.fileName : "Download");
-                        nm.setTextColor(ink1); nm.setTextSize(13f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
+                        nm.setTextColor(ink1); nm.setTextSize(13.2f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                         nm.setMaxLines(1); nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                         col.addView(nm);
 
-                        android.widget.LinearLayout pTrack = new android.widget.LinearLayout(MainActivity.this);
-                        pTrack.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                        pTrack.setBackground(makeRoundBg(softWell, 99, 0, 0));
-                        int pct = isDone ? 100 : Math.max(4, Math.min(100, it.getProgressPercent()));
-                        View pFill = new View(MainActivity.this);
-                        pFill.setBackground(makeRoundBg(isDone ? Color.parseColor("#16A34A") : accent, 99, 0, 0));
-                        pTrack.addView(pFill, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, pct));
-                        if (pct < 100) pTrack.addView(new View(MainActivity.this), new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100 - pct));
-                        android.widget.LinearLayout.LayoutParams ptLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(4));
-                        ptLp.topMargin = dpToPx(5); ptLp.bottomMargin = dpToPx(4);
-                        col.addView(pTrack, ptLp);
-
                         TextView sub = new TextView(MainActivity.this);
-                        sub.setTextColor(ink2); sub.setTextSize(11f);
-                        sub.setText(isDone ? ("Done • " + SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes)))
+                        sub.setTextColor(ink2); sub.setTextSize(11.4f);
+                        sub.setPadding(0, dpToPx(2), 0, 0);
+                        sub.setText(isDone ? ("Completed • " + SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes)))
                             : (isRun ? (it.getProgressPercent() + "% • " + SmartDownloadManager.formatSpeed(it.speedBytesPerSec)) : "Paused"));
                         col.addView(sub);
                         row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        if (isDone) {
+                            TextView chk = new TextView(MainActivity.this);
+                            chk.setText("✓");
+                            chk.setTextColor(Color.WHITE); chk.setTextSize(11f); chk.setTypeface(null, android.graphics.Typeface.BOLD);
+                            chk.setGravity(android.view.Gravity.CENTER);
+                            chk.setBackground(makeRoundBg(accent, 99, 0, 0));
+                            android.widget.LinearLayout.LayoutParams ckLp = new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22));
+                            ckLp.leftMargin = dpToPx(8);
+                            row.addView(chk, ckLp);
+                        }
 
                         row.setOnClickListener(v -> {
                             if (isDone) openDownloadedItemSmart(it);
@@ -32090,18 +32180,18 @@ public class MainActivity extends Activity {
             final Runnable syncMetaAndCta = () -> {
                 if (selectedIdx[0] >= 0 && selectedIdx[0] < resolvedItems.size()) {
                     String[] sel = resolvedItems.get(selectedIdx[0]);
-                    String baseLbl = "AUDIO".equals(sel[0]) ? "Download Audio" : "Download";
+                    String baseLbl = "AUDIO".equals(sel[0]) ? "Download Audio" : "Download Video";
                     String sz = sel[5];
                     String extLbl = "AUDIO".equals(sel[0]) ? (sel[3].toLowerCase(java.util.Locale.US).endsWith(".mp3") ? "MP3" : "M4A")
                         : (sel[2].toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS" : "MP4");
                     String metaStr = curPlatformRef[0] + " • " + extLbl + " • " + sel[1]
                         + (sz != null && !sz.isEmpty() && !"Auto".equals(sz) && !"HLS".equals(sz) ? (" • " + sz) : "");
                     metaTv.setText(metaStr);
-                    ctaTv.setText(sz != null && !sz.isEmpty() && !"Auto".equals(sz) ? ("  " + baseLbl + " (" + sz + ")") : ("  " + baseLbl));
+                    ctaTv.setText("  " + baseLbl + " (" + sel[1] + ")");
                     ctaBtn.setEnabled(true);
                     ctaBtn.setAlpha(1f);
                 } else {
-                    ctaTv.setText(audioMode[0] ? "  Download Audio" : "  Download");
+                    ctaTv.setText(audioMode[0] ? "  Download Audio" : "  Download Video");
                     ctaBtn.setEnabled(false);
                     ctaBtn.setAlpha(0.48f);
                 }
@@ -32109,18 +32199,14 @@ public class MainActivity extends Activity {
 
             final Runnable syncModePills = () -> {
                 if (!audioMode[0]) {
-                    vidTab.setBackground(makeRoundBg(cardBg, 99, 0, 0));
-                    applyLiquidElevation(vidTab, 3, shadowCol);
-                    vidTab.setTextColor(ink1);
+                    vidTab.setBackground(makeRoundBg(accent, 11, 0, 0));
+                    vidTab.setTextColor(Color.WHITE);
                     audTab.setBackground(null);
-                    applyLiquidElevation(audTab, 0, 0);
                     audTab.setTextColor(ink2);
                 } else {
-                    audTab.setBackground(makeRoundBg(cardBg, 99, 0, 0));
-                    applyLiquidElevation(audTab, 3, shadowCol);
-                    audTab.setTextColor(ink1);
+                    audTab.setBackground(makeRoundBg(accent, 11, 0, 0));
+                    audTab.setTextColor(Color.WHITE);
                     vidTab.setBackground(null);
-                    applyLiquidElevation(vidTab, 0, 0);
                     vidTab.setTextColor(ink2);
                 }
                 if (renderGrid[0] != null) renderGrid[0].run();
@@ -32148,10 +32234,10 @@ public class MainActivity extends Activity {
                 }
                 if (!matchIndices.contains(selectedIdx[0])) selectedIdx[0] = matchIndices.get(0);
                 int total = matchIndices.size();
-                for (int r = 0; r < total; r += 3) {
+                for (int r = 0; r < total; r += 2) {
                     android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
                     row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    for (int c = 0; c < 3; c++) {
+                    for (int c = 0; c < 2; c++) {
                         int pos = r + c;
                         if (pos >= total) {
                             row.addView(new View(MainActivity.this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
@@ -32162,29 +32248,40 @@ public class MainActivity extends Activity {
                         final boolean isSel = (itemIdx == selectedIdx[0]);
 
                         android.widget.LinearLayout chip = new android.widget.LinearLayout(MainActivity.this);
-                        chip.setOrientation(android.widget.LinearLayout.VERTICAL);
-                        chip.setGravity(android.view.Gravity.CENTER);
+                        chip.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         chip.setBackground(makeRoundBg(
-                            isSel ? (isDark ? Color.parseColor("#232F44") : Color.parseColor("#EDF3FC")) : softWell,
+                            isSel ? accentSoft : cardBg,
                             14,
-                            isSel ? accent : Color.TRANSPARENT,
-                            isSel ? 2 : 0));
-                        chip.setPadding(dpToPx(8), dpToPx(10), dpToPx(8), dpToPx(10));
+                            isSel ? accent : cardBorder,
+                            isSel ? 2 : 1));
+                        chip.setPadding(dpToPx(12), dpToPx(11), dpToPx(10), dpToPx(11));
                         attachIosSpringPress(chip);
 
+                        android.widget.LinearLayout txCol = new android.widget.LinearLayout(MainActivity.this);
+                        txCol.setOrientation(android.widget.LinearLayout.VERTICAL);
                         TextView l1 = new TextView(MainActivity.this);
                         l1.setText(it[1]);
-                        l1.setTextColor(isSel ? accent : ink1);
-                        l1.setTextSize(12.8f);
+                        l1.setTextColor(ink1);
+                        l1.setTextSize(13.6f);
                         l1.setTypeface(null, android.graphics.Typeface.BOLD);
-                        l1.setGravity(android.view.Gravity.CENTER);
                         l1.setMaxLines(1); l1.setEllipsize(android.text.TextUtils.TruncateAt.END);
                         final TextView l2 = new TextView(MainActivity.this);
                         String szTxt = (it[5] != null && !it[5].isEmpty()) ? it[5] : (it[2].toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS" : "...");
                         l2.setText(szTxt);
-                        l2.setTextColor(ink2);
-                        l2.setTextSize(10.6f); l2.setGravity(android.view.Gravity.CENTER);
-                        chip.addView(l1); chip.addView(l2);
+                        l2.setTextColor(isSel ? accent : ink2);
+                        l2.setTextSize(11.2f);
+                        txCol.addView(l1); txCol.addView(l2);
+                        chip.addView(txCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        if (isSel) {
+                            TextView ck = new TextView(MainActivity.this);
+                            ck.setText("✓");
+                            ck.setTextColor(Color.WHITE); ck.setTextSize(10.5f); ck.setTypeface(null, android.graphics.Typeface.BOLD);
+                            ck.setGravity(android.view.Gravity.CENTER);
+                            ck.setBackground(makeRoundBg(accent, 99, 0, 0));
+                            chip.addView(ck, new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)));
+                        }
 
                         if ((it[5] == null || it[5].isEmpty()) && !it[2].toLowerCase(java.util.Locale.US).contains(".m3u8")) {
                             final String probeRef = it[4];
@@ -32195,6 +32292,26 @@ public class MainActivity extends Activity {
                                     if ("AUDIO".equals(it[0]) && pr[0] < 50_000L && !"EXTRACT_M4A".equals(it[6])) {
                                         runOnUiThread(() -> {
                                             try { resolvedItems.remove(it); renderGrid[0].run(); } catch (Throwable ignored) {}
+                                        });
+                                        return;
+                                    }
+                                    if ("VIDEO".equals(it[0]) && pr[0] < 600_000L) {
+                                        runOnUiThread(() -> {
+                                            try {
+                                                int otherVids = 0;
+                                                for (String[] rowIt : resolvedItems) {
+                                                    if (rowIt != it && "VIDEO".equals(rowIt[0])) otherVids++;
+                                                }
+                                                if (otherVids > 0) {
+                                                    int rmIdx = resolvedItems.indexOf(it);
+                                                    if (rmIdx >= 0) {
+                                                        resolvedItems.remove(rmIdx);
+                                                        if (selectedIdx[0] == rmIdx) selectedIdx[0] = -1;
+                                                        else if (selectedIdx[0] > rmIdx) selectedIdx[0]--;
+                                                        renderGrid[0].run();
+                                                    }
+                                                }
+                                            } catch (Throwable ignored) {}
                                         });
                                         return;
                                     }
@@ -32216,12 +32333,12 @@ public class MainActivity extends Activity {
                             renderGrid[0].run();
                         });
                         android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                        if (c < 2) cLp.rightMargin = dpToPx(8);
+                        if (c == 0) cLp.rightMargin = dpToPx(9);
                         row.addView(chip, cLp);
                     }
                     android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    rLp.bottomMargin = dpToPx(8);
+                    rLp.bottomMargin = dpToPx(9);
                     gridBox.addView(row, rLp);
                 }
                 syncMetaAndCta.run();
@@ -32239,7 +32356,15 @@ public class MainActivity extends Activity {
                 if (stopHiddenWv[0] != null) { stopHiddenWv[0].run(); stopHiddenWv[0] = null; }
                 dismissAnim.run();
             };
-            backBtn.setOnClickListener(v -> safeDismiss.run());
+            backBtn.setOnClickListener(v -> {
+                if (inAfterFetch[0]) {
+                    fetchSeq[0]++;
+                    if (stopHiddenWv[0] != null) { stopHiddenWv[0].run(); stopHiddenWv[0] = null; }
+                    showBeforeFetchLayout.run();
+                } else {
+                    safeDismiss.run();
+                }
+            });
             dlBtn.setOnClickListener(v -> {
                 safeDismiss.run();
                 openNativeDownloadsDialog("{}");
@@ -32322,7 +32447,8 @@ public class MainActivity extends Activity {
 
                 fetchBtn.setEnabled(true);
                 fetchBtn.setAlpha(1f);
-                fetchBtn.setText("Fetch");
+                fetchBtn.setText("Fetch  \u2192");
+                readyBadge.setVisibility(found.isEmpty() ? View.GONE : View.VISIBLE);
                 prevTitle.setText(cleanTitle);
                 metaTv.setText(curPlatformRef[0] + " • " + (found.isEmpty() ? "Protected" : (found.size() + " option(s) ready")));
                 String ds = formatVdlDuration(finalDur);
@@ -32476,7 +32602,7 @@ public class MainActivity extends Activity {
                                 String cl = clean.toLowerCase(java.util.Locale.US);
                                 if (!cl.contains("/init-") && !cl.contains("/init_") && !cl.contains(".m4s")
                                     && !cl.contains("/seg-") && !cl.contains("/chunk-") && !cl.contains("/frag-")) {
-                                    if ("VIDEO".equals(cls)) {
+                                    if ("VIDEO".equals(cls) && !isLikelyPreviewOrJunkVideoUrl(clean)) {
                                         synchronized (capVid) { capVid.put(clean, "VIDEO"); }
                                         if (!graceScheduled[0]) {
                                             graceScheduled[0] = true;
@@ -32531,7 +32657,7 @@ public class MainActivity extends Activity {
                                 if (va != null) {
                                     for (int i = 0; i < va.length(); i++) {
                                         String vu = stripByteRangeParams(va.optString(i, ""));
-                                        if (vu.startsWith("http") && !isJunkStaticAudioUrl(vu) && !isImageExtensionUrl(vu.toLowerCase(java.util.Locale.US), getUrlPathLower(vu))) {
+                                        if (vu.startsWith("http") && !isJunkStaticAudioUrl(vu) && !isLikelyPreviewOrJunkVideoUrl(vu) && !isImageExtensionUrl(vu.toLowerCase(java.util.Locale.US), getUrlPathLower(vu))) {
                                             synchronized (capVid) { capVid.put(vu, "VIDEO"); }
                                         }
                                     }
@@ -32592,6 +32718,8 @@ public class MainActivity extends Activity {
                 logBoxTv.setVisibility(View.GONE);
                 logExpanded[0] = false;
                 curPlatformRef[0] = formatVdlPlatform(targetUrl);
+                showAfterFetchLayout.run();
+                readyBadge.setVisibility(View.GONE);
                 prevTitle.setText("Analyzing link…");
                 metaTv.setText("Checking API, HTML & HLS/DASH streams…");
                 thumbIv.setVisibility(View.GONE);
@@ -32644,7 +32772,7 @@ public class MainActivity extends Activity {
                                     int sAdded = 0;
                                     for (int i = keys.size() - 1; i >= 0 && sAdded < 6; i--) {
                                         String ku = keys.get(i);
-                                        if (!"VIDEO".equals(sniffedNetworkMedia.get(ku)) || isJunkStaticAudioUrl(ku)) continue;
+                                        if (!"VIDEO".equals(sniffedNetworkMedia.get(ku)) || isJunkStaticAudioUrl(ku) || isLikelyPreviewOrJunkVideoUrl(ku)) continue;
                                         if (ku.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
                                             parseHlsMasterVariantsInto(ku, targetUrl, ua, initCookie, sanitizeVdlFileName(activeContentWebView != null ? activeContentWebView.getTitle() : "", platform, ".mp4"), seenU, found);
                                             sAdded++;
@@ -32717,18 +32845,18 @@ public class MainActivity extends Activity {
                                     parseMpdManifestInto(html, fetchU, vidFn, audFn, seenU, found, pairedAudioArr);
 
                                     String unesc = html.replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&");
-                                    String[] pats = new String[]{
+                                    String[] primaryPats = new String[]{
                                         "property=[\"']og:video(?::secure_url)?[\"'][^>]*content=[\"'](https?://[^\"']+)[\"']",
                                         "\"(?:playable_url_quality_hd|browser_native_hd_url|playable_url|browser_native_sd_url|video_url|contentUrl|playAddr|downloadAddr|mp4_url|hls_url)\"\\s*:\\s*\"(https?://[^\"]+)\"",
-                                        "(https?://[^\\s\"'<>\\\\]+\\.(?:mp4|m3u8|webm|m4a|mp3)(?:\\?[^\\s\"'<>\\\\]*)?)"
+                                        "(https?://[^\\s\"'<>\\\\]+\\.m3u8(?:\\?[^\\s\"'<>\\\\]*)?)"
                                     };
-                                    for (String pat : pats) {
+                                    for (String pat : primaryPats) {
                                         java.util.regex.Matcher mm = java.util.regex.Pattern.compile(pat, java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
-                                        while (mm.find() && seenU.size() < 16) {
+                                        while (mm.find() && seenU.size() < 12) {
                                             String cand = stripByteRangeParams(mm.group(1));
                                             String cl = cand.toLowerCase(java.util.Locale.US);
                                             if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
-                                            if (isJunkStaticAudioUrl(cand) || isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
+                                            if (isJunkStaticAudioUrl(cand) || isLikelyPreviewOrJunkVideoUrl(cand) || isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
                                             if (cl.contains(".m3u8")) {
                                                 parseHlsMasterVariantsInto(cand, fetchU, ua, initCookie, vidFn, seenU, found);
                                                 continue;
@@ -32741,8 +32869,32 @@ public class MainActivity extends Activity {
                                                 found.add(new String[]{"AUDIO", "Audio Track", cand, audFn, fetchU, "", ""});
                                             } else {
                                                 String ql = formatQualityBadge(cand);
-                                                if ("Original Quality".equals(ql)) ql = "HD Video";
+                                                if ("Original Quality".equals(ql)) ql = "MP4";
                                                 found.add(new String[]{"VIDEO", ql, cand, vidFn, fetchU, "", isLikelyDashVideoOnly(cand) ? pairedAudioArr[0] : ""});
+                                            }
+                                        }
+                                    }
+                                    boolean gotPrimaryVid = false;
+                                    for (String[] f : found) if ("VIDEO".equals(f[0])) { gotPrimaryVid = true; break; }
+                                    if (!gotPrimaryVid) {
+                                        java.util.regex.Matcher mm = java.util.regex.Pattern.compile("(https?://[^\\s\"'<>\\\\]+\\.(?:mp4|webm|m4a|mp3)(?:\\?[^\\s\"'<>\\\\]*)?)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
+                                        int fbAdded = 0;
+                                        while (mm.find() && fbAdded < 4 && seenU.size() < 12) {
+                                            String cand = stripByteRangeParams(mm.group(1));
+                                            String cl = cand.toLowerCase(java.util.Locale.US);
+                                            if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
+                                            if (isJunkStaticAudioUrl(cand) || isLikelyPreviewOrJunkVideoUrl(cand) || isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
+                                            if (!seenU.add(cand)) continue;
+                                            String cls = classifyMediaUrl(cand);
+                                            boolean isAud = "AUDIO".equals(cls) || cl.contains(".mp3") || cl.contains(".m4a") || cl.contains("dash_baseline_audio");
+                                            if (isAud) {
+                                                if (pairedAudioArr[0].isEmpty()) pairedAudioArr[0] = cand;
+                                                found.add(new String[]{"AUDIO", "Audio Track", cand, audFn, fetchU, "", ""});
+                                            } else {
+                                                String ql = formatQualityBadge(cand);
+                                                if ("Original Quality".equals(ql)) ql = "MP4";
+                                                found.add(new String[]{"VIDEO", ql, cand, vidFn, fetchU, "", isLikelyDashVideoOnly(cand) ? pairedAudioArr[0] : ""});
+                                                fbAdded++;
                                             }
                                         }
                                     }
@@ -32811,7 +32963,13 @@ public class MainActivity extends Activity {
             dlg.setContentView(root);
             dlg.setOnKeyListener((d, code, ev) -> {
                 if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP) {
-                    safeDismiss.run();
+                    if (inAfterFetch[0]) {
+                        fetchSeq[0]++;
+                        if (stopHiddenWv[0] != null) { stopHiddenWv[0].run(); stopHiddenWv[0] = null; }
+                        showBeforeFetchLayout.run();
+                    } else {
+                        safeDismiss.run();
+                    }
                     return true;
                 }
                 return false;
