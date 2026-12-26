@@ -31133,8 +31133,8 @@ public class MainActivity extends Activity {
             || low.contains("webp.mp4") || low.contains("gif.mp4")
             || pathOnly.contains("/t/") || pathOnly.contains("/t1/") || pathOnly.contains("/t2/")
             || pathOnly.endsWith("_t.mp4") || pathOnly.endsWith("-t.mp4")
-            || pathOnly.matches(".*/t[_-][0-9a-z_-]+\.mp4$")
-            || pathOnly.matches(".*(?:160|180|240|320)x(?:90|120|135|180).*\.mp4$");
+            || pathOnly.matches(".*/t[_-][0-9a-z_-]+\\.mp4$")
+            || pathOnly.matches(".*(?:160|180|240|320)x(?:90|120|135|180).*\\.mp4$");
     }
 
     private String extractIgShortcodeFromUrl(String rawUrl) {
