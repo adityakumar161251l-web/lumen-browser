@@ -8973,52 +8973,41 @@ public class MainActivity extends Activity {
         };
     }
 
+    private int getVidDepthShadowColor(boolean isDark) {
+        return isDark ? Color.argb(158, 0, 0, 0) : Color.argb(46, 15, 23, 42);
+    }
+
     private android.graphics.drawable.Drawable makeGeminiGlassCard(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
-        int topFill = isDark
-            ? (amoled ? Color.parseColor("#0F131D") : Color.parseColor("#131C30"))
-            : Color.argb(206, 255, 255, 255);
-        int botFill = isDark
-            ? (amoled ? Color.parseColor("#0B0E16") : Color.parseColor("#0F1729"))
-            : Color.argb(162, 246, 250, 255);
-        int rimCol = isDark ? Color.argb(34, 255, 255, 255) : Color.argb(245, 255, 255, 255);
-        int specCol = isDark ? Color.argb(16, 186, 220, 255) : Color.argb(225, 255, 255, 255);
         float r = dpToPx(radiusDp);
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{ topFill, botFill });
-        base.setCornerRadius(r);
-        base.setStroke(Math.max(1, dpToPx(1)), isDark ? Color.argb(42, 255, 255, 255) : Color.argb(42, 148, 163, 184));
-
-        android.graphics.drawable.GradientDrawable innerRim = new android.graphics.drawable.GradientDrawable();
-        innerRim.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-        innerRim.setCornerRadius(Math.max(0f, r - dpToPx(1)));
-        innerRim.setColor(Color.TRANSPARENT);
-        innerRim.setStroke(Math.max(1, dpToPx(1)), rimCol);
-
-        android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
+        if (isDark) {
+            int topFill = amoled ? Color.parseColor("#111622") : Color.parseColor("#18233A");
+            int botFill = amoled ? Color.parseColor("#0B0F18") : Color.parseColor("#121B2D");
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ topFill, botFill });
+            gd.setCornerRadius(r);
+            gd.setStroke(Math.max(1, dpToPx(1)), amoled ? Color.argb(24, 255, 255, 255) : Color.argb(28, 255, 255, 255));
+            return gd;
+        }
+        // VidFetch-style borderless plush creamy-white card (depth comes from soft shadow, no thin gray strip)
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ specCol, Color.TRANSPARENT, Color.TRANSPARENT });
-        sheen.setCornerRadius(Math.max(0f, r - dpToPx(1)));
-
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[]{ base, sheen, innerRim });
-        int inset = Math.max(1, dpToPx(1));
-        ld.setLayerInset(1, inset, inset, inset, inset);
-        ld.setLayerInset(2, inset, inset, inset, inset);
-        return ld;
+            new int[]{ Color.argb(250, 255, 255, 255), Color.argb(242, 249, 251, 255) });
+        gd.setCornerRadius(r);
+        return gd;
     }
 
     private android.graphics.drawable.Drawable makeGeminiGlassDock(boolean isDark, int radiusDp) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         int topFill = isDark
-            ? (amoled ? Color.argb(218, 22, 30, 46) : Color.argb(206, 26, 36, 58))
-            : Color.argb(198, 255, 255, 255);
+            ? (amoled ? Color.argb(232, 20, 27, 42) : Color.argb(226, 26, 37, 60))
+            : Color.argb(244, 255, 255, 255);
         int botFill = isDark
-            ? (amoled ? Color.argb(232, 12, 18, 30) : Color.argb(196, 16, 24, 42))
-            : Color.argb(170, 238, 246, 255);
-        int rimCol = isDark ? Color.argb(74, 255, 255, 255) : Color.argb(248, 255, 255, 255);
-        int specCol = isDark ? Color.argb(54, 147, 197, 253) : Color.argb(228, 255, 255, 255);
+            ? (amoled ? Color.argb(240, 12, 17, 28) : Color.argb(220, 17, 26, 44))
+            : Color.argb(236, 246, 249, 255);
+        int rimCol = isDark ? Color.argb(40, 255, 255, 255) : Color.argb(20, 15, 23, 42);
+        int specCol = isDark ? Color.argb(34, 147, 197, 253) : Color.argb(180, 255, 255, 255);
         return makeLiquidGlassSurface(topFill, botFill, radiusDp, rimCol, 1, specCol);
     }
 
@@ -9137,7 +9126,7 @@ public class MainActivity extends Activity {
             final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
             final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
             final int accent = Color.parseColor("#007AFF");
-            final int shadowCol = isDark ? Color.argb(120, 0, 0, 0) : Color.argb(28, 15, 23, 42);
+            final int shadowCol = getVidDepthShadowColor(isDark);
 
             final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
             if (dlg.getWindow() != null) {
@@ -9231,19 +9220,24 @@ public class MainActivity extends Activity {
             tLpHdr.leftMargin = dpToPx(4);
             navBar.addView(titleTv, tLpHdr);
 
+            navBar.setClipChildren(false);
+            navBar.setClipToPadding(false);
             FrameLayout moreBtn = makeIconBox("more_h", ink1, Color.TRANSPARENT, 40, 17, 99);
             moreBtn.setBackground(makeGeminiGlassCard(isDark, 99));
-            applyLiquidElevation(moreBtn, 6, shadowCol);
+            applyLiquidElevation(moreBtn, 8, shadowCol);
             attachIosSpringPress(moreBtn);
             navBar.addView(moreBtn);
             mainCol.addView(navBar, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             android.widget.ScrollView scroll = new android.widget.ScrollView(this);
             scroll.setVerticalScrollBarEnabled(false);
+            scroll.setClipChildren(false);
+            scroll.setClipToPadding(false);
             final android.widget.LinearLayout body = new android.widget.LinearLayout(this);
             body.setOrientation(android.widget.LinearLayout.VERTICAL);
             body.setPadding(dpToPx(16), dpToPx(6), dpToPx(16), navH + dpToPx(102));
             body.setClipToPadding(false);
+            body.setClipChildren(false);
 
             // 2. UNIFIED FROSTED-GLASS TOP WIDGET CARD (Left: Storage, Right: Untouched 0-50 MB/s Speedometer)
             long freeBytes = 0L, totalBytes = 0L;
@@ -9259,7 +9253,7 @@ public class MainActivity extends Activity {
             heroCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
             heroCard.setBackground(makeGeminiGlassCard(isDark, 26));
             heroCard.setPadding(dpToPx(18), dpToPx(16), dpToPx(14), dpToPx(16));
-            applyLiquidElevation(heroCard, 8, shadowCol);
+            applyLiquidElevation(heroCard, 11, shadowCol);
 
             // 2a. Left: Storage Details
             android.widget.LinearLayout storCol = new android.widget.LinearLayout(this);
@@ -9349,13 +9343,15 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout searchRow = new android.widget.LinearLayout(this);
             searchRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             searchRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            searchRow.setClipChildren(false);
+            searchRow.setClipToPadding(false);
 
             android.widget.LinearLayout searchWrap = new android.widget.LinearLayout(this);
             searchWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             searchWrap.setGravity(android.view.Gravity.CENTER_VERTICAL);
             searchWrap.setBackground(makeGeminiGlassCard(isDark, 18));
             searchWrap.setPadding(dpToPx(14), dpToPx(2), dpToPx(12), dpToPx(2));
-            applyLiquidElevation(searchWrap, 4, shadowCol);
+            applyLiquidElevation(searchWrap, 8, shadowCol);
 
             NativeLineIconView sIc = new NativeLineIconView(this, "search", ink2, 2f);
             searchWrap.addView(sIc, new android.widget.LinearLayout.LayoutParams(dpToPx(17), dpToPx(17)));
@@ -9370,7 +9366,7 @@ public class MainActivity extends Activity {
 
             FrameLayout sortBtn = makeIconBox("sliders", isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"), Color.TRANSPARENT, 44, 19, 16);
             sortBtn.setBackground(makeGeminiGlassCard(isDark, 16));
-            applyLiquidElevation(sortBtn, 4, shadowCol);
+            applyLiquidElevation(sortBtn, 8, shadowCol);
             attachIosSpringPress(sortBtn);
             android.widget.LinearLayout.LayoutParams sbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
             sbLp.leftMargin = dpToPx(10);
@@ -9383,6 +9379,8 @@ public class MainActivity extends Activity {
             // 4. Grouped File Cards Container (Latest / Earlier)
             final android.widget.LinearLayout itemsContainer = new android.widget.LinearLayout(this);
             itemsContainer.setOrientation(android.widget.LinearLayout.VERTICAL);
+            itemsContainer.setClipChildren(false);
+            itemsContainer.setClipToPadding(false);
             body.addView(itemsContainer, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             scroll.addView(body);
@@ -9406,7 +9404,7 @@ public class MainActivity extends Activity {
             glassDock.setGravity(android.view.Gravity.CENTER_VERTICAL);
             glassDock.setBackground(makeGeminiGlassDock(isDark, 32));
             glassDock.setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(6));
-            applyLiquidElevation(glassDock, 12, isDark ? Color.argb(150, 0, 0, 0) : Color.argb(38, 15, 23, 42));
+            applyLiquidElevation(glassDock, 15, isDark ? Color.argb(170, 0, 0, 0) : Color.argb(56, 15, 23, 42));
 
             final FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             dockLp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
@@ -9620,7 +9618,7 @@ public class MainActivity extends Activity {
                             card.setOrientation(android.widget.LinearLayout.VERTICAL);
                             card.setBackground(makeGeminiGlassCard(isDark, 22));
                             card.setPadding(dpToPx(14), dpToPx(13), dpToPx(10), dpToPx(13));
-                            applyLiquidElevation(card, 6, shadowCol);
+                            applyLiquidElevation(card, 9, shadowCol);
 
                             android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
                             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -10129,23 +10127,23 @@ public class MainActivity extends Activity {
                         c.drawRect(rf, p);
                     }
                 } else {
-                    c.drawColor(Color.parseColor("#F3F6FB"));
+                    c.drawColor(Color.parseColor("#EEF2F8"));
                     // Soft sky-blue ambient glow top-left
                     p.setShader(new android.graphics.RadialGradient(
                         w * 0.10f, h * 0.12f, Math.max(w, h) * 0.68f,
-                        new int[]{ Color.argb(175, 206, 229, 253), Color.argb(72, 222, 237, 254), Color.TRANSPARENT },
+                        new int[]{ Color.argb(205, 198, 224, 253), Color.argb(90, 218, 235, 254), Color.TRANSPARENT },
                         new float[]{ 0f, 0.50f, 1f }, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(rf, p);
                     // Soft warm peach/cream ambient glow right side
                     p.setShader(new android.graphics.RadialGradient(
                         w * 0.95f, h * 0.28f, Math.max(w, h) * 0.64f,
-                        new int[]{ Color.argb(170, 252, 232, 212), Color.argb(76, 253, 241, 228), Color.TRANSPARENT },
+                        new int[]{ Color.argb(200, 252, 229, 206), Color.argb(92, 253, 239, 224), Color.TRANSPARENT },
                         new float[]{ 0f, 0.52f, 1f }, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(rf, p);
                     // Lower-left cool sky tint
                     p.setShader(new android.graphics.RadialGradient(
                         w * 0.18f, h * 0.88f, Math.max(w, h) * 0.58f,
-                        new int[]{ Color.argb(128, 212, 231, 252), Color.TRANSPARENT },
+                        new int[]{ Color.argb(150, 208, 228, 252), Color.TRANSPARENT },
                         new float[]{ 0f, 1f }, android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(rf, p);
                 }
@@ -10165,54 +10163,44 @@ public class MainActivity extends Activity {
 
     private android.graphics.drawable.Drawable makeRefCard(boolean isDark, int radiusDp, String lightTintHex) {
         boolean amoled = isDark && isAmoledBlackEnabled();
+        float r = dpToPx(radiusDp);
         if (isDark) {
-            int topFill = amoled ? Color.parseColor("#0C1018") : Color.parseColor("#141E30");
-            int botFill = amoled ? Color.parseColor("#090C13") : Color.parseColor("#11192A");
+            int topFill = amoled ? Color.parseColor("#111622") : Color.parseColor("#18233A");
+            int botFill = amoled ? Color.parseColor("#0B0F18") : Color.parseColor("#121B2D");
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{ topFill, botFill });
-            gd.setCornerRadius(dpToPx(radiusDp));
-            gd.setStroke(Math.max(1, dpToPx(1)), amoled ? Color.argb(42, 148, 163, 184) : Color.argb(56, 148, 163, 184));
+            gd.setCornerRadius(r);
+            gd.setStroke(Math.max(1, dpToPx(1)), amoled ? Color.argb(24, 255, 255, 255) : Color.argb(28, 255, 255, 255));
             return gd;
         }
-        int baseRgb = Color.WHITE;
+        // VidFetch-style borderless plush creamy-white card (no thin gray+white double rim)
+        int tintRgb = Color.WHITE;
         if (lightTintHex != null && !lightTintHex.isEmpty()) {
-            baseRgb = parseColorSafe(lightTintHex, Color.WHITE);
+            tintRgb = parseColorSafe(lightTintHex, Color.WHITE);
         }
-        int topFill = Color.argb(232, Color.red(baseRgb), Color.green(baseRgb), Color.blue(baseRgb));
-        int botFill = Color.argb(208,
-            Math.min(255, (Color.red(baseRgb) + 255) / 2),
-            Math.min(255, (Color.green(baseRgb) + 255) / 2),
-            Math.min(255, (Color.blue(baseRgb) + 255) / 2));
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+        int tr = (Color.red(tintRgb) + 255 * 3) / 4;
+        int tg = (Color.green(tintRgb) + 255 * 3) / 4;
+        int tb = (Color.blue(tintRgb) + 255 * 3) / 4;
+        int topFill = Color.argb(252, Math.min(255, tr + 2), Math.min(255, tg + 2), Math.min(255, tb + 2));
+        int botFill = Color.argb(244, Math.max(0, tr - 2), Math.max(0, tg - 2), tb);
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{ topFill, botFill });
-        float r = dpToPx(radiusDp);
-        base.setCornerRadius(r);
-        base.setStroke(Math.max(1, dpToPx(1)), Color.argb(46, 148, 163, 184));
-
-        android.graphics.drawable.GradientDrawable innerRim = new android.graphics.drawable.GradientDrawable();
-        innerRim.setCornerRadius(Math.max(0f, r - dpToPx(1)));
-        innerRim.setColor(Color.TRANSPARENT);
-        innerRim.setStroke(Math.max(1, dpToPx(1)), Color.argb(230, 255, 255, 255));
-
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[]{ base, innerRim });
-        int inset = Math.max(1, dpToPx(1));
-        ld.setLayerInset(1, inset, inset, inset, inset);
-        return ld;
+        gd.setCornerRadius(r);
+        return gd;
     }
 
     private android.graphics.drawable.Drawable makeRefSelectedCard(boolean isDark, int radiusDp, int accentColor) {
         boolean amoled = isDark && isAmoledBlackEnabled();
         int topFill = isDark
-            ? (amoled ? Color.parseColor("#111D35") : Color.parseColor("#132340"))
-            : Color.argb(242, 240, 246, 255);
+            ? (amoled ? Color.parseColor("#12203B") : Color.parseColor("#162848"))
+            : Color.argb(252, 244, 248, 255);
         int botFill = isDark
-            ? (amoled ? Color.parseColor("#0D1629") : Color.parseColor("#0F1C34"))
-            : Color.argb(228, 226, 238, 255);
+            ? (amoled ? Color.parseColor("#0D172C") : Color.parseColor("#11203B"))
+            : Color.argb(244, 234, 242, 255);
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{ topFill, botFill });
         gd.setCornerRadius(dpToPx(radiusDp));
         gd.setStroke(Math.max(2, dpToPx(2)), accentColor);
@@ -10426,7 +10414,7 @@ public class MainActivity extends Activity {
         sheet.setClipChildren(true);
         sheet.setClipToPadding(true);
         sheet.setBackground(makeRefAmbientSheetSurface(isDark, 30));
-        sheet.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(16));
+        sheet.setPadding(0, dpToPx(10), 0, 0);
         if (Build.VERSION.SDK_INT >= 21) {
             sheet.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
@@ -10447,12 +10435,14 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout head = new android.widget.LinearLayout(this);
         head.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        head.setPadding(dpToPx(2), 0, dpToPx(2), dpToPx(12));
+        head.setPadding(dpToPx(18), 0, dpToPx(18), dpToPx(10));
         sheet.addView(head);
 
         android.widget.LinearLayout body = new android.widget.LinearLayout(this);
         body.setOrientation(android.widget.LinearLayout.VERTICAL);
-        body.setPadding(dpToPx(1), dpToPx(2), dpToPx(1), dpToPx(4));
+        body.setClipChildren(false);
+        body.setClipToPadding(false);
+        body.setPadding(dpToPx(16), dpToPx(6), dpToPx(16), dpToPx(20));
 
         if (maxHeightRatio > 0f) {
             final int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * maxHeightRatio);
@@ -10464,6 +10454,8 @@ public class MainActivity extends Activity {
             };
             sv.setVerticalScrollBarEnabled(false);
             sv.setVerticalFadingEdgeEnabled(false);
+            sv.setClipChildren(false);
+            sv.setClipToPadding(false);
             sv.addView(body);
             sheet.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
@@ -10509,7 +10501,7 @@ public class MainActivity extends Activity {
 
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#8FA0B8") : Color.parseColor("#64748B");
-            final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(24, 15, 23, 42);
+            final int softShadow = getVidDepthShadowColor(isDark);
 
             android.widget.LinearLayout[] headRef = new android.widget.LinearLayout[1];
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
@@ -10570,13 +10562,15 @@ public class MainActivity extends Activity {
             for (int r = 0; r < 2; r++) {
                 android.widget.LinearLayout bRow = new android.widget.LinearLayout(this);
                 bRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                bRow.setClipChildren(false);
+                bRow.setClipToPadding(false);
                 for (int c = 0; c < 2; c++) {
                     final int bIdx = r * 2 + c;
                     android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
                     tile.setOrientation(android.widget.LinearLayout.VERTICAL);
                     tile.setBackground(makeRefCard(isDark, 20, bentoMeta[bIdx][1]));
                     tile.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
-                    applyLiquidElevation(tile, isDark ? 2 : 3, softShadow);
+                    applyLiquidElevation(tile, isDark ? 8 : 9, softShadow);
                     attachIosSpringPress(tile);
 
                     FrameLayout icCircle = makeRefCircleIconBadge(
@@ -10634,7 +10628,7 @@ public class MainActivity extends Activity {
             seCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
             seCard.setBackground(makeRefCard(isDark, 18, "#FFFDFB"));
             seCard.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            applyLiquidElevation(seCard, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(seCard, isDark ? 8 : 9, softShadow);
             attachIosSpringPress(seCard);
 
             FrameLayout seLogo = new FrameLayout(this);
@@ -10674,7 +10668,7 @@ public class MainActivity extends Activity {
             zoomCard.setOrientation(android.widget.LinearLayout.VERTICAL);
             zoomCard.setBackground(makeRefCard(isDark, 18, "#F8FAFF"));
             zoomCard.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            applyLiquidElevation(zoomCard, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(zoomCard, isDark ? 8 : 9, softShadow);
 
             TextView zTitle = new TextView(this);
             zTitle.setText("Page Zoom");
@@ -10778,7 +10772,7 @@ public class MainActivity extends Activity {
             siteGrp.setOrientation(android.widget.LinearLayout.VERTICAL);
             siteGrp.setBackground(makeRefCard(isDark, 20, "#FAFBFD"));
             siteGrp.setPadding(0, 0, 0, dpToPx(6));
-            applyLiquidElevation(siteGrp, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(siteGrp, isDark ? 8 : 9, softShadow);
 
             siteGrp.addView(makeRefInCardHeader(isDark, "Site Settings"));
             siteGrp.addView(makeRefGroupedNavRow(isDark, "lock", "#DCEBFF", "#2563EB", "#2563EB", "#FFFFFF",
@@ -10837,7 +10831,7 @@ public class MainActivity extends Activity {
             privGrp.setOrientation(android.widget.LinearLayout.VERTICAL);
             privGrp.setBackground(makeRefCard(isDark, 20, "#FFFBF9"));
             privGrp.setPadding(0, 0, 0, dpToPx(6));
-            applyLiquidElevation(privGrp, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(privGrp, isDark ? 8 : 9, softShadow);
 
             privGrp.addView(makeRefInCardHeader(isDark, "Privacy"));
             privGrp.addView(makeRefGroupedSwitchRow(isDark, "shield_check", "#FDE4E1", "#E11D48", "#7C3AED", "#FFFFFF",
@@ -10889,7 +10883,7 @@ public class MainActivity extends Activity {
             mediaGrp.setOrientation(android.widget.LinearLayout.VERTICAL);
             mediaGrp.setBackground(makeRefCard(isDark, 20, "#F8FBFF"));
             mediaGrp.setPadding(0, 0, 0, dpToPx(6));
-            applyLiquidElevation(mediaGrp, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(mediaGrp, isDark ? 8 : 9, softShadow);
 
             mediaGrp.addView(makeRefInCardHeader(isDark, "Display & Media"));
             mediaGrp.addView(makeRefGroupedSwitchRow(isDark, "expand", "#EDE4FF", "#7C3AED", "#7C3AED", "#FFFFFF",
@@ -10910,7 +10904,7 @@ public class MainActivity extends Activity {
             aboutGrp.setOrientation(android.widget.LinearLayout.VERTICAL);
             aboutGrp.setBackground(makeRefCard(isDark, 20, "#FAFBFD"));
             aboutGrp.setPadding(0, dpToPx(4), 0, dpToPx(4));
-            applyLiquidElevation(aboutGrp, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(aboutGrp, isDark ? 8 : 9, softShadow);
             if (isUmpPrivacyOptionsRequired()) {
                 aboutGrp.addView(makeRefGroupedNavRow(isDark, "shield_check", "#D8F5E5", "#059669", "#10B981", "#FFFFFF",
                     "Ad Privacy Options", "Manage GDPR / regional ad consent", 0,
@@ -11298,7 +11292,7 @@ public class MainActivity extends Activity {
     private void addSpacedRow(android.widget.LinearLayout parent, View child) {
         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dpToPx(9);
+        lp.bottomMargin = dpToPx(12);
         parent.addView(child, lp);
     }
 
@@ -17295,7 +17289,7 @@ public class MainActivity extends Activity {
             final int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2 = isDark ? Color.parseColor("#8FA0B8") : Color.parseColor("#64748B");
             final int selBlue = Color.parseColor("#2563EB");
-            final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(24, 15, 23, 42);
+            final int softShadow = getVidDepthShadowColor(isDark);
 
             android.widget.LinearLayout[] headRef = new android.widget.LinearLayout[1];
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
@@ -17346,9 +17340,13 @@ public class MainActivity extends Activity {
 
             android.widget.HorizontalScrollView pScroll = new android.widget.HorizontalScrollView(this);
             pScroll.setHorizontalScrollBarEnabled(false);
+            pScroll.setClipChildren(false);
+            pScroll.setClipToPadding(false);
             final android.widget.LinearLayout pRow = new android.widget.LinearLayout(this);
             pRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            pRow.setPadding(dpToPx(1), dpToPx(2), dpToPx(1), dpToPx(10));
+            pRow.setClipChildren(false);
+            pRow.setClipToPadding(false);
+            pRow.setPadding(dpToPx(2), dpToPx(4), dpToPx(2), dpToPx(12));
             final Runnable[] syncPresetsRef = new Runnable[1];
             syncPresetsRef[0] = () -> {
                 pRow.removeAllViews();
@@ -17367,9 +17365,10 @@ public class MainActivity extends Activity {
                             new int[]{ Color.parseColor("#3B82F6"), Color.parseColor("#2563EB") });
                         cg.setCornerRadius(dpToPx(99));
                         chip.setBackground(cg);
-                        applyLiquidElevation(chip, 3, Color.argb(72, 37, 99, 235));
+                        applyLiquidElevation(chip, 6, Color.argb(95, 37, 99, 235));
                     } else {
                         chip.setBackground(makeRefCard(isDark, 99, "#FFFFFF"));
+                        applyLiquidElevation(chip, isDark ? 6 : 7, softShadow);
                     }
                     chip.setPadding(dpToPx(11), dpToPx(7), dpToPx(13), dpToPx(7));
                     NativeLineIconView ci = new NativeLineIconView(MainActivity.this,
@@ -17415,7 +17414,7 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout connCard = new android.widget.LinearLayout(this);
             connCard.setOrientation(android.widget.LinearLayout.VERTICAL);
             connCard.setBackground(makeRefCard(isDark, 20, "#FAFBFD"));
-            applyLiquidElevation(connCard, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(connCard, isDark ? 8 : 9, softShadow);
 
             // Row 1: Provider Name
             android.widget.LinearLayout rName = new android.widget.LinearLayout(this);
@@ -17533,6 +17532,7 @@ public class MainActivity extends Activity {
             addModRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
             addModRow.setBackground(makeRefCard(isDark, 16, "#FFFFFF"));
             addModRow.setPadding(dpToPx(12), dpToPx(4), dpToPx(8), dpToPx(4));
+            applyLiquidElevation(addModRow, isDark ? 6 : 8, softShadow);
             NativeLineIconView addPre = new NativeLineIconView(this, "plus", ink2, 1.9f);
             android.widget.LinearLayout.LayoutParams apLp = new android.widget.LinearLayout.LayoutParams(dpToPx(15), dpToPx(15));
             apLp.rightMargin = dpToPx(8);
@@ -17553,6 +17553,8 @@ public class MainActivity extends Activity {
 
             final android.widget.LinearLayout modListCol = new android.widget.LinearLayout(this);
             modListCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            modListCol.setClipChildren(false);
+            modListCol.setClipToPadding(false);
             addSpacedRow(body, modListCol);
 
             final Runnable[] renderModelsRef = new Runnable[1];
@@ -17574,6 +17576,8 @@ public class MainActivity extends Activity {
                     mr.setGravity(android.view.Gravity.CENTER_VERTICAL);
                     mr.setBackground(sel ? makeRefSelectedCard(isDark, 14, selBlue) : makeRefCard(isDark, 14, "#FFFFFF"));
                     mr.setPadding(dpToPx(12), dpToPx(10), dpToPx(10), dpToPx(10));
+                    applyLiquidElevation(mr, sel ? 8 : (isDark ? 6 : 7),
+                        sel ? Color.argb(isDark ? 115 : 64, 37, 99, 235) : softShadow);
                     if (sel) {
                         NativeLineIconView chk = new NativeLineIconView(MainActivity.this, "check", isDark ? Color.parseColor("#60A5FA") : selBlue, 2.2f);
                         android.widget.LinearLayout.LayoutParams chkLp = new android.widget.LinearLayout.LayoutParams(dpToPx(15), dpToPx(15));
@@ -17598,7 +17602,7 @@ public class MainActivity extends Activity {
                     mr.addView(delX, new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26)));
                     mr.setOnClickListener(v -> { activeModel[0] = mid; renderModelsRef[0].run(); });
                     android.widget.LinearLayout.LayoutParams mlp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    mlp.bottomMargin = dpToPx(6);
+                    mlp.bottomMargin = dpToPx(9);
                     modListCol.addView(mr, mlp);
                 }
             };
@@ -20225,7 +20229,7 @@ public class MainActivity extends Activity {
             final String curDns  = st.optString("dns", "off");
             final int ink1       = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2       = isDark ? Color.parseColor("#8FA0B8") : Color.parseColor("#64748B");
-            final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(24, 15, 23, 42);
+            final int softShadow = getVidDepthShadowColor(isDark);
             final int selBlue    = Color.parseColor("#2563EB");
 
             android.widget.LinearLayout[] headRef = new android.widget.LinearLayout[1];
@@ -20283,7 +20287,7 @@ public class MainActivity extends Activity {
             masterCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
             masterCard.setBackground(makeRefCard(isDark, 18, "#F4F9FF"));
             masterCard.setPadding(dpToPx(16), dpToPx(14), dpToPx(14), dpToPx(14));
-            applyLiquidElevation(masterCard, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(masterCard, isDark ? 8 : 9, softShadow);
 
             android.widget.LinearLayout mCol = new android.widget.LinearLayout(this);
             mCol.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -20330,7 +20334,7 @@ public class MainActivity extends Activity {
             advCard.setOrientation(android.widget.LinearLayout.VERTICAL);
             advCard.setBackground(makeRefCard(isDark, 18, "#FAFBFD"));
             advCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
-            applyLiquidElevation(advCard, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(advCard, isDark ? 8 : 9, softShadow);
             final boolean[] advOpen = new boolean[]{ "custom".equals(curDns) };
             advCard.setVisibility(advOpen[0] ? View.VISIBLE : View.GONE);
 
@@ -20350,6 +20354,8 @@ public class MainActivity extends Activity {
             for (int r = 0; r < providers.length; r += 2) {
                 android.widget.LinearLayout gRow = new android.widget.LinearLayout(this);
                 gRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                gRow.setClipChildren(false);
+                gRow.setClipToPadding(false);
                 for (int c = 0; c < 2; c++) {
                     int idx = r + c;
                     if (idx >= providers.length) {
@@ -20364,8 +20370,8 @@ public class MainActivity extends Activity {
                     tile.setOrientation(android.widget.LinearLayout.VERTICAL);
                     tile.setBackground(act ? makeRefSelectedCard(isDark, 18, selBlue) : makeRefCard(isDark, 18, pr[7]));
                     tile.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14));
-                    applyLiquidElevation(tile, act ? 5 : (isDark ? 2 : 3),
-                        act ? Color.argb(isDark ? 95 : 52, 37, 99, 235) : softShadow);
+                    applyLiquidElevation(tile, act ? 11 : (isDark ? 8 : 9),
+                        act ? Color.argb(isDark ? 125 : 70, 37, 99, 235) : softShadow);
                     attachIosSpringPress(tile);
 
                     android.widget.LinearLayout topRow = new android.widget.LinearLayout(this);
@@ -25553,7 +25559,7 @@ public class MainActivity extends Activity {
             final int ink1 = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int ink2 = isDark ? Color.parseColor("#8FA0B8") : Color.parseColor("#64748B");
             final int selBlue = Color.parseColor("#2563EB");
-            final int softShadow = isDark ? Color.argb(80, 0, 0, 0) : Color.argb(24, 15, 23, 42);
+            final int softShadow = getVidDepthShadowColor(isDark);
 
             android.widget.LinearLayout[] headRef = new android.widget.LinearLayout[1];
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
@@ -25594,13 +25600,15 @@ public class MainActivity extends Activity {
             android.graphics.drawable.GradientDrawable vBg = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
                 isDark
-                    ? new int[]{ Color.argb(220, 12, 54, 42), Color.argb(220, 10, 44, 38) }
-                    : new int[]{ Color.parseColor("#E3F9EE"), Color.parseColor("#EDFBF4") });
+                    ? new int[]{ Color.argb(232, 12, 54, 42), Color.argb(228, 10, 44, 38) }
+                    : new int[]{ Color.parseColor("#E6FBF0"), Color.parseColor("#F1FDF7") });
             vBg.setCornerRadius(dpToPx(16));
-            vBg.setStroke(Math.max(1, dpToPx(1)),
-                isDark ? Color.argb(90, 16, 185, 129) : Color.argb(110, 110, 231, 183));
+            if (isDark) {
+                vBg.setStroke(Math.max(1, dpToPx(1)), Color.argb(54, 16, 185, 129));
+            }
             vaultCard.setBackground(vBg);
             vaultCard.setPadding(dpToPx(12), dpToPx(9), dpToPx(10), dpToPx(9));
+            applyLiquidElevation(vaultCard, isDark ? 6 : 7, Color.argb(isDark ? 120 : 40, 5, 150, 105));
 
             NativeLineIconView shIc = new NativeLineIconView(this, "shield_check",
                 isDark ? Color.parseColor("#34D399") : Color.parseColor("#059669"), 2.0f);
@@ -25639,12 +25647,15 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout topBar = new android.widget.LinearLayout(this);
             topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            topBar.setClipChildren(false);
+            topBar.setClipToPadding(false);
 
             android.widget.LinearLayout searchWrap = new android.widget.LinearLayout(this);
             searchWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             searchWrap.setGravity(android.view.Gravity.CENTER_VERTICAL);
             searchWrap.setBackground(makeRefCard(isDark, 99, "#FFFFFF"));
             searchWrap.setPadding(dpToPx(13), dpToPx(2), dpToPx(12), dpToPx(2));
+            applyLiquidElevation(searchWrap, isDark ? 6 : 8, softShadow);
             NativeLineIconView srIco = new NativeLineIconView(this, "search", ink2, 1.9f);
             android.widget.LinearLayout.LayoutParams siLp = new android.widget.LinearLayout.LayoutParams(dpToPx(16), dpToPx(16));
             siLp.rightMargin = dpToPx(8);
@@ -25671,7 +25682,7 @@ public class MainActivity extends Activity {
                 new int[]{ Color.parseColor("#3B82F6"), Color.parseColor("#2563EB") });
             adGd.setCornerRadius(dpToPx(99));
             addBtn.setBackground(adGd);
-            applyLiquidElevation(addBtn, 4, Color.argb(85, 37, 99, 235));
+            applyLiquidElevation(addBtn, 6, Color.argb(95, 37, 99, 235));
             addBtn.setPadding(dpToPx(15), dpToPx(9), dpToPx(15), dpToPx(9));
             attachIosSpringPress(addBtn);
             addBtn.setOnClickListener(v -> {
@@ -25691,7 +25702,7 @@ public class MainActivity extends Activity {
             final android.widget.LinearLayout grpCard = new android.widget.LinearLayout(this);
             grpCard.setOrientation(android.widget.LinearLayout.VERTICAL);
             grpCard.setBackground(makeRefCard(isDark, 20, "#FAFBFD"));
-            applyLiquidElevation(grpCard, isDark ? 2 : 3, softShadow);
+            applyLiquidElevation(grpCard, isDark ? 8 : 9, softShadow);
             addSpacedRow(body, grpCard);
 
             final String[] palette = new String[]{ "#2563EB", "#7C3AED", "#059669", "#EA580C", "#0284C7", "#DB2777", "#4F46E5" };
