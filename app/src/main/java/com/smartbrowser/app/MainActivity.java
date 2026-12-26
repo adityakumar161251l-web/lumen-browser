@@ -2137,45 +2137,484 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    private void showNativeLockCurtain(boolean show) {
+    private boolean lockPromptShowing = false;
+    private boolean suppressNextPauseLock = false;
+    private android.app.Dialog activeLockDialog = null;
+
+    private int getStatusBarHeight() {
         try {
-            if (rootLayout == null) return;
-            if (show) {
-                if (nativeLockCurtain == null) {
-                    nativeLockCurtain = new FrameLayout(this);
-                    nativeLockCurtain.setBackgroundColor(Color.parseColor("#0B0B0D"));
-                    nativeLockCurtain.setClickable(true);
-                    nativeLockCurtain.setFocusable(true);
-                    android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                    col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    col.setGravity(android.view.Gravity.CENTER);
-                    TextView ttl = new TextView(this);
-                    ttl.setText("Smart Browser Locked");
-                    ttl.setTextColor(Color.WHITE);
-                    ttl.setTextSize(19f);
-                    ttl.setTypeface(null, android.graphics.Typeface.BOLD);
-                    ttl.setGravity(android.view.Gravity.CENTER);
-                    TextView sub = new TextView(this);
-                    sub.setText("Tap to unlock with Biometrics");
-                    sub.setTextColor(Color.parseColor("#A1A1AA"));
-                    sub.setTextSize(13f);
-                    sub.setPadding(0, dpToPx(8), 0, 0);
-                    sub.setGravity(android.view.Gravity.CENTER);
-                    col.addView(ttl);
-                    col.addView(sub);
-                    nativeLockCurtain.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
-                    nativeLockCurtain.setOnClickListener(v -> {
-                        biometricUnlockedThisSession = false;
-                        triggerBiometricLockIfNeeded();
-                    });
-                    rootLayout.addView(nativeLockCurtain, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                }
-                nativeLockCurtain.setVisibility(View.VISIBLE);
-                bringToFrontIfNeeded(nativeLockCurtain);
-            } else if (nativeLockCurtain != null) {
-                nativeLockCurtain.setVisibility(View.GONE);
+            int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (resId > 0) return getResources().getDimensionPixelSize(resId);
+        } catch (Throwable ignored) {}
+        return dpToPx(28);
+    }
+
+    private int getNavBarHeight() {
+        try {
+            int resId = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+            if (resId > 0) return getResources().getDimensionPixelSize(resId);
+        } catch (Throwable ignored) {}
+        return dpToPx(16);
+    }
+
+    private void setDialogSystemBarIcons(android.view.Window win, boolean isDark) {
+        if (win == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 30 && win.getInsetsController() != null) {
+                int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                win.getInsetsController().setSystemBarsAppearance(isDark ? 0 : mask, mask);
+            } else if (Build.VERSION.SDK_INT >= 23 && win.getDecorView() != null) {
+                int flags = win.getDecorView().getSystemUiVisibility();
+                if (isDark) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                win.getDecorView().setSystemUiVisibility(flags);
             }
         } catch (Throwable ignored) {}
+    }
+
+    private void applyWindowSecurityFlags() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            boolean block = sp.getBoolean("lock_block_screenshots", false);
+            if (getWindow() != null) {
+                if (block) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void migrateLegacyPlaintextPinIfNeeded() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            String legacy = sp.getString("incognito_lock_pin", "");
+            if (legacy != null && !legacy.isEmpty() && sp.getString("incognito_lock_pin_hash", "").isEmpty()) {
+                saveFallbackPin(legacy);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private boolean hasFallbackPin() {
+        migrateLegacyPlaintextPinIfNeeded();
+        android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+        return !sp.getString("incognito_lock_pin_hash", "").isEmpty();
+    }
+
+    private void saveFallbackPin(String pin) {
+        if (pin == null || pin.trim().isEmpty()) return;
+        String salt = SmartSecurityUtils.generatePinSalt();
+        String hash = SmartSecurityUtils.hashPin(pin.trim(), salt);
+        getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+            .putString("incognito_lock_pin_salt", salt)
+            .putString("incognito_lock_pin_hash", hash)
+            .remove("incognito_lock_pin")
+            .apply();
+    }
+
+    private void clearFallbackPin() {
+        getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+            .remove("incognito_lock_pin_salt")
+            .remove("incognito_lock_pin_hash")
+            .remove("incognito_lock_pin")
+            .apply();
+    }
+
+    private boolean verifyFallbackPin(String entered) {
+        migrateLegacyPlaintextPinIfNeeded();
+        android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+        String salt = sp.getString("incognito_lock_pin_salt", "");
+        String hash = sp.getString("incognito_lock_pin_hash", "");
+        return SmartSecurityUtils.verifyPinHash(entered, salt, hash);
+    }
+
+    private boolean isDeviceBiometricAvailable() {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.hardware.biometrics.BiometricManager bm = getSystemService(android.hardware.biometrics.BiometricManager.class);
+                if (bm != null) {
+                    int res = bm.canAuthenticate();
+                    return res == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS;
+                }
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    private View createShieldFingerprintIcon(int sizeDp) {
+        return new View(this) {
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                super.onDraw(c);
+                float w = getWidth(), h = getHeight(), cx = w * 0.5f, cy = h * 0.5f;
+                android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+
+                android.graphics.Path shield = new android.graphics.Path();
+                shield.moveTo(cx, h * 0.08f);
+                shield.lineTo(w * 0.88f, h * 0.24f);
+                shield.lineTo(w * 0.84f, h * 0.56f);
+                shield.quadTo(w * 0.78f, h * 0.82f, cx, h * 0.94f);
+                shield.quadTo(w * 0.22f, h * 0.82f, w * 0.16f, h * 0.56f);
+                shield.lineTo(w * 0.12f, h * 0.24f);
+                shield.close();
+
+                android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                fill.setShader(new android.graphics.LinearGradient(0, 0, w, h,
+                    Color.argb(95, 56, 189, 248), Color.argb(115, 139, 92, 246), android.graphics.Shader.TileMode.CLAMP));
+                c.drawPath(shield, fill);
+
+                p.setShader(new android.graphics.LinearGradient(0, 0, w, h,
+                    Color.parseColor("#67E8F9"), Color.parseColor("#C084FC"), android.graphics.Shader.TileMode.CLAMP));
+                p.setStrokeWidth(Math.max(3f, w * 0.055f));
+                c.drawPath(shield, p);
+
+                // Inner fingerprint arcs
+                p.setStrokeWidth(Math.max(2f, w * 0.036f));
+                for (int i = 0; i < 4; i++) {
+                    float rx = w * (0.08f + i * 0.055f);
+                    float ry = h * (0.10f + i * 0.062f);
+                    android.graphics.RectF oval = new android.graphics.RectF(cx - rx, cy - ry + h * 0.02f, cx + rx, cy + ry + h * 0.02f);
+                    c.drawArc(oval, 195f, 150f + i * 8f, false, p);
+                    c.drawArc(oval, 35f, 125f, false, p);
+                }
+            }
+        };
+    }
+
+    private View createIncognitoLockHeroIcon(int sizeDp) {
+        return new View(this) {
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                super.onDraw(c);
+                float w = getWidth(), h = getHeight(), cx = w * 0.5f;
+                android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                android.graphics.Shader grad = new android.graphics.LinearGradient(0, 0, w, h,
+                    Color.parseColor("#D8B4FE"), Color.parseColor("#9333EA"), android.graphics.Shader.TileMode.CLAMP);
+                p.setShader(grad);
+                p.setStyle(android.graphics.Paint.Style.FILL);
+
+                // Hat crown
+                android.graphics.Path hat = new android.graphics.Path();
+                hat.moveTo(w * 0.24f, h * 0.43f);
+                hat.lineTo(w * 0.31f, h * 0.16f);
+                hat.quadTo(cx, h * 0.22f, w * 0.69f, h * 0.16f);
+                hat.lineTo(w * 0.76f, h * 0.43f);
+                hat.close();
+                c.drawPath(hat, p);
+                // Hat brim
+                c.drawRoundRect(new android.graphics.RectF(w * 0.10f, h * 0.41f, w * 0.90f, h * 0.49f), w * 0.06f, w * 0.06f, p);
+
+                // Glasses
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(3f, w * 0.065f));
+                c.drawCircle(w * 0.34f, h * 0.69f, w * 0.15f, p);
+                c.drawCircle(w * 0.66f, h * 0.69f, w * 0.15f, p);
+                c.drawLine(w * 0.49f, h * 0.68f, w * 0.51f, h * 0.68f, p);
+
+                // Small padlock badge at bottom-right
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                p.setShader(null);
+                p.setColor(Color.parseColor("#A855F7"));
+                c.drawRoundRect(new android.graphics.RectF(w * 0.69f, h * 0.67f, w * 0.94f, h * 0.93f), w * 0.05f, w * 0.05f, p);
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(2.5f, w * 0.045f));
+                c.drawArc(new android.graphics.RectF(w * 0.74f, h * 0.56f, w * 0.89f, h * 0.74f), 180f, 180f, false, p);
+            }
+        };
+    }
+
+    private View createFingerprintRadarRing() {
+        return new View(this) {
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                super.onDraw(c);
+                float w = getWidth(), h = getHeight(), cx = w * 0.5f, cy = h * 0.5f;
+                float r = Math.min(w, h) * 0.46f;
+                android.graphics.Paint glow = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                glow.setShader(new android.graphics.RadialGradient(cx, cy, r * 1.05f,
+                    new int[]{ Color.argb(95, 139, 92, 246), Color.argb(40, 56, 189, 248), Color.TRANSPARENT },
+                    new float[]{ 0.35f, 0.78f, 1f }, android.graphics.Shader.TileMode.CLAMP));
+                c.drawCircle(cx, cy, r * 1.05f, glow);
+
+                android.graphics.Paint ring = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                ring.setStyle(android.graphics.Paint.Style.STROKE);
+                ring.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                ring.setShader(new android.graphics.LinearGradient(0, 0, w, h,
+                    Color.parseColor("#C084FC"), Color.parseColor("#38BDF8"), android.graphics.Shader.TileMode.CLAMP));
+                ring.setStrokeWidth(Math.max(3f, w * 0.025f));
+                c.drawCircle(cx, cy, r * 0.90f, ring);
+
+                // Radar tick marks around circle
+                ring.setStrokeWidth(Math.max(1.5f, w * 0.012f));
+                for (int i = 0; i < 36; i++) {
+                    double ang = Math.toRadians(i * 10);
+                    float len = (i % 9 == 0) ? r * 0.14f : r * 0.06f;
+                    float r1 = r * 0.78f, r2 = r1 - len;
+                    c.drawLine(cx + (float) Math.cos(ang) * r1, cy + (float) Math.sin(ang) * r1,
+                        cx + (float) Math.cos(ang) * r2, cy + (float) Math.sin(ang) * r2, ring);
+                }
+
+                // Fingerprint arcs inside ring
+                ring.setStrokeWidth(Math.max(2.6f, w * 0.024f));
+                for (int i = 0; i < 5; i++) {
+                    float rx = r * (0.10f + i * 0.075f);
+                    float ry = r * (0.13f + i * 0.082f);
+                    android.graphics.RectF oval = new android.graphics.RectF(cx - rx, cy - ry, cx + rx, cy + ry);
+                    c.drawArc(oval, 195f, 150f + i * 10f, false, ring);
+                    c.drawArc(oval, 28f, 125f, false, ring);
+                }
+            }
+        };
+    }
+
+    private void showNativeLockCurtain(boolean show) {
+        if (!show) {
+            try {
+                if (activeLockDialog != null && activeLockDialog.isShowing()) {
+                    activeLockDialog.dismiss();
+                }
+                activeLockDialog = null;
+            } catch (Throwable ignored) {}
+            if (nativeLockCurtain != null) nativeLockCurtain.setVisibility(View.GONE);
+            return;
+        }
+        showPrivacyUnlockOverlay(false, false);
+    }
+
+    private void showPrivacyUnlockOverlay(final boolean isIncognitoMode, final boolean isPreviewOnly) {
+        try {
+            if (activeLockDialog != null && activeLockDialog.isShowing()) return;
+            final android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            final boolean hasPin = hasFallbackPin();
+            final boolean bioOk = isDeviceBiometricAvailable() && (!isIncognitoMode || sp.getBoolean("incognito_lock_bio", true));
+
+            final android.app.Dialog lockDlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            lockDlg.setCancelable(false);
+            lockDlg.setCanceledOnTouchOutside(false);
+            activeLockDialog = lockDlg;
+
+            final FrameLayout backdrop = new FrameLayout(this);
+            backdrop.setBackgroundColor(Color.argb(215, 10, 9, 20));
+            if (Build.VERSION.SDK_INT >= 31 && rootLayout != null) {
+                try {
+                    rootLayout.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(20f, 20f, android.graphics.Shader.TileMode.CLAMP));
+                } catch (Throwable ignored) {}
+            }
+
+            final Runnable clearBlurAndDismiss = () -> {
+                if (Build.VERSION.SDK_INT >= 31 && rootLayout != null) {
+                    try { rootLayout.setRenderEffect(null); } catch (Throwable ignored) {}
+                }
+                activeLockDialog = null;
+                try { lockDlg.dismiss(); } catch (Throwable ignored) {}
+            };
+
+            // Centered Frosted Glass Card matching Reference Image 3
+            android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+            card.setOrientation(android.widget.LinearLayout.VERTICAL);
+            card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            card.setBackground(makeRoundBg(Color.argb(195, 34, 30, 56), 28, Color.argb(170, 192, 132, 252), 1));
+            card.setPadding(dpToPx(24), dpToPx(28), dpToPx(24), dpToPx(24));
+            applyLiquidElevation(card, 14, Color.argb(160, 124, 58, 237));
+            FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER);
+            cardLp.leftMargin = dpToPx(28); cardLp.rightMargin = dpToPx(28);
+            backdrop.addView(card, cardLp);
+
+            View heroIc = isIncognitoMode ? createIncognitoLockHeroIcon(76) : createShieldFingerprintIcon(76);
+            card.addView(heroIc, new android.widget.LinearLayout.LayoutParams(dpToPx(76), dpToPx(76)));
+
+            TextView ttl = new TextView(this);
+            ttl.setText(isIncognitoMode ? "Private Session Protected" : "Smart Browser Locked");
+            ttl.setTextColor(Color.WHITE); ttl.setTextSize(20.5f); ttl.setTypeface(null, android.graphics.Typeface.BOLD);
+            ttl.setGravity(android.view.Gravity.CENTER);
+            ttl.setPadding(0, dpToPx(16), 0, dpToPx(6));
+            card.addView(ttl);
+
+            final TextView sub = new TextView(this);
+            sub.setText(bioOk ? "Touch the fingerprint sensor to unlock" : (hasPin ? "Enter your Fallback PIN to unlock" : "Tap Unlock to continue"));
+            sub.setTextColor(Color.parseColor("#CBD5E1")); sub.setTextSize(13f);
+            sub.setGravity(android.view.Gravity.CENTER);
+            sub.setPadding(0, 0, 0, dpToPx(18));
+            card.addView(sub);
+
+            final FrameLayout ringBtn = new FrameLayout(this);
+            ringBtn.addView(createFingerprintRadarRing(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            attachIosSpringPress(ringBtn);
+            android.widget.LinearLayout.LayoutParams rngLp = new android.widget.LinearLayout.LayoutParams(dpToPx(122), dpToPx(122));
+            rngLp.bottomMargin = dpToPx(20);
+            card.addView(ringBtn, rngLp);
+
+            // Inline PIN entry panel (hidden until "Use PIN" tapped or no biometrics)
+            final android.widget.LinearLayout pinPanel = new android.widget.LinearLayout(this);
+            pinPanel.setOrientation(android.widget.LinearLayout.VERTICAL);
+            pinPanel.setVisibility((!bioOk && hasPin) ? View.VISIBLE : View.GONE);
+            final android.widget.EditText pinEt = new android.widget.EditText(this);
+            pinEt.setHint("Enter PIN Code");
+            pinEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            pinEt.setTextColor(Color.WHITE); pinEt.setHintTextColor(Color.parseColor("#94A3B8"));
+            pinEt.setTextSize(16.5f); pinEt.setGravity(android.view.Gravity.CENTER);
+            pinEt.setBackground(makeRoundBg(Color.argb(145, 22, 18, 40), 14, Color.argb(120, 168, 85, 247), 1));
+            pinEt.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+            pinEt.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(8) });
+            android.widget.LinearLayout.LayoutParams peLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            peLp.bottomMargin = dpToPx(10);
+            pinPanel.addView(pinEt, peLp);
+            TextView verifyPinBtn = new TextView(this);
+            verifyPinBtn.setText("Unlock with PIN");
+            verifyPinBtn.setTextColor(Color.WHITE); verifyPinBtn.setTextSize(13.8f); verifyPinBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            verifyPinBtn.setGravity(android.view.Gravity.CENTER);
+            verifyPinBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#A855F7"), Color.parseColor("#7C3AED"), 99));
+            verifyPinBtn.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+            verifyPinBtn.setOnClickListener(v -> {
+                String entered = pinEt.getText().toString().trim();
+                if (verifyFallbackPin(entered)) {
+                    hideSoftKeyboard(pinEt);
+                    if (!isPreviewOnly) {
+                        if (isIncognitoMode) incognitoUnlockedThisSession = true;
+                        else biometricUnlockedThisSession = true;
+                    }
+                    clearBlurAndDismiss.run();
+                } else {
+                    Toast.makeText(MainActivity.this, "Incorrect PIN code", Toast.LENGTH_SHORT).show();
+                    pinEt.setText("");
+                }
+            });
+            android.widget.LinearLayout.LayoutParams vpLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            vpLp.bottomMargin = dpToPx(16);
+            pinPanel.addView(verifyPinBtn, vpLp);
+            card.addView(pinPanel, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            // Bottom buttons row: [Use PIN] [Exit Incognito / Close App]
+            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(this);
+            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            btnRow.setGravity(android.view.Gravity.CENTER);
+
+            TextView usePinBtn = new TextView(this);
+            usePinBtn.setText("Use PIN");
+            usePinBtn.setTextColor(Color.WHITE); usePinBtn.setTextSize(13.5f); usePinBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            usePinBtn.setGravity(android.view.Gravity.CENTER);
+            usePinBtn.setBackground(makeRoundBg(Color.argb(95, 71, 85, 105), 99, Color.argb(120, 203, 213, 225), 1));
+            usePinBtn.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+            attachIosSpringPress(usePinBtn);
+            usePinBtn.setOnClickListener(v -> {
+                if (hasPin) {
+                    pinPanel.setVisibility(View.VISIBLE);
+                    pinEt.requestFocus();
+                } else if (isPreviewOnly) {
+                    clearBlurAndDismiss.run();
+                    openFallbackPinSetupDialog(true, null);
+                } else {
+                    Toast.makeText(MainActivity.this, "No Fallback PIN set in Privacy & Biometric Lock", Toast.LENGTH_SHORT).show();
+                }
+            });
+
+            TextView exitBtn = new TextView(this);
+            exitBtn.setText(isPreviewOnly ? "Close Preview" : (isIncognitoMode ? "Exit Incognito" : "Close App"));
+            exitBtn.setTextColor(Color.WHITE); exitBtn.setTextSize(13.5f); exitBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            exitBtn.setGravity(android.view.Gravity.CENTER);
+            exitBtn.setBackground(makeRoundBg(Color.argb(95, 71, 85, 105), 99, Color.argb(120, 203, 213, 225), 1));
+            exitBtn.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+            attachIosSpringPress(exitBtn);
+            exitBtn.setOnClickListener(v -> {
+                hideSoftKeyboard(pinEt);
+                clearBlurAndDismiss.run();
+                if (!isPreviewOnly) {
+                    if (isIncognitoMode) emitMenuAction("mIncognito", 0);
+                    else moveTaskToBack(true);
+                }
+            });
+
+            android.widget.LinearLayout.LayoutParams b1Lp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            b1Lp.rightMargin = dpToPx(10);
+            btnRow.addView(usePinBtn, b1Lp);
+            btnRow.addView(exitBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            card.addView(btnRow, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            final Runnable launchBio = () -> {
+                if (Build.VERSION.SDK_INT < 28 || lockPromptShowing) return;
+                if (!isDeviceBiometricAvailable()) {
+                    if (!hasPin) {
+                        if (!isPreviewOnly) {
+                            if (isIncognitoMode) incognitoUnlockedThisSession = true;
+                            else biometricUnlockedThisSession = true;
+                        }
+                        clearBlurAndDismiss.run();
+                    } else {
+                        pinPanel.setVisibility(View.VISIBLE);
+                    }
+                    return;
+                }
+                lockPromptShowing = true;
+                try {
+                    android.hardware.biometrics.BiometricPrompt bp = new android.hardware.biometrics.BiometricPrompt.Builder(MainActivity.this)
+                        .setTitle(isIncognitoMode ? "Unlock Incognito" : "Unlock Smart Browser")
+                        .setSubtitle("Touch the fingerprint sensor or use Face Unlock")
+                        .setNegativeButton(hasPin ? "Use PIN" : "Cancel", getMainExecutor(), (d, w) -> {
+                            lockPromptShowing = false;
+                            if (hasPin) pinPanel.setVisibility(View.VISIBLE);
+                        })
+                        .build();
+                    bp.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
+                                lockPromptShowing = false;
+                                if (!isPreviewOnly) {
+                                    if (isIncognitoMode) incognitoUnlockedThisSession = true;
+                                    else biometricUnlockedThisSession = true;
+                                }
+                                clearBlurAndDismiss.run();
+                            }
+                            @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
+                                lockPromptShowing = false;
+                                if (errorCode == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS
+                                        || errorCode == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT) {
+                                    if (!hasPin) {
+                                        if (!isPreviewOnly) {
+                                            if (isIncognitoMode) incognitoUnlockedThisSession = true;
+                                            else biometricUnlockedThisSession = true;
+                                        }
+                                        clearBlurAndDismiss.run();
+                                    } else {
+                                        pinPanel.setVisibility(View.VISIBLE);
+                                    }
+                                }
+                            }
+                        });
+                } catch (Throwable ignored) {
+                    lockPromptShowing = false;
+                }
+            };
+
+            ringBtn.setOnClickListener(v -> launchBio.run());
+            lockDlg.setContentView(backdrop);
+            lockDlg.setOnKeyListener((d, code, ev) -> {
+                if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    if (isPreviewOnly) clearBlurAndDismiss.run();
+                    else if (isIncognitoMode) { clearBlurAndDismiss.run(); emitMenuAction("mIncognito", 0); }
+                    else moveTaskToBack(true);
+                    return true;
+                }
+                return false;
+            });
+            if (lockDlg.getWindow() != null) {
+                lockDlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                lockDlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                lockDlg.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+                lockDlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                lockDlg.getWindow().setStatusBarColor(Color.TRANSPARENT);
+                lockDlg.getWindow().setNavigationBarColor(Color.TRANSPARENT);
+                setDialogSystemBarIcons(lockDlg.getWindow(), true);
+                if (isIncognitoMode || sp.getBoolean("lock_block_screenshots", false)) {
+                    lockDlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                }
+            }
+            lockDlg.show();
+            if (bioOk) mainHandler.postDelayed(launchBio, 180);
+        } catch (Throwable ignored) {
+            activeLockDialog = null;
+        }
     }
 
     private void triggerBiometricLockIfNeeded() {
@@ -2184,35 +2623,12 @@ public class MainActivity extends Activity {
             boolean bioOn = sp.getBoolean("biometric_lock", false);
             if (!bioOn) { showNativeLockCurtain(false); return; }
             if (biometricUnlockedThisSession) { showNativeLockCurtain(false); return; }
-            if (Build.VERSION.SDK_INT < 28) { showNativeLockCurtain(false); return; }
-
-            showNativeLockCurtain(true);
-            biometricUnlockedThisSession = true; // prevent re-entrancy while prompt is open
-            android.hardware.biometrics.BiometricPrompt prompt = new android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle("Unlock Smart Browser")
-                .setSubtitle("Use Fingerprint or Face to unlock")
-                .setNegativeButton("Cancel", getMainExecutor(), (d, w) -> {
-                    biometricUnlockedThisSession = false;
-                    moveTaskToBack(true);
-                })
-                .build();
-            prompt.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
-                new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                    @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
-                        biometricUnlockedThisSession = true;
-                        showNativeLockCurtain(false);
-                    }
-                    @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
-                        biometricUnlockedThisSession = false;
-                        if (errorCode != android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS
-                                && errorCode != android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT) {
-                            moveTaskToBack(true);
-                        } else {
-                            biometricUnlockedThisSession = true;
-                            showNativeLockCurtain(false);
-                        }
-                    }
-                });
+            if (!isDeviceBiometricAvailable() && !hasFallbackPin()) {
+                biometricUnlockedThisSession = true;
+                showNativeLockCurtain(false);
+                return;
+            }
+            showPrivacyUnlockOverlay(false, false);
         } catch (Throwable ignored) {
             biometricUnlockedThisSession = true;
             showNativeLockCurtain(false);
@@ -2224,131 +2640,9 @@ public class MainActivity extends Activity {
             android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
             boolean incLockOn = sp.getBoolean("incognito_lock_enabled", false);
             if (!incLockOn || !nativeToolbarIncognito || incognitoUnlockedThisSession) return;
-            final String savedPin = sp.getString("incognito_lock_pin", "");
-            final boolean allowBio = sp.getBoolean("incognito_lock_bio", true);
-            if (savedPin.isEmpty() && !allowBio) return;
-
-            final boolean isDark = nativeToolbarDark || nativeToolbarIncognito;
-            final android.app.Dialog lockDlg = new android.app.Dialog(this, android.R.style.Theme_NoTitleBar);
-            lockDlg.setCancelable(false);
-            lockDlg.setCanceledOnTouchOutside(false);
-
-            android.widget.LinearLayout root = new android.widget.LinearLayout(this);
-            root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            root.setGravity(android.view.Gravity.CENTER);
-            root.setBackgroundColor(Color.parseColor("#0D0B14"));
-            root.setPadding(dpToPx(28), dpToPx(28), dpToPx(28), dpToPx(28));
-
-            FrameLayout badge = makeIconBox("incognito_hat", Color.parseColor("#C084FC"), Color.argb(46, 168, 85, 247), 64, 32, 20);
-            root.addView(badge, new android.widget.LinearLayout.LayoutParams(dpToPx(64), dpToPx(64)));
-
-            TextView ttl = new TextView(this);
-            ttl.setText("Incognito Locked");
-            ttl.setTextColor(Color.WHITE);
-            ttl.setTextSize(21f);
-            ttl.setTypeface(null, android.graphics.Typeface.BOLD);
-            ttl.setPadding(0, dpToPx(16), 0, dpToPx(6));
-            root.addView(ttl);
-
-            TextView sub = new TextView(this);
-            sub.setText(savedPin.isEmpty() ? "Verify with Biometrics to open Incognito" : "Enter your Incognito PIN or use Biometrics");
-            sub.setTextColor(Color.parseColor("#A1A1AA"));
-            sub.setTextSize(13f);
-            sub.setGravity(android.view.Gravity.CENTER);
-            sub.setPadding(0, 0, 0, dpToPx(20));
-            root.addView(sub);
-
-            final android.widget.EditText pinEt = new android.widget.EditText(this);
-            if (!savedPin.isEmpty()) {
-                pinEt.setHint("Enter PIN / Password");
-                pinEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                pinEt.setTextColor(Color.WHITE);
-                pinEt.setHintTextColor(Color.parseColor("#71717A"));
-                pinEt.setTextSize(16f);
-                pinEt.setGravity(android.view.Gravity.CENTER);
-                pinEt.setBackground(makeRoundBg(Color.parseColor("#1B1726"), 16, Color.argb(90, 168, 85, 247), 1));
-                pinEt.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
-                android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                pLp.bottomMargin = dpToPx(12);
-                root.addView(pinEt, pLp);
-
-                TextView unlockBtn = new TextView(this);
-                unlockBtn.setText("Unlock Incognito");
-                unlockBtn.setTextColor(Color.WHITE);
-                unlockBtn.setTextSize(14.5f);
-                unlockBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                unlockBtn.setGravity(android.view.Gravity.CENTER);
-                unlockBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#A855F7"), Color.parseColor("#7C3AED"), 99));
-                unlockBtn.setPadding(dpToPx(18), dpToPx(13), dpToPx(18), dpToPx(13));
-                unlockBtn.setOnClickListener(v -> {
-                    String entered = pinEt.getText().toString().trim();
-                    if (savedPin.equals(entered)) {
-                        hideSoftKeyboard(pinEt);
-                        incognitoUnlockedThisSession = true;
-                        lockDlg.dismiss();
-                    } else {
-                        Toast.makeText(MainActivity.this, "Incorrect PIN / Password", Toast.LENGTH_SHORT).show();
-                        pinEt.setText("");
-                    }
-                });
-                android.widget.LinearLayout.LayoutParams uLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                uLp.bottomMargin = dpToPx(10);
-                root.addView(unlockBtn, uLp);
-            }
-
-            final Runnable launchBio = () -> {
-                if (Build.VERSION.SDK_INT < 28) return;
-                try {
-                    android.hardware.biometrics.BiometricPrompt bp = new android.hardware.biometrics.BiometricPrompt.Builder(MainActivity.this)
-                        .setTitle("Unlock Incognito")
-                        .setSubtitle("Verify Fingerprint or Face")
-                        .setNegativeButton("Use PIN", getMainExecutor(), (d, w) -> {})
-                        .build();
-                    bp.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
-                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                            @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
-                                incognitoUnlockedThisSession = true;
-                                try { lockDlg.dismiss(); } catch (Throwable ignored) {}
-                            }
-                        });
-                } catch (Throwable ignored) {}
-            };
-
-            if (allowBio && Build.VERSION.SDK_INT >= 28) {
-                TextView bioBtn = new TextView(this);
-                bioBtn.setText("Unlock with Fingerprint / Face");
-                bioBtn.setTextColor(Color.parseColor("#D8B4FE"));
-                bioBtn.setTextSize(13.5f);
-                bioBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                bioBtn.setGravity(android.view.Gravity.CENTER);
-                bioBtn.setBackground(makeRoundBg(Color.argb(38, 168, 85, 247), 99, Color.argb(90, 168, 85, 247), 1));
-                bioBtn.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
-                bioBtn.setOnClickListener(v -> launchBio.run());
-                android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                bLp.bottomMargin = dpToPx(12);
-                root.addView(bioBtn, bLp);
-            }
-
-            TextView exitBtn = new TextView(this);
-            exitBtn.setText("Leave Incognito Mode");
-            exitBtn.setTextColor(Color.parseColor("#94A3B8"));
-            exitBtn.setTextSize(13f);
-            exitBtn.setGravity(android.view.Gravity.CENTER);
-            exitBtn.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
-            exitBtn.setOnClickListener(v -> {
-                hideSoftKeyboard(pinEt);
-                lockDlg.dismiss();
-                emitMenuAction("mIncognito", 0);
-            });
-            root.addView(exitBtn);
-
-            lockDlg.setContentView(root);
-            if (lockDlg.getWindow() != null) {
-                lockDlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-                lockDlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.parseColor("#0D0B14")));
-            }
-            lockDlg.show();
-            if (allowBio && savedPin.isEmpty()) mainHandler.postDelayed(launchBio, 180);
+            boolean allowBio = sp.getBoolean("incognito_lock_bio", true) && isDeviceBiometricAvailable();
+            if (!hasFallbackPin() && !allowBio) return;
+            showPrivacyUnlockOverlay(true, false);
         } catch (Throwable ignored) {}
     }
 
@@ -2356,10 +2650,11 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         isActivityBackgrounded = true;
-        backgroundedAtMs = System.currentTimeMillis();
-        lastBackgroundedMs = backgroundedAtMs;
-        biometricUnlockedThisSession = false;
-        incognitoUnlockedThisSession = false;
+        if (!lockPromptShowing && !suppressNextPauseLock) {
+            backgroundedAtMs = System.currentTimeMillis();
+            lastBackgroundedMs = backgroundedAtMs;
+        }
+        suppressNextPauseLock = false;
         mainHandler.removeCallbacks(gameCoverTicker);
         mainHandler.removeCallbacks(shortsCoverTicker);
         mainHandler.removeCallbacks(liveClockTicker);
@@ -2457,10 +2752,19 @@ public class MainActivity extends Activity {
             stopBgService();
         }
         syncSystemStatusBarAppearance();
-        // v82: Immediate Biometric Lock & Incognito Lock (0s delay!)
-        if (lastBackgroundedMs > 0) {
+        applyWindowSecurityFlags();
+        // v2.0.7: Respect Auto-Lock Timer (Instant / 1 min / 5 min) & avoid biometric prompt re-entrancy
+        if (lastBackgroundedMs > 0 && !lockPromptShowing) {
+            int timerSec = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getInt("lock_auto_timer_sec", 0);
+            long elapsedMs = Math.max(0L, System.currentTimeMillis() - lastBackgroundedMs);
+            if (elapsedMs >= timerSec * 1000L) {
+                biometricUnlockedThisSession = false;
+                incognitoUnlockedThisSession = false;
+            }
             triggerBiometricLockIfNeeded();
-            if (nativeToolbarIncognito) triggerIncognitoLockPromptIfNeeded();
+            if (nativeToolbarIncognito && (activeLockDialog == null || !activeLockDialog.isShowing())) {
+                triggerIncognitoLockPromptIfNeeded();
+            }
         }
         mainHandler.removeCallbacks(liveClockTicker);
         mainHandler.postDelayed(liveClockTicker, 1000L);
@@ -10513,9 +10817,21 @@ public class MainActivity extends Activity {
             // Layout 5: Privacy Grouped Card (in-card header matches reference)
             android.content.SharedPreferences v72Sp = v82Sp;
             boolean incLockOn = v72Sp.getBoolean("incognito_lock_enabled", false);
-            String incLockSub = incLockOn
-                ? (v72Sp.getBoolean("incognito_lock_bio", true) ? "ON · Biometric & PIN/Password" : "ON · PIN/Password")
-                : "Lock Incognito with Biometric or PIN";
+            boolean appLockOn = v72Sp.getBoolean("biometric_lock", false);
+            boolean blockShots = v72Sp.getBoolean("lock_block_screenshots", false);
+            int lockTimerSec = v72Sp.getInt("lock_auto_timer_sec", 0);
+            String timerLabel = lockTimerSec == 60 ? "1 min" : (lockTimerSec == 300 ? "5 min" : "Instant");
+            String incLockSub;
+            if (incLockOn || appLockOn || blockShots || hasFallbackPin()) {
+                java.util.ArrayList<String> parts = new java.util.ArrayList<>();
+                if (appLockOn) parts.add("App");
+                if (incLockOn) parts.add("Incognito");
+                if (blockShots) parts.add("No Screenshots");
+                if (hasFallbackPin()) parts.add("PIN");
+                incLockSub = android.text.TextUtils.join(" · ", parts) + " · " + timerLabel;
+            } else {
+                incLockSub = "App Lock, Incognito Lock, PIN & Screenshot block";
+            }
 
             android.widget.LinearLayout privGrp = new android.widget.LinearLayout(this);
             privGrp.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -10553,11 +10869,14 @@ public class MainActivity extends Activity {
             privGrp.addView(makeRefGroupedDivider(isDark));
             privGrp.addView(makeRefGroupedSwitchRow(isDark, "shield", "#E0E7FF", "#4F46E5", "#4F46E5", "#FFFFFF",
                 "Biometric Lock", "Fingerprint / Face on launch & return",
-                v72Sp.getBoolean("biometric_lock", false),
-                on -> v72Sp.edit().putBoolean("biometric_lock", on).apply()));
+                appLockOn,
+                on -> {
+                    v72Sp.edit().putBoolean("biometric_lock", on).apply();
+                    if (!on) biometricUnlockedThisSession = true;
+                }));
             privGrp.addView(makeRefGroupedDivider(isDark));
             privGrp.addView(makeRefGroupedNavRow(isDark, "incognito_hat", "#F3E4FF", "#7C3AED", "#9333EA", "#FFFFFF",
-                "Incognito Lock", incLockSub, 0,
+                "Privacy & Biometric Lock", incLockSub, 0,
                 v -> { dlg.dismiss(); openNativeIncognitoLockDialog(isDark); }));
             privGrp.addView(makeRefGroupedDivider(isDark));
             privGrp.addView(makeRefGroupedNavRow(isDark, "trash", "#FDE4E1", "#DC2626", "#DC2626", "#FFFFFF",
@@ -16461,75 +16780,512 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private android.view.View makeVioletRefSwitch(final boolean initialOn, final java.util.function.Consumer<Boolean> onToggle) {
+        final boolean[] st = new boolean[]{ initialOn };
+        final FrameLayout track = new FrameLayout(this);
+        final int w = dpToPx(50), h = dpToPx(28), pad = dpToPx(3), knobSz = dpToPx(22);
+        final FrameLayout knob = new FrameLayout(this);
+        knob.setBackground(makeRoundBg(Color.parseColor("#E9D5FF"), 99, Color.WHITE, 1));
+        if (Build.VERSION.SDK_INT >= 21) knob.setElevation(dpToPx(2));
+        FrameLayout.LayoutParams kLp = new FrameLayout.LayoutParams(knobSz, knobSz, android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+        kLp.leftMargin = st[0] ? (w - knobSz - pad) : pad;
+        track.addView(knob, kLp);
+        final Runnable paint = () -> {
+            if (st[0]) {
+                track.setBackground(makeLiquidAccentPill(Color.parseColor("#A855F7"), Color.parseColor("#7C3AED"), 99));
+                knob.setBackground(makeRoundBg(Color.parseColor("#F3E8FF"), 99, Color.WHITE, 1));
+            } else {
+                track.setBackground(makeRoundBg(Color.argb(110, 71, 85, 105), 99, Color.argb(90, 148, 163, 184), 1));
+                knob.setBackground(makeRoundBg(Color.parseColor("#CBD5E1"), 99, 0, 0));
+            }
+            knob.animate().translationX(st[0] ? (w - knobSz - pad * 2) : 0f).setDuration(170L).start();
+        };
+        // Keep base leftMargin at pad so translationX animates cleanly between 0 and travel
+        kLp.leftMargin = pad;
+        knob.setLayoutParams(kLp);
+        paint.run();
+        track.setLayoutParams(new android.widget.LinearLayout.LayoutParams(w, h));
+        track.setOnClickListener(v -> {
+            st[0] = !st[0];
+            paint.run();
+            if (onToggle != null) onToggle.accept(st[0]);
+        });
+        return track;
+    }
+
+    private void openFallbackPinSetupDialog(final boolean isDark, final Runnable onSaved) {
+        try {
+            final android.app.Dialog pDlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            final boolean hasPin = hasFallbackPin();
+            FrameLayout dim = new FrameLayout(this);
+            dim.setBackgroundColor(Color.argb(isDark ? 195 : 135, 8, 10, 20));
+            dim.setOnClickListener(v -> pDlg.dismiss());
+
+            android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+            card.setOrientation(android.widget.LinearLayout.VERTICAL);
+            card.setBackground(makeRoundBg(
+                isDark ? Color.argb(242, 22, 20, 38) : Color.argb(250, 255, 255, 255),
+                24, Color.argb(140, 168, 85, 247), 1));
+            card.setPadding(dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(18));
+            card.setClickable(true);
+            FrameLayout.LayoutParams cLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER);
+            cLp.leftMargin = dpToPx(22); cLp.rightMargin = dpToPx(22);
+            dim.addView(card, cLp);
+
+            final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+
+            TextView ttl = new TextView(this);
+            ttl.setText(hasPin ? "Change Fallback PIN" : "Set Fallback PIN Code");
+            ttl.setTextColor(ink1); ttl.setTextSize(17.5f); ttl.setTypeface(null, android.graphics.Typeface.BOLD);
+            card.addView(ttl);
+
+            TextView sub = new TextView(this);
+            sub.setText("Stored securely with salted SHA-256 hash. Used when Fingerprint/Face is unavailable.");
+            sub.setTextColor(ink2); sub.setTextSize(12.2f);
+            sub.setPadding(0, dpToPx(4), 0, dpToPx(14));
+            card.addView(sub);
+
+            final android.widget.EditText pin1 = new android.widget.EditText(this);
+            pin1.setHint("Enter 4–8 digit PIN");
+            pin1.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            pin1.setTextColor(ink1); pin1.setHintTextColor(ink2); pin1.setTextSize(15.5f);
+            pin1.setGravity(android.view.Gravity.CENTER);
+            pin1.setBackground(makeRoundBg(isDark ? Color.argb(140, 35, 32, 58) : Color.parseColor("#F1F5F9"), 14, Color.argb(95, 168, 85, 247), 1));
+            pin1.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            pin1.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(8) });
+            android.widget.LinearLayout.LayoutParams p1Lp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p1Lp.bottomMargin = dpToPx(10);
+            card.addView(pin1, p1Lp);
+
+            final android.widget.EditText pin2 = new android.widget.EditText(this);
+            pin2.setHint("Confirm PIN");
+            pin2.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            pin2.setTextColor(ink1); pin2.setHintTextColor(ink2); pin2.setTextSize(15.5f);
+            pin2.setGravity(android.view.Gravity.CENTER);
+            pin2.setBackground(makeRoundBg(isDark ? Color.argb(140, 35, 32, 58) : Color.parseColor("#F1F5F9"), 14, Color.argb(95, 168, 85, 247), 1));
+            pin2.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            pin2.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(8) });
+            android.widget.LinearLayout.LayoutParams p2Lp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p2Lp.bottomMargin = dpToPx(14);
+            card.addView(pin2, p2Lp);
+
+            TextView saveBtn = new TextView(this);
+            saveBtn.setText("Save PIN Code");
+            saveBtn.setTextColor(Color.WHITE); saveBtn.setTextSize(14f); saveBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            saveBtn.setGravity(android.view.Gravity.CENTER);
+            saveBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#A855F7"), Color.parseColor("#7C3AED"), 99));
+            saveBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            saveBtn.setOnClickListener(v -> {
+                String a = pin1.getText().toString().trim();
+                String b = pin2.getText().toString().trim();
+                if (a.length() < 4) {
+                    Toast.makeText(MainActivity.this, "Enter at least 4 digits", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (!a.equals(b)) {
+                    Toast.makeText(MainActivity.this, "PINs do not match", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                saveFallbackPin(a);
+                hideSoftKeyboard(pin2);
+                Toast.makeText(MainActivity.this, "Fallback PIN saved securely", Toast.LENGTH_SHORT).show();
+                pDlg.dismiss();
+                if (onSaved != null) onSaved.run();
+            });
+            card.addView(saveBtn, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            if (hasPin) {
+                TextView remBtn = new TextView(this);
+                remBtn.setText("Remove PIN Code");
+                remBtn.setTextColor(Color.parseColor("#F87171")); remBtn.setTextSize(13f); remBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                remBtn.setGravity(android.view.Gravity.CENTER);
+                remBtn.setPadding(0, dpToPx(12), 0, dpToPx(2));
+                remBtn.setOnClickListener(v -> {
+                    clearFallbackPin();
+                    Toast.makeText(MainActivity.this, "Fallback PIN removed", Toast.LENGTH_SHORT).show();
+                    pDlg.dismiss();
+                    if (onSaved != null) onSaved.run();
+                });
+                card.addView(remBtn);
+            }
+
+            pDlg.setContentView(dim);
+            if (pDlg.getWindow() != null) {
+                pDlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                pDlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                pDlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                if (getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getBoolean("lock_block_screenshots", false)) {
+                    pDlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                }
+            }
+            pDlg.show();
+        } catch (Throwable ignored) {}
+    }
+
     private void openNativeIncognitoLockDialog(final boolean isDark) {
         try {
             final android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+
+            final int bgTop = isDark ? Color.parseColor("#131026") : Color.parseColor("#F5F3FF");
+            final int bgBot = isDark ? Color.parseColor("#080A14") : Color.parseColor("#EEF2FF");
+            final int cardBg = isDark ? Color.argb(195, 28, 30, 50) : Color.argb(240, 255, 255, 255);
+            final int cardStroke = isDark ? Color.argb(115, 168, 130, 255) : Color.argb(90, 139, 92, 246);
             final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-            final int ink2 = isDark ? Color.parseColor("#A1A1AA") : Color.parseColor("#475569");
-            final int acc  = getActiveAccentColor(isDark);
+            final int ink2 = isDark ? Color.parseColor("#A5B4CB") : Color.parseColor("#64748B");
 
-            android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Incognito Lock", null, 0, null, "Done", false, 0f, bodyRef);
-            android.widget.LinearLayout body = bodyRef[0];
+            final FrameLayout root = new FrameLayout(this);
+            root.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ bgTop, bgBot }));
 
-            android.widget.LinearLayout swGrp = makeGroupedCardContainer(isDark);
-            swGrp.addView(makeGroupedIconSwitchRow(isDark, "incognito_hat", "#A855F7", "#7C3AED", "Enable Incognito Lock", "Ask PIN or Biometric when re-entering Incognito",
-                sp.getBoolean("incognito_lock_enabled", false),
-                on -> {
-                    sp.edit().putBoolean("incognito_lock_enabled", on).apply();
-                    if (!on) incognitoUnlockedThisSession = true;
-                }));
-            swGrp.addView(makeGroupedDivider(isDark));
-            swGrp.addView(makeGroupedIconSwitchRow(isDark, "shield", "#6366F1", "#4F46E5", "Allow Biometric Unlock", "Unlock Incognito with Fingerprint / Face",
-                sp.getBoolean("incognito_lock_bio", true),
-                on -> sp.edit().putBoolean("incognito_lock_bio", on).apply()));
-            addSpacedRow(body, swGrp);
+            // Ambient purple-cyan top glow matching Reference Image 2
+            View glow = new View(this);
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+            gd.setGradientRadius(dpToPx(240));
+            gd.setColors(new int[]{ Color.argb(isDark ? 65 : 34, 139, 92, 246), Color.TRANSPARENT });
+            glow.setBackground(gd);
+            FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(dpToPx(360), dpToPx(360), android.view.Gravity.TOP | android.view.Gravity.START);
+            glp.topMargin = -dpToPx(80); glp.leftMargin = -dpToPx(80);
+            root.addView(glow, glp);
 
-            body.addView(makeSectionHdr(isDark, "INCOGNITO PIN / PASSWORD"));
-            final android.widget.EditText pinEt = new android.widget.EditText(this);
-            String existing = sp.getString("incognito_lock_pin", "");
-            pinEt.setHint(existing.isEmpty() ? "Set 4+ digit PIN or Password" : "Enter new PIN / Password to change");
-            pinEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            pinEt.setTextColor(ink1); pinEt.setHintTextColor(ink2); pinEt.setTextSize(15f);
-            pinEt.setBackground(makeLiquidGlassCard(isDark, 16));
-            pinEt.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            addSpacedRow(body, pinEt);
+            final int screenH = Math.max(640, getResources().getDisplayMetrics().heightPixels);
+            final Runnable dismissAnim = () -> {
+                root.animate().translationY(screenH * 0.14f).alpha(0f).setDuration(220L)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f))
+                    .withEndAction(() -> { try { dlg.dismiss(); } catch (Throwable ignored) {} }).start();
+            };
 
-            TextView saveBtn = new TextView(this);
-            saveBtn.setText("Save PIN / Password & Enable");
-            saveBtn.setTextColor(Color.WHITE); saveBtn.setTextSize(14f); saveBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            saveBtn.setGravity(android.view.Gravity.CENTER);
-            saveBtn.setBackground(makeLiquidAccentPill(acc, acc, 99));
-            saveBtn.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-            saveBtn.setOnClickListener(v -> {
-                String p = pinEt.getText().toString().trim();
-                if (p.length() < 4) {
-                    Toast.makeText(MainActivity.this, "Enter at least 4 characters / digits", Toast.LENGTH_SHORT).show();
-                    return;
+            android.widget.LinearLayout mainCol = new android.widget.LinearLayout(this);
+            mainCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            int topPad = Math.max(dpToPx(34), getStatusBarHeight() + dpToPx(8));
+            int botPad = Math.max(dpToPx(18), getNavBarHeight() + dpToPx(12));
+            mainCol.setPadding(dpToPx(16), topPad, dpToPx(16), botPad);
+            root.addView(mainCol, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            // Header: <- Privacy & Biometric Lock   ⋮
+            android.widget.LinearLayout hdr = new android.widget.LinearLayout(this);
+            hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            FrameLayout backBtn = new FrameLayout(this);
+            backBtn.addView(new NativeLineIconView(this, "back", ink1, 2.3f),
+                new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22), android.view.Gravity.CENTER));
+            backBtn.setOnClickListener(v -> dismissAnim.run());
+            attachIosSpringPress(backBtn);
+            hdr.addView(backBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)));
+
+            TextView titleTv = new TextView(this);
+            titleTv.setText("Privacy & Biometric Lock");
+            titleTv.setTextColor(ink1); titleTv.setTextSize(19.5f); titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            titleTv.setPadding(dpToPx(6), 0, 0, 0);
+            hdr.addView(titleTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            FrameLayout moreBtn = new FrameLayout(this);
+            moreBtn.addView(new NativeLineIconView(this, "dots_v", ink2, 2.2f),
+                new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), android.view.Gravity.CENTER));
+            attachIosSpringPress(moreBtn);
+            hdr.addView(moreBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)));
+            android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hLp.bottomMargin = dpToPx(16);
+            mainCol.addView(hdr, hLp);
+
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setVerticalScrollBarEnabled(false);
+            sv.setFillViewport(true);
+            android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+            body.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sv.addView(body);
+            mainCol.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            // 1. Hero Status Card (Glowing Violet-Cyan Shield + Fingerprint)
+            android.widget.LinearLayout hero = new android.widget.LinearLayout(this);
+            hero.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            hero.setBackground(makeRoundBg(cardBg, 22, Color.argb(160, 168, 85, 247), 1));
+            hero.setPadding(dpToPx(16), dpToPx(18), dpToPx(16), dpToPx(18));
+            applyLiquidElevation(hero, isDark ? 8 : 4, Color.argb(isDark ? 110 : 28, 124, 58, 237));
+            hero.addView(createShieldFingerprintIcon(62), new android.widget.LinearLayout.LayoutParams(dpToPx(62), dpToPx(62)));
+
+            android.widget.LinearLayout heroCol = new android.widget.LinearLayout(this);
+            heroCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            heroCol.setPadding(dpToPx(14), 0, 0, 0);
+            final TextView heroTitle = new TextView(this);
+            heroTitle.setTextColor(ink1); heroTitle.setTextSize(16.5f); heroTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            android.widget.LinearLayout heroSubRow = new android.widget.LinearLayout(this);
+            heroSubRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            heroSubRow.setGravity(android.view.Gravity.TOP);
+            heroSubRow.setPadding(0, dpToPx(5), 0, 0);
+            final View statusDot = new View(this);
+            android.widget.LinearLayout.LayoutParams dotLp = new android.widget.LinearLayout.LayoutParams(dpToPx(8), dpToPx(8));
+            dotLp.topMargin = dpToPx(5); dotLp.rightMargin = dpToPx(7);
+            heroSubRow.addView(statusDot, dotLp);
+            final TextView heroSub = new TextView(this);
+            heroSub.setTextColor(ink2); heroSub.setTextSize(12.2f);
+            heroSub.setLineSpacing(dpToPx(2), 1.1f);
+            heroSubRow.addView(heroSub, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            heroCol.addView(heroTitle);
+            heroCol.addView(heroSubRow);
+            hero.addView(heroCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.LinearLayout.LayoutParams hrLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hrLp.bottomMargin = dpToPx(14);
+            body.addView(hero, hrLp);
+
+            final TextView pinStateTv = new TextView(this);
+            final Runnable syncHero = () -> {
+                boolean incOn = sp.getBoolean("incognito_lock_enabled", false);
+                boolean appOn = sp.getBoolean("biometric_lock", false);
+                boolean bioOk = isDeviceBiometricAvailable();
+                boolean hasPin = hasFallbackPin();
+                if ((incOn || appOn) && bioOk) {
+                    heroTitle.setText("Biometric Protection Active");
+                    heroSub.setText("Secured with Android Biometrics · Fingerprint & Face Unlock active");
+                    statusDot.setBackground(makeRoundBg(Color.parseColor("#38BDF8"), 99, 0, 0));
+                } else if ((incOn || appOn) && hasPin) {
+                    heroTitle.setText("PIN Protection Active");
+                    heroSub.setText("Secured with salted SHA-256 Fallback PIN");
+                    statusDot.setBackground(makeRoundBg(Color.parseColor("#A855F7"), 99, 0, 0));
+                } else if (incOn || appOn) {
+                    heroTitle.setText("Set PIN or Biometrics");
+                    heroSub.setText("No device biometrics enrolled — add a Fallback PIN below");
+                    statusDot.setBackground(makeRoundBg(Color.parseColor("#F59E0B"), 99, 0, 0));
+                } else {
+                    heroTitle.setText("Protection Paused");
+                    heroSub.setText("Enable Incognito or App Lock below to protect your browser");
+                    statusDot.setBackground(makeRoundBg(Color.parseColor("#64748B"), 99, 0, 0));
                 }
-                hideSoftKeyboard(pinEt);
-                sp.edit().putString("incognito_lock_pin", p).putBoolean("incognito_lock_enabled", true).apply();
-                incognitoUnlockedThisSession = false;
-                Toast.makeText(MainActivity.this, "Incognito Lock saved & enabled", Toast.LENGTH_SHORT).show();
-                dlg.dismiss();
-            });
-            addSpacedRow(body, saveBtn);
+                pinStateTv.setText(hasPin ? "Set" : "Not set");
+                pinStateTv.setTextColor(hasPin ? Color.parseColor("#C084FC") : ink2);
+            };
 
-            if (!existing.isEmpty()) {
-                TextView clrBtn = new TextView(this);
-                clrBtn.setText("Remove PIN / Password");
-                clrBtn.setTextColor(Color.parseColor("#EF4444")); clrBtn.setTextSize(13.5f); clrBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                clrBtn.setGravity(android.view.Gravity.CENTER);
-                clrBtn.setBackground(makeRoundBg(isDark ? Color.argb(38, 239, 68, 68) : Color.parseColor("#FFF1F2"), 99, Color.argb(72, 239, 68, 68), 1));
-                clrBtn.setPadding(dpToPx(12), dpToPx(11), dpToPx(12), dpToPx(11));
-                clrBtn.setOnClickListener(v -> {
-                    sp.edit().remove("incognito_lock_pin").apply();
-                    Toast.makeText(MainActivity.this, "Incognito PIN removed", Toast.LENGTH_SHORT).show();
-                    dlg.dismiss();
+            // Helper to build individual rounded switch cards matching Reference Image 2
+            final java.util.function.Function<Object[], android.widget.LinearLayout> makeToggleCard = (args) -> {
+                String iconName = (String) args[0];
+                String t1 = (String) args[1];
+                String t2 = (String) args[2];
+                boolean on = (Boolean) args[3];
+                @SuppressWarnings("unchecked")
+                java.util.function.Consumer<Boolean> cb = (java.util.function.Consumer<Boolean>) args[4];
+                android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setBackground(makeRoundBg(cardBg, 20, cardStroke, 1));
+                row.setPadding(dpToPx(16), dpToPx(15), dpToPx(14), dpToPx(15));
+                applyLiquidElevation(row, isDark ? 4 : 2, Color.argb(isDark ? 70 : 18, 0, 0, 0));
+                FrameLayout icBox = new FrameLayout(MainActivity.this);
+                icBox.addView(new NativeLineIconView(MainActivity.this, iconName, isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#4F46E5"), 2f),
+                    new FrameLayout.LayoutParams(dpToPx(23), dpToPx(23), android.view.Gravity.CENTER));
+                android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(32), dpToPx(32));
+                icLp.rightMargin = dpToPx(12);
+                row.addView(icBox, icLp);
+                android.widget.LinearLayout tc = new android.widget.LinearLayout(MainActivity.this);
+                tc.setOrientation(android.widget.LinearLayout.VERTICAL);
+                TextView l1 = new TextView(MainActivity.this);
+                l1.setText(t1); l1.setTextColor(ink1); l1.setTextSize(15f); l1.setTypeface(null, android.graphics.Typeface.BOLD);
+                TextView l2 = new TextView(MainActivity.this);
+                l2.setText(t2); l2.setTextColor(ink2); l2.setTextSize(12.2f);
+                l2.setPadding(0, dpToPx(2), dpToPx(8), 0);
+                tc.addView(l1); tc.addView(l2);
+                row.addView(tc, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.addView(makeVioletRefSwitch(on, cb));
+                android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rLp.bottomMargin = dpToPx(12);
+                row.setLayoutParams(rLp);
+                return row;
+            };
+
+            // 2. Lock Incognito Tabs
+            body.addView(makeToggleCard.apply(new Object[]{
+                "incognito_hat", "Lock Incognito Tabs", "Require fingerprint when returning",
+                sp.getBoolean("incognito_lock_enabled", false),
+                (java.util.function.Consumer<Boolean>) on -> {
+                    sp.edit().putBoolean("incognito_lock_enabled", on).putBoolean("incognito_lock_bio", true).apply();
+                    if (!on) incognitoUnlockedThisSession = true;
+                    syncHero.run();
+                }
+            }));
+
+            // 3. App Biometric Lock
+            body.addView(makeToggleCard.apply(new Object[]{
+                "lock", "App Biometric Lock", "Lock entire browser on launch",
+                sp.getBoolean("biometric_lock", false),
+                (java.util.function.Consumer<Boolean>) on -> {
+                    sp.edit().putBoolean("biometric_lock", on).apply();
+                    if (!on) biometricUnlockedThisSession = true;
+                    syncHero.run();
+                }
+            }));
+
+            // 4. Block Screenshots (FLAG_SECURE)
+            body.addView(makeToggleCard.apply(new Object[]{
+                "shield", "Block Screenshots", "Hide private tabs in recents",
+                sp.getBoolean("lock_block_screenshots", false),
+                (java.util.function.Consumer<Boolean>) on -> {
+                    sp.edit().putBoolean("lock_block_screenshots", on).apply();
+                    applyWindowSecurityFlags();
+                    if (dlg.getWindow() != null) {
+                        if (on) dlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                        else dlg.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                    }
+                    Toast.makeText(MainActivity.this, on ? "Screenshots & Recents preview blocked" : "Screenshots allowed", Toast.LENGTH_SHORT).show();
+                }
+            }));
+
+            // 5. Grouped Card: Auto-Lock Timer (Instant | 1 min | 5 min) + Fallback PIN Code
+            android.widget.LinearLayout timerCard = new android.widget.LinearLayout(this);
+            timerCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            timerCard.setBackground(makeRoundBg(cardBg, 22, cardStroke, 1));
+            timerCard.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(14));
+            applyLiquidElevation(timerCard, isDark ? 5 : 2, Color.argb(isDark ? 75 : 20, 0, 0, 0));
+
+            android.widget.LinearLayout tHdr = new android.widget.LinearLayout(this);
+            tHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            tHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            tHdr.addView(new NativeLineIconView(this, "clock", ink2, 2f),
+                new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)));
+            TextView tLbl = new TextView(this);
+            tLbl.setText("   Auto-Lock Timer");
+            tLbl.setTextColor(ink1); tLbl.setTextSize(15f); tLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            tHdr.addView(tLbl);
+            timerCard.addView(tHdr);
+
+            android.widget.LinearLayout segRow = new android.widget.LinearLayout(this);
+            segRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            android.widget.LinearLayout.LayoutParams srLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            srLp.topMargin = dpToPx(13); srLp.bottomMargin = dpToPx(16);
+            final int[] timerVals = new int[]{ 0, 60, 300 };
+            final String[] timerLabels = new String[]{ "Instant", "1 min", "5 min" };
+            final TextView[] timerBtns = new TextView[3];
+            final Runnable syncTimerBtns = () -> {
+                int cur = sp.getInt("lock_auto_timer_sec", 0);
+                for (int i = 0; i < 3; i++) {
+                    boolean active = (cur == timerVals[i]);
+                    timerBtns[i].setBackground(active
+                        ? makeLiquidAccentPill(Color.parseColor("#A855F7"), Color.parseColor("#7C3AED"), 99)
+                        : makeRoundBg(isDark ? Color.argb(120, 48, 52, 72) : Color.parseColor("#E2E8F0"), 99, cardStroke, 1));
+                    timerBtns[i].setTextColor(active ? Color.WHITE : ink2);
+                }
+            };
+            for (int i = 0; i < 3; i++) {
+                final int idx = i;
+                TextView tb = new TextView(this);
+                tb.setText(timerLabels[i]); tb.setTextSize(12.8f); tb.setTypeface(null, android.graphics.Typeface.BOLD);
+                tb.setGravity(android.view.Gravity.CENTER);
+                tb.setPadding(dpToPx(6), dpToPx(9), dpToPx(6), dpToPx(9));
+                attachIosSpringPress(tb);
+                tb.setOnClickListener(v -> {
+                    sp.edit().putInt("lock_auto_timer_sec", timerVals[idx]).apply();
+                    syncTimerBtns.run();
                 });
-                addSpacedRow(body, clrBtn);
+                timerBtns[i] = tb;
+                android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (i < 2) bLp.rightMargin = dpToPx(10);
+                segRow.addView(tb, bLp);
+            }
+            syncTimerBtns.run();
+            timerCard.addView(segRow, srLp);
+
+            View div = new View(this);
+            div.setBackgroundColor(Color.argb(isDark ? 60 : 35, 148, 163, 184));
+            timerCard.addView(div, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(1)));
+
+            android.widget.LinearLayout pinRow = new android.widget.LinearLayout(this);
+            pinRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            pinRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            pinRow.setPadding(0, dpToPx(14), 0, dpToPx(2));
+            pinRow.addView(new NativeLineIconView(this, "lock", ink2, 2f),
+                new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)));
+            TextView pinLbl = new TextView(this);
+            pinLbl.setText("   Fallback PIN Code");
+            pinLbl.setTextColor(ink1); pinLbl.setTextSize(15f); pinLbl.setTypeface(null, android.graphics.Typeface.BOLD);
+            pinRow.addView(pinLbl, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            pinStateTv.setTextSize(12.2f); pinStateTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            pinStateTv.setPadding(0, 0, dpToPx(8), 0);
+            pinRow.addView(pinStateTv);
+            TextView chev = new TextView(this);
+            chev.setText("›"); chev.setTextColor(ink2); chev.setTextSize(22f);
+            pinRow.addView(chev);
+            pinRow.setOnClickListener(v -> openFallbackPinSetupDialog(isDark, syncHero));
+            timerCard.addView(pinRow);
+
+            body.addView(timerCard, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            // Footer note matching Reference Image 2
+            TextView footer = new TextView(this);
+            footer.setText("Device biometrics managed via Android system settings");
+            footer.setTextColor(ink2); footer.setTextSize(12f);
+            footer.setGravity(android.view.Gravity.CENTER);
+            footer.setPadding(dpToPx(12), dpToPx(16), dpToPx(12), dpToPx(4));
+            footer.setOnClickListener(v -> {
+                try {
+                    suppressNextPauseLock = true;
+                    startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS));
+                } catch (Throwable ignored) {}
+            });
+            mainCol.addView(footer);
+
+            // More menu (Test Lock Screen / System Settings / Reset)
+            moreBtn.setOnClickListener(v -> {
+                android.widget.PopupMenu pm = new android.widget.PopupMenu(MainActivity.this, moreBtn);
+                pm.getMenu().add(0, 1, 0, "Preview Lock Screen");
+                pm.getMenu().add(0, 2, 1, "Android Biometric Settings");
+                pm.getMenu().add(0, 3, 2, "Reset All Lock Settings");
+                pm.setOnMenuItemClickListener(item -> {
+                    if (item.getItemId() == 1) {
+                        showPrivacyUnlockOverlay(nativeToolbarIncognito, true);
+                    } else if (item.getItemId() == 2) {
+                        try {
+                            suppressNextPauseLock = true;
+                            startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS));
+                        } catch (Throwable ignored) {}
+                    } else if (item.getItemId() == 3) {
+                        sp.edit()
+                            .putBoolean("biometric_lock", false)
+                            .putBoolean("incognito_lock_enabled", false)
+                            .putBoolean("lock_block_screenshots", false)
+                            .putInt("lock_auto_timer_sec", 0)
+                            .apply();
+                        clearFallbackPin();
+                        biometricUnlockedThisSession = true;
+                        incognitoUnlockedThisSession = true;
+                        applyWindowSecurityFlags();
+                        syncHero.run();
+                        Toast.makeText(MainActivity.this, "Lock settings reset", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                });
+                pm.show();
+            });
+
+            syncHero.run();
+            dlg.setContentView(root);
+            dlg.setOnKeyListener((d, code, ev) -> {
+                if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    dismissAnim.run();
+                    return true;
+                }
+                return false;
+            });
+            if (dlg.getWindow() != null) {
+                dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                dlg.getWindow().setWindowAnimations(0);
+                dlg.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+                dlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                dlg.getWindow().setStatusBarColor(Color.TRANSPARENT);
+                dlg.getWindow().setNavigationBarColor(Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= 29) dlg.getWindow().setStatusBarContrastEnforced(false);
+                setDialogSystemBarIcons(dlg.getWindow(), isDark);
+                if (sp.getBoolean("lock_block_screenshots", false)) {
+                    dlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                }
             }
             dlg.show();
+            root.setTranslationY(screenH * 0.14f);
+            root.setAlpha(0f);
+            root.animate().translationY(0f).alpha(1f).setDuration(280L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f)).start();
         } catch (Throwable ignored) {}
     }
 
@@ -30262,51 +31018,573 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** v2.0.7: Universal Link Video & Audio Downloader with Quality Picker */
-    private void openUniversalVideoDownloaderDialog(final boolean isDark) {
+    private String formatVdlDuration(int sec) {
+        if (sec <= 0) return "";
+        int h = sec / 3600;
+        int m = (sec % 3600) / 60;
+        int s = sec % 60;
+        if (h > 0) return String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s);
+        return String.format(java.util.Locale.US, "%d:%02d", m, s);
+    }
+
+    private String formatVdlPlatform(String url) {
+        if (url == null) return "Web";
+        String low = url.toLowerCase(java.util.Locale.US);
+        if (low.contains("instagram.com")) return "Instagram";
+        if (low.contains("facebook.com") || low.contains("fb.watch")) return "Facebook";
+        if (low.contains("twitter.com") || low.contains("x.com")) return "X / Twitter";
+        if (low.contains("reddit.com") || low.contains("redd.it")) return "Reddit";
+        if (low.contains("vimeo.com")) return "Vimeo";
+        if (low.contains("dailymotion.com") || low.contains("dai.ly")) return "Dailymotion";
+        if (low.contains("tiktok.com")) return "TikTok";
+        if (low.contains("pinterest.")) return "Pinterest";
         try {
+            String h = android.net.Uri.parse(url).getHost();
+            if (h != null && !h.isEmpty()) {
+                return h.startsWith("www.") ? h.substring(4) : h;
+            }
+        } catch (Throwable ignored) {}
+        return "Web";
+    }
+
+    private void saveVdlHistoryEntry(String url, String title) {
+        if (url == null || !url.startsWith("http")) return;
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            org.json.JSONArray oldArr = new org.json.JSONArray(sp.getString("vdl_history_json", "[]"));
+            org.json.JSONArray newArr = new org.json.JSONArray();
+            org.json.JSONObject entry = new org.json.JSONObject();
+            entry.put("u", url);
+            entry.put("t", (title != null && !title.isEmpty()) ? title : formatVdlPlatform(url));
+            entry.put("ts", System.currentTimeMillis());
+            newArr.put(entry);
+            for (int i = 0; i < oldArr.length() && newArr.length() < 12; i++) {
+                org.json.JSONObject o = oldArr.optJSONObject(i);
+                if (o == null || url.equals(o.optString("u", ""))) continue;
+                newArr.put(o);
+            }
+            sp.edit().putString("vdl_history_json", newArr.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    private void loadVdlThumbAsync(final String thumbUrl, final String refererUrl, final android.widget.ImageView target, final View fallbackIcon) {
+        if (thumbUrl == null || !thumbUrl.startsWith("http") || target == null) return;
+        final String ua = getActiveWebViewUserAgent();
+        new Thread(() -> {
+            android.graphics.Bitmap bmp = null;
+            java.net.HttpURLConnection conn = null;
+            try {
+                conn = (java.net.HttpURLConnection) new java.net.URL(thumbUrl).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(8000);
+                conn.setRequestProperty("User-Agent", ua);
+                if (refererUrl != null && refererUrl.startsWith("http")) conn.setRequestProperty("Referer", refererUrl);
+                String ck = android.webkit.CookieManager.getInstance().getCookie(thumbUrl);
+                if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+                    try (java.io.InputStream is = conn.getInputStream()) {
+                        bmp = android.graphics.BitmapFactory.decodeStream(is);
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
+            }
+            if (bmp != null) {
+                final android.graphics.Bitmap showBmp = bmp;
+                runOnUiThread(() -> {
+                    try {
+                        target.setImageBitmap(showBmp);
+                        target.setVisibility(View.VISIBLE);
+                        if (fallbackIcon != null) fallbackIcon.setVisibility(View.GONE);
+                    } catch (Throwable ignored) {}
+                });
+            }
+        }).start();
+    }
+
+    private void openVdlHistoryDialog(final boolean isDark, final java.util.function.Consumer<String> onPick) {
+        try {
+            final android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            org.json.JSONArray arr = new org.json.JSONArray(sp.getString("vdl_history_json", "[]"));
             final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(
-                isDark, "Video Downloader", null, 0, null, "Done", false, 0.80f, bodyRef);
+            final android.app.Dialog hDlg = createLiquidNativeSheet(isDark, "Downloader History", null, 0, null, "Close", false, 0.58f, bodyRef);
             final android.widget.LinearLayout body = bodyRef[0];
             final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
-            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
-            final int accent = getActiveAccentColor(isDark);
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            if (arr.length() == 0) {
+                TextView em = new TextView(this);
+                em.setText("No fetched video links yet.");
+                em.setTextColor(ink2); em.setTextSize(13.5f);
+                em.setGravity(android.view.Gravity.CENTER);
+                em.setPadding(0, dpToPx(24), 0, dpToPx(24));
+                body.addView(em);
+            } else {
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    final String u = o.optString("u", "");
+                    final String t = o.optString("t", formatVdlPlatform(u));
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                    row.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    row.setBackground(makeRefCard(isDark, 16, "#FFFFFF"));
+                    row.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11));
+                    TextView l1 = new TextView(this);
+                    l1.setText(t); l1.setTextColor(ink1); l1.setTextSize(13.5f);
+                    l1.setTypeface(null, android.graphics.Typeface.BOLD);
+                    l1.setMaxLines(1); l1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    TextView l2 = new TextView(this);
+                    l2.setText(u); l2.setTextColor(ink2); l2.setTextSize(11.5f);
+                    l2.setMaxLines(1); l2.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                    row.addView(l1); row.addView(l2);
+                    row.setOnClickListener(v -> { hDlg.dismiss(); onPick.accept(u); });
+                    android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rLp.bottomMargin = dpToPx(8);
+                    body.addView(row, rLp);
+                }
+                TextView clr = new TextView(this);
+                clr.setText("Clear History");
+                clr.setTextColor(Color.parseColor("#EF4444"));
+                clr.setTextSize(13f); clr.setTypeface(null, android.graphics.Typeface.BOLD);
+                clr.setGravity(android.view.Gravity.CENTER);
+                clr.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+                clr.setOnClickListener(v -> {
+                    sp.edit().putString("vdl_history_json", "[]").apply();
+                    hDlg.dismiss();
+                });
+                body.addView(clr);
+            }
+            hDlg.show();
+        } catch (Throwable ignored) {}
+    }
 
-            TextView subTv = new TextView(this);
-            subTv.setText("Paste any video link from any website or app to download Video or Audio.");
-            subTv.setTextColor(ink2);
-            subTv.setTextSize(12.5f);
-            android.widget.LinearLayout.LayoutParams sLp = new android.widget.LinearLayout.LayoutParams(
+    /** v2.0.7: Universal Link Video & Audio Downloader (Reference Image 1 Liquid Glass UI) */
+    private void openUniversalVideoDownloaderDialog(final boolean isDark) {
+        try {
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            final int bgTop = isDark ? Color.parseColor("#081426") : Color.parseColor("#EFF6FF");
+            final int bgBot = isDark ? Color.parseColor("#050B14") : Color.parseColor("#F8FAFC");
+            final int cardBg = isDark ? Color.argb(190, 22, 36, 56) : Color.argb(235, 255, 255, 255);
+            final int cardStroke = isDark ? Color.argb(115, 100, 160, 220) : Color.argb(90, 148, 163, 184);
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int cyanGlow = isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#0284C7");
+            final int blueDeep = Color.parseColor("#2563EB");
+
+            final FrameLayout root = new FrameLayout(this);
+            android.graphics.drawable.GradientDrawable bgGrad = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ bgTop, bgBot });
+            root.setBackground(bgGrad);
+
+            // Subtle ambient top-right radial glow matching Reference Image 1
+            View glow = new View(this);
+            android.graphics.drawable.GradientDrawable gDrawable = new android.graphics.drawable.GradientDrawable();
+            gDrawable.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+            gDrawable.setGradientRadius(dpToPx(240));
+            gDrawable.setColors(new int[]{ Color.argb(isDark ? 65 : 38, 14, 165, 233), Color.TRANSPARENT });
+            glow.setBackground(gDrawable);
+            FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(dpToPx(360), dpToPx(360), android.view.Gravity.TOP | android.view.Gravity.END);
+            glp.topMargin = -dpToPx(90);
+            glp.rightMargin = -dpToPx(80);
+            root.addView(glow, glp);
+
+            final int screenH = Math.max(640, getResources().getDisplayMetrics().heightPixels);
+            final Runnable dismissAnim = () -> {
+                root.animate().translationY(screenH * 0.14f).alpha(0f).setDuration(220L)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f))
+                    .withEndAction(() -> { try { dlg.dismiss(); } catch (Throwable ignored) {} }).start();
+            };
+
+            android.widget.LinearLayout mainCol = new android.widget.LinearLayout(this);
+            mainCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            int topPad = Math.max(dpToPx(34), getStatusBarHeight() + dpToPx(8));
+            int botPad = Math.max(dpToPx(18), getNavBarHeight() + dpToPx(12));
+            mainCol.setPadding(dpToPx(16), topPad, dpToPx(16), botPad);
+            root.addView(mainCol, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            // 1. Header: <- Video Downloader      [History]
+            android.widget.LinearLayout hdr = new android.widget.LinearLayout(this);
+            hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            FrameLayout backBtn = new FrameLayout(this);
+            backBtn.addView(new NativeLineIconView(this, "back", ink1, 2.3f),
+                new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22), android.view.Gravity.CENTER));
+            backBtn.setOnClickListener(v -> dismissAnim.run());
+            attachIosSpringPress(backBtn);
+            hdr.addView(backBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)));
+
+            TextView titleTv = new TextView(this);
+            titleTv.setText("Video Downloader");
+            titleTv.setTextColor(ink1);
+            titleTv.setTextSize(20f);
+            titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            titleTv.setPadding(dpToPx(6), 0, 0, 0);
+            hdr.addView(titleTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            android.widget.LinearLayout histPill = new android.widget.LinearLayout(this);
+            histPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            histPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            histPill.setBackground(makeRoundBg(isDark ? Color.argb(145, 25, 38, 56) : Color.argb(215, 255, 255, 255), 99, cardStroke, 1));
+            histPill.setPadding(dpToPx(11), dpToPx(6), dpToPx(13), dpToPx(6));
+            histPill.addView(new NativeLineIconView(this, "clock", ink2, 2f),
+                new android.widget.LinearLayout.LayoutParams(dpToPx(15), dpToPx(15)));
+            TextView histTv = new TextView(this);
+            histTv.setText(" History");
+            histTv.setTextColor(ink1); histTv.setTextSize(12.5f); histTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            histPill.addView(histTv);
+            attachIosSpringPress(histPill);
+            hdr.addView(histPill);
+            android.widget.LinearLayout.LayoutParams hdrLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sLp.bottomMargin = dpToPx(12);
-            body.addView(subTv, sLp);
+            hdrLp.bottomMargin = dpToPx(16);
+            mainCol.addView(hdr, hdrLp);
 
-            // URL input row + Paste button
-            android.widget.LinearLayout inRow = new android.widget.LinearLayout(this);
-            inRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            inRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            inRow.setBackground(makeRefCard(isDark, 18, "#FFFFFF"));
-            inRow.setPadding(dpToPx(12), dpToPx(6), dpToPx(8), dpToPx(6));
+            // 2. Link Input Row: [link icon | EditText | Paste] [Fetch]
+            android.widget.LinearLayout inputWrap = new android.widget.LinearLayout(this);
+            inputWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            inputWrap.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+            android.widget.LinearLayout urlPill = new android.widget.LinearLayout(this);
+            urlPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            urlPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            urlPill.setBackground(makeRoundBg(cardBg, 16, cardStroke, 1));
+            urlPill.setPadding(dpToPx(12), dpToPx(5), dpToPx(6), dpToPx(5));
+            urlPill.addView(new NativeLineIconView(this, "link", ink2, 2f),
+                new android.widget.LinearLayout.LayoutParams(dpToPx(18), dpToPx(18)));
 
             final android.widget.EditText urlEt = new android.widget.EditText(this);
-            urlEt.setHint("https://... paste video link here");
-            urlEt.setTextColor(ink1);
-            urlEt.setHintTextColor(ink2);
-            urlEt.setTextSize(13.5f);
-            urlEt.setSingleLine(true);
-            urlEt.setBackground(null);
-            urlEt.setPadding(dpToPx(2), dpToPx(8), dpToPx(8), dpToPx(8));
-            inRow.addView(urlEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            urlEt.setHint("https://... paste video link");
+            urlEt.setTextColor(ink1); urlEt.setHintTextColor(ink2); urlEt.setTextSize(13.2f);
+            urlEt.setSingleLine(true); urlEt.setBackground(null);
+            urlEt.setPadding(dpToPx(8), dpToPx(8), dpToPx(6), dpToPx(8));
+            urlPill.addView(urlEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView pasteBtn = new TextView(this);
             pasteBtn.setText("Paste");
-            pasteBtn.setTextColor(isDark ? Color.parseColor("#38BDF8") : Color.parseColor("#0284C7"));
-            pasteBtn.setTextSize(12.5f);
-            pasteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            pasteBtn.setBackground(makeRoundBg(isDark ? Color.argb(45, 56, 189, 248) : Color.argb(26, 2, 132, 199), 99, 0, 0));
-            pasteBtn.setPadding(dpToPx(12), dpToPx(7), dpToPx(12), dpToPx(7));
+            pasteBtn.setTextColor(Color.parseColor("#082032"));
+            pasteBtn.setTextSize(12.2f); pasteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            pasteBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#67E8F9"), Color.parseColor("#22D3EE"), 99));
+            pasteBtn.setPadding(dpToPx(13), dpToPx(7), dpToPx(13), dpToPx(7));
             attachIosSpringPress(pasteBtn);
+            urlPill.addView(pasteBtn);
+
+            android.widget.LinearLayout.LayoutParams upLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            upLp.rightMargin = dpToPx(8);
+            inputWrap.addView(urlPill, upLp);
+
+            final TextView fetchBtn = new TextView(this);
+            fetchBtn.setText("Fetch");
+            fetchBtn.setTextColor(Color.WHITE); fetchBtn.setTextSize(13.5f); fetchBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            fetchBtn.setGravity(android.view.Gravity.CENTER);
+            fetchBtn.setBackground(makeLiquidAccentPill(cyanGlow, blueDeep, 14));
+            fetchBtn.setPadding(dpToPx(18), dpToPx(12), dpToPx(18), dpToPx(12));
+            attachIosSpringPress(fetchBtn);
+            inputWrap.addView(fetchBtn);
+            android.widget.LinearLayout.LayoutParams iwLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            iwLp.bottomMargin = dpToPx(14);
+            mainCol.addView(inputWrap, iwLp);
+
+            // Scrollable middle area
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setVerticalScrollBarEnabled(false);
+            sv.setFillViewport(true);
+            android.widget.LinearLayout contentCol = new android.widget.LinearLayout(this);
+            contentCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sv.addView(contentCol);
+            mainCol.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            // 3. Preview Card (16:9 thumbnail + duration pill + title + platform badge)
+            final android.widget.LinearLayout previewCard = new android.widget.LinearLayout(this);
+            previewCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            previewCard.setBackground(makeRoundBg(cardBg, 22, Color.argb(isDark ? 120 : 80, 56, 189, 248), 1));
+            previewCard.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(13));
+            applyLiquidElevation(previewCard, isDark ? 6 : 4, Color.argb(isDark ? 110 : 28, 0, 0, 0));
+
+            FrameLayout thumbBox = new FrameLayout(this);
+            thumbBox.setBackground(makeRoundBg(isDark ? Color.parseColor("#0F1D30") : Color.parseColor("#E2E8F0"), 15, 0, 0));
+            if (Build.VERSION.SDK_INT >= 21) {
+                thumbBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(15));
+                    }
+                });
+                thumbBox.setClipToOutline(true);
+            }
+            final NativeLineIconView thumbPlaceholder = new NativeLineIconView(this, "play_filled", cyanGlow, 2.2f);
+            thumbBox.addView(thumbPlaceholder, new FrameLayout.LayoutParams(dpToPx(42), dpToPx(42), android.view.Gravity.CENTER));
+            final android.widget.ImageView thumbIv = new android.widget.ImageView(this);
+            thumbIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            thumbIv.setVisibility(View.GONE);
+            thumbBox.addView(thumbIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            final TextView durBadge = new TextView(this);
+            durBadge.setTextColor(Color.WHITE); durBadge.setTextSize(11.5f); durBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+            durBadge.setBackground(makeRoundBg(Color.argb(185, 10, 16, 28), 8, 0, 0));
+            durBadge.setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3));
+            durBadge.setVisibility(View.GONE);
+            FrameLayout.LayoutParams dbLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM | android.view.Gravity.END);
+            dbLp.bottomMargin = dpToPx(8); dbLp.rightMargin = dpToPx(8);
+            thumbBox.addView(durBadge, dbLp);
+
+            previewCard.addView(thumbBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(176)));
+
+            final TextView prevTitle = new TextView(this);
+            prevTitle.setText("Paste any video link & tap Fetch");
+            prevTitle.setTextColor(ink1); prevTitle.setTextSize(16.5f); prevTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            prevTitle.setMaxLines(2); prevTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            prevTitle.setPadding(dpToPx(2), dpToPx(12), dpToPx(2), dpToPx(7));
+            previewCard.addView(prevTitle);
+
+            final android.widget.LinearLayout srcBadge = new android.widget.LinearLayout(this);
+            srcBadge.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            srcBadge.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            srcBadge.setBackground(makeRoundBg(isDark ? Color.argb(95, 148, 163, 184) : Color.argb(32, 15, 23, 42), 99, 0, 0));
+            srcBadge.setPadding(dpToPx(9), dpToPx(4), dpToPx(11), dpToPx(4));
+            srcBadge.addView(new NativeLineIconView(this, "globe", cyanGlow, 1.9f),
+                new android.widget.LinearLayout.LayoutParams(dpToPx(14), dpToPx(14)));
+            final TextView srcTv = new TextView(this);
+            srcTv.setText(" Any website or app");
+            srcTv.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
+            srcTv.setTextSize(11.8f); srcTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            srcBadge.addView(srcTv);
+            android.widget.LinearLayout.LayoutParams sbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            previewCard.addView(srcBadge, sbLp);
+
+            android.widget.LinearLayout.LayoutParams pcLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pcLp.bottomMargin = dpToPx(16);
+            contentCol.addView(previewCard, pcLp);
+
+            // 4. Segmented Video | Audio Toggle
+            android.widget.LinearLayout segWrap = new android.widget.LinearLayout(this);
+            segWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            segWrap.setBackground(makeRoundBg(isDark ? Color.argb(170, 20, 32, 48) : Color.argb(220, 226, 232, 240), 14, cardStroke, 1));
+            segWrap.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
+
+            final boolean[] audioMode = new boolean[]{ false };
+            final TextView vidTab = new TextView(this);
+            vidTab.setText("Video"); vidTab.setTextSize(13.8f); vidTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            vidTab.setGravity(android.view.Gravity.CENTER); vidTab.setPadding(0, dpToPx(9), 0, dpToPx(9));
+            final TextView audTab = new TextView(this);
+            audTab.setText("Audio"); audTab.setTextSize(13.8f); audTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            audTab.setGravity(android.view.Gravity.CENTER); audTab.setPadding(0, dpToPx(9), 0, dpToPx(9));
+            segWrap.addView(vidTab, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            segWrap.addView(audTab, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.LinearLayout.LayoutParams swLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            swLp.bottomMargin = dpToPx(14);
+            contentCol.addView(segWrap, swLp);
+
+            // Status caption
+            final TextView statusTv = new TextView(this);
+            statusTv.setTextColor(ink2); statusTv.setTextSize(12.2f);
+            statusTv.setGravity(android.view.Gravity.CENTER);
+            statusTv.setPadding(0, dpToPx(2), 0, dpToPx(10));
+            statusTv.setVisibility(View.GONE);
+            contentCol.addView(statusTv);
+
+            // 5. 2x2 Quality Grid container
+            final android.widget.LinearLayout gridBox = new android.widget.LinearLayout(this);
+            gridBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+            contentCol.addView(gridBox);
+
+            // 6. Primary Bottom Download Button
+            final android.widget.LinearLayout ctaBtn = new android.widget.LinearLayout(this);
+            ctaBtn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            ctaBtn.setGravity(android.view.Gravity.CENTER);
+            ctaBtn.setBackground(makeLiquidAccentPill(cyanGlow, blueDeep, 16));
+            ctaBtn.setPadding(dpToPx(18), dpToPx(14), dpToPx(18), dpToPx(14));
+            applyLiquidElevation(ctaBtn, 8, Color.argb(100, 14, 165, 233));
+            attachIosSpringPress(ctaBtn);
+            ctaBtn.addView(new NativeLineIconView(this, "download", Color.WHITE, 2.3f),
+                new android.widget.LinearLayout.LayoutParams(dpToPx(19), dpToPx(19)));
+            final TextView ctaTv = new TextView(this);
+            ctaTv.setText("  Download Video");
+            ctaTv.setTextColor(Color.WHITE); ctaTv.setTextSize(15f); ctaTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            ctaBtn.addView(ctaTv);
+            ctaBtn.setAlpha(0.55f);
+            ctaBtn.setEnabled(false);
+            android.widget.LinearLayout.LayoutParams ctaLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ctaLp.topMargin = dpToPx(12);
+            mainCol.addView(ctaBtn, ctaLp);
+
+            // Resolved items: [kind("VIDEO"|"AUDIO"), label, url, fileName, referer, sizeText, pairedAudioUrl]
+            final java.util.ArrayList<String[]> resolvedItems = new java.util.ArrayList<>();
+            final int[] selectedIdx = new int[]{ -1 };
+            final Runnable[] renderGrid = new Runnable[1];
+
+            final Runnable syncCta = () -> {
+                if (selectedIdx[0] >= 0 && selectedIdx[0] < resolvedItems.size()) {
+                    String[] sel = resolvedItems.get(selectedIdx[0]);
+                    String baseLbl = "AUDIO".equals(sel[0]) ? "Download Audio" : "Download Video";
+                    String sz = sel[5];
+                    ctaTv.setText(sz != null && !sz.isEmpty() && !"Auto".equals(sz) ? ("  " + baseLbl + " (" + sz + ")") : ("  " + baseLbl));
+                    ctaBtn.setEnabled(true);
+                    ctaBtn.setAlpha(1f);
+                } else {
+                    ctaTv.setText(audioMode[0] ? "  Download Audio" : "  Download Video");
+                    ctaBtn.setEnabled(false);
+                    ctaBtn.setAlpha(0.55f);
+                }
+            };
+
+            final Runnable syncModePills = () -> {
+                if (!audioMode[0]) {
+                    vidTab.setBackground(makeLiquidAccentPill(cyanGlow, blueDeep, 11));
+                    vidTab.setTextColor(Color.WHITE);
+                    audTab.setBackground(null);
+                    audTab.setTextColor(ink2);
+                } else {
+                    audTab.setBackground(makeLiquidAccentPill(cyanGlow, blueDeep, 11));
+                    audTab.setTextColor(Color.WHITE);
+                    vidTab.setBackground(null);
+                    vidTab.setTextColor(ink2);
+                }
+                if (renderGrid[0] != null) renderGrid[0].run();
+            };
+
+            renderGrid[0] = () -> {
+                gridBox.removeAllViews();
+                String want = audioMode[0] ? "AUDIO" : "VIDEO";
+                java.util.ArrayList<Integer> matchIndices = new java.util.ArrayList<>();
+                for (int i = 0; i < resolvedItems.size(); i++) {
+                    if (want.equals(resolvedItems.get(i)[0])) matchIndices.add(i);
+                }
+                if (matchIndices.isEmpty()) {
+                    selectedIdx[0] = -1;
+                    syncCta.run();
+                    if (!resolvedItems.isEmpty()) {
+                        TextView em = new TextView(MainActivity.this);
+                        em.setText(audioMode[0] ? "No separate audio track found — switch to Video tab." : "No video stream found — switch to Audio tab.");
+                        em.setTextColor(ink2); em.setTextSize(12.5f);
+                        em.setGravity(android.view.Gravity.CENTER);
+                        em.setPadding(dpToPx(8), dpToPx(16), dpToPx(8), dpToPx(16));
+                        gridBox.addView(em);
+                    }
+                    return;
+                }
+                if (!matchIndices.contains(selectedIdx[0])) selectedIdx[0] = matchIndices.get(0);
+                int total = matchIndices.size();
+                for (int r = 0; r < total; r += 2) {
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
+                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    for (int c = 0; c < 2; c++) {
+                        int pos = r + c;
+                        if (pos >= total) {
+                            View emptySlot = new View(MainActivity.this);
+                            row.addView(emptySlot, new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+                            continue;
+                        }
+                        final int itemIdx = matchIndices.get(pos);
+                        final String[] it = resolvedItems.get(itemIdx);
+                        final boolean isSel = (itemIdx == selectedIdx[0]);
+
+                        FrameLayout card = new FrameLayout(MainActivity.this);
+                        card.setBackground(makeRoundBg(
+                            isSel ? (isDark ? Color.argb(190, 14, 72, 128) : Color.argb(235, 224, 242, 254)) : cardBg,
+                            16,
+                            isSel ? cyanGlow : cardStroke,
+                            isSel ? 2 : 1));
+                        card.setPadding(dpToPx(12), dpToPx(14), dpToPx(12), dpToPx(14));
+                        attachIosSpringPress(card);
+
+                        android.widget.LinearLayout txt = new android.widget.LinearLayout(MainActivity.this);
+                        txt.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        txt.setGravity(android.view.Gravity.CENTER);
+                        TextView l1 = new TextView(MainActivity.this);
+                        l1.setText(it[1]); l1.setTextColor(ink1); l1.setTextSize(14f);
+                        l1.setTypeface(null, android.graphics.Typeface.BOLD);
+                        l1.setGravity(android.view.Gravity.CENTER);
+                        l1.setMaxLines(1); l1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        final TextView l2 = new TextView(MainActivity.this);
+                        String szTxt = (it[5] != null && !it[5].isEmpty()) ? ("(" + it[5] + ")") : (it[2].toLowerCase(java.util.Locale.US).contains(".m3u8") ? "(HLS)" : "(Fetching size...)");
+                        l2.setText(szTxt);
+                        l2.setTextColor(isSel ? (isDark ? Color.parseColor("#7DD3FC") : blueDeep) : ink2);
+                        l2.setTextSize(12f); l2.setGravity(android.view.Gravity.CENTER);
+                        txt.addView(l1); txt.addView(l2);
+                        card.addView(txt, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+
+                        if (isSel) {
+                            FrameLayout chk = new FrameLayout(MainActivity.this);
+                            chk.setBackground(makeRoundBg(cyanGlow, 99, 0, 0));
+                            TextView ct = new TextView(MainActivity.this);
+                            ct.setText("✓"); ct.setTextColor(Color.WHITE); ct.setTextSize(10.5f); ct.setTypeface(null, android.graphics.Typeface.BOLD);
+                            ct.setGravity(android.view.Gravity.CENTER);
+                            chk.addView(ct, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                            card.addView(chk, new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), android.view.Gravity.TOP | android.view.Gravity.END));
+                        }
+
+                        if ((it[5] == null || it[5].isEmpty()) && !it[2].toLowerCase(java.util.Locale.US).contains(".m3u8")) {
+                            final String probeRef = it[4];
+                            final String probeUa = getActiveWebViewUserAgent();
+                            new Thread(() -> {
+                                long[] pr = probeMediaHead(it[2], probeRef, probeUa);
+                                if (pr[0] > 0L) {
+                                    String fmtSz = SmartDownloadManager.formatSize(pr[0]);
+                                    it[5] = fmtSz;
+                                    runOnUiThread(() -> {
+                                        try { l2.setText("(" + fmtSz + ")"); } catch (Throwable ignored) {}
+                                        if (selectedIdx[0] == itemIdx) syncCta.run();
+                                    });
+                                } else {
+                                    it[5] = "Auto";
+                                    runOnUiThread(() -> { try { l2.setText("(Auto)"); } catch (Throwable ignored) {} });
+                                }
+                            }).start();
+                        }
+
+                        card.setOnClickListener(v -> {
+                            selectedIdx[0] = itemIdx;
+                            renderGrid[0].run();
+                        });
+
+                        android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        if (c == 0) cLp.rightMargin = dpToPx(10);
+                        row.addView(card, cLp);
+                    }
+                    android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rLp.bottomMargin = dpToPx(10);
+                    gridBox.addView(row, rLp);
+                }
+                syncCta.run();
+            };
+
+            vidTab.setOnClickListener(v -> { audioMode[0] = false; syncModePills.run(); });
+            audTab.setOnClickListener(v -> { audioMode[0] = true; syncModePills.run(); });
+            syncModePills.run();
+
+            ctaBtn.setOnClickListener(v -> {
+                if (selectedIdx[0] < 0 || selectedIdx[0] >= resolvedItems.size()) return;
+                String[] sel = resolvedItems.get(selectedIdx[0]);
+                String u = sel[2];
+                String fn = sel[3];
+                String ref = sel[4];
+                String pairedAud = sel.length > 6 ? sel[6] : "";
+                if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
+                    downloadHlsStreamToFile(u, fn);
+                } else if ("VIDEO".equals(sel[0]) && pairedAud != null && pairedAud.startsWith("http")) {
+                    downloadAndMuxDashMp4(u, pairedAud, fn);
+                } else {
+                    String ua = getActiveWebViewUserAgent();
+                    String ck = "";
+                    try {
+                        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                        ck = cm.getCookie(u);
+                        if ((ck == null || ck.isEmpty()) && !ref.isEmpty() && isSameSiteOrMetaCdn(u, ref)) ck = cm.getCookie(ref);
+                    } catch (Throwable ignored) {}
+                    String mime = "AUDIO".equals(sel[0]) ? "audio/mp4" : "video/mp4";
+                    SmartDownloadManager.getInstance(MainActivity.this)
+                        .enqueue(u, ua, ck != null ? ck : "", mime, fn, -1L, ref);
+                    Toast.makeText(MainActivity.this, "Downloading " + fn, Toast.LENGTH_SHORT).show();
+                }
+                dismissAnim.run();
+            });
+
             pasteBtn.setOnClickListener(v -> {
                 try {
                     android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -30319,188 +31597,39 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable ignored) {}
             });
-            inRow.addView(pasteBtn);
 
-            android.widget.LinearLayout.LayoutParams irLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            irLp.bottomMargin = dpToPx(10);
-            body.addView(inRow, irLp);
-
-            // Format selector row: [Video (MP4)] [Audio (M4A/MP3)]  +  [Fetch] button
-            android.widget.LinearLayout modeRow = new android.widget.LinearLayout(this);
-            modeRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            modeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-
-            final boolean[] audioMode = new boolean[]{ false };
-            final TextView vidTab = new TextView(this);
-            vidTab.setText("Video");
-            vidTab.setTextSize(12.8f);
-            vidTab.setTypeface(null, android.graphics.Typeface.BOLD);
-            vidTab.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
-            attachIosSpringPress(vidTab);
-
-            final TextView audTab = new TextView(this);
-            audTab.setText("Audio");
-            audTab.setTextSize(12.8f);
-            audTab.setTypeface(null, android.graphics.Typeface.BOLD);
-            audTab.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
-            attachIosSpringPress(audTab);
-
-            android.widget.LinearLayout.LayoutParams tLp1 = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            tLp1.rightMargin = dpToPx(8);
-            modeRow.addView(vidTab, tLp1);
-            modeRow.addView(audTab, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-            View spacer = new View(this);
-            modeRow.addView(spacer, new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
-
-            final TextView fetchBtn = new TextView(this);
-            fetchBtn.setText("Fetch Qualities");
-            fetchBtn.setTextColor(Color.WHITE);
-            fetchBtn.setTextSize(13f);
-            fetchBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            fetchBtn.setBackground(makeRoundBg(accent, 99, 0, 0));
-            fetchBtn.setPadding(dpToPx(16), dpToPx(9), dpToPx(16), dpToPx(9));
-            attachIosSpringPress(fetchBtn);
-            modeRow.addView(fetchBtn);
-
-            android.widget.LinearLayout.LayoutParams mrLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mrLp.bottomMargin = dpToPx(14);
-            body.addView(modeRow, mrLp);
-
-            final TextView statusTv = new TextView(this);
-            statusTv.setTextColor(ink2);
-            statusTv.setTextSize(12.5f);
-            statusTv.setVisibility(View.GONE);
-            android.widget.LinearLayout.LayoutParams stLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            stLp.bottomMargin = dpToPx(10);
-            body.addView(statusTv, stLp);
-
-            final android.widget.LinearLayout resultsBox = new android.widget.LinearLayout(this);
-            resultsBox.setOrientation(android.widget.LinearLayout.VERTICAL);
-            body.addView(resultsBox);
-
-            // Store last resolved results: [kind("VIDEO"|"AUDIO"), label, url, fileName, referer]
-            final java.util.ArrayList<String[]> resolvedItems = new java.util.ArrayList<>();
-            final String[] lastInputUrl = new String[]{ "" };
-            final String[] lastTitle = new String[]{ "" };
-
-            final Runnable[] renderResults = new Runnable[1];
-            final Runnable syncModePills = () -> {
-                vidTab.setBackground(makeRoundBg(!audioMode[0] ? accent : (isDark ? Color.argb(40, 148, 163, 184) : Color.argb(26, 15, 23, 42)), 99, 0, 0));
-                vidTab.setTextColor(!audioMode[0] ? Color.WHITE : ink2);
-                audTab.setBackground(makeRoundBg(audioMode[0] ? accent : (isDark ? Color.argb(40, 148, 163, 184) : Color.argb(26, 15, 23, 42)), 99, 0, 0));
-                audTab.setTextColor(audioMode[0] ? Color.WHITE : ink2);
-                if (renderResults[0] != null) renderResults[0].run();
-            };
-
-            renderResults[0] = () -> {
-                resultsBox.removeAllViews();
-                if (resolvedItems.isEmpty()) return;
-                if (!lastTitle[0].isEmpty()) {
-                    TextView tt = new TextView(this);
-                    tt.setText(lastTitle[0]);
-                    tt.setTextColor(ink1);
-                    tt.setTextSize(13.8f);
-                    tt.setTypeface(null, android.graphics.Typeface.BOLD);
-                    tt.setMaxLines(2);
-                    tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    android.widget.LinearLayout.LayoutParams ttLp = new android.widget.LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    ttLp.bottomMargin = dpToPx(10);
-                    resultsBox.addView(tt, ttLp);
-                }
-                String wantKind = audioMode[0] ? "AUDIO" : "VIDEO";
-                int shown = 0;
-                for (final String[] it : resolvedItems) {
-                    if (!wantKind.equals(it[0])) continue;
-                    shown++;
-                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    row.setBackground(makeRefCard(isDark, 16, "#FFFFFF"));
-                    row.setPadding(dpToPx(14), dpToPx(11), dpToPx(12), dpToPx(11));
-
-                    android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
-                    txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    TextView l1 = new TextView(this);
-                    l1.setText(it[1]);
-                    l1.setTextColor(ink1); l1.setTextSize(13.8f); l1.setTypeface(null, android.graphics.Typeface.BOLD);
-                    TextView l2 = new TextView(this);
-                    l2.setText(audioMode[0] ? "Audio Download (M4A / MP3)" : (it[2].toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS Stream · Tap to download" : "Direct Video Download"));
-                    l2.setTextColor(ink2); l2.setTextSize(11.6f);
-                    txtCol.addView(l1); txtCol.addView(l2);
-                    row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                    FrameLayout dlBtn = new FrameLayout(this);
-                    dlBtn.setBackground(makeRoundBg(accent, 12, 0, 0));
-                    dlBtn.addView(new NativeLineIconView(this, "download", Color.WHITE, 2.2f),
-                        new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), android.view.Gravity.CENTER));
-                    row.addView(dlBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(36)));
-                    attachIosSpringPress(row);
-
-                    row.setOnClickListener(v -> {
-                        String u = it[2];
-                        String fn = it[3];
-                        if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
-                            downloadHlsStreamToFile(u, fn);
-                        } else {
-                            String ua = getActiveWebViewUserAgent();
-                            String ck = "";
-                            try {
-                                android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
-                                ck = cm.getCookie(u);
-                                if ((ck == null || ck.isEmpty()) && !it[4].isEmpty()) ck = cm.getCookie(it[4]);
-                            } catch (Throwable ignored) {}
-                            String mime = audioMode[0] ? "audio/mp4" : "video/mp4";
-                            SmartDownloadManager.getInstance(MainActivity.this)
-                                .enqueue(u, ua, ck != null ? ck : "", mime, fn, -1L, it[4]);
-                            android.widget.Toast.makeText(MainActivity.this, "Downloading " + fn, android.widget.Toast.LENGTH_SHORT).show();
-                        }
-                        dlg.dismiss();
-                    });
-
-                    android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    rLp.bottomMargin = dpToPx(8);
-                    resultsBox.addView(row, rLp);
-                }
-                if (shown == 0) {
-                    TextView em = new TextView(this);
-                    em.setText(audioMode[0] ? "No separate audio track found for this link — switch to Video tab." : "No video stream found — switch to Audio tab or open in browser.");
-                    em.setTextColor(ink2); em.setTextSize(12.5f);
-                    em.setPadding(dpToPx(4), dpToPx(8), dpToPx(4), dpToPx(8));
-                    resultsBox.addView(em);
-                }
-            };
-
-            vidTab.setOnClickListener(v -> { audioMode[0] = false; syncModePills.run(); });
-            audTab.setOnClickListener(v -> { audioMode[0] = true; syncModePills.run(); });
-            syncModePills.run();
-
-            fetchBtn.setOnClickListener(v -> {
+            final Runnable doFetch = () -> {
                 String rawIn = urlEt.getText() != null ? urlEt.getText().toString().trim() : "";
-                // Extract first http(s) URL if user pasted share text like "Check this out https://..."
                 java.util.regex.Matcher um = java.util.regex.Pattern.compile("https?://[^\\s\"'<>]+").matcher(rawIn);
                 if (um.find()) rawIn = um.group();
                 if (!rawIn.startsWith("http://") && !rawIn.startsWith("https://")) {
-                    android.widget.Toast.makeText(this, "Please paste a valid http/https video link", android.widget.Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Please paste a valid http/https video link", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 String lowIn = rawIn.toLowerCase(java.util.Locale.US);
                 if (lowIn.contains("youtube.com") || lowIn.contains("youtu.be")) {
                     statusTv.setText("YouTube downloads are not supported.");
                     statusTv.setVisibility(View.VISIBLE);
-                    resultsBox.removeAllViews();
+                    resolvedItems.clear();
+                    renderGrid[0].run();
                     return;
                 }
+                hideSoftKeyboard(urlEt);
                 final String targetUrl = rawIn;
-                lastInputUrl[0] = targetUrl;
+                final String ua = getActiveWebViewUserAgent();
+                String tmpCookie = "";
+                try { tmpCookie = android.webkit.CookieManager.getInstance().getCookie(targetUrl); } catch (Throwable ignored) {}
+                final String initCookie = tmpCookie != null ? tmpCookie : "";
+                srcTv.setText(" " + formatVdlPlatform(targetUrl));
+                prevTitle.setText("Analyzing video link…");
+                thumbIv.setVisibility(View.GONE);
+                thumbPlaceholder.setVisibility(View.VISIBLE);
+                durBadge.setVisibility(View.GONE);
                 resolvedItems.clear();
-                resultsBox.removeAllViews();
-                statusTv.setText("Analyzing link & finding qualities…");
+                gridBox.removeAllViews();
+                selectedIdx[0] = -1;
+                syncCta.run();
+                statusTv.setText("Finding Video / Audio streams & real qualities…");
                 statusTv.setVisibility(View.VISIBLE);
                 fetchBtn.setEnabled(false);
                 fetchBtn.setAlpha(0.6f);
@@ -30508,56 +31637,101 @@ public class MainActivity extends Activity {
                 new Thread(() -> {
                     final java.util.ArrayList<String[]> found = new java.util.ArrayList<>();
                     String pageTitle = "";
+                    String thumbUrl = "";
+                    int durSec = 0;
+                    String pairedDashAudio = "";
                     try {
                         String low = targetUrl.toLowerCase(java.util.Locale.US);
                         String cleanDirect = stripByteRangeParams(targetUrl);
                         String tsName = "SmartVideo_" + System.currentTimeMillis();
-                        // 1. Direct .m3u8 master playlist
                         if (low.contains(".m3u8")) {
-                            found.add(new String[]{"VIDEO", "Auto / Best Quality (HLS)", cleanDirect, tsName + ".mp4", targetUrl});
+                            String hlsTxt = fetchTextUrlSimple(cleanDirect, targetUrl, extractOriginHeader(targetUrl), initCookie);
+                            if (hlsTxt != null && hlsTxt.contains("#EXT-X-STREAM-INF")) {
+                                String[] lines = hlsTxt.split("\\r?\\n");
+                                String curRes = "";
+                                long curBw = 0L;
+                                for (String ln : lines) {
+                                    String t = ln.trim();
+                                    if (t.startsWith("#EXT-X-STREAM-INF")) {
+                                        curRes = ""; curBw = 0L;
+                                        java.util.regex.Matcher rm = java.util.regex.Pattern.compile("RESOLUTION=\\d+x(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+                                        if (rm.find()) curRes = rm.group(1) + "p";
+                                        int bi = t.indexOf("BANDWIDTH=");
+                                        if (bi >= 0) try { curBw = Long.parseLong(t.substring(bi + 10).split("[,\\s]")[0]); } catch (Throwable ignored) {}
+                                    } else if (!t.isEmpty() && !t.startsWith("#")) {
+                                        String vu = new java.net.URL(new java.net.URL(cleanDirect), t).toString();
+                                        String ql = !curRes.isEmpty() ? (curRes + " HD") : (Math.max(1, curBw / 1000) + " kbps");
+                                        found.add(new String[]{"VIDEO", ql, vu, tsName + ".mp4", targetUrl, "HLS", ""});
+                                    }
+                                }
+                            }
+                            if (found.isEmpty()) {
+                                found.add(new String[]{"VIDEO", "Auto Quality", cleanDirect, tsName + ".mp4", targetUrl, "HLS", ""});
+                            }
                         } else if (low.matches(".*\\.(mp4|m4v|webm|mkv)(\\?.*)?$")) {
-                            found.add(new String[]{"VIDEO", "Original Video Quality (MP4)", cleanDirect, tsName + ".mp4", targetUrl});
+                            found.add(new String[]{"VIDEO", "Original MP4", cleanDirect, tsName + ".mp4", targetUrl, "", ""});
                         } else if (low.matches(".*\\.(mp3|m4a|aac|ogg|wav)(\\?.*)?$")) {
-                            found.add(new String[]{"AUDIO", "Original Audio Track", cleanDirect, tsName + ".m4a", targetUrl});
+                            found.add(new String[]{"AUDIO", "Original Audio", cleanDirect, tsName + ".m4a", targetUrl, "", ""});
                         } else {
-                            // 2. Fetch webpage HTML with Cookies + User-Agent to extract video & audio URLs
                             java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(targetUrl).openConnection();
                             conn.setConnectTimeout(12000);
                             conn.setReadTimeout(15000);
                             conn.setInstanceFollowRedirects(true);
-                            conn.setRequestProperty("User-Agent", getActiveWebViewUserAgent());
+                            conn.setRequestProperty("User-Agent", ua);
                             conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-                            String ck = android.webkit.CookieManager.getInstance().getCookie(targetUrl);
-                            if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                            if (!initCookie.isEmpty()) conn.setRequestProperty("Cookie", initCookie);
                             int code = conn.getResponseCode();
                             String finalUrl = conn.getURL() != null ? conn.getURL().toString() : targetUrl;
                             String ct = conn.getContentType() != null ? conn.getContentType().toLowerCase(java.util.Locale.US) : "";
                             if (ct.startsWith("video/")) {
-                                found.add(new String[]{"VIDEO", "Original Video Quality (MP4)", stripByteRangeParams(finalUrl), tsName + ".mp4", targetUrl});
+                                found.add(new String[]{"VIDEO", "Original MP4", stripByteRangeParams(finalUrl), tsName + ".mp4", targetUrl, "", ""});
                             } else if (ct.startsWith("audio/")) {
-                                found.add(new String[]{"AUDIO", "Original Audio Track", stripByteRangeParams(finalUrl), tsName + ".m4a", targetUrl});
+                                found.add(new String[]{"AUDIO", "Original Audio", stripByteRangeParams(finalUrl), tsName + ".m4a", targetUrl, "", ""});
                             } else if (code >= 200 && code < 400) {
                                 java.io.InputStream is = conn.getInputStream();
                                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                                 byte[] buf = new byte[8192];
                                 int n, total = 0;
-                                while ((n = is.read(buf)) > 0 && total < 1200000) { bos.write(buf, 0, n); total += n; }
+                                while ((n = is.read(buf)) > 0 && total < 1600000) { bos.write(buf, 0, n); total += n; }
                                 is.close();
                                 String html = bos.toString("UTF-8");
-                                // Title
                                 java.util.regex.Matcher tm = java.util.regex.Pattern.compile("property=[\"']og:title[\"'][^>]*content=[\"']([^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
                                 if (tm.find()) pageTitle = android.text.Html.fromHtml(tm.group(1)).toString().trim();
                                 else {
                                     java.util.regex.Matcher tm2 = java.util.regex.Pattern.compile("<title[^>]*>([^<]+)</title>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
                                     if (tm2.find()) pageTitle = android.text.Html.fromHtml(tm2.group(1)).toString().trim();
                                 }
-                                // Unescape JSON slashes
+                                java.util.regex.Matcher im = java.util.regex.Pattern.compile("(?:property=[\"']og:image[\"']|name=[\"']twitter:image[\"'])[^>]*content=[\"'](https?://[^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                if (im.find()) thumbUrl = android.text.Html.fromHtml(im.group(1)).toString().trim();
+                                java.util.regex.Matcher dm = java.util.regex.Pattern.compile("(?:og:video:duration[\"'][^>]*content=[\"']|\"video_duration\"\\s*:\\s*)(\\d{1,5})", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                if (dm.find()) try { durSec = Integer.parseInt(dm.group(1)); } catch (Throwable ignored) {}
+
                                 String unesc = html.replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&");
                                 java.util.LinkedHashSet<String> seenU = new java.util.LinkedHashSet<>();
+
+                                // Parse MPD <Representation> blocks accurately first (video vs audio)
+                                java.util.regex.Matcher repM = java.util.regex.Pattern.compile("<Representation\\b([^>]*)>([\\s\\S]*?)</Representation>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
+                                while (repM.find() && found.size() < 12) {
+                                    String attr = repM.group(1);
+                                    String rb = repM.group(2);
+                                    java.util.regex.Matcher bm = java.util.regex.Pattern.compile("<BaseURL>(https?://[^<]+)</BaseURL>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(rb);
+                                    if (!bm.find()) continue;
+                                    String cand = stripByteRangeParams(bm.group(1).trim());
+                                    if (!seenU.add(cand)) continue;
+                                    boolean isAud = attr.toLowerCase(java.util.Locale.US).contains("audio") || attr.toLowerCase(java.util.Locale.US).contains("mp4a");
+                                    if (isAud) {
+                                        if (pairedDashAudio.isEmpty()) pairedDashAudio = cand;
+                                        found.add(new String[]{"AUDIO", "Original Audio", cand, tsName + ".m4a", finalUrl, "", ""});
+                                    } else {
+                                        String ql = "HD Video";
+                                        java.util.regex.Matcher hm = java.util.regex.Pattern.compile("height=[\"'](\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(attr);
+                                        if (hm.find()) ql = hm.group(1) + "p";
+                                        found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl, "", pairedDashAudio});
+                                    }
+                                }
                                 String[] pats = new String[]{
                                     "property=[\"']og:video(?::secure_url)?[\"'][^>]*content=[\"'](https?://[^\"']+)[\"']",
                                     "\"(?:playable_url_quality_hd|browser_native_hd_url|playable_url|browser_native_sd_url|video_url|contentUrl)\"\\s*:\\s*\"(https?://[^\"]+)\"",
-                                    "<BaseURL>(https?://[^<]+)</BaseURL>",
                                     "(https?://[^\\s\"'<>\\\\]+\\.(?:mp4|m3u8|webm|m4a|mp3)(?:\\?[^\\s\"'<>\\\\]*)?)"
                                 };
                                 for (String pat : pats) {
@@ -30566,19 +31740,25 @@ public class MainActivity extends Activity {
                                         String cand = stripByteRangeParams(mm.group(1));
                                         String cl = cand.toLowerCase(java.util.Locale.US);
                                         if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
-                                        if (cl.contains(".jpg") || cl.contains(".png") || cl.contains(".webp") || cl.contains(".heic") || cl.contains(".js") || cl.contains(".css")) continue;
+                                        if (isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
                                         if (!seenU.add(cand)) continue;
                                         String cls = classifyMediaUrl(cand);
                                         boolean isAud = "AUDIO".equals(cls) || cl.contains(".mp3") || cl.contains(".m4a") || cl.contains("dash_baseline_audio");
                                         if (isAud) {
-                                            found.add(new String[]{"AUDIO", "Audio Track (" + (found.size() + 1) + ")", cand, tsName + ".m4a", finalUrl});
+                                            if (pairedDashAudio.isEmpty()) pairedDashAudio = cand;
+                                            found.add(new String[]{"AUDIO", "Audio Track", cand, tsName + ".m4a", finalUrl, "", ""});
                                         } else {
-                                            String ql = cl.contains("1080") || cl.contains("_hd") ? "1080p Full HD"
-                                                : (cl.contains("720") ? "720p HD"
-                                                : (cl.contains("480") ? "480p SD"
-                                                : (cl.contains("360") ? "360p"
-                                                : (cl.contains(".m3u8") ? "HLS Stream (Auto Quality)" : "HD Video (" + (found.size() + 1) + ")"))));
-                                            found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl});
+                                            String ql = formatQualityBadge(cand);
+                                            if ("Original Quality".equals(ql)) ql = cl.contains(".m3u8") ? "HLS Auto" : "HD Video";
+                                            found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl, cl.contains(".m3u8") ? "HLS" : "", isLikelyDashVideoOnly(cand) ? pairedDashAudio : ""});
+                                        }
+                                    }
+                                }
+                                // Backfill pairedDashAudio onto video-only DASH rows found before the audio row
+                                if (!pairedDashAudio.isEmpty()) {
+                                    for (String[] row : found) {
+                                        if ("VIDEO".equals(row[0]) && row[6].isEmpty() && isLikelyDashVideoOnly(row[2])) {
+                                            row[6] = pairedDashAudio;
                                         }
                                     }
                                 }
@@ -30587,40 +31767,76 @@ public class MainActivity extends Activity {
                         }
                     } catch (Throwable ignored) {}
 
-                    final String finalTitle = pageTitle;
+                    final String finalTitle = !pageTitle.isEmpty() ? pageTitle : (formatVdlPlatform(targetUrl) + " Video");
+                    final String finalThumb = thumbUrl;
+                    final int finalDur = durSec;
+                    if (!found.isEmpty()) saveVdlHistoryEntry(targetUrl, finalTitle);
                     runOnUiThread(() -> {
                         fetchBtn.setEnabled(true);
                         fetchBtn.setAlpha(1f);
-                        lastTitle[0] = finalTitle;
+                        prevTitle.setText(finalTitle);
+                        srcTv.setText(" " + formatVdlPlatform(targetUrl));
+                        String ds = formatVdlDuration(finalDur);
+                        if (!ds.isEmpty()) { durBadge.setText(ds); durBadge.setVisibility(View.VISIBLE); }
+                        if (!finalThumb.isEmpty()) loadVdlThumbAsync(finalThumb, targetUrl, thumbIv, thumbPlaceholder);
                         resolvedItems.clear();
                         resolvedItems.addAll(found);
                         if (found.isEmpty()) {
-                            statusTv.setText("Direct stream protected by site JS — open it in browser to auto-capture!");
-                            resultsBox.removeAllViews();
+                            statusTv.setText("Protected by site JS/login — open in browser to auto-capture!");
+                            gridBox.removeAllViews();
                             TextView openBtn = new TextView(MainActivity.this);
                             openBtn.setText("Open in Browser & Capture Video");
-                            openBtn.setTextColor(Color.WHITE);
-                            openBtn.setTextSize(13.5f);
-                            openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                            openBtn.setTextColor(Color.WHITE); openBtn.setTextSize(13.8f); openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
                             openBtn.setGravity(android.view.Gravity.CENTER);
-                            openBtn.setBackground(makeRoundBg(accent, 16, 0, 0));
-                            openBtn.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
+                            openBtn.setBackground(makeLiquidAccentPill(cyanGlow, blueDeep, 16));
+                            openBtn.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
                             attachIosSpringPress(openBtn);
                             openBtn.setOnClickListener(ov -> {
-                                dlg.dismiss();
+                                dismissAnim.run();
                                 emitToolbarAction("navigate", targetUrl);
                             });
-                            resultsBox.addView(openBtn, new android.widget.LinearLayout.LayoutParams(
+                            gridBox.addView(openBtn, new android.widget.LinearLayout.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                            syncCta.run();
                         } else {
-                            statusTv.setText("Found " + found.size() + " downloadable stream(s). Tap any quality to download:");
-                            renderResults[0].run();
+                            statusTv.setVisibility(View.GONE);
+                            renderGrid[0].run();
                         }
                     });
                 }).start();
-            });
+            };
 
+            fetchBtn.setOnClickListener(v -> doFetch.run());
+            histPill.setOnClickListener(v -> openVdlHistoryDialog(isDark, pickedUrl -> {
+                urlEt.setText(pickedUrl);
+                urlEt.setSelection(urlEt.getText().length());
+                doFetch.run();
+            }));
+
+            dlg.setContentView(root);
+            dlg.setOnKeyListener((d, code, ev) -> {
+                if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    dismissAnim.run();
+                    return true;
+                }
+                return false;
+            });
+            if (dlg.getWindow() != null) {
+                dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                dlg.getWindow().setWindowAnimations(0);
+                dlg.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+                dlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                dlg.getWindow().setStatusBarColor(Color.TRANSPARENT);
+                dlg.getWindow().setNavigationBarColor(Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= 29) dlg.getWindow().setStatusBarContrastEnforced(false);
+                setDialogSystemBarIcons(dlg.getWindow(), isDark);
+            }
             dlg.show();
+            root.setTranslationY(screenH * 0.14f);
+            root.setAlpha(0f);
+            root.animate().translationY(0f).alpha(1f).setDuration(280L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f)).start();
         } catch (Throwable t) {
             android.util.Log.w("SmartVDL", "openUniversalVideoDownloaderDialog failed", t);
         }

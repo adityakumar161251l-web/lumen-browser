@@ -90,4 +90,50 @@ public final class SmartSecurityUtils {
             || u.startsWith("http://localhost")
             || u.startsWith("http://127.0.0.1");
     }
+
+    /** Generates a random 16-byte hex salt for PIN hashing. */
+    public static String generatePinSalt() {
+        byte[] bytes = new byte[16];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return toHex(bytes);
+    }
+
+    /** Hashes a lock PIN with SHA-256 + salt (1000 rounds for fast offline-safe stretching). */
+    public static String hashPin(String pin, String salt) {
+        if (pin == null || salt == null) return "";
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] data = (salt + ":" + pin.trim()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            for (int i = 0; i < 1000; i++) {
+                md.reset();
+                data = md.digest(data);
+            }
+            return toHex(data);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    /** Constant-time verification of a PIN against a stored salted SHA-256 hash. */
+    public static boolean verifyPinHash(String enteredPin, String salt, String expectedHash) {
+        if (enteredPin == null || salt == null || expectedHash == null || expectedHash.isEmpty()) return false;
+        String actual = hashPin(enteredPin, salt);
+        if (actual.length() != expectedHash.length()) return false;
+        int diff = 0;
+        for (int i = 0; i < actual.length(); i++) {
+            diff |= actual.charAt(i) ^ expectedHash.charAt(i);
+        }
+        return diff == 0;
+    }
+
+    private static String toHex(byte[] bytes) {
+        char[] hex = "0123456789abcdef".toCharArray();
+        char[] out = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int v = bytes[i] & 0xFF;
+            out[i * 2] = hex[v >>> 4];
+            out[i * 2 + 1] = hex[v & 0x0F];
+        }
+        return new String(out);
+    }
 }
