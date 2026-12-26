@@ -31160,6 +31160,98 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private boolean isJunkStaticAudioUrl(String url) {
+        if (url == null || url.isEmpty()) return true;
+        String low = url.toLowerCase(java.util.Locale.US);
+        return low.contains("static.cdninstagram.com") || low.contains("static.xx.fbcdn.net")
+            || low.contains("/rsrc.php") || low.contains("/static/") || low.contains("notification")
+            || low.contains("ringtone") || low.contains("sfx") || low.contains("/beep")
+            || low.contains("click.mp3") || low.contains("pop.mp3") || low.contains("emoji");
+    }
+
+    private String extractIgShortcodeFromUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return "";
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("instagram\\.com/(?:reels?|p|tv)/([A-Za-z0-9_-]{5,20})", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(rawUrl);
+            if (m.find()) return m.group(1);
+        } catch (Throwable ignored) {}
+        return "";
+    }
+
+    private void downloadAndExtractAudioM4a(final String rawVideoUrl, final String refererUrl, final String suggestedName) {
+        final String videoUrl = stripByteRangeParams(rawVideoUrl);
+        final String ref = (refererUrl != null && refererUrl.startsWith("http")) ? refererUrl : getActiveHttpReferer();
+        final String ua = getActiveWebViewUserAgent();
+        String base = (suggestedName != null && !suggestedName.trim().isEmpty())
+            ? suggestedName.trim().replaceAll("\\.(mp4|m4v|webm|mkv)$", "")
+            : ("SmartAudio_" + System.currentTimeMillis());
+        if (!base.toLowerCase(java.util.Locale.US).endsWith(".m4a")) base += ".m4a";
+        final String finalName = base;
+        final SmartDownloadManager dlMgr = SmartDownloadManager.getInstance(this);
+        final SmartDownloadManager.DownloadItem dlItem = dlMgr.beginExternalStreamDownload(videoUrl, finalName, "audio/mp4");
+        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Extracting audio (M4A)...", Toast.LENGTH_SHORT).show());
+        new Thread(() -> {
+            long ts = System.currentTimeMillis();
+            java.io.File vidTmp = new java.io.File(getCacheDir(), "sb_aext_v_" + ts + ".mp4");
+            java.io.File audOut = new java.io.File(getCacheDir(), "sb_aext_o_" + ts + ".m4a");
+            android.media.MediaExtractor ex = null;
+            android.media.MediaMuxer muxer = null;
+            boolean muxStarted = false;
+            try {
+                boolean ok = downloadUrlToTempFile(videoUrl, vidTmp, ref, ua, 250L * 1024L * 1024L, dlMgr, dlItem);
+                if (!ok || vidTmp.length() < 30_000L) {
+                    dlMgr.failExternalStreamDownload(dlItem, "Video stream unavailable for audio extract");
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not fetch audio from this link", Toast.LENGTH_SHORT).show());
+                    return;
+                }
+                ex = new android.media.MediaExtractor();
+                ex.setDataSource(vidTmp.getAbsolutePath());
+                int aIdx = -1, aMax = 256 * 1024;
+                android.media.MediaFormat aFmt = null;
+                for (int i = 0; i < ex.getTrackCount(); i++) {
+                    android.media.MediaFormat f = ex.getTrackFormat(i);
+                    String mime = f.getString(android.media.MediaFormat.KEY_MIME);
+                    if (mime != null && mime.startsWith("audio/")) {
+                        aIdx = i; aFmt = f;
+                        if (f.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                            aMax = Math.max(aMax, f.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE));
+                        }
+                        break;
+                    }
+                }
+                if (aIdx < 0 || aFmt == null) {
+                    dlMgr.failExternalStreamDownload(dlItem, "No audio track in video");
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "This video has no audio track", Toast.LENGTH_SHORT).show());
+                    return;
+                }
+                muxer = new android.media.MediaMuxer(audOut.getAbsolutePath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                int outA = muxer.addTrack(aFmt);
+                muxer.start();
+                muxStarted = true;
+                copyMuxerTrack(ex, aIdx, muxer, outA, aMax);
+                muxer.stop();
+                muxStarted = false;
+                if (dlItem != null) dlMgr.finishExternalStreamDownload(dlItem, audOut, "audio/mp4");
+                else saveLocalMp4ToDownloads(audOut, finalName);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved audio: " + finalName, Toast.LENGTH_SHORT).show());
+            } catch (Throwable t) {
+                android.util.Log.w("SmartVDL", "Audio extract failed", t);
+                if (dlItem != null) dlMgr.failExternalStreamDownload(dlItem, "Audio extract failed");
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not extract audio track", Toast.LENGTH_SHORT).show());
+            } finally {
+                if (muxer != null) {
+                    try { if (muxStarted) muxer.stop(); } catch (Throwable ignored) {}
+                    try { muxer.release(); } catch (Throwable ignored) {}
+                }
+                if (ex != null) try { ex.release(); } catch (Throwable ignored) {}
+                try { if (vidTmp.exists()) vidTmp.delete(); } catch (Throwable ignored) {}
+                try { if (audOut.exists()) audOut.delete(); } catch (Throwable ignored) {}
+            }
+        }).start();
+    }
+
     /** v2.0.7: Universal Link Video & Audio Downloader (Reference Image 1 Liquid Glass UI) */
     private void openUniversalVideoDownloaderDialog(final boolean isDark) {
         try {
@@ -31524,6 +31616,16 @@ public class MainActivity extends Activity {
                             new Thread(() -> {
                                 long[] pr = probeMediaHead(it[2], probeRef, probeUa);
                                 if (pr[0] > 0L) {
+                                    // Drop bogus tiny (<50 KB) UI sound-effect audio files
+                                    if ("AUDIO".equals(it[0]) && pr[0] < 50_000L && !"EXTRACT_M4A".equals(it[6])) {
+                                        runOnUiThread(() -> {
+                                            try {
+                                                resolvedItems.remove(it);
+                                                renderGrid[0].run();
+                                            } catch (Throwable ignored) {}
+                                        });
+                                        return;
+                                    }
                                     String fmtSz = SmartDownloadManager.formatSize(pr[0]);
                                     it[5] = fmtSz;
                                     runOnUiThread(() -> {
@@ -31558,17 +31660,29 @@ public class MainActivity extends Activity {
             audTab.setOnClickListener(v -> { audioMode[0] = true; syncModePills.run(); });
             syncModePills.run();
 
+            final Runnable[] stopHiddenWv = new Runnable[1];
+            final int[] fetchSeq = new int[]{ 0 };
+
+            final Runnable safeDismiss = () -> {
+                fetchSeq[0]++;
+                if (stopHiddenWv[0] != null) { stopHiddenWv[0].run(); stopHiddenWv[0] = null; }
+                dismissAnim.run();
+            };
+            backBtn.setOnClickListener(v -> safeDismiss.run());
+
             ctaBtn.setOnClickListener(v -> {
                 if (selectedIdx[0] < 0 || selectedIdx[0] >= resolvedItems.size()) return;
                 String[] sel = resolvedItems.get(selectedIdx[0]);
                 String u = sel[2];
                 String fn = sel[3];
                 String ref = sel[4];
-                String pairedAud = sel.length > 6 ? sel[6] : "";
-                if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
+                String metaTag = sel.length > 6 ? sel[6] : "";
+                if ("EXTRACT_M4A".equals(metaTag)) {
+                    downloadAndExtractAudioM4a(u, ref, fn);
+                } else if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
                     downloadHlsStreamToFile(u, fn);
-                } else if ("VIDEO".equals(sel[0]) && pairedAud != null && pairedAud.startsWith("http")) {
-                    downloadAndMuxDashMp4(u, pairedAud, fn);
+                } else if ("VIDEO".equals(sel[0]) && metaTag != null && metaTag.startsWith("http")) {
+                    downloadAndMuxDashMp4(u, metaTag, fn);
                 } else {
                     String ua = getActiveWebViewUserAgent();
                     String ck = "";
@@ -31582,7 +31696,7 @@ public class MainActivity extends Activity {
                         .enqueue(u, ua, ck != null ? ck : "", mime, fn, -1L, ref);
                     Toast.makeText(MainActivity.this, "Downloading " + fn, Toast.LENGTH_SHORT).show();
                 }
-                dismissAnim.run();
+                safeDismiss.run();
             });
 
             pasteBtn.setOnClickListener(v -> {
@@ -31597,6 +31711,237 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable ignored) {}
             });
+
+            final java.util.function.Consumer<Object[]> finishVdlUi = (payload) -> {
+                @SuppressWarnings("unchecked")
+                final java.util.ArrayList<String[]> found = (java.util.ArrayList<String[]>) payload[0];
+                final String rawTitle = (String) payload[1];
+                final String finalThumb = (String) payload[2];
+                final int finalDur = (Integer) payload[3];
+                final String targetUrl = (String) payload[4];
+
+                // Ensure Audio tab ALWAYS has a working option when a direct Video MP4 exists
+                boolean hasAud = false;
+                String firstDirectVid = "";
+                String firstVidRef = targetUrl;
+                String firstVidName = "SmartVideo_" + System.currentTimeMillis() + ".m4a";
+                for (String[] row : found) {
+                    if ("AUDIO".equals(row[0])) hasAud = true;
+                    if ("VIDEO".equals(row[0]) && firstDirectVid.isEmpty() && !row[2].toLowerCase(java.util.Locale.US).contains(".m3u8")) {
+                        firstDirectVid = row[2];
+                        firstVidRef = row[4];
+                        firstVidName = row[3].replaceAll("\\.(mp4|m4v|webm|mkv)$", "") + ".m4a";
+                    }
+                }
+                if (!hasAud && !firstDirectVid.isEmpty()) {
+                    found.add(new String[]{"AUDIO", "Extract Audio (M4A)", firstDirectVid, firstVidName, firstVidRef, "M4A", "EXTRACT_M4A"});
+                }
+
+                final String cleanTitle = (rawTitle != null && !rawTitle.trim().isEmpty() && !"instagram".equalsIgnoreCase(rawTitle.trim()))
+                    ? rawTitle.trim() : (formatVdlPlatform(targetUrl) + " Video");
+                if (!found.isEmpty()) saveVdlHistoryEntry(targetUrl, cleanTitle);
+
+                fetchBtn.setEnabled(true);
+                fetchBtn.setAlpha(1f);
+                prevTitle.setText(cleanTitle);
+                srcTv.setText(" " + formatVdlPlatform(targetUrl));
+                String ds = formatVdlDuration(finalDur);
+                if (!ds.isEmpty()) { durBadge.setText(ds); durBadge.setVisibility(View.VISIBLE); }
+                if (finalThumb != null && !finalThumb.isEmpty()) loadVdlThumbAsync(finalThumb, targetUrl, thumbIv, thumbPlaceholder);
+                resolvedItems.clear();
+                resolvedItems.addAll(found);
+                if (found.isEmpty()) {
+                    statusTv.setText("Login required or link protected — open in browser to play & download!");
+                    statusTv.setVisibility(View.VISIBLE);
+                    gridBox.removeAllViews();
+                    TextView openBtn = new TextView(MainActivity.this);
+                    openBtn.setText("Open in Browser & Capture Video");
+                    openBtn.setTextColor(Color.WHITE); openBtn.setTextSize(13.8f); openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                    openBtn.setGravity(android.view.Gravity.CENTER);
+                    openBtn.setBackground(makeLiquidAccentPill(cyanGlow, blueDeep, 16));
+                    openBtn.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
+                    attachIosSpringPress(openBtn);
+                    openBtn.setOnClickListener(ov -> {
+                        safeDismiss.run();
+                        emitToolbarAction("navigate", targetUrl);
+                    });
+                    gridBox.addView(openBtn, new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    syncCta.run();
+                } else {
+                    statusTv.setVisibility(View.GONE);
+                    renderGrid[0].run();
+                }
+            };
+
+            final java.util.function.Consumer<Object[]> runHiddenWebViewResolver = (initPayload) -> {
+                final String targetUrl = (String) initPayload[0];
+                final int mySeq = (Integer) initPayload[1];
+                final String seedTitle = (String) initPayload[2];
+                final String seedThumb = (String) initPayload[3];
+                final int seedDur = (Integer) initPayload[4];
+                @SuppressWarnings("unchecked")
+                final java.util.ArrayList<String[]> seedItems = (java.util.ArrayList<String[]>) initPayload[5];
+
+                if (mySeq != fetchSeq[0]) return;
+                if (stopHiddenWv[0] != null) { stopHiddenWv[0].run(); stopHiddenWv[0] = null; }
+                statusTv.setText("Loading JS player to capture Video & Audio…");
+                statusTv.setVisibility(View.VISIBLE);
+
+                final WebView hwv = new WebView(MainActivity.this);
+                try {
+                    android.webkit.WebSettings ws = hwv.getSettings();
+                    ws.setJavaScriptEnabled(true);
+                    ws.setDomStorageEnabled(true);
+                    ws.setMediaPlaybackRequiresUserGesture(false);
+                    ws.setUserAgentString(getActiveWebViewUserAgent());
+                    ws.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(hwv, true);
+                } catch (Throwable ignored) {}
+                hwv.setAlpha(0f);
+                hwv.setClickable(false);
+                hwv.setFocusable(false);
+                if (rootLayout != null) {
+                    rootLayout.addView(hwv, new FrameLayout.LayoutParams(dpToPx(2), dpToPx(2)));
+                }
+
+                final java.util.LinkedHashMap<String, String> capVid = new java.util.LinkedHashMap<>();
+                final java.util.LinkedHashMap<String, String> capAud = new java.util.LinkedHashMap<>();
+                final String[] capTitle = new String[]{ seedTitle };
+                final String[] capThumb = new String[]{ seedThumb };
+                final int[] capDur = new int[]{ seedDur };
+                final boolean[] done = new boolean[]{ false };
+                final boolean[] graceScheduled = new boolean[]{ false };
+                final String tsName = "SmartVideo_" + System.currentTimeMillis();
+                final Runnable[] pollRef = new Runnable[1];
+
+                final Runnable destroyHwv = () -> {
+                    if (pollRef[0] != null) mainHandler.removeCallbacks(pollRef[0]);
+                    try { hwv.stopLoading(); } catch (Throwable ignored) {}
+                    try { if (rootLayout != null) rootLayout.removeView(hwv); } catch (Throwable ignored) {}
+                    try { hwv.destroy(); } catch (Throwable ignored) {}
+                };
+                stopHiddenWv[0] = () -> { done[0] = true; destroyHwv.run(); };
+
+                final Runnable finishFromHwv = () -> {
+                    if (done[0] || mySeq != fetchSeq[0]) return;
+                    done[0] = true;
+                    destroyHwv.run();
+                    stopHiddenWv[0] = null;
+
+                    java.util.ArrayList<String[]> merged = new java.util.ArrayList<>(seedItems);
+                    java.util.HashSet<String> seen = new java.util.HashSet<>();
+                    for (String[] r : merged) seen.add(r[2]);
+                    String firstAud = "";
+                    for (String au : capAud.keySet()) {
+                        if (firstAud.isEmpty()) firstAud = au;
+                        if (seen.add(au)) {
+                            merged.add(new String[]{"AUDIO", "Original Audio", au, tsName + ".m4a", targetUrl, "", ""});
+                        }
+                    }
+                    int vIdx = 1;
+                    for (String vu : capVid.keySet()) {
+                        if (!seen.add(vu)) continue;
+                        String ql = formatQualityBadge(vu);
+                        if ("Original Quality".equals(ql)) {
+                            ql = vu.toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS Auto" : ("HD Video" + (capVid.size() > 1 ? " #" + vIdx : ""));
+                        }
+                        merged.add(new String[]{"VIDEO", ql, vu, tsName + ".mp4", targetUrl, vu.toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS" : "", isLikelyDashVideoOnly(vu) ? firstAud : ""});
+                        vIdx++;
+                    }
+                    finishVdlUi.accept(new Object[]{ merged, capTitle[0], capThumb[0], capDur[0], targetUrl });
+                };
+
+                hwv.setWebViewClient(new android.webkit.WebViewClient() {
+                    @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
+                        if (request != null && request.getUrl() != null && !done[0]) {
+                            String reqU = request.getUrl().toString();
+                            String cls = classifyMediaUrl(reqU);
+                            if (cls != null && !isJunkStaticAudioUrl(reqU)) {
+                                String clean = stripByteRangeParams(reqU);
+                                String cl = clean.toLowerCase(java.util.Locale.US);
+                                if (!cl.contains("/init-") && !cl.contains("/init_") && !cl.contains(".m4s")
+                                    && !cl.contains("/seg-") && !cl.contains("/chunk-") && !cl.contains("/frag-")) {
+                                    if ("VIDEO".equals(cls)) {
+                                        synchronized (capVid) { capVid.put(clean, "VIDEO"); }
+                                        if (!graceScheduled[0]) {
+                                            graceScheduled[0] = true;
+                                            mainHandler.postDelayed(finishFromHwv, 1100L);
+                                        }
+                                    } else if ("AUDIO".equals(cls)) {
+                                        synchronized (capAud) { capAud.put(clean, "AUDIO"); }
+                                    }
+                                }
+                            }
+                        }
+                        return null;
+                    }
+                });
+
+                final String harvestJs =
+                    "(function(){var r={v:[],a:[],t:'',img:'',d:0};try{"
+                    + "var ogT=document.querySelector('meta[property=\"og:title\"]');r.t=(ogT&&ogT.content)||document.title||'';"
+                    + "var ogI=document.querySelector('meta[property=\"og:image\"],meta[name=\"twitter:image\"]');r.img=(ogI&&ogI.content)||'';"
+                    + "var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++){var v=vs[i];v.muted=true;try{if(v.paused&&v.play){var p=v.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}"
+                    + "var s=v.currentSrc||v.src||'';if(/^https?:/i.test(s))r.v.push(s);if(v.poster&&!r.img)r.img=v.poster;if(isFinite(v.duration)&&v.duration>0&&!r.d)r.d=Math.round(v.duration);}"
+                    + "var scs=document.querySelectorAll('script[type=\"application/json\"]');for(var j=0;j<scs.length;j++){var tx=scs[j].textContent||'';if(tx.indexOf('video_versions')<0&&tx.indexOf('video_url')<0&&tx.indexOf('video_dash_manifest')<0)continue;"
+                    + "var u=tx.split('\\\\/').join('/').split('\\\\u0026').join('&').split('&amp;').join('&');"
+                    + "var rx=/\"(?:playable_url_quality_hd|browser_native_hd_url|playable_url|video_url)\"\\s*:\\s*\"(https?:[^\"]+)\"/gi,m;while((m=rx.exec(u))!==null)r.v.push(m[1]);"
+                    + "var rm=/<Representation\\b([^>]*)>([\\s\\S]*?)<\\/Representation>/gi,m2;while((m2=rm.exec(u))!==null){var bm=/<BaseURL>([^<]+)<\\/BaseURL>/i.exec(m2[2]);if(!bm)continue;if(/mimeType=[\"']audio|codecs=[\"']mp4a/i.test(m2[1]))r.a.push(bm[1]);else r.v.push(bm[1]);}}"
+                    + "if(!r.img){var imgs=document.querySelectorAll('img');for(var k=0;k<imgs.length;k++){var im=imgs[k];if((im.naturalWidth||im.width||0)>=240&&(im.naturalHeight||im.height||0)>=180&&im.src&&im.src.indexOf('http')===0){r.img=im.src;break;}}}"
+                    + "var aus=document.querySelectorAll('audio');for(var z=0;z<aus.length;z++){aus[z].muted=true;}"
+                    + "}catch(e){}return JSON.stringify(r);})();";
+
+                final int[] attempts = new int[]{ 0 };
+                pollRef[0] = () -> {
+                    if (done[0] || mySeq != fetchSeq[0]) return;
+                    attempts[0]++;
+                    hwv.evaluateJavascript(harvestJs, raw -> {
+                        if (done[0] || mySeq != fetchSeq[0]) return;
+                        try {
+                            if (raw != null && !"null".equals(raw)) {
+                                String unq = new org.json.JSONArray("[" + raw + "]").optString(0, "{}");
+                                org.json.JSONObject jo = new org.json.JSONObject(unq);
+                                String jt = jo.optString("t", "").trim();
+                                if (!jt.isEmpty() && !"instagram".equalsIgnoreCase(jt) && (capTitle[0].isEmpty() || "instagram".equalsIgnoreCase(capTitle[0]))) capTitle[0] = jt;
+                                String ji = jo.optString("img", "").trim();
+                                if (!ji.isEmpty() && capThumb[0].isEmpty()) capThumb[0] = ji;
+                                int jd = jo.optInt("d", 0);
+                                if (jd > 0 && capDur[0] == 0) capDur[0] = jd;
+                                org.json.JSONArray va = jo.optJSONArray("v");
+                                if (va != null) {
+                                    for (int i = 0; i < va.length(); i++) {
+                                        String vu = stripByteRangeParams(va.optString(i, ""));
+                                        if (vu.startsWith("http") && !isJunkStaticAudioUrl(vu) && !isImageExtensionUrl(vu.toLowerCase(java.util.Locale.US), getUrlPathLower(vu))) {
+                                            synchronized (capVid) { capVid.put(vu, "VIDEO"); }
+                                        }
+                                    }
+                                }
+                                org.json.JSONArray aa = jo.optJSONArray("a");
+                                if (aa != null) {
+                                    for (int i = 0; i < aa.length(); i++) {
+                                        String au = stripByteRangeParams(aa.optString(i, ""));
+                                        if (au.startsWith("http") && !isJunkStaticAudioUrl(au)) {
+                                            synchronized (capAud) { capAud.put(au, "AUDIO"); }
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {}
+                        if (!capVid.isEmpty() && !graceScheduled[0]) {
+                            graceScheduled[0] = true;
+                            mainHandler.postDelayed(finishFromHwv, 900L);
+                        } else if (attempts[0] >= 12) {
+                            finishFromHwv.run();
+                        } else {
+                            mainHandler.postDelayed(pollRef[0], 1000L);
+                        }
+                    });
+                };
+
+                hwv.loadUrl(targetUrl);
+                mainHandler.postDelayed(pollRef[0], 1400L);
+            };
 
             final Runnable doFetch = () -> {
                 String rawIn = urlEt.getText() != null ? urlEt.getText().toString().trim() : "";
@@ -31615,7 +31960,10 @@ public class MainActivity extends Activity {
                     return;
                 }
                 hideSoftKeyboard(urlEt);
+                final int mySeq = ++fetchSeq[0];
+                if (stopHiddenWv[0] != null) { stopHiddenWv[0].run(); stopHiddenWv[0] = null; }
                 final String targetUrl = rawIn;
+                final String igCode = extractIgShortcodeFromUrl(targetUrl);
                 final String ua = getActiveWebViewUserAgent();
                 String tmpCookie = "";
                 try { tmpCookie = android.webkit.CookieManager.getInstance().getCookie(targetUrl); } catch (Throwable ignored) {}
@@ -31644,12 +31992,12 @@ public class MainActivity extends Activity {
                         String low = targetUrl.toLowerCase(java.util.Locale.US);
                         String cleanDirect = stripByteRangeParams(targetUrl);
                         String tsName = "SmartVideo_" + System.currentTimeMillis();
+
                         if (low.contains(".m3u8")) {
                             String hlsTxt = fetchTextUrlSimple(cleanDirect, targetUrl, extractOriginHeader(targetUrl), initCookie);
                             if (hlsTxt != null && hlsTxt.contains("#EXT-X-STREAM-INF")) {
                                 String[] lines = hlsTxt.split("\\r?\\n");
-                                String curRes = "";
-                                long curBw = 0L;
+                                String curRes = ""; long curBw = 0L;
                                 for (String ln : lines) {
                                     String t = ln.trim();
                                     if (t.startsWith("#EXT-X-STREAM-INF")) {
@@ -31665,142 +32013,150 @@ public class MainActivity extends Activity {
                                     }
                                 }
                             }
-                            if (found.isEmpty()) {
-                                found.add(new String[]{"VIDEO", "Auto Quality", cleanDirect, tsName + ".mp4", targetUrl, "HLS", ""});
-                            }
+                            if (found.isEmpty()) found.add(new String[]{"VIDEO", "Auto Quality", cleanDirect, tsName + ".mp4", targetUrl, "HLS", ""});
                         } else if (low.matches(".*\\.(mp4|m4v|webm|mkv)(\\?.*)?$")) {
                             found.add(new String[]{"VIDEO", "Original MP4", cleanDirect, tsName + ".mp4", targetUrl, "", ""});
                         } else if (low.matches(".*\\.(mp3|m4a|aac|ogg|wav)(\\?.*)?$")) {
                             found.add(new String[]{"AUDIO", "Original Audio", cleanDirect, tsName + ".m4a", targetUrl, "", ""});
                         } else {
-                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(targetUrl).openConnection();
-                            conn.setConnectTimeout(12000);
-                            conn.setReadTimeout(15000);
-                            conn.setInstanceFollowRedirects(true);
-                            conn.setRequestProperty("User-Agent", ua);
-                            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-                            if (!initCookie.isEmpty()) conn.setRequestProperty("Cookie", initCookie);
-                            int code = conn.getResponseCode();
-                            String finalUrl = conn.getURL() != null ? conn.getURL().toString() : targetUrl;
-                            String ct = conn.getContentType() != null ? conn.getContentType().toLowerCase(java.util.Locale.US) : "";
-                            if (ct.startsWith("video/")) {
-                                found.add(new String[]{"VIDEO", "Original MP4", stripByteRangeParams(finalUrl), tsName + ".mp4", targetUrl, "", ""});
-                            } else if (ct.startsWith("audio/")) {
-                                found.add(new String[]{"AUDIO", "Original Audio", stripByteRangeParams(finalUrl), tsName + ".m4a", targetUrl, "", ""});
-                            } else if (code >= 200 && code < 400) {
-                                java.io.InputStream is = conn.getInputStream();
-                                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                                byte[] buf = new byte[8192];
-                                int n, total = 0;
-                                while ((n = is.read(buf)) > 0 && total < 1600000) { bos.write(buf, 0, n); total += n; }
-                                is.close();
-                                String html = bos.toString("UTF-8");
-                                java.util.regex.Matcher tm = java.util.regex.Pattern.compile("property=[\"']og:title[\"'][^>]*content=[\"']([^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
-                                if (tm.find()) pageTitle = android.text.Html.fromHtml(tm.group(1)).toString().trim();
-                                else {
-                                    java.util.regex.Matcher tm2 = java.util.regex.Pattern.compile("<title[^>]*>([^<]+)</title>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
-                                    if (tm2.find()) pageTitle = android.text.Html.fromHtml(tm2.group(1)).toString().trim();
-                                }
-                                java.util.regex.Matcher im = java.util.regex.Pattern.compile("(?:property=[\"']og:image[\"']|name=[\"']twitter:image[\"'])[^>]*content=[\"'](https?://[^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
-                                if (im.find()) thumbUrl = android.text.Html.fromHtml(im.group(1)).toString().trim();
-                                java.util.regex.Matcher dm = java.util.regex.Pattern.compile("(?:og:video:duration[\"'][^>]*content=[\"']|\"video_duration\"\\s*:\\s*)(\\d{1,5})", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
-                                if (dm.find()) try { durSec = Integer.parseInt(dm.group(1)); } catch (Throwable ignored) {}
+                            // Build prioritized URL list (for Instagram, try embed/captioned FIRST!)
+                            java.util.ArrayList<String> tryUrls = new java.util.ArrayList<>();
+                            if (!igCode.isEmpty()) {
+                                tryUrls.add("https://www.instagram.com/reel/" + igCode + "/embed/captioned/");
+                                tryUrls.add("https://www.instagram.com/p/" + igCode + "/embed/captioned/");
+                            }
+                            tryUrls.add(targetUrl);
 
-                                String unesc = html.replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&");
-                                java.util.LinkedHashSet<String> seenU = new java.util.LinkedHashSet<>();
+                            java.util.LinkedHashSet<String> seenU = new java.util.LinkedHashSet<>();
+                            for (String fetchU : tryUrls) {
+                                boolean hasRealVideo = false;
+                                for (String[] f : found) if ("VIDEO".equals(f[0])) { hasRealVideo = true; break; }
+                                if (hasRealVideo) break;
+                                java.net.HttpURLConnection conn = null;
+                                try {
+                                    conn = (java.net.HttpURLConnection) new java.net.URL(fetchU).openConnection();
+                                    conn.setConnectTimeout(10000);
+                                    conn.setReadTimeout(12000);
+                                    conn.setInstanceFollowRedirects(true);
+                                    conn.setRequestProperty("User-Agent", ua);
+                                    conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                                    String ck = android.webkit.CookieManager.getInstance().getCookie(fetchU);
+                                    if ((ck == null || ck.isEmpty()) && !initCookie.isEmpty()) ck = initCookie;
+                                    if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                                    int code = conn.getResponseCode();
+                                    String finalUrl = conn.getURL() != null ? conn.getURL().toString() : fetchU;
+                                    String ct = conn.getContentType() != null ? conn.getContentType().toLowerCase(java.util.Locale.US) : "";
+                                    if (ct.startsWith("video/")) {
+                                        found.add(new String[]{"VIDEO", "Original MP4", stripByteRangeParams(finalUrl), tsName + ".mp4", targetUrl, "", ""});
+                                        break;
+                                    } else if (ct.startsWith("audio/")) {
+                                        found.add(new String[]{"AUDIO", "Original Audio", stripByteRangeParams(finalUrl), tsName + ".m4a", targetUrl, "", ""});
+                                        break;
+                                    } else if (code >= 200 && code < 400) {
+                                        java.io.InputStream is = conn.getInputStream();
+                                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                                        byte[] buf = new byte[8192];
+                                        int n, total = 0;
+                                        while ((n = is.read(buf)) > 0 && total < 1600000) { bos.write(buf, 0, n); total += n; }
+                                        is.close();
+                                        String html = bos.toString("UTF-8");
+                                        if (pageTitle.isEmpty() || "instagram".equalsIgnoreCase(pageTitle)) {
+                                            java.util.regex.Matcher tm = java.util.regex.Pattern.compile("property=[\"']og:title[\"'][^>]*content=[\"']([^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                            if (tm.find()) pageTitle = android.text.Html.fromHtml(tm.group(1)).toString().trim();
+                                            else {
+                                                java.util.regex.Matcher tm2 = java.util.regex.Pattern.compile("<title[^>]*>([^<]+)</title>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                                if (tm2.find()) pageTitle = android.text.Html.fromHtml(tm2.group(1)).toString().trim();
+                                            }
+                                            if (pageTitle.isEmpty() && !igCode.isEmpty()) {
+                                                java.util.regex.Matcher capM = java.util.regex.Pattern.compile("class=[\"']Caption[\"'][^>]*>[\\s\\S]{0,600}?<a[^>]*>([^<]+)</a>\\s*([^<]{3,140})", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                                if (capM.find()) pageTitle = android.text.Html.fromHtml(capM.group(2)).toString().trim();
+                                            }
+                                        }
+                                        if (thumbUrl.isEmpty()) {
+                                            java.util.regex.Matcher im = java.util.regex.Pattern.compile("(?:property=[\"']og:image[\"']|name=[\"']twitter:image[\"'])[^>]*content=[\"'](https?://[^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                            if (im.find()) thumbUrl = android.text.Html.fromHtml(im.group(1)).toString().trim();
+                                            else if (!igCode.isEmpty()) {
+                                                java.util.regex.Matcher emImg = java.util.regex.Pattern.compile("class=[\"']EmbeddedMediaImage[\"'][^>]*src=[\"'](https?://[^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                                if (emImg.find()) thumbUrl = android.text.Html.fromHtml(emImg.group(1)).toString().trim();
+                                            }
+                                        }
+                                        if (durSec == 0) {
+                                            java.util.regex.Matcher dm = java.util.regex.Pattern.compile("(?:og:video:duration[\"'][^>]*content=[\"']|\"video_duration\"\\s*:\\s*)(\\d{1,5})", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+                                            if (dm.find()) try { durSec = Integer.parseInt(dm.group(1)); } catch (Throwable ignored) {}
+                                        }
 
-                                // Parse MPD <Representation> blocks accurately first (video vs audio)
-                                java.util.regex.Matcher repM = java.util.regex.Pattern.compile("<Representation\\b([^>]*)>([\\s\\S]*?)</Representation>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
-                                while (repM.find() && found.size() < 12) {
-                                    String attr = repM.group(1);
-                                    String rb = repM.group(2);
-                                    java.util.regex.Matcher bm = java.util.regex.Pattern.compile("<BaseURL>(https?://[^<]+)</BaseURL>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(rb);
-                                    if (!bm.find()) continue;
-                                    String cand = stripByteRangeParams(bm.group(1).trim());
-                                    if (!seenU.add(cand)) continue;
-                                    boolean isAud = attr.toLowerCase(java.util.Locale.US).contains("audio") || attr.toLowerCase(java.util.Locale.US).contains("mp4a");
-                                    if (isAud) {
-                                        if (pairedDashAudio.isEmpty()) pairedDashAudio = cand;
-                                        found.add(new String[]{"AUDIO", "Original Audio", cand, tsName + ".m4a", finalUrl, "", ""});
-                                    } else {
-                                        String ql = "HD Video";
-                                        java.util.regex.Matcher hm = java.util.regex.Pattern.compile("height=[\"'](\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(attr);
-                                        if (hm.find()) ql = hm.group(1) + "p";
-                                        found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl, "", pairedDashAudio});
-                                    }
-                                }
-                                String[] pats = new String[]{
-                                    "property=[\"']og:video(?::secure_url)?[\"'][^>]*content=[\"'](https?://[^\"']+)[\"']",
-                                    "\"(?:playable_url_quality_hd|browser_native_hd_url|playable_url|browser_native_sd_url|video_url|contentUrl)\"\\s*:\\s*\"(https?://[^\"]+)\"",
-                                    "(https?://[^\\s\"'<>\\\\]+\\.(?:mp4|m3u8|webm|m4a|mp3)(?:\\?[^\\s\"'<>\\\\]*)?)"
-                                };
-                                for (String pat : pats) {
-                                    java.util.regex.Matcher mm = java.util.regex.Pattern.compile(pat, java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
-                                    while (mm.find() && seenU.size() < 12) {
-                                        String cand = stripByteRangeParams(mm.group(1));
-                                        String cl = cand.toLowerCase(java.util.Locale.US);
-                                        if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
-                                        if (isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
-                                        if (!seenU.add(cand)) continue;
-                                        String cls = classifyMediaUrl(cand);
-                                        boolean isAud = "AUDIO".equals(cls) || cl.contains(".mp3") || cl.contains(".m4a") || cl.contains("dash_baseline_audio");
-                                        if (isAud) {
-                                            if (pairedDashAudio.isEmpty()) pairedDashAudio = cand;
-                                            found.add(new String[]{"AUDIO", "Audio Track", cand, tsName + ".m4a", finalUrl, "", ""});
-                                        } else {
-                                            String ql = formatQualityBadge(cand);
-                                            if ("Original Quality".equals(ql)) ql = cl.contains(".m3u8") ? "HLS Auto" : "HD Video";
-                                            found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl, cl.contains(".m3u8") ? "HLS" : "", isLikelyDashVideoOnly(cand) ? pairedDashAudio : ""});
+                                        String unesc = html.replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&");
+                                        java.util.regex.Matcher repM = java.util.regex.Pattern.compile("<Representation\\b([^>]*)>([\\s\\S]*?)</Representation>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
+                                        while (repM.find() && found.size() < 12) {
+                                            String attr = repM.group(1);
+                                            String rb = repM.group(2);
+                                            java.util.regex.Matcher bm = java.util.regex.Pattern.compile("<BaseURL>(https?://[^<]+)</BaseURL>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(rb);
+                                            if (!bm.find()) continue;
+                                            String cand = stripByteRangeParams(bm.group(1).trim());
+                                            if (isJunkStaticAudioUrl(cand) || !seenU.add(cand)) continue;
+                                            boolean isAud = attr.toLowerCase(java.util.Locale.US).contains("audio") || attr.toLowerCase(java.util.Locale.US).contains("mp4a");
+                                            if (isAud) {
+                                                if (pairedDashAudio.isEmpty()) pairedDashAudio = cand;
+                                                found.add(new String[]{"AUDIO", "Original Audio", cand, tsName + ".m4a", finalUrl, "", ""});
+                                            } else {
+                                                String ql = "HD Video";
+                                                java.util.regex.Matcher hm = java.util.regex.Pattern.compile("height=[\"'](\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(attr);
+                                                if (hm.find()) ql = hm.group(1) + "p";
+                                                found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl, "", pairedDashAudio});
+                                            }
+                                        }
+                                        String[] pats = new String[]{
+                                            "property=[\"']og:video(?::secure_url)?[\"'][^>]*content=[\"'](https?://[^\"']+)[\"']",
+                                            "\"(?:playable_url_quality_hd|browser_native_hd_url|playable_url|browser_native_sd_url|video_url|contentUrl)\"\\s*:\\s*\"(https?://[^\"]+)\"",
+                                            "(https?://[^\\s\"'<>\\\\]+\\.(?:mp4|m3u8|webm|m4a|mp3)(?:\\?[^\\s\"'<>\\\\]*)?)"
+                                        };
+                                        for (String pat : pats) {
+                                            java.util.regex.Matcher mm = java.util.regex.Pattern.compile(pat, java.util.regex.Pattern.CASE_INSENSITIVE).matcher(unesc);
+                                            while (mm.find() && seenU.size() < 12) {
+                                                String cand = stripByteRangeParams(mm.group(1));
+                                                String cl = cand.toLowerCase(java.util.Locale.US);
+                                                if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
+                                                if (isJunkStaticAudioUrl(cand) || isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
+                                                if (!seenU.add(cand)) continue;
+                                                String cls = classifyMediaUrl(cand);
+                                                boolean isAud = "AUDIO".equals(cls) || cl.contains(".mp3") || cl.contains(".m4a") || cl.contains("dash_baseline_audio");
+                                                if (isAud) {
+                                                    if (pairedDashAudio.isEmpty()) pairedDashAudio = cand;
+                                                    found.add(new String[]{"AUDIO", "Audio Track", cand, tsName + ".m4a", finalUrl, "", ""});
+                                                } else {
+                                                    String ql = formatQualityBadge(cand);
+                                                    if ("Original Quality".equals(ql)) ql = cl.contains(".m3u8") ? "HLS Auto" : "HD Video";
+                                                    found.add(new String[]{"VIDEO", ql, cand, tsName + ".mp4", finalUrl, cl.contains(".m3u8") ? "HLS" : "", isLikelyDashVideoOnly(cand) ? pairedDashAudio : ""});
+                                                }
+                                            }
+                                        }
+                                        if (!pairedDashAudio.isEmpty()) {
+                                            for (String[] row : found) {
+                                                if ("VIDEO".equals(row[0]) && row[6].isEmpty() && isLikelyDashVideoOnly(row[2])) row[6] = pairedDashAudio;
+                                            }
                                         }
                                     }
-                                }
-                                // Backfill pairedDashAudio onto video-only DASH rows found before the audio row
-                                if (!pairedDashAudio.isEmpty()) {
-                                    for (String[] row : found) {
-                                        if ("VIDEO".equals(row[0]) && row[6].isEmpty() && isLikelyDashVideoOnly(row[2])) {
-                                            row[6] = pairedDashAudio;
-                                        }
-                                    }
+                                } catch (Throwable ignored) {
+                                } finally {
+                                    if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
                                 }
                             }
-                            conn.disconnect();
                         }
                     } catch (Throwable ignored) {}
 
-                    final String finalTitle = !pageTitle.isEmpty() ? pageTitle : (formatVdlPlatform(targetUrl) + " Video");
-                    final String finalThumb = thumbUrl;
-                    final int finalDur = durSec;
-                    if (!found.isEmpty()) saveVdlHistoryEntry(targetUrl, finalTitle);
+                    boolean foundAnyVideo = false;
+                    for (String[] r : found) if ("VIDEO".equals(r[0])) { foundAnyVideo = true; break; }
+                    final boolean needWebView = !foundAnyVideo && !targetUrl.toLowerCase(java.util.Locale.US).matches(".*\\.(mp3|m4a|aac|ogg|wav)(\\?.*)?$");
+                    final String fTitle = pageTitle;
+                    final String fThumb = thumbUrl;
+                    final int fDur = durSec;
                     runOnUiThread(() -> {
-                        fetchBtn.setEnabled(true);
-                        fetchBtn.setAlpha(1f);
-                        prevTitle.setText(finalTitle);
-                        srcTv.setText(" " + formatVdlPlatform(targetUrl));
-                        String ds = formatVdlDuration(finalDur);
-                        if (!ds.isEmpty()) { durBadge.setText(ds); durBadge.setVisibility(View.VISIBLE); }
-                        if (!finalThumb.isEmpty()) loadVdlThumbAsync(finalThumb, targetUrl, thumbIv, thumbPlaceholder);
-                        resolvedItems.clear();
-                        resolvedItems.addAll(found);
-                        if (found.isEmpty()) {
-                            statusTv.setText("Protected by site JS/login — open in browser to auto-capture!");
-                            gridBox.removeAllViews();
-                            TextView openBtn = new TextView(MainActivity.this);
-                            openBtn.setText("Open in Browser & Capture Video");
-                            openBtn.setTextColor(Color.WHITE); openBtn.setTextSize(13.8f); openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                            openBtn.setGravity(android.view.Gravity.CENTER);
-                            openBtn.setBackground(makeLiquidAccentPill(cyanGlow, blueDeep, 16));
-                            openBtn.setPadding(dpToPx(16), dpToPx(13), dpToPx(16), dpToPx(13));
-                            attachIosSpringPress(openBtn);
-                            openBtn.setOnClickListener(ov -> {
-                                dismissAnim.run();
-                                emitToolbarAction("navigate", targetUrl);
-                            });
-                            gridBox.addView(openBtn, new android.widget.LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                            syncCta.run();
+                        if (mySeq != fetchSeq[0]) return;
+                        if (needWebView) {
+                            // Fall back cleanly to hidden WebView JS resolver (works on Instagram, Facebook, X, Reddit, etc.)
+                            runHiddenWebViewResolver.accept(new Object[]{ targetUrl, mySeq, fTitle, fThumb, fDur, found });
                         } else {
-                            statusTv.setVisibility(View.GONE);
-                            renderGrid[0].run();
+                            finishVdlUi.accept(new Object[]{ found, fTitle, fThumb, fDur, targetUrl });
                         }
                     });
                 }).start();
@@ -31816,10 +32172,14 @@ public class MainActivity extends Activity {
             dlg.setContentView(root);
             dlg.setOnKeyListener((d, code, ev) -> {
                 if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP) {
-                    dismissAnim.run();
+                    safeDismiss.run();
                     return true;
                 }
                 return false;
+            });
+            dlg.setOnDismissListener(d -> {
+                fetchSeq[0]++;
+                if (stopHiddenWv[0] != null) { stopHiddenWv[0].run(); stopHiddenWv[0] = null; }
             });
             if (dlg.getWindow() != null) {
                 dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
