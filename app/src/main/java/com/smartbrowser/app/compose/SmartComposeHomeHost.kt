@@ -163,7 +163,7 @@ private fun SmartComposeHomeWrapper(realHomeScrollView: View, cb: SmartComposeCa
                 modifier = Modifier
                     .height(42.dp)
                     .liquidGlass(contentHazeState, palette, CircleShape, tint = palette.pillTint, blurRadius = 26.dp, shadowElevation = 10.dp)
-                    .clickable { cb.onOpenMenu() }
+                    .iosSpringClickable { cb.onOpenMenu() }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -176,7 +176,7 @@ private fun SmartComposeHomeWrapper(realHomeScrollView: View, cb: SmartComposeCa
                 modifier = Modifier
                     .size(42.dp)
                     .liquidGlass(contentHazeState, palette, CircleShape, tint = palette.pillTint, blurRadius = 26.dp, shadowElevation = 10.dp)
-                    .clickable {
+                    .iosSpringClickable {
                         val next = (tintIndex + 1) % AmbientTint.entries.size
                         SmartComposeHomeHost.tintIndexState.intValue = next
                         cb.onTintChanged(next)
@@ -190,7 +190,7 @@ private fun SmartComposeHomeWrapper(realHomeScrollView: View, cb: SmartComposeCa
                 modifier = Modifier
                     .size(42.dp)
                     .liquidGlass(contentHazeState, palette, CircleShape, tint = palette.pillTint, blurRadius = 26.dp, shadowElevation = 10.dp)
-                    .clickable {
+                    .iosSpringClickable {
                         val next = !isDark
                         SmartComposeHomeHost.isDarkState.value = next
                         cb.onToggleDarkMode(next)
@@ -243,11 +243,11 @@ private fun SmartComposeHomeWrapper(realHomeScrollView: View, cb: SmartComposeCa
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    Box(modifier = Modifier.size(30.dp).clickable { cb.onOpenVoice() }, contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(30.dp).iosSpringClickable { cb.onOpenVoice() }, contentAlignment = Alignment.Center) {
                         GlassVectorIcon("mic", palette.labelSecondary, 19.dp)
                     }
                     Spacer(Modifier.width(6.dp))
-                    Box(modifier = Modifier.size(30.dp).clickable { cb.onOpenQr() }, contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(30.dp).iosSpringClickable { cb.onOpenQr() }, contentAlignment = Alignment.Center) {
                         GlassVectorIcon("lens", palette.labelSecondary, 18.dp)
                     }
                 }
@@ -265,13 +265,13 @@ private fun SmartComposeHomeWrapper(realHomeScrollView: View, cb: SmartComposeCa
                 ) {
                     GlassVectorIcon("back", palette.labelSecondary.copy(alpha = 0.42f), 20.dp)
                     GlassVectorIcon("fwd", palette.labelSecondary.copy(alpha = 0.42f), 20.dp)
-                    Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { cb.onOpenShare() }, contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(38.dp).clip(CircleShape).iosSpringClickable { cb.onOpenShare() }, contentAlignment = Alignment.Center) {
                         GlassVectorIcon("share", palette.labelPrimary, 20.dp)
                     }
                     Box(modifier = Modifier.size(38.dp).clip(CircleShape).background(palette.iosBlue.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                         GlassVectorIcon("home", palette.iosBlue, 20.dp)
                     }
-                    Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { cb.onOpenTabs() }, contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(38.dp).clip(CircleShape).iosSpringClickable { cb.onOpenTabs() }, contentAlignment = Alignment.Center) {
                         GlassVectorIcon("tabs", palette.labelPrimary, 19.dp)
                     }
                 }
@@ -280,7 +280,7 @@ private fun SmartComposeHomeWrapper(realHomeScrollView: View, cb: SmartComposeCa
                     modifier = Modifier
                         .size(50.dp)
                         .liquidGlass(contentHazeState, palette, CircleShape, tint = palette.dockTint, blurRadius = 28.dp, shadowElevation = 12.dp)
-                        .clickable { cb.onOpenMenu() },
+                        .iosSpringClickable { cb.onOpenMenu() },
                     contentAlignment = Alignment.Center
                 ) {
                     GlassVectorIcon("more", palette.labelPrimary, 22.dp)

@@ -592,6 +592,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private TextView nhBentoCricHdrTv = null, nhBentoCricTeamsTv = null, nhBentoCricScoreTv = null;
     private TextView nhBentoMktLabelTv = null, nhBentoMktValTv = null;
     private android.widget.LinearLayout nhSmartHeaderPill;
+    private android.widget.LinearLayout nhSmartHeaderRow;
     private android.widget.LinearLayout nhSmartQpCard;
     private android.widget.HorizontalScrollView nhSmartPillHsv;
     private android.widget.LinearLayout nativeZapperBar;
@@ -8496,16 +8497,42 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void animateIosViewReveal(final View v) {
         if (v == null) return;
         v.animate().cancel();
-        v.setScaleX(0.972f);
-        v.setScaleY(0.972f);
+        v.setScaleX(0.965f);
+        v.setScaleY(0.965f);
         v.setAlpha(0f);
         v.animate()
             .scaleX(1f)
             .scaleY(1f)
             .alpha(1f)
-            .setDuration(240L)
-            .setInterpolator(makeIosSpringInterpolator(6.2, 4.2))
+            .setDuration(260L)
+            .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f))
             .start();
+        if (v == nativeHomeRoot && nativeHomeCol != null) {
+            runIosStaggeredEntrance(nativeHomeCol);
+        }
+    }
+
+    /** Subtle iOS staggered fade + slide-up entrance for Home cards (zero heavy deps) */
+    private void runIosStaggeredEntrance(final ViewGroup col) {
+        if (col == null) return;
+        final android.view.animation.PathInterpolator iosCurve =
+            new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f);
+        int animated = 0;
+        for (int i = 0; i < col.getChildCount() && animated < 5; i++) {
+            final View ch = col.getChildAt(i);
+            if (ch == null || ch.getVisibility() != View.VISIBLE) continue;
+            ch.animate().cancel();
+            ch.setTranslationY(dpToPx(14));
+            ch.setAlpha(0f);
+            ch.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setStartDelay(animated * 42L)
+                .setDuration(300L)
+                .setInterpolator(iosCurve)
+                .start();
+            animated++;
+        }
     }
 
     /** Wraps any Native Bottom Sheet into a Floating Detached 4-Corner iOS Liquid Glass Card */
@@ -12547,6 +12574,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
         // 1. Top Floating Liquid Glass Header (Left Brand Capsule + Right Shield Pill + AI & Theme Circles)
         android.widget.LinearLayout hdrRow = new android.widget.LinearLayout(this);
+        nhSmartHeaderRow = hdrRow;
         hdrRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         hdrRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         hdrRow.setClipChildren(false);
@@ -12662,14 +12690,15 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         });
         hdrRow.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
 
-        addHomeBlock(hdrRow, 14);
+        hdrRow.setVisibility(View.GONE);
+        addHomeBlock(hdrRow, 0);
 
         // 2. QUICK PAGES Card (Exact v25 11:02 Airy Frosted Glass Style + 48dp Frosted Tiles + View All)
         android.widget.LinearLayout qpCard = new android.widget.LinearLayout(this);
         nhSmartQpCard = qpCard;
         qpCard.setOrientation(android.widget.LinearLayout.VERTICAL);
         qpCard.setTag("nhGlassCard");
-        qpCard.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(18));
+        qpCard.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(14));
         if (Build.VERSION.SDK_INT >= 21) qpCard.setElevation(0f);
 
         android.widget.LinearLayout qpHead = new android.widget.LinearLayout(this);
@@ -12693,17 +12722,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         nhQpViewAllTv.setVisibility("IN".equals(activeCountryCode) ? View.VISIBLE : View.GONE);
         qpHead.addView(nhQpViewAllTv);
         android.widget.LinearLayout.LayoutParams qhLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        qhLp.bottomMargin = dpToPx(16);
+        qhLp.bottomMargin = dpToPx(10);
         qpCard.addView(qpHead, qhLp);
 
-        android.widget.HorizontalScrollView qpHsv = new android.widget.HorizontalScrollView(this);
-        qpHsv.setHorizontalScrollBarEnabled(false);
         nhQpRow = new android.widget.LinearLayout(this);
         nhQpRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        nhQpRow.setPadding(dpToPx(2), dpToPx(2), dpToPx(2), dpToPx(4));
+        nhQpRow.setClipChildren(false);
+        nhQpRow.setClipToPadding(false);
+        nhQpRow.setPadding(0, dpToPx(2), 0, dpToPx(2));
         rebuildNativeQuickPagesRow();
-        qpHsv.addView(nhQpRow);
-        qpCard.addView(qpHsv);
+        qpCard.addView(nhQpRow, new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         addHomeBlock(qpCard, 14);
 
         // 3. Quick Action Pills (Shorts, Markets, Weather, Scores) with Crisp Colored Vector Icons
@@ -13004,6 +13033,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         nativeHomeBlurOverlay.setVisibility(View.GONE);
         nativeHomeRoot.addView(nativeHomeBlurOverlay, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (nhSmartHeaderRow != null) nhSmartHeaderRow.setVisibility(View.GONE);
         if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(View.GONE);
         nativeHomeHost.setClipToPadding(false);
         try {
@@ -19602,15 +19632,119 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         });
     }
 
+    private android.graphics.drawable.Drawable buildBrandQuickPageTileBg(String brandKey, String url, boolean dark) {
+        String key = (brandKey != null ? brandKey : "").toLowerCase(java.util.Locale.US);
+        String u = (url != null ? url : "").toLowerCase(java.util.Locale.US);
+        if (key.contains("insta") || u.contains("instagram.com")) {
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BL_TR,
+                new int[]{ Color.parseColor("#833AB4"), Color.parseColor("#FD1D1D"), Color.parseColor("#FCB045") });
+            gd.setCornerRadius(dpToPx(16));
+            return gd;
+        }
+        if (key.equals("x") || key.contains("twitter") || u.contains("x.com") || u.contains("twitter.com")) {
+            return makeRoundBg(Color.parseColor("#0B0B0F"), 16, dark ? Color.argb(46, 255, 255, 255) : 0, 1);
+        }
+        if (key.contains("github") || u.contains("github.com")) {
+            return makeRoundBg(Color.parseColor("#111827"), 16, dark ? Color.argb(46, 255, 255, 255) : 0, 1);
+        }
+        if (key.contains("amazon") || u.contains("amazon.")) {
+            return makeRoundBg(dark ? Color.parseColor("#2A2218") : Color.parseColor("#FFF3DC"), 16, dark ? Color.argb(40, 255, 255, 255) : Color.argb(120, 255, 237, 213), 1);
+        }
+        if (key.contains("wiki") || u.contains("wikipedia.org")) {
+            return makeRoundBg(dark ? Color.parseColor("#1E2433") : Color.parseColor("#FFFFFF"), 16, dark ? Color.argb(42, 255, 255, 255) : Color.argb(220, 226, 232, 240), 1);
+        }
+        return buildUniformQuickPageTileBg(dark);
+    }
+
     private FrameLayout buildUniformQuickPageTile(final String rawBrandKey, final String label, final String url, final boolean dark, final int tileDp) {
         final String brandKey = resolveQuickPageBrandKey(rawBrandKey, url);
         FrameLayout tile = new FrameLayout(this);
         tile.setTag("nhQpTile");
-        tile.setBackground(buildUniformQuickPageTileBg(dark));
+        tile.setBackground(buildBrandQuickPageTileBg(brandKey, url, dark));
         if (Build.VERSION.SDK_INT >= 21) tile.setElevation(dark ? 0f : dpToPx(2));
 
+        String lk = (brandKey != null ? brandKey : "").toLowerCase(java.util.Locale.US);
+        String lu = (url != null ? url : "").toLowerCase(java.util.Locale.US);
+        boolean isInsta = lk.contains("insta") || lu.contains("instagram.com");
+        boolean isX = lk.equals("x") || lk.contains("twitter") || lu.contains("x.com") || lu.contains("twitter.com");
+        boolean isGh = lk.contains("github") || lu.contains("github.com");
+        boolean isWiki = lk.contains("wiki") || lu.contains("wikipedia.org");
+        boolean isAmz = lk.contains("amazon") || lu.contains("amazon.");
+
         int iconDp = Math.max(34, Math.round(tileDp * 0.72f));
-        if (brandKey != null && !brandKey.isEmpty()) {
+        if (isInsta || isX || isGh || isWiki || isAmz) {
+            final android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            final boolean fInsta = isInsta, fX = isX, fGh = isGh, fWiki = isWiki, fAmz = isAmz;
+            View customLogo = new View(this) {
+                @Override protected void onDraw(android.graphics.Canvas c) {
+                    float w = getWidth(), h = getHeight();
+                    if (w <= 0 || h <= 0) return;
+                    float cx = w / 2f, cy = h / 2f;
+                    float s = Math.min(w, h);
+                    if (fInsta) {
+                        tp.setStyle(android.graphics.Paint.Style.STROKE);
+                        tp.setStrokeWidth(s * 0.075f);
+                        tp.setColor(Color.WHITE);
+                        float pad = s * 0.22f;
+                        android.graphics.RectF rf = new android.graphics.RectF(pad, pad, w - pad, h - pad);
+                        c.drawRoundRect(rf, s * 0.16f, s * 0.16f, tp);
+                        c.drawCircle(cx, cy, s * 0.135f, tp);
+                        tp.setStyle(android.graphics.Paint.Style.FILL);
+                        c.drawCircle(cx + s * 0.17f, cy - s * 0.17f, s * 0.036f, tp);
+                    } else if (fX) {
+                        tp.setStyle(android.graphics.Paint.Style.STROKE);
+                        tp.setStrokeWidth(s * 0.07f);
+                        tp.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                        tp.setColor(Color.WHITE);
+                        float off = s * 0.20f;
+                        c.drawLine(cx - off, cy - off, cx + off, cy + off, tp);
+                        c.drawLine(cx + off, cy - off, cx - off, cy + off, tp);
+                    } else if (fGh) {
+                        tp.setStyle(android.graphics.Paint.Style.FILL);
+                        tp.setColor(Color.WHITE);
+                        c.drawCircle(cx, cy, s * 0.30f, tp);
+                        tp.setColor(Color.parseColor("#111827"));
+                        c.drawCircle(cx, cy + s * 0.04f, s * 0.17f, tp);
+                        android.graphics.Path lEar = new android.graphics.Path();
+                        lEar.moveTo(cx - s * 0.15f, cy - s * 0.05f);
+                        lEar.lineTo(cx - s * 0.13f, cy - s * 0.18f);
+                        lEar.lineTo(cx - s * 0.04f, cy - s * 0.10f);
+                        lEar.close();
+                        c.drawPath(lEar, tp);
+                        android.graphics.Path rEar = new android.graphics.Path();
+                        rEar.moveTo(cx + s * 0.15f, cy - s * 0.05f);
+                        rEar.lineTo(cx + s * 0.13f, cy - s * 0.18f);
+                        rEar.lineTo(cx + s * 0.04f, cy - s * 0.10f);
+                        rEar.close();
+                        c.drawPath(rEar, tp);
+                    } else if (fWiki) {
+                        tp.setStyle(android.graphics.Paint.Style.FILL);
+                        tp.setColor(dark ? Color.WHITE : Color.parseColor("#111827"));
+                        tp.setTextAlign(android.graphics.Paint.Align.CENTER);
+                        tp.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD));
+                        tp.setTextSize(s * 0.48f);
+                        c.drawText("W", cx, cy + s * 0.16f, tp);
+                    } else if (fAmz) {
+                        tp.setStyle(android.graphics.Paint.Style.FILL);
+                        tp.setColor(dark ? Color.WHITE : Color.parseColor("#111827"));
+                        tp.setTextAlign(android.graphics.Paint.Align.CENTER);
+                        tp.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD));
+                        tp.setTextSize(s * 0.50f);
+                        c.drawText("a", cx, cy + s * 0.08f, tp);
+                        tp.setStyle(android.graphics.Paint.Style.STROKE);
+                        tp.setStrokeWidth(s * 0.06f);
+                        tp.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                        tp.setColor(Color.parseColor("#FF9900"));
+                        android.graphics.Path smile = new android.graphics.Path();
+                        smile.moveTo(cx - s * 0.19f, cy + s * 0.16f);
+                        smile.quadTo(cx, cy + s * 0.29f, cx + s * 0.21f, cy + s * 0.15f);
+                        c.drawPath(smile, tp);
+                    }
+                }
+            };
+            tile.addView(customLogo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else if (brandKey != null && !brandKey.isEmpty()) {
             NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey, false);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dpToPx(iconDp), dpToPx(iconDp));
             lp.gravity = android.view.Gravity.CENTER;
@@ -19654,7 +19788,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         boolean dark = nativeWpEffectiveDark;
         int ink1 = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
         java.util.ArrayList<String[]> qPages = getUserQuickPages();
-        for (int i = 0; i < qPages.size(); i++) {
+        int showCount = Math.min(5, qPages.size());
+        for (int i = 0; i < showCount; i++) {
             final String label = qPages.get(i)[1];
             final String url = qPages.get(i)[2];
             android.widget.LinearLayout item = new android.widget.LinearLayout(this);
@@ -19663,8 +19798,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             item.setClipChildren(false);
             item.setClipToPadding(false);
 
-            FrameLayout tile = buildUniformQuickPageTile(qPages.get(i)[0], label, url, dark, 52);
-            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(52)));
+            FrameLayout tile = buildUniformQuickPageTile(qPages.get(i)[0], label, url, dark, 54);
+            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54)));
 
             TextView lbl = new TextView(this);
             lbl.setText(label);
@@ -19674,44 +19809,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             lbl.setGravity(android.view.Gravity.CENTER);
             lbl.setSingleLine(true);
             lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            lbl.setPadding(0, dpToPx(8), 0, 0);
+            lbl.setPadding(0, dpToPx(6), 0, 0);
             item.addView(lbl);
             item.setOnClickListener(v -> emitToolbarAction("navigate", url));
             item.setOnLongClickListener(v -> { showQuickPageLongPressMenu(label, url); return true; });
+            attachIosSpringPress(item);
 
-            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(66), ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) ilp.leftMargin = dpToPx(8);
+            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             nhQpRow.addView(item, ilp);
         }
-        // '+' Add Custom Quick Page tile at the end
-        android.widget.LinearLayout addCol = new android.widget.LinearLayout(this);
-        addCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-        addCol.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-        FrameLayout addTile = new FrameLayout(this);
-        addTile.setTag("nhQpAddTile");
-        addTile.setBackground(buildUniformQuickPageTileBg(dark));
-        if (Build.VERSION.SDK_INT >= 21) addTile.setElevation(dark ? 0f : dpToPx(2));
-        TextView plusTv = new TextView(this);
-        plusTv.setText("+");
-        plusTv.setTextColor(nativeWpAccentColor);
-        plusTv.setTextSize(24f);
-        plusTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        plusTv.setGravity(android.view.Gravity.CENTER);
-        addTile.addView(plusTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(52)));
-        TextView addLbl = new TextView(this);
-        addLbl.setText("Add");
-        addLbl.setTextSize(11.5f);
-        addLbl.setTextColor(ink1);
-        addLbl.setTag("nhInk1");
-        addLbl.setGravity(android.view.Gravity.CENTER);
-        addLbl.setPadding(0, dpToPx(8), 0, 0);
-        addCol.addView(addLbl);
-        addCol.setOnClickListener(v -> openAddQuickPageDialog(null));
         rebuildChromeQuickShortcutsRow();
-        android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(dpToPx(62), ViewGroup.LayoutParams.WRAP_CONTENT);
-        aLp.leftMargin = dpToPx(8);
-        nhQpRow.addView(addCol, aLp);
     }
 
     /** Full-Screen 100% Native Quick Pages Directory (14718–14722 Exact Style!) */
@@ -25344,6 +25451,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void applyHomeLayoutVisibility() {
         boolean chrome = isChromeHomeLayout();
         if (nhChromeSection != null) nhChromeSection.setVisibility(chrome ? View.VISIBLE : View.GONE);
+        if (nhSmartHeaderRow != null) nhSmartHeaderRow.setVisibility(View.GONE);
         if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(View.GONE);
         if (nhSmartQpCard != null) nhSmartQpCard.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartPillHsv != null) nhSmartPillHsv.setVisibility(chrome ? View.GONE : View.VISIBLE);
