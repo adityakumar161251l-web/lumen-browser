@@ -6201,10 +6201,11 @@ public class MainActivity extends Activity {
             v.setElevation(0f);
             return;
         }
-        int shCol = (th != null && th.effectiveDark)
-            ? Color.argb(148, 0, 0, 0)
-            : Color.argb(26, 15, 23, 42);
-        applyVdlSoftShadow(v, elevDp, shCol);
+        boolean dark = (th != null && th.effectiveDark);
+        // Tight, subtle directional depth — never a muddy/cloudy halo around translucent glass
+        int cappedDp = dark ? Math.min(elevDp, 3) : Math.min(elevDp, 2);
+        int shCol = dark ? Color.argb(92, 0, 0, 0) : Color.argb(14, 15, 23, 42);
+        applyVdlSoftShadow(v, cappedDp, shCol);
     }
 
     private android.graphics.drawable.Drawable makeIos26GlassDrawable(final boolean dark, final int radiusDp, final boolean elevated) {
@@ -6219,42 +6220,46 @@ public class MainActivity extends Activity {
                 float w = b.width(), h = b.height();
                 if (w <= 0 || h <= 0) return;
                 float r = radiusDp >= 90 ? Math.min(w, h) * 0.5f : dpToPx(radiusDp);
-                rf.set(0.5f, 0.5f, w - 0.5f, h - 0.5f);
+                float strokePx = Math.max(1f, 1.0f * d);
+                rf.set(strokePx * 0.5f, strokePx * 0.5f, w - strokePx * 0.5f, h - strokePx * 0.5f);
                 clip.reset();
                 clip.addRoundRect(rf, r, r, Path.Direction.CW);
                 int[] cols = dark
                     ? new int[]{
-                        Color.argb(elevated ? 218 : 178, 46, 52, 70),
-                        Color.argb(elevated ? 204 : 148, 22, 26, 38),
-                        Color.argb(elevated ? 212 : 168, 36, 42, 60) }
+                        Color.argb(elevated ? 228 : 206, 24, 31, 48),
+                        Color.argb(elevated ? 236 : 214, 16, 21, 34),
+                        Color.argb(elevated ? 232 : 210, 20, 26, 41) }
                     : new int[]{
-                        Color.argb(elevated ? 236 : 216, 255, 255, 255),
-                        Color.argb(elevated ? 214 : 176, 249, 251, 255),
-                        Color.argb(elevated ? 228 : 204, 255, 255, 255) };
+                        Color.argb(elevated ? 244 : 230, 255, 255, 255),
+                        Color.argb(elevated ? 234 : 218, 246, 249, 255),
+                        Color.argb(elevated ? 240 : 226, 252, 253, 255) };
                 c.save();
                 c.clipPath(clip);
                 p.setStyle(Paint.Style.FILL);
-                p.setShader(new LinearGradient(0f, 0f, w * 0.45f, h, cols, new float[]{ 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0f, 0f, w * 0.4f, h, cols, new float[]{ 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
                 c.drawRoundRect(rf, r, r, p);
-                // Top specular glass sheen
-                p.setShader(new LinearGradient(0f, 0f, 0f, Math.min(h * 0.42f, 28f * d),
-                    new int[]{ Color.argb(dark ? 38 : 140, 255, 255, 255), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
-                c.drawRect(0f, 0f, w, Math.min(h * 0.42f, 28f * d), p);
-                // Subtle bottom inner depth edge
-                p.setShader(new LinearGradient(0f, Math.max(0f, h - 10f * d), 0f, h,
-                    new int[]{ Color.TRANSPARENT, Color.argb(dark ? 78 : 16, 0, 8, 24) }, null, Shader.TileMode.CLAMP));
-                c.drawRect(0f, Math.max(0f, h - 10f * d), w, h, p);
+                // Razor-thin top inner 3D bevel highlight (no milky fog band!)
+                float topBevelH = Math.min(h * 0.14f, 2.2f * d);
+                p.setShader(new LinearGradient(0f, 0f, 0f, topBevelH,
+                    new int[]{ Color.argb(dark ? 34 : 215, 255, 255, 255), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
+                c.drawRect(0f, 0f, w, topBevelH, p);
+                // Subtle 3D bottom inner edge
+                float botBevelH = Math.min(h * 0.12f, 2.0f * d);
+                p.setShader(new LinearGradient(0f, Math.max(0f, h - botBevelH), 0f, h,
+                    new int[]{ Color.TRANSPARENT, Color.argb(dark ? 54 : 12, 0, 8, 24) }, null, Shader.TileMode.CLAMP));
+                c.drawRect(0f, Math.max(0f, h - botBevelH), w, h, p);
                 c.restore();
 
                 p.setShader(null);
-                // Luminous optical glass outer rim
+                // Crisp Apple 1px outer specular rim
                 rimP.setStyle(Paint.Style.STROKE);
-                rimP.setStrokeWidth(Math.max(1f, 1.05f * d));
+                rimP.setStrokeWidth(strokePx);
                 rimP.setShader(new LinearGradient(0f, 0f, 0f, h,
-                    dark ? new int[]{ Color.argb(66, 255, 255, 255), Color.argb(30, 255, 255, 255), Color.argb(42, 255, 255, 255) }
-                         : new int[]{ Color.argb(248, 255, 255, 255), Color.argb(190, 255, 255, 255), Color.argb(215, 232, 238, 248) },
-                    new float[]{ 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
+                    dark ? new int[]{ Color.argb(48, 255, 255, 255), Color.argb(20, 255, 255, 255), Color.argb(28, 255, 255, 255) }
+                         : new int[]{ Color.argb(255, 255, 255, 255), Color.argb(215, 255, 255, 255), Color.argb(230, 224, 232, 246) },
+                    new float[]{ 0f, 0.5f, 1f }, Shader.TileMode.CLAMP));
                 c.drawRoundRect(rf, r, r, rimP);
+                rimP.setShader(null);
             }
             @Override public void setAlpha(int alpha) { p.setAlpha(alpha); }
             @Override public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
@@ -6275,24 +6280,26 @@ public class MainActivity extends Activity {
                 float w = b.width(), h = b.height();
                 if (w <= 0 || h <= 0) return;
                 float r = dpToPx(radiusDp);
-                rf.set(0.5f, 0.5f, w - 0.5f, h - 0.5f);
+                float strokePx = Math.max(1f, 1.0f * d);
+                rf.set(strokePx * 0.5f, strokePx * 0.5f, w - strokePx * 0.5f, h - strokePx * 0.5f);
                 clip.reset();
                 clip.addRoundRect(rf, r, r, Path.Direction.CW);
                 c.save();
                 c.clipPath(clip);
-                int c1 = th != null ? th.weatherBg1 : (dark ? Color.argb(212, 32, 48, 78) : Color.argb(242, 255, 255, 255));
-                int c2 = th != null ? th.weatherBg2 : (dark ? Color.argb(228, 19, 25, 42) : Color.argb(232, 232, 244, 255));
+                int c1 = th != null ? th.weatherBg1 : (dark ? Color.argb(232, 24, 34, 54) : Color.argb(244, 255, 255, 255));
+                int c2 = th != null ? th.weatherBg2 : (dark ? Color.argb(238, 16, 21, 35) : Color.argb(236, 236, 245, 255));
                 p.setStyle(Paint.Style.FILL);
                 p.setShader(new LinearGradient(0f, 0f, w * 0.4f, h, new int[]{ c1, c2 }, null, Shader.TileMode.CLAMP));
                 c.drawRoundRect(rf, r, r, p);
-                p.setShader(new LinearGradient(0f, 0f, 0f, 26f * d,
-                    new int[]{ Color.argb(dark ? 44 : 150, 255, 255, 255), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
-                c.drawRect(0f, 0f, w, 26f * d, p);
+                float topBevelH = Math.min(h * 0.14f, 2.2f * d);
+                p.setShader(new LinearGradient(0f, 0f, 0f, topBevelH,
+                    new int[]{ Color.argb(dark ? 36 : 215, 255, 255, 255), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
+                c.drawRect(0f, 0f, w, topBevelH, p);
                 c.restore();
                 p.setShader(null);
                 rimP.setStyle(Paint.Style.STROKE);
-                rimP.setStrokeWidth(Math.max(1f, 1.05f * d));
-                rimP.setColor(dark ? Color.argb(56, 255, 255, 255) : Color.argb(245, 255, 255, 255));
+                rimP.setStrokeWidth(strokePx);
+                rimP.setColor(dark ? Color.argb(42, 255, 255, 255) : Color.argb(252, 255, 255, 255));
                 c.drawRoundRect(rf, r, r, rimP);
             }
             @Override public void setAlpha(int alpha) { p.setAlpha(alpha); }
@@ -6315,42 +6322,42 @@ public class MainActivity extends Activity {
             t.headerDark = darkMode;
 
             if ("ios26_sunset".equals(id)) {
-                t.canvasTop = darkMode ? (amoled ? Color.BLACK : Color.parseColor("#0B0E16")) : Color.parseColor("#FCF6F3");
-                t.orb1 = darkMode ? Color.argb(72, 234, 88, 12)   : Color.argb(66, 251, 146, 60);
-                t.orb2 = darkMode ? Color.argb(64, 219, 39, 119)  : Color.argb(56, 244, 114, 182);
-                t.orb3 = darkMode ? Color.argb(58, 168, 85, 247)  : Color.argb(51, 250, 204, 21);
+                t.canvasTop = darkMode ? (amoled ? Color.BLACK : Color.parseColor("#0A0D16")) : Color.parseColor("#FCF6F3");
+                t.orb1 = darkMode ? Color.argb(42, 234, 88, 12)   : Color.argb(66, 251, 146, 60);
+                t.orb2 = darkMode ? Color.argb(34, 219, 39, 119)  : Color.argb(56, 244, 114, 182);
+                t.orb3 = darkMode ? Color.argb(30, 168, 85, 247)  : Color.argb(51, 250, 204, 21);
             } else if ("ios26_mint".equals(id)) {
-                t.canvasTop = darkMode ? (amoled ? Color.BLACK : Color.parseColor("#0B0E16")) : Color.parseColor("#F2FAF7");
-                t.orb1 = darkMode ? Color.argb(66, 16, 185, 129)  : Color.argb(61, 52, 211, 153);
-                t.orb2 = darkMode ? Color.argb(64, 6, 182, 212)   : Color.argb(56, 56, 189, 248);
-                t.orb3 = darkMode ? Color.argb(58, 59, 130, 246)  : Color.argb(71, 167, 243, 208);
+                t.canvasTop = darkMode ? (amoled ? Color.BLACK : Color.parseColor("#0A0D16")) : Color.parseColor("#F2FAF7");
+                t.orb1 = darkMode ? Color.argb(40, 16, 185, 129)  : Color.argb(61, 52, 211, 153);
+                t.orb2 = darkMode ? Color.argb(34, 6, 182, 212)   : Color.argb(56, 56, 189, 248);
+                t.orb3 = darkMode ? Color.argb(30, 59, 130, 246)  : Color.argb(71, 167, 243, 208);
             } else {
-                t.canvasTop = darkMode ? (amoled ? Color.BLACK : Color.parseColor("#0B0E16")) : Color.parseColor("#F4F7FC");
-                t.orb1 = darkMode ? Color.argb(82, 37, 99, 235)   : Color.argb(74, 96, 165, 250);
-                t.orb2 = darkMode ? Color.argb(70, 139, 92, 246)  : Color.argb(54, 167, 139, 250);
-                t.orb3 = darkMode ? Color.argb(60, 14, 165, 233)  : Color.argb(58, 56, 189, 248);
+                t.canvasTop = darkMode ? (amoled ? Color.BLACK : Color.parseColor("#0A0E18")) : Color.parseColor("#F4F7FC");
+                t.orb1 = darkMode ? Color.argb(46, 37, 99, 235)   : Color.argb(74, 96, 165, 250);
+                t.orb2 = darkMode ? Color.argb(34, 99, 102, 241)  : Color.argb(54, 167, 139, 250);
+                t.orb3 = darkMode ? Color.argb(34, 14, 165, 233)  : Color.argb(58, 56, 189, 248);
             }
             t.canvasMid = t.canvasTop;
             t.canvasBot = t.canvasTop;
 
-            t.cardBg = darkMode ? Color.argb(192, 28, 32, 44) : Color.argb(220, 255, 255, 255);
-            t.cardRim = darkMode ? Color.argb(42, 255, 255, 255) : Color.argb(240, 255, 255, 255);
-            t.pillBg = darkMode ? Color.argb(176, 38, 44, 62) : Color.argb(214, 255, 255, 255);
-            t.searchBg = darkMode ? Color.argb(196, 32, 38, 54) : Color.argb(222, 255, 255, 255);
+            t.cardBg = darkMode ? Color.argb(226, 20, 26, 40) : Color.argb(236, 255, 255, 255);
+            t.cardRim = darkMode ? Color.argb(38, 255, 255, 255) : Color.argb(252, 255, 255, 255);
+            t.pillBg = darkMode ? Color.argb(214, 24, 31, 48) : Color.argb(232, 255, 255, 255);
+            t.searchBg = darkMode ? Color.argb(228, 22, 28, 43) : Color.argb(238, 255, 255, 255);
             t.ink1 = darkMode ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-            t.ink2 = darkMode ? Color.argb(176, 248, 250, 252) : Color.argb(158, 15, 23, 42);
+            t.ink2 = darkMode ? Color.argb(178, 226, 232, 240) : Color.argb(158, 15, 23, 42);
             t.accent = darkMode ? Color.parseColor("#0A84FF") : Color.parseColor("#007AFF");
             t.accent2 = darkMode ? Color.parseColor("#BF5AF2") : Color.parseColor("#AF52DE");
-            t.activePillBg = darkMode ? Color.argb(54, 255, 255, 255) : Color.WHITE;
+            t.activePillBg = darkMode ? Color.argb(46, 255, 255, 255) : Color.WHITE;
             t.activePillInk = t.ink1;
 
-            t.qaTileBg1 = darkMode ? Color.parseColor("#242A3B") : Color.WHITE;
-            t.qaTileBg2 = darkMode ? Color.parseColor("#181C29") : Color.parseColor("#F4F7FC");
-            t.qaTileRim = darkMode ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255);
+            t.qaTileBg1 = darkMode ? Color.parseColor("#1D2436") : Color.WHITE;
+            t.qaTileBg2 = darkMode ? Color.parseColor("#151A28") : Color.parseColor("#F4F7FC");
+            t.qaTileRim = darkMode ? Color.argb(40, 255, 255, 255) : Color.argb(248, 255, 255, 255);
 
             t.hasSpecialWeather = true;
-            t.weatherBg1 = darkMode ? Color.argb(208, 32, 48, 78) : Color.argb(240, 255, 255, 255);
-            t.weatherBg2 = darkMode ? Color.argb(224, 19, 25, 42) : Color.argb(230, 232, 244, 255);
+            t.weatherBg1 = darkMode ? Color.argb(230, 24, 34, 54) : Color.argb(244, 255, 255, 255);
+            t.weatherBg2 = darkMode ? Color.argb(238, 16, 21, 35) : Color.argb(236, 236, 245, 255);
             t.weatherInk1 = t.ink1;
             t.weatherInk2 = t.ink2;
             t.wxCityBg = darkMode ? Color.argb(56, 10, 132, 255) : Color.argb(32, 0, 122, 255);
@@ -6358,15 +6365,15 @@ public class MainActivity extends Activity {
             t.wxPctBg = darkMode ? Color.argb(48, 191, 90, 242) : Color.argb(32, 175, 82, 222);
             t.wxPctInk = t.accent2;
 
-            t.dockBg = darkMode ? Color.argb(206, 28, 32, 44) : Color.argb(222, 255, 255, 255);
-            t.dockRim = darkMode ? Color.argb(52, 255, 255, 255) : Color.argb(242, 255, 255, 255);
-            t.omniBg = darkMode ? Color.argb(30, 255, 255, 255) : Color.argb(18, 15, 23, 42);
+            t.dockBg = darkMode ? Color.argb(242, 16, 21, 34) : Color.argb(240, 255, 255, 255);
+            t.dockRim = darkMode ? Color.argb(44, 255, 255, 255) : Color.argb(252, 255, 255, 255);
+            t.omniBg = darkMode ? Color.argb(24, 255, 255, 255) : Color.argb(16, 15, 23, 42);
             t.dockActiveBg = Color.TRANSPARENT;
             t.dockActiveInk = t.ink1;
 
-            t.floatFill1 = darkMode ? Color.argb(224, 38, 44, 62) : Color.argb(236, 255, 255, 255);
-            t.floatFill2 = darkMode ? Color.argb(232, 20, 24, 36) : Color.argb(222, 240, 245, 255);
-            t.floatRim = darkMode ? Color.argb(115, 255, 255, 255) : Color.argb(245, 255, 255, 255);
+            t.floatFill1 = darkMode ? Color.argb(236, 26, 33, 50) : Color.argb(242, 255, 255, 255);
+            t.floatFill2 = darkMode ? Color.argb(240, 16, 20, 32) : Color.argb(232, 242, 247, 255);
+            t.floatRim = darkMode ? Color.argb(85, 255, 255, 255) : Color.argb(252, 255, 255, 255);
             t.floatAccent1 = t.accent;
             t.floatAccent2 = t.accent2;
             return t;
@@ -6636,18 +6643,18 @@ public class MainActivity extends Activity {
                 p.setShader(null);
                 if ("wikipedia".equals(brand)) {
                     p.setStyle(android.graphics.Paint.Style.FILL);
-                    p.setColor(Color.parseColor("#CBD5E1"));
+                    p.setColor(nativeWpEffectiveDark ? Color.parseColor("#1B2230") : Color.WHITE);
                     c.drawRoundRect(sq, cr, cr, p);
-                    p.setColor(Color.parseColor("#111827"));
+                    p.setColor(nativeWpEffectiveDark ? Color.WHITE : Color.parseColor("#111827"));
                     p.setTypeface(android.graphics.Typeface.SERIF);
                     p.setTextSize(13.6f * s);
                     p.setTextAlign(android.graphics.Paint.Align.CENTER);
                     c.drawText("W", 12f * s, 16.6f * s, p);
                 } else if ("amazon".equals(brand)) {
                     p.setStyle(android.graphics.Paint.Style.FILL);
-                    p.setColor(Color.parseColor("#131921"));
+                    p.setColor(Color.parseColor("#FFF3E0"));
                     c.drawRoundRect(sq, cr, cr, p);
-                    p.setColor(Color.WHITE);
+                    p.setColor(Color.parseColor("#131921"));
                     p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD));
                     p.setTextSize(14.5f * s);
                     p.setTextAlign(android.graphics.Paint.Align.CENTER);
@@ -6697,18 +6704,28 @@ public class MainActivity extends Activity {
                     c.drawLine(17.2f * s, 6.2f * s, 6.8f * s, 17.8f * s, p);
                 } else if ("github".equals(brand)) {
                     p.setStyle(android.graphics.Paint.Style.FILL);
-                    p.setColor(Color.parseColor("#181717"));
+                    p.setColor(Color.parseColor("#161B22"));
                     c.drawRoundRect(sq, cr, cr, p);
+                    // Clean authentic Octocat silhouette inside squircle
                     p.setColor(Color.WHITE);
-                    c.drawCircle(12f * s, 11.2f * s, 5.1f * s, p);
+                    c.drawCircle(12f * s, 12f * s, 6.6f * s, p);
+                    p.setColor(Color.parseColor("#161B22"));
+                    // Head cutout + ears + shoulders
+                    c.drawOval(new android.graphics.RectF(7.8f * s, 8.2f * s, 16.2f * s, 14.3f * s), p);
                     android.graphics.Path ears = new android.graphics.Path();
-                    ears.moveTo(7.8f * s, 9.2f * s); ears.lineTo(8.1f * s, 5.6f * s); ears.lineTo(10.7f * s, 7.2f * s); ears.close();
-                    ears.moveTo(16.2f * s, 9.2f * s); ears.lineTo(15.9f * s, 5.6f * s); ears.lineTo(13.3f * s, 7.2f * s); ears.close();
+                    ears.moveTo(8.3f * s, 9.7f * s); ears.lineTo(8.4f * s, 6.7f * s); ears.lineTo(10.6f * s, 8.4f * s); ears.close();
+                    ears.moveTo(15.7f * s, 9.7f * s); ears.lineTo(15.6f * s, 6.7f * s); ears.lineTo(13.4f * s, 8.4f * s); ears.close();
                     c.drawPath(ears, p);
-                    c.drawRoundRect(new android.graphics.RectF(9.0f * s, 15.2f * s, 15.0f * s, 21.2f * s), 2.4f * s, 2.4f * s, p);
-                    p.setColor(Color.parseColor("#181717"));
-                    c.drawCircle(10.3f * s, 11.2f * s, 0.95f * s, p);
-                    c.drawCircle(13.7f * s, 11.2f * s, 0.95f * s, p);
+                    c.drawRoundRect(new android.graphics.RectF(9.9f * s, 13.8f * s, 14.1f * s, 19.0f * s), 1.8f * s, 1.8f * s, p);
+                    // Tiny white tail curl on left
+                    p.setColor(Color.parseColor("#161B22"));
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setStrokeWidth(1.1f * s);
+                    p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    android.graphics.Path tail = new android.graphics.Path();
+                    tail.moveTo(7.1f * s, 15.6f * s);
+                    tail.quadTo(8.6f * s, 17.0f * s, 10.1f * s, 16.6f * s);
+                    c.drawPath(tail, p);
                 } else if ("youtube".equals(brand)) {
                     p.setStyle(android.graphics.Paint.Style.FILL);
                     p.setColor(Color.parseColor("#FF0000"));
@@ -7586,10 +7603,16 @@ public class MainActivity extends Activity {
 
     private void applyLiquidElevation(View v, int dp, int shadowColor) {
         if (Build.VERSION.SDK_INT >= 21) {
-            v.setElevation(dpToPx(dp));
+            int a = Color.alpha(shadowColor);
+            boolean isLightShadow = a > 0 && a <= 60;
+            int effDp = isLightShadow ? Math.min(dp, 2) : Math.min(dp, 6);
+            v.setElevation(dpToPx(effDp));
             if (Build.VERSION.SDK_INT >= 28 && shadowColor != 0) {
-                v.setOutlineAmbientShadowColor(shadowColor);
-                v.setOutlineSpotShadowColor(shadowColor);
+                int effCol = isLightShadow
+                    ? Color.argb(Math.min(a, 18), Color.red(shadowColor), Color.green(shadowColor), Color.blue(shadowColor))
+                    : shadowColor;
+                v.setOutlineAmbientShadowColor(effCol);
+                v.setOutlineSpotShadowColor(effCol);
             }
         }
     }
@@ -9350,17 +9373,17 @@ public class MainActivity extends Activity {
         final boolean amoled = isDark && isAmoledBlackEnabled();
         final HomeThemeSpec activeTh = getHomeThemeSpec(getActiveHomeThemeId(), isDark);
         final int topBase = isDark
-            ? (amoled ? Color.argb(236, 10, 13, 20) : Color.argb(234, 22, 28, 44))
-            : Color.argb(236, 255, 255, 255);
+            ? (amoled ? Color.argb(244, 9, 12, 19) : Color.argb(244, 17, 22, 36))
+            : Color.argb(244, 255, 255, 255);
         final int botBase = isDark
-            ? (amoled ? Color.argb(242, 6, 8, 13) : Color.argb(240, 13, 17, 29))
-            : Color.argb(226, 242, 246, 255);
+            ? (amoled ? Color.argb(248, 5, 7, 12) : Color.argb(248, 11, 15, 26))
+            : Color.argb(238, 243, 247, 255);
         final int tintA = activeTh.isIos26 ? activeTh.orb1
-            : (isDark ? Color.argb(46, 37, 99, 235) : Color.argb(38, 96, 165, 250));
+            : (isDark ? Color.argb(36, 37, 99, 235) : Color.argb(34, 96, 165, 250));
         final int tintB = activeTh.isIos26 ? activeTh.orb2
-            : (isDark ? Color.argb(38, 139, 92, 246) : Color.argb(32, 167, 139, 250));
-        final int glow1 = Color.argb(isDark ? 36 : 30, Color.red(tintA), Color.green(tintA), Color.blue(tintA));
-        final int glow2 = Color.argb(isDark ? 28 : 26, Color.red(tintB), Color.green(tintB), Color.blue(tintB));
+            : (isDark ? Color.argb(28, 99, 102, 241) : Color.argb(28, 167, 139, 250));
+        final int glow1 = Color.argb(isDark ? 24 : 26, Color.red(tintA), Color.green(tintA), Color.blue(tintA));
+        final int glow2 = Color.argb(isDark ? 18 : 22, Color.red(tintB), Color.green(tintB), Color.blue(tintB));
         return new android.graphics.drawable.Drawable() {
             private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             private final android.graphics.Paint rimP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -9379,44 +9402,44 @@ public class MainActivity extends Activity {
                 c.save();
                 c.clipPath(path);
 
-                // 1. Diagonal translucent frosted glass gradient
+                // 1. Clean frosted glass gradient (deep obsidian in Night, bright ice-white in Day)
                 p.setShader(new android.graphics.LinearGradient(
-                    0f, 0f, w * 0.6f, h,
+                    0f, 0f, w * 0.45f, h,
                     new int[]{ topBase, botBase },
                     new float[]{ 0f, 1f },
                     Shader.TileMode.CLAMP));
                 c.drawRect(0f, 0f, w, h, p);
 
                 // 2. Subtle ambient color refraction orbs matching active iOS 26 palette
-                float rad1 = Math.max(w * 0.68f, dpToPx(200));
-                p.setShader(new RadialGradient(w * 0.14f, dpToPx(26), rad1,
+                float rad1 = Math.max(w * 0.65f, dpToPx(190));
+                p.setShader(new RadialGradient(w * 0.14f, dpToPx(24), rad1,
                     new int[]{ glow1, Color.TRANSPARENT }, new float[]{ 0f, 1f }, Shader.TileMode.CLAMP));
-                c.drawCircle(w * 0.14f, dpToPx(26), rad1, p);
-                float rad2 = Math.max(w * 0.72f, dpToPx(210));
+                c.drawCircle(w * 0.14f, dpToPx(24), rad1, p);
+                float rad2 = Math.max(w * 0.70f, dpToPx(200));
                 p.setShader(new RadialGradient(w * 0.88f, h * 0.52f, rad2,
                     new int[]{ glow2, Color.TRANSPARENT }, new float[]{ 0f, 1f }, Shader.TileMode.CLAMP));
                 c.drawCircle(w * 0.88f, h * 0.52f, rad2, p);
 
-                // 3. Top inner specular glass sheen strip
-                float specH = Math.min(h * 0.25f, dpToPx(44));
+                // 3. Razor-thin 2dp top inner specular edge (zero milky fog)
+                float specH = Math.min(h * 0.08f, dpToPx(3));
                 p.setShader(new android.graphics.LinearGradient(
                     0f, 0f, 0f, specH,
-                    new int[]{ isDark ? Color.argb(40, 255, 255, 255) : Color.argb(185, 255, 255, 255), Color.TRANSPARENT },
+                    new int[]{ isDark ? Color.argb(28, 255, 255, 255) : Color.argb(220, 255, 255, 255), Color.TRANSPARENT },
                     new float[]{ 0f, 1f },
                     Shader.TileMode.CLAMP));
                 c.drawRect(0f, 0f, w, specH, p);
                 p.setShader(null);
                 c.restore();
 
-                // 4. Outer luminous specular rim gradient
+                // 4. Crisp Apple 1px outer specular rim
                 rimP.setStyle(android.graphics.Paint.Style.STROKE);
-                rimP.setStrokeWidth(strokePx * 1.25f);
+                rimP.setStrokeWidth(strokePx);
                 rimP.setShader(new android.graphics.LinearGradient(
                     0f, 0f, 0f, h,
                     new int[]{
-                        isDark ? Color.argb(74, 255, 255, 255) : Color.argb(250, 255, 255, 255),
-                        isDark ? Color.argb(26, 255, 255, 255) : Color.argb(190, 255, 255, 255),
-                        isDark ? Color.argb(38, 255, 255, 255) : Color.argb(215, 255, 255, 255)
+                        isDark ? Color.argb(48, 255, 255, 255) : Color.argb(255, 255, 255, 255),
+                        isDark ? Color.argb(18, 255, 255, 255) : Color.argb(210, 255, 255, 255),
+                        isDark ? Color.argb(28, 255, 255, 255) : Color.argb(225, 224, 232, 246)
                     },
                     new float[]{ 0f, 0.5f, 1f },
                     Shader.TileMode.CLAMP));
@@ -19683,7 +19706,7 @@ public class MainActivity extends Activity {
             });
             tile.setClipToOutline(true);
         }
-        applyLiquidElevation(tile, dark ? 4 : 3, dark ? Color.argb(120, 0, 0, 0) : Color.argb(24, 15, 23, 42));
+        applyLiquidElevation(tile, dark ? 2 : 1, dark ? Color.argb(72, 0, 0, 0) : Color.argb(14, 15, 23, 42));
 
         if (brandKey != null && !brandKey.isEmpty()) {
             NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey, true);
