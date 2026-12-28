@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "399971327266",
+    "project_id": "smart-browser-c9873",
+    "storage_bucket": "smart-browser-c9873.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:399971327266:android:24de18a989ff2321e1997b",
+        "android_client_info": {
+          "package_name": "com.smartbrowser.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDngpsarmWpXzOrdhN7z84w5YSxjT1NItc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
