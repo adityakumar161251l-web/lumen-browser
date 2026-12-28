@@ -12006,6 +12006,7 @@ public class MainActivity extends Activity {
 
     private void updateNativeToolbarLayout() {
         if (nativeDockWrap == null) return;
+        if (!nativeToolbarOnHome) SmartHomeMotion.dock(nativeDockWrap, false);
         // Compact Top Bar shows ONLY on websites; Home page always keeps Main Bottom Dock!
         boolean isFloatOn = floatModeActive || (smartState != null && smartState.floatBallMode);
         boolean hideForReader = readerEnabled;
@@ -12440,6 +12441,8 @@ public class MainActivity extends Activity {
         });
     }
 
+    private View nhIsland;
+
     private void ensureNativeHomeScreen() {
         if (nativeHomeHost != null || rootLayout == null) return;
 
@@ -12573,6 +12576,8 @@ public class MainActivity extends Activity {
         });
         hdr.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)));
 
+        nhIsland = SmartHomeMotion.island(this);
+        addHomeBlock(nhIsland, 8);
         addHomeBlock(hdr, 14);
 
         // 2. QUICK PAGES Card (Exact v25 11:02 Airy Frosted Glass Style + 48dp Frosted Tiles + View All)
@@ -12652,7 +12657,7 @@ public class MainActivity extends Activity {
             p.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             p.setGravity(android.view.Gravity.CENTER_VERTICAL);
             p.setTag("nhPill");
-            p.setPadding(dpToPx(7), dpToPx(6), dpToPx(10), dpToPx(6));
+            p.setPadding(dpToPx(10), dpToPx(9), dpToPx(14), dpToPx(9));
             if (Build.VERSION.SDK_INT >= 21) p.setElevation(0f);
 
             FrameLayout icoDot = new FrameLayout(this);
@@ -12667,7 +12672,7 @@ public class MainActivity extends Activity {
 
             TextView tv = new TextView(this);
             tv.setText(txt);
-            tv.setTextSize(11.8f);
+            tv.setTextSize(13.5f);
             tv.setTypeface(null, android.graphics.Typeface.BOLD);
             tv.setTag("nhInk1");
             p.addView(tv);
@@ -12951,6 +12956,12 @@ public class MainActivity extends Activity {
 
         rootLayout.addView(nativeHomeRoot, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        nativeHomeHost.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            if (y > dpToPx(48) && y - oy > 6) SmartHomeMotion.dock(nativeDockWrap, true);
+            else if (oy - y > 6 || y <= dpToPx(48)) SmartHomeMotion.dock(nativeDockWrap, false);
+        });
+        nativeHomeCol.post(() -> SmartHomeMotion.entrance(nativeHomeCol));
 
         // Restore cached Weather, Market, Your Day, Trending + Watch instantly (0ms offline-safe!)
         try {
@@ -19610,6 +19621,7 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(dpToPx(58), ViewGroup.LayoutParams.WRAP_CONTENT);
         aLp.leftMargin = dpToPx(6);
         nhQpRow.addView(addCol, aLp);
+        SmartHomeMotion.fiveColumns(nhQpRow);
     }
 
     /** Full-Screen 100% Native Quick Pages Directory (14718–14722 Exact Style!) */
@@ -22518,6 +22530,7 @@ public class MainActivity extends Activity {
         if (!smartState.activeIncognito) smartState.saveTabs();
         nativeBridge.showHome();
         syncNativeUiNow();
+        SmartHomeMotion.entrance(nativeHomeCol);
     }
 
     private void navigateNative(String rawInput) {
@@ -25243,6 +25256,7 @@ public class MainActivity extends Activity {
         boolean chrome = isChromeHomeLayout();
         if (nhChromeSection != null) nhChromeSection.setVisibility(chrome ? View.VISIBLE : View.GONE);
         if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(chrome ? View.GONE : View.VISIBLE);
+        if (nhIsland != null) nhIsland.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartQpCard != null) nhSmartQpCard.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartPillHsv != null) nhSmartPillHsv.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhYdCustBtn != null) nhYdCustBtn.setVisibility(View.VISIBLE);
