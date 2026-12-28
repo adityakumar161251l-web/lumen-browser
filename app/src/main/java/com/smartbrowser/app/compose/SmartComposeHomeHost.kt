@@ -74,8 +74,8 @@ interface SmartComposeCallbacks {
 }
 
 object SmartComposeHomeHost {
-    private val isDarkState = mutableStateOf(false)
-    private val blockedCountState = mutableIntStateOf(0)
+    internal val isDarkState = mutableStateOf(false)
+    internal val blockedCountState = mutableIntStateOf(0)
 
     @JvmStatic
     fun syncState(isDark: Boolean, blockedCount: Int) {
