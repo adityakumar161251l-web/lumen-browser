@@ -143,6 +143,33 @@ public class NativeLineIconView extends View {
                 c.drawCircle(s * 17.4f, s * 16.5f, s * 0.9f, p);
                 break;
             }
+            case "lens": {
+                // iOS 26 Visual Search / Lens viewfinder icon (4 rounded corners + center circle)
+                float r = 2.6f * s;
+                // Top-left corner
+                path.moveTo(4.2f*s, 8.6f*s);
+                path.lineTo(4.2f*s, 4.2f*s + r);
+                path.quadTo(4.2f*s, 4.2f*s, 4.2f*s + r, 4.2f*s);
+                path.lineTo(8.6f*s, 4.2f*s);
+                // Top-right corner
+                path.moveTo(15.4f*s, 4.2f*s);
+                path.lineTo(19.8f*s - r, 4.2f*s);
+                path.quadTo(19.8f*s, 4.2f*s, 19.8f*s, 4.2f*s + r);
+                path.lineTo(19.8f*s, 8.6f*s);
+                // Bottom-right corner
+                path.moveTo(19.8f*s, 15.4f*s);
+                path.lineTo(19.8f*s, 19.8f*s - r);
+                path.quadTo(19.8f*s, 19.8f*s, 19.8f*s - r, 19.8f*s);
+                path.lineTo(15.4f*s, 19.8f*s);
+                // Bottom-left corner
+                path.moveTo(8.6f*s, 19.8f*s);
+                path.lineTo(4.2f*s + r, 19.8f*s);
+                path.quadTo(4.2f*s, 19.8f*s, 4.2f*s, 19.8f*s - r);
+                path.lineTo(4.2f*s, 15.4f*s);
+                c.drawPath(path, p);
+                c.drawCircle(12f*s, 12f*s, 3.1f*s, p);
+                break;
+            }
             case "qr":
                 // v151: Clean vector QR code scanner icon
                 c.drawRoundRect(new android.graphics.RectF(4f*s, 4f*s, 9.8f*s, 9.8f*s), 1.4f*s, 1.4f*s, p);
@@ -539,11 +566,14 @@ public class NativeLineIconView extends View {
                 c.drawPath(path, fillP);
                 break;
             case "currency":
-                c.drawCircle(12*s, 12*s, 8.2f*s, p);
-                c.drawLine(12*s, 6.8f*s, 12*s, 17.2f*s, p);
-                c.drawLine(9*s, 9.2f*s, 15*s, 9.2f*s, p);
-                c.drawLine(9*s, 12.2f*s, 15*s, 12.2f*s, p);
-                c.drawLine(9.5f*s, 12.2f*s, 14.2f*s, 16.5f*s, p);
+                // Crisp Indian Rupee (₹) symbol matching iOS 26 Currency chip
+                c.drawLine(7.0f*s, 6.2f*s, 17.2f*s, 6.2f*s, p);
+                c.drawLine(7.0f*s, 10.0f*s, 17.2f*s, 10.0f*s, p);
+                path.moveTo(9.2f*s, 6.2f*s);
+                path.quadTo(14.8f*s, 6.2f*s, 14.8f*s, 9.8f*s);
+                path.quadTo(14.8f*s, 13.4f*s, 8.4f*s, 13.6f*s);
+                path.lineTo(14.6f*s, 18.8f*s);
+                c.drawPath(path, p);
                 break;
             case "sliders":
                 c.drawLine(4*s, 7*s, 20*s, 7*s, p);

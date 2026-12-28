@@ -6606,19 +6606,35 @@ public class MainActivity extends Activity {
                     p.setStrokeWidth(1.75f * s);
                     c.drawLine(17.2f * s, 6.2f * s, 6.8f * s, 17.8f * s, p);
                 } else if ("github".equals(brand)) {
+                    android.graphics.Shader ghSh = new android.graphics.LinearGradient(
+                        0f, 0f, 24f * s, 24f * s,
+                        Color.parseColor("#24292F"), Color.parseColor("#12151A"),
+                        android.graphics.Shader.TileMode.CLAMP);
                     p.setStyle(android.graphics.Paint.Style.FILL);
-                    p.setColor(Color.parseColor("#181717"));
+                    p.setShader(ghSh);
                     c.drawRoundRect(sq, cr, cr, p);
+                    p.setShader(null);
+                    // Crisp GitHub Octocat circle mark (matching iOS 26 reference)
                     p.setColor(Color.WHITE);
-                    c.drawCircle(12f * s, 11.2f * s, 5.1f * s, p);
-                    android.graphics.Path ears = new android.graphics.Path();
-                    ears.moveTo(7.8f * s, 9.2f * s); ears.lineTo(8.1f * s, 5.6f * s); ears.lineTo(10.7f * s, 7.2f * s); ears.close();
-                    ears.moveTo(16.2f * s, 9.2f * s); ears.lineTo(15.9f * s, 5.6f * s); ears.lineTo(13.3f * s, 7.2f * s); ears.close();
-                    c.drawPath(ears, p);
-                    c.drawRoundRect(new android.graphics.RectF(9.0f * s, 15.2f * s, 15.0f * s, 21.2f * s), 2.4f * s, 2.4f * s, p);
-                    p.setColor(Color.parseColor("#181717"));
-                    c.drawCircle(10.3f * s, 11.2f * s, 0.95f * s, p);
-                    c.drawCircle(13.7f * s, 11.2f * s, 0.95f * s, p);
+                    c.drawCircle(12f * s, 12f * s, 6.8f * s, p);
+                    // Dark silhouette cutout inside white circle
+                    p.setColor(Color.parseColor("#1B1F23"));
+                    // Cat head + ears
+                    c.drawOval(new android.graphics.RectF(8.3f * s, 8.8f * s, 15.7f * s, 14.3f * s), p);
+                    android.graphics.Path ghEars = new android.graphics.Path();
+                    ghEars.moveTo(8.8f * s, 10.2f * s); ghEars.lineTo(8.5f * s, 7.4f * s); ghEars.lineTo(10.8f * s, 8.9f * s); ghEars.close();
+                    ghEars.moveTo(15.2f * s, 10.2f * s); ghEars.lineTo(15.5f * s, 7.4f * s); ghEars.lineTo(13.2f * s, 8.9f * s); ghEars.close();
+                    c.drawPath(ghEars, p);
+                    // Body / shoulders down to bottom rim
+                    c.drawRoundRect(new android.graphics.RectF(9.9f * s, 13.6f * s, 14.1f * s, 19.2f * s), 1.8f * s, 1.8f * s, p);
+                    // Subtle tail curve on left
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setStrokeWidth(1.25f * s);
+                    p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    android.graphics.Path ghTail = new android.graphics.Path();
+                    ghTail.moveTo(10.1f * s, 16.4f * s);
+                    ghTail.quadTo(7.8f * s, 16.6f * s, 7.3f * s, 14.9f * s);
+                    c.drawPath(ghTail, p);
                 } else if ("youtube".equals(brand)) {
                     p.setStyle(android.graphics.Paint.Style.FILL);
                     p.setColor(Color.parseColor("#FF0000"));
@@ -11546,15 +11562,14 @@ public class MainActivity extends Activity {
         nativeOmniPill = new android.widget.LinearLayout(this);
         nativeOmniPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         nativeOmniPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        nativeOmniPill.setPadding(dpToPx(6), dpToPx(4), dpToPx(8), dpToPx(4));
+        nativeOmniPill.setPadding(dpToPx(14), dpToPx(4), dpToPx(10), dpToPx(4));
 
-        // Authentic 4-color Google G (on Home -> Search Engine Picker) / Blue Globe (on Webpage -> Site Info!)
+        // Authentic 4-color Google G directly in capsule (on Home -> Search Engine Picker) / Blue Globe (on Webpage -> Site Info!)
         FrameLayout gPod = new FrameLayout(this);
-        gPod.setBackground(makeRoundBg(Color.WHITE, 99, Color.argb(18, 15, 23, 42), 1));
-        if (Build.VERSION.SDK_INT >= 21) gPod.setElevation(dpToPx(1));
+        gPod.setBackground(null);
 
         nativeDockGLogo = new NativeBrandLogoView(this, "google_g");
-        FrameLayout.LayoutParams gLogoLp = new FrameLayout.LayoutParams(dpToPx(21), dpToPx(21));
+        FrameLayout.LayoutParams gLogoLp = new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20));
         gLogoLp.gravity = android.view.Gravity.CENTER;
         gPod.addView(nativeDockGLogo, gLogoLp);
 
@@ -11568,8 +11583,8 @@ public class MainActivity extends Activity {
             if (nativeToolbarOnHome) openNativeSearchEngineDialog();
             else openNativeSiteInfoDialog();
         });
-        android.widget.LinearLayout.LayoutParams gPodLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
-        gPodLp.rightMargin = dpToPx(8);
+        android.widget.LinearLayout.LayoutParams gPodLp = new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(36));
+        gPodLp.rightMargin = dpToPx(6);
         nativeOmniPill.addView(gPod, gPodLp);
 
         nativeDockInput = new android.widget.EditText(this) {
@@ -11581,10 +11596,10 @@ public class MainActivity extends Activity {
                 return super.onKeyPreIme(keyCode, event);
             }
         };
-        nativeDockInput.setHint("Search Google or enter website");
+        nativeDockInput.setHint("Search or enter website");
         nativeDockInput.setSingleLine(true);
         nativeDockInput.setBackground(null);
-        nativeDockInput.setTextSize(14f);
+        nativeDockInput.setTextSize(14.8f);
         nativeDockInput.setCursorVisible(false);
         applyVisibleSearchCursor(nativeDockInput);
         nativeDockInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
@@ -11600,11 +11615,11 @@ public class MainActivity extends Activity {
         attachSearchSuggestionsWatcher(nativeDockInput, false);
         nativeOmniPill.addView(nativeDockInput, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        nativeDockMicBtn = makeIconBox("mic", Color.parseColor("#475569"), Color.TRANSPARENT, 34, 18, 99);
+        nativeDockMicBtn = makeIconBox("mic", Color.parseColor("#64748B"), Color.TRANSPARENT, 34, 18, 99);
         nativeDockMicBtn.setOnClickListener(v -> new LumenBridge().startVoiceSearch());
         nativeOmniPill.addView(nativeDockMicBtn);
 
-        nativeDockQrBtn = makeIconBox("qr", Color.parseColor("#475569"), Color.TRANSPARENT, 32, 17, 99);
+        nativeDockQrBtn = makeIconBox("lens", Color.parseColor("#64748B"), Color.TRANSPARENT, 34, 18, 99);
         nativeDockQrBtn.setOnClickListener(v -> openQrToolsSheet(isCurrentDark()));
         nativeOmniPill.addView(nativeDockQrBtn);
 
@@ -11618,7 +11633,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             nativeOmniHost.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(24));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(25));
                 }
             });
             nativeOmniHost.setClipToOutline(true);
@@ -11870,18 +11885,31 @@ public class MainActivity extends Activity {
         if (nativeOmniPill != null) {
             if (dockSolid) {
                 if (dockTh.isIos26 && !inc) {
-                    nativeOmniPill.setBackground(makeIos26GlassDrawable(effDark, 99, true));
-                    if (nativeOmniHost != null) applyLiquidElevation(nativeOmniHost, 6, effDark ? Color.argb(120, 0, 0, 0) : Color.argb(30, 15, 23, 42));
+                    if (nativeOmniHost != null) {
+                        nativeOmniHost.setBackground(makeIos26GlassDrawable(effDark, 99, true));
+                        applyLiquidElevation(nativeOmniHost, 7, effDark ? Color.argb(140, 0, 0, 0) : Color.argb(42, 15, 23, 42));
+                        nativeOmniPill.setBackground(null);
+                    } else {
+                        nativeOmniPill.setBackground(makeIos26GlassDrawable(effDark, 99, true));
+                    }
                 } else {
+                    if (nativeOmniHost != null) {
+                        nativeOmniHost.setBackground(null);
+                        if (Build.VERSION.SDK_INT >= 21) nativeOmniHost.setElevation(0f);
+                    }
                     int oBg = inc ? Color.parseColor("#2B1E4A") : dockTh.omniBg;
-                    nativeOmniPill.setBackground(makeRoundBg(oBg, 24, Color.TRANSPARENT, 0));
+                    nativeOmniPill.setBackground(makeRoundBg(oBg, 25, Color.TRANSPARENT, 0));
                 }
             } else {
+                if (nativeOmniHost != null) {
+                    nativeOmniHost.setBackground(null);
+                    if (Build.VERSION.SDK_INT >= 21) nativeOmniHost.setElevation(0f);
+                }
                 int oBg = inc ? Color.argb(66, 139, 92, 246)
                     : (effDark ? Color.argb(28, 255, 255, 255) : Color.argb(36, 116, 128, 158));
                 int oRim = inc ? Color.argb(95, 192, 132, 252)
                     : (effDark ? Color.argb(34, 255, 255, 255) : Color.argb(120, 255, 255, 255));
-                nativeOmniPill.setBackground(makeHairlineBg(oBg, 24, oRim));
+                nativeOmniPill.setBackground(makeHairlineBg(oBg, 25, oRim));
             }
             boolean dockFocusedNow = (nativeDockInput != null && nativeDockInput.hasFocus());
             boolean hideDupOmniNow = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedNow;
@@ -11889,24 +11917,29 @@ public class MainActivity extends Activity {
             if (nativeOmniHost != null) nativeOmniHost.setVisibility(hideDupOmniNow ? View.GONE : View.VISIBLE);
             if (nativeOmniPill.getChildCount() > 0 && nativeOmniPill.getChildAt(0) instanceof FrameLayout) {
                 FrameLayout gPod = (FrameLayout) nativeOmniPill.getChildAt(0);
-                gPod.setBackground(makeLiquidGlassSurface(
-                    Color.argb(255, 255, 255, 255), Color.argb(250, 246, 249, 255),
-                    99, Color.argb(240, 255, 255, 255), 1, Color.argb(210, 255, 255, 255)));
-                applyLiquidElevation(gPod, 3, Color.argb(38, 15, 23, 42));
+                gPod.setBackground(null);
+                if (Build.VERSION.SDK_INT >= 21) gPod.setElevation(0f);
             }
         }
         if (nativeDockInput != null) {
             nativeDockInput.setTextColor(ink1);
             nativeDockInput.setHintTextColor(inc ? Color.parseColor("#C4B5FD") : ink2);
-            nativeDockInput.setHint(inc ? "Private Incognito search…" : "Search Google or enter website");
+            nativeDockInput.setHint(inc ? "Private Incognito search…" : "Search or enter website");
         }
+        int omniSecIconCol = effDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
         if (nativeDockMicBtn != null) {
             nativeDockMicBtn.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
             if (nativeDockMicBtn.getChildCount() > 0 && nativeDockMicBtn.getChildAt(0) instanceof NativeLineIconView) {
                 NativeLineIconView mv = (NativeLineIconView) nativeDockMicBtn.getChildAt(0);
-                mv.p.setColor(effDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155"));
+                mv.p.setColor(omniSecIconCol);
                 mv.invalidate();
             }
+        }
+        if (nativeDockQrBtn != null && nativeDockQrBtn.getChildCount() > 0 && nativeDockQrBtn.getChildAt(0) instanceof NativeLineIconView) {
+            NativeLineIconView qv = (NativeLineIconView) nativeDockQrBtn.getChildAt(0);
+            qv.p.setColor(omniSecIconCol);
+            qv.fillP.setColor(omniSecIconCol);
+            qv.invalidate();
         }
         if (nativeDockGLogo != null) nativeDockGLogo.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
         if (nativeDockGlobeIcon != null) nativeDockGlobeIcon.setVisibility(nativeToolbarOnHome ? View.GONE : View.VISIBLE);
@@ -12438,7 +12471,7 @@ public class MainActivity extends Activity {
         brandPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         brandPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
         brandPill.setTag("nhHeaderPill");
-        brandPill.setPadding(dpToPx(6), dpToPx(5), dpToPx(13), dpToPx(5));
+        brandPill.setPadding(dpToPx(7), dpToPx(6), dpToPx(13), dpToPx(6));
         attachIosSpringPress(brandPill);
 
         initActiveCountryFromPrefs();
@@ -12477,13 +12510,13 @@ public class MainActivity extends Activity {
         nhGreetTv.setTag("nhInk2");
         TextView brandTv = new TextView(this);
         brandTv.setText("Smart Browser");
-        brandTv.setTextSize(14f);
+        brandTv.setTextSize(14.5f);
         brandTv.setTypeface(null, android.graphics.Typeface.BOLD);
         brandTv.setTag("nhInk1");
         titleCol.addView(nhGreetTv);
         titleCol.addView(brandTv);
         brandPill.addView(titleCol);
-        hdr.addView(brandPill, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(42)));
+        hdr.addView(brandPill, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(44)));
 
         hdr.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
 
@@ -12492,14 +12525,14 @@ public class MainActivity extends Activity {
         shPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         shPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
         shPill.setTag("nhHdrCircleBtn");
-        shPill.setPadding(dpToPx(11), 0, dpToPx(11), 0);
+        shPill.setPadding(dpToPx(12), 0, dpToPx(12), 0);
         NativeLineIconView shIco = new NativeLineIconView(this, "shield_check", Color.parseColor("#28CD41"), 1.9f);
         android.widget.LinearLayout.LayoutParams sLp = new android.widget.LinearLayout.LayoutParams(dpToPx(16), dpToPx(16));
         sLp.rightMargin = dpToPx(5);
         shPill.addView(shIco, sLp);
         nhShieldCntTv = new TextView(this);
         nhShieldCntTv.setText("0");
-        nhShieldCntTv.setTextSize(13f);
+        nhShieldCntTv.setTextSize(13.5f);
         nhShieldCntTv.setTypeface(null, android.graphics.Typeface.BOLD);
         nhShieldCntTv.setTag("nhInk1");
         shPill.addView(nhShieldCntTv);
@@ -12547,7 +12580,7 @@ public class MainActivity extends Activity {
         nhSmartQpCard = qpCard;
         qpCard.setOrientation(android.widget.LinearLayout.VERTICAL);
         qpCard.setTag("nhGlassCard");
-        qpCard.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(18));
+        qpCard.setPadding(dpToPx(14), dpToPx(16), dpToPx(14), dpToPx(15));
         if (Build.VERSION.SDK_INT >= 21) qpCard.setElevation(0f);
 
         android.widget.LinearLayout qpHead = new android.widget.LinearLayout(this);
@@ -12555,18 +12588,18 @@ public class MainActivity extends Activity {
         qpHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView qpKicker = new TextView(this);
         qpKicker.setText("QUICK PAGES");
-        qpKicker.setTextSize(11f);
+        qpKicker.setTextSize(12f);
         qpKicker.setTypeface(null, android.graphics.Typeface.BOLD);
-        if (Build.VERSION.SDK_INT >= 21) qpKicker.setLetterSpacing(0.06f);
+        if (Build.VERSION.SDK_INT >= 21) qpKicker.setLetterSpacing(0.04f);
         qpKicker.setTag("nhInk2");
         qpHead.addView(qpKicker, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         nhQpViewAllTv = new TextView(this);
         nhQpViewAllTv.setText("View All");
         nhQpViewAllTv.setTag("nhAccentTxt");
         nhQpViewAllTv.setTextColor(Color.parseColor("#007AFF"));
-        nhQpViewAllTv.setTextSize(12.2f);
+        nhQpViewAllTv.setTextSize(14f);
         nhQpViewAllTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhQpViewAllTv.setPadding(dpToPx(14), dpToPx(8), dpToPx(4), dpToPx(8));
+        nhQpViewAllTv.setPadding(dpToPx(10), dpToPx(2), dpToPx(2), dpToPx(2));
         nhQpViewAllTv.setOnClickListener(v -> openNativeQuickPagesDialog());
         nhQpViewAllTv.setVisibility("IN".equals(activeCountryCode) ? View.VISIBLE : View.GONE);
         qpHead.addView(nhQpViewAllTv);
@@ -12588,9 +12621,20 @@ public class MainActivity extends Activity {
         android.widget.HorizontalScrollView pillHsv = new android.widget.HorizontalScrollView(this);
         nhSmartPillHsv = pillHsv;
         pillHsv.setHorizontalScrollBarEnabled(false);
+        pillHsv.setClipChildren(true);
+        pillHsv.setClipToPadding(true);
+        pillHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        if (Build.VERSION.SDK_INT >= 21) {
+            pillHsv.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(20));
+                }
+            });
+            pillHsv.setClipToOutline(true);
+        }
         android.widget.LinearLayout pillRow = new android.widget.LinearLayout(this);
         pillRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        pillRow.setPadding(dpToPx(1), dpToPx(2), dpToPx(1), dpToPx(4));
+        pillRow.setPadding(dpToPx(0), dpToPx(2), dpToPx(0), dpToPx(4));
         String[][] pills = new String[][]{
             {"currency", "#007AFF", "Currency",  "https://www.google.com/search?q=currency+converter"},
             {"qr",       "#28CD41", "QR Scan",   "action:qr"},
@@ -12608,22 +12652,22 @@ public class MainActivity extends Activity {
             p.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             p.setGravity(android.view.Gravity.CENTER_VERTICAL);
             p.setTag("nhPill");
-            p.setPadding(dpToPx(10), dpToPx(7), dpToPx(14), dpToPx(7));
+            p.setPadding(dpToPx(7), dpToPx(6), dpToPx(10), dpToPx(6));
             if (Build.VERSION.SDK_INT >= 21) p.setElevation(0f);
 
             FrameLayout icoDot = new FrameLayout(this);
             icoDot.setBackground(makeRoundBg(Color.argb(38, Color.red(parsedCol), Color.green(parsedCol), Color.blue(parsedCol)), 99, 0, 0));
             NativeLineIconView iv = new NativeLineIconView(this, icoK, parsedCol, 1.85f);
-            FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dpToPx(13), dpToPx(13));
+            FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dpToPx(11), dpToPx(11));
             ivLp.gravity = android.view.Gravity.CENTER;
             icoDot.addView(iv, ivLp);
-            android.widget.LinearLayout.LayoutParams dotLp = new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22));
-            dotLp.rightMargin = dpToPx(7);
+            android.widget.LinearLayout.LayoutParams dotLp = new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20));
+            dotLp.rightMargin = dpToPx(5);
             p.addView(icoDot, dotLp);
 
             TextView tv = new TextView(this);
             tv.setText(txt);
-            tv.setTextSize(12.8f);
+            tv.setTextSize(11.8f);
             tv.setTypeface(null, android.graphics.Typeface.BOLD);
             tv.setTag("nhInk1");
             p.addView(tv);
@@ -12636,11 +12680,11 @@ public class MainActivity extends Activity {
             });
             attachIosSpringPress(p);
             android.widget.LinearLayout.LayoutParams plp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) plp.leftMargin = dpToPx(8);
+            if (i > 0) plp.leftMargin = dpToPx(6);
             pillRow.addView(p, plp);
         }
         pillHsv.addView(pillRow);
-        addHomeBlock(pillHsv, 12);
+        addHomeBlock(pillHsv, 16);
 
         // 4. EMBEDDED ADMOB NATIVE AD SLOT (Directly inside ScrollView -> true 120Hz native scroll, NEVER hides!)
         nativeHomeAdSlot = new FrameLayout(this);
@@ -12690,7 +12734,7 @@ public class MainActivity extends Activity {
         ydHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView ydTitle = new TextView(this);
         ydTitle.setText("Your Day");
-        ydTitle.setTextSize(19.5f); ydTitle.setTypeface(null, android.graphics.Typeface.BOLD); ydTitle.setTag("nhYdTitle");
+        ydTitle.setTextSize(14f); ydTitle.setTypeface(null, android.graphics.Typeface.BOLD); ydTitle.setTag("nhYdTitle");
         ydHead.addView(ydTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ydCust = new TextView(this);
         ydCust.setText("Edit");
@@ -19408,6 +19452,15 @@ public class MainActivity extends Activity {
     }
 
     private android.graphics.drawable.Drawable buildBrandQuickPageTileBg(String brandKey, boolean dark) {
+        if ("wikipedia".equals(brandKey)) {
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                dark ? new int[]{ Color.parseColor("#2C313F"), Color.parseColor("#1D212B") }
+                     : new int[]{ Color.parseColor("#FFFFFF"), Color.parseColor("#E9EEF5") });
+            gd.setCornerRadius(dpToPx(15));
+            gd.setStroke(dpToPx(1), dark ? Color.argb(60, 255, 255, 255) : Color.argb(140, 255, 255, 255));
+            return gd;
+        }
         if ("instagram".equals(brandKey)) {
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.BL_TR,
@@ -19446,7 +19499,7 @@ public class MainActivity extends Activity {
     private FrameLayout buildUniformQuickPageTile(final String rawBrandKey, final String label, final String url, final boolean dark, final int tileDp) {
         final String brandKey = resolveQuickPageBrandKey(rawBrandKey, url);
         FrameLayout tile = new FrameLayout(this);
-        boolean vibrantBrand = "instagram".equals(brandKey) || "amazon".equals(brandKey) || "x".equals(brandKey) || "twitter".equals(brandKey) || "github".equals(brandKey);
+        boolean vibrantBrand = "wikipedia".equals(brandKey) || "instagram".equals(brandKey) || "amazon".equals(brandKey) || "x".equals(brandKey) || "twitter".equals(brandKey) || "github".equals(brandKey);
         tile.setTag(vibrantBrand ? "nhQpVibrantTile" : "nhQpTile");
         tile.setBackground(buildBrandQuickPageTileBg(brandKey, dark));
         if (Build.VERSION.SDK_INT >= 21) tile.setElevation(dark ? 0f : dpToPx(2));
@@ -19508,24 +19561,24 @@ public class MainActivity extends Activity {
             item.setClipChildren(false);
             item.setClipToPadding(false);
 
-            FrameLayout tile = buildUniformQuickPageTile(qPages.get(i)[0], label, url, dark, 52);
-            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(52)));
+            FrameLayout tile = buildUniformQuickPageTile(qPages.get(i)[0], label, url, dark, 54);
+            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54)));
 
             TextView lbl = new TextView(this);
             lbl.setText(label);
             lbl.setTextSize(11f);
-            lbl.setTextColor(ink1);
-            lbl.setTag("nhInk1");
+            lbl.setTextColor(dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+            lbl.setTag("nhInk2");
             lbl.setGravity(android.view.Gravity.CENTER);
             lbl.setSingleLine(true);
             lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            lbl.setPadding(0, dpToPx(8), 0, 0);
+            lbl.setPadding(0, dpToPx(7), 0, 0);
             item.addView(lbl);
             item.setOnClickListener(v -> emitToolbarAction("navigate", url));
             item.setOnLongClickListener(v -> { showQuickPageLongPressMenu(label, url); return true; });
 
-            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(66), ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) ilp.leftMargin = dpToPx(8);
+            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(58), ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) ilp.leftMargin = dpToPx(6);
             nhQpRow.addView(item, ilp);
         }
         // '+' Add Custom Quick Page tile at the end
@@ -19543,19 +19596,19 @@ public class MainActivity extends Activity {
         plusTv.setTypeface(null, android.graphics.Typeface.BOLD);
         plusTv.setGravity(android.view.Gravity.CENTER);
         addTile.addView(plusTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(52)));
+        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54)));
         TextView addLbl = new TextView(this);
         addLbl.setText("Add");
-        addLbl.setTextSize(11.5f);
-        addLbl.setTextColor(ink1);
-        addLbl.setTag("nhInk1");
+        addLbl.setTextSize(11f);
+        addLbl.setTextColor(dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+        addLbl.setTag("nhInk2");
         addLbl.setGravity(android.view.Gravity.CENTER);
-        addLbl.setPadding(0, dpToPx(8), 0, 0);
+        addLbl.setPadding(0, dpToPx(7), 0, 0);
         addCol.addView(addLbl);
         addCol.setOnClickListener(v -> openAddQuickPageDialog(null));
         rebuildChromeQuickShortcutsRow();
-        android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(dpToPx(62), ViewGroup.LayoutParams.WRAP_CONTENT);
-        aLp.leftMargin = dpToPx(8);
+        android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(dpToPx(58), ViewGroup.LayoutParams.WRAP_CONTENT);
+        aLp.leftMargin = dpToPx(6);
         nhQpRow.addView(addCol, aLp);
     }
 
