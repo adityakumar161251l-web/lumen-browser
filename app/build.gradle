@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
 }
@@ -12,8 +13,8 @@ android {
         applicationId "com.smartbrowser.app"
         minSdk 26
         targetSdk 37
-        versionCode 211
-        versionName "2.0.7"
+        versionCode 212
+        versionName "2.0.8"
     }
 
     signingConfigs {
@@ -40,7 +41,7 @@ android {
                 signingConfig signingConfigs.release
             }
             minifyEnabled true
-            shrinkResources false
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
@@ -51,6 +52,7 @@ android {
 
     buildFeatures {
         buildConfig true
+        compose true
     }
 
     compileOptions {
@@ -69,5 +71,15 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'com.google.firebase:firebase-config'
     implementation 'com.google.firebase:firebase-messaging'
+
+    // Lightweight Jetpack Compose + Real-time GPU Liquid Glass (NO material-icons-extended!)
+    implementation platform('androidx.compose:compose-bom:2025.05.01')
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.runtime:runtime'
+    implementation 'dev.chrisbanes.haze:haze:1.6.10'
+
     testImplementation 'junit:junit:4.13.2'
 }

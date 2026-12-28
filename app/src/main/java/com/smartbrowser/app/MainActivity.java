@@ -123,7 +123,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class MainActivity extends Activity {
+public class MainActivity extends androidx.activity.ComponentActivity {
 
     private static final String DESKTOP_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.3.0 Safari/537.36";
@@ -12205,6 +12205,9 @@ public class MainActivity extends Activity {
             if (nativeHomeRoot != null) {
                 boolean wasVisible = (nativeHomeRoot.getVisibility() == View.VISIBLE);
                 nativeHomeRoot.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
+                if (nativeDockWrap != null && nativeToolbarOnHome) {
+                    nativeDockWrap.setVisibility(View.GONE);
+                }
                 if (nativeToolbarOnHome) {
                     bringToFrontIfNeeded(nativeHomeRoot);
                     if (!wasVisible) animateIosViewReveal(nativeHomeRoot);
@@ -12537,6 +12540,15 @@ public class MainActivity extends Activity {
                 }
             } catch (Throwable ignored) {}
         });
+    }
+
+    private int getBlockedTotalCountSafe() {
+        try {
+            if (nhShieldCntTv != null && nhShieldCntTv.getText() != null) {
+                return Integer.parseInt(nhShieldCntTv.getText().toString().trim());
+            }
+        } catch (Throwable ignored) {}
+        return 0;
     }
 
     private void ensureNativeHomeScreen() {
@@ -13017,6 +13029,55 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         nativeHomeRoot.addView(nativeHomeHost, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        try {
+            com.smartbrowser.app.compose.SmartComposeHomeHost.syncState(nativeToolbarDark, getBlockedTotalCountSafe());
+            View composeHome = com.smartbrowser.app.compose.SmartComposeHomeHost.createHomeView(
+                this,
+                new com.smartbrowser.app.compose.SmartComposeCallbacks() {
+                    @Override public void onNavigate(String urlOrQuery) {
+                        runOnUiThread(() -> emitToolbarAction("navigate", urlOrQuery));
+                    }
+                    @Override public void onOpenMenu() {
+                        runOnUiThread(() -> emitToolbarAction("menu", ""));
+                    }
+                    @Override public void onOpenTabs() {
+                        runOnUiThread(() -> emitToolbarAction("tabs", ""));
+                    }
+                    @Override public void onOpenQr() {
+                        runOnUiThread(() -> openQrToolsSheet(nativeToolbarDark));
+                    }
+                    @Override public void onOpenNotes() {
+                        runOnUiThread(() -> openPageNotesSheet(nativeToolbarDark));
+                    }
+                    @Override public void onOpenCustomize() {
+                        runOnUiThread(() -> emitSheetAction("openYourDay", ""));
+                    }
+                    @Override public void onOpenVoice() {
+                        runOnUiThread(() -> new LumenBridge().startVoiceSearch());
+                    }
+                    @Override public void onOpenQuickPages() {
+                        runOnUiThread(() -> openNativeQuickPagesDialog());
+                    }
+                    @Override public void onOpenShare() {
+                        runOnUiThread(() -> emitToolbarAction("share", ""));
+                    }
+                    @Override public void onToggleDarkMode(boolean dark) {
+                        runOnUiThread(() -> {
+                            nativeToolbarDark = dark;
+                            emitSheetAction("setThemeMode", dark ? "dark" : "light");
+                            styleNativeHomeScreen();
+                            styleNativeToolbar();
+                        });
+                    }
+                    @Override public int getBlockedCount() {
+                        return getBlockedTotalCountSafe();
+                    }
+                }
+            );
+            nativeHomeHost.setVisibility(View.GONE);
+            nativeHomeRoot.addView(composeHome, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } catch (Throwable ignored) {}
         applyHomeSectionVisibility();
         mountCountryLoadingOverlay();
         maybeShowFirstTimeCountryOnboarding();

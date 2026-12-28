@@ -53,3 +53,5 @@
 # 7. ZXing & Chromium warnings
 -dontwarn com.google.zxing.**
 -dontwarn org.chromium.**
+
+-dontwarn dev.chrisbanes.haze.**
