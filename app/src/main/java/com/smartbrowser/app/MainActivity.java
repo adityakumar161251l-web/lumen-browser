@@ -6142,6 +6142,10 @@ public class MainActivity extends Activity {
     private static final String[][] HOME_THEME_DEFS = new String[][]{
         // Index 0: Original Main Home Theme (MUST STAY INTACT)
         {"glass",    "Liquid Glass",      "Original Wallpaper",     "#1E3A8A", "#38BDF8", "#FFFFFF"},
+        // iOS 26 Liquid Glass Editions
+        {"ios26_sky",    "iOS 26 Sky Glass",    "Translucent Sky Orbs",   "#F4F7FC", "#60A5FA", "#A78BFA"},
+        {"ios26_sunset", "iOS 26 Sunset Glass", "Warm Coral & Rose Orbs", "#FCF6F3", "#FB923C", "#F472B6"},
+        {"ios26_mint",   "iOS 26 Mint Glass",   "Mint & Cyan Glass Orbs", "#F2FAF7", "#34D399", "#38BDF8"},
         // 10 Unique Themes (01–10 matching preview mockups)
         {"medora",   "Medora Mint",       "Ice-Blue & Deep Navy",   "#F3F7F9", "#DFF4F5", "#0F172A"},
         {"aurum",    "Aurum Sage",        "Sage-Stone & Forest",    "#EDF1EE", "#102320", "#8ED3BC"},
@@ -6158,6 +6162,8 @@ public class MainActivity extends Activity {
     private static class HomeThemeSpec {
         String id;
         boolean isGlass;
+        boolean isIos26;
+        int orb1, orb2, orb3;
         boolean effectiveDark;
         boolean headerDark;
         int canvasTop, canvasMid, canvasBot;
