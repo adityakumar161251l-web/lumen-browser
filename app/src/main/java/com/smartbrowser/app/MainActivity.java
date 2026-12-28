@@ -815,7 +815,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private void setPlayerChromeVisible(boolean show) {
         int v = show ? View.VISIBLE : View.GONE;
-        if (nativeDockWrap != null) nativeDockWrap.setVisibility((show && !readerEnabled) ? View.VISIBLE : View.GONE);
+        if (nativeDockWrap != null) nativeDockWrap.setVisibility((show && !readerEnabled && !nativeToolbarOnHome) ? View.VISIBLE : View.GONE);
         if (systemStatusBarScrim != null) systemStatusBarScrim.setVisibility(v);
         if (systemNavBarScrim != null) systemNavBarScrim.setVisibility(v);
         if (!show && nativeTopBarHost != null) nativeTopBarHost.setVisibility(View.GONE);
@@ -845,16 +845,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 nativeHomeRoot.setLayoutParams(rlp);
             }
         }
-        if (nativeHomeHost != null && nativeHomeHost.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) nativeHomeHost.getLayoutParams();
-            if (hlp.topMargin != statusInsetPx || hlp.bottomMargin != 0) {
-                hlp.topMargin = statusInsetPx;
-                hlp.bottomMargin = 0;
-                nativeHomeHost.setLayoutParams(hlp);
-            }
+        if (nativeHomeHost != null) {
+            nativeHomeHost.setClipToPadding(false);
         }
         if (nativeHomeCol != null) {
-            nativeHomeCol.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), Math.max(dpToPx(150), navInsetPx + dpToPx(140)));
+            nativeHomeCol.setPadding(dpToPx(14), statusInsetPx + dpToPx(66), dpToPx(14), Math.max(dpToPx(168), navInsetPx + dpToPx(156)));
         }
         syncSystemStatusBarAppearance();
         styleNativeToolbar();
@@ -1043,8 +1038,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             bringToFrontIfNeeded(nativeHomeRoot);
         }
         if (nativeDockWrap != null && !readerEnabled) {
-            nativeDockWrap.setVisibility(View.VISIBLE);
-            bringToFrontIfNeeded(nativeDockWrap);
+            nativeDockWrap.setVisibility(nativeToolbarOnHome ? View.GONE : View.VISIBLE);
+            if (!nativeToolbarOnHome) bringToFrontIfNeeded(nativeDockWrap);
         }
         bootstrapPureNativeState();
         handleIncomingIntent(getIntent(), false);
@@ -3133,7 +3128,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             hideSearchSuggestionsOverlay();
             setSearchTypingBackdropActive(false, false);
             if (nativeDockWrap != null && nativeToolbarOnHome && !readerEnabled) {
-                nativeDockWrap.setVisibility(View.VISIBLE);
+                nativeDockWrap.setVisibility(View.GONE);
             }
         } catch (Throwable ignored) {}
     }
@@ -6135,19 +6130,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     // HOME & APP THEMES ENGINE: Original Liquid Glass + 10 Unique Themes
     // =========================================================================
     private static final String[][] HOME_THEME_DEFS = new String[][]{
-        // Index 0: Original Main Home Theme (MUST STAY INTACT)
-        {"glass",    "Liquid Glass",      "Original Wallpaper",     "#1E3A8A", "#38BDF8", "#FFFFFF"},
-        // 10 Unique Themes (01–10 matching preview mockups)
-        {"medora",   "Medora Mint",       "Ice-Blue & Deep Navy",   "#F3F7F9", "#DFF4F5", "#0F172A"},
-        {"aurum",    "Aurum Sage",        "Sage-Stone & Forest",    "#EDF1EE", "#102320", "#8ED3BC"},
-        {"obsidian", "Obsidian Orange",   "OLED Black & Flame",     "#0D0E10", "#161719", "#F26522"},
-        {"azure",    "Azure Blue",        "Blue Header & Navy",     "#0E7AFE", "#06B6D4", "#0C3C91"},
-        {"medaxis",  "MedAxis Bento",     "Ice-Blue & Royal Hero",  "#EEF4FC", "#3B82F6", "#FCA5A5"},
-        {"cream",    "Minimal Cream",     "Off-White & Orange",     "#F5F4F0", "#FFFFFF", "#F97316"},
-        {"emerald",  "Midnight Emerald",  "OLED Pine & Emerald",    "#080D0C", "#121917", "#10B981"},
-        {"pastel",   "Playful Pastel",    "Sky & Amber Gradients",  "#F1F5FD", "#38BDF8", "#F97316"},
-        {"lavender", "Lavender Obsidian", "Lavender & Black Hero",  "#E9EEFF", "#0B0B10", "#F5C451"},
-        {"coral",    "Editorial Coral",   "Sunset Hero & Charcoal", "#E96E47", "#F2F2F2", "#262626"}
+        // iOS 26 Liquid Glass Editions synced with Compose + Haze AmbientMeshBackdrop
+        {"ios26_sky",    "Liquid Glass Sky",    "iOS 26 Periwinkle & Sky", "#3B82F6", "#8B5CF6", "#F2F5FC"},
+        {"ios26_sunset", "Liquid Glass Sunset", "Warm Coral & Rose Glow",  "#F97316", "#EC4899", "#FCF6F3"},
+        {"ios26_mint",   "Liquid Glass Mint",   "Fresh Emerald & Teal",    "#10B981", "#06B6D4", "#F2FAF7"}
     };
 
     private static class HomeThemeSpec {
@@ -6180,17 +6166,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
 
     private String normalizeHomeThemeId(String id) {
-        if (id == null || id.isEmpty()) return "glass";
-        if ("glacier".equals(id)) return "medora";
-        if ("sage".equals(id)) return "aurum";
-        if ("frost".equals(id)) return "medaxis";
-        if ("pulse".equals(id)) return "cream";
-        if ("periwinkle".equals(id)) return "lavender";
-        if ("sunset".equals(id)) return "coral";
+        if (id == null || id.isEmpty()) return "ios26_sky";
+        if ("sunset".equals(id) || "coral".equals(id)) return "ios26_sunset";
+        if ("mint".equals(id) || "emerald".equals(id) || "medora".equals(id) || "aurum".equals(id)) return "ios26_mint";
         for (String[] def : HOME_THEME_DEFS) {
             if (def[0].equals(id)) return id;
         }
-        return "glass";
+        return "ios26_sky";
     }
 
     private String getActiveHomeThemeId() {
@@ -12129,7 +12111,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             nativeDockCard.setPadding(dpToPx(12), dpToPx(hideDupSearchOnBentoHome ? 5 : 11), dpToPx(12), dpToPx(8));
         }
         boolean hideForWebIme = !nativeToolbarOnHome && imeInsetPx > 0 && !dockInputFocused;
-        boolean showDock = !compactTop && !hideForFloat && !hideForWebIme && !hideForReader;
+        boolean showDock = !nativeToolbarOnHome && !compactTop && !hideForFloat && !hideForWebIme && !hideForReader;
         FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nativeDockWrap.getLayoutParams();
         dlp.bottomMargin = (showDock && imeInsetPx > 0) ? imeInsetPx : 0;
         nativeDockWrap.setLayoutParams(dlp);
@@ -12557,7 +12539,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         nativeHomeCol.setOrientation(android.widget.LinearLayout.VERTICAL);
         nativeHomeCol.setClipChildren(false);
         nativeHomeCol.setClipToPadding(false);
-        nativeHomeCol.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(136));
+        nativeHomeCol.setPadding(dpToPx(14), statusInsetPx + dpToPx(66), dpToPx(14), Math.max(dpToPx(168), navInsetPx + dpToPx(156)));
 
         // 0. CHROME HOME SECTION (shown when Home Layout == "chrome")
         nhChromeSection = buildChromeHomeSection();
@@ -13022,12 +13004,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         nativeHomeBlurOverlay.setVisibility(View.GONE);
         nativeHomeRoot.addView(nativeHomeBlurOverlay, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        nativeHomeRoot.addView(nativeHomeHost, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(View.GONE);
+        nativeHomeHost.setClipToPadding(false);
         try {
+            String initTh = getActiveHomeThemeId();
+            int initTint = "ios26_sunset".equals(initTh) ? 1 : ("ios26_mint".equals(initTh) ? 2 : 0);
+            com.smartbrowser.app.compose.SmartComposeHomeHost.syncTint(initTint);
             com.smartbrowser.app.compose.SmartComposeHomeHost.syncState(nativeToolbarDark, getBlockedTotalCountSafe());
             View composeHome = com.smartbrowser.app.compose.SmartComposeHomeHost.createHomeView(
                 this,
+                nativeHomeHost,
                 new com.smartbrowser.app.compose.SmartComposeCallbacks() {
                     @Override public void onNavigate(String urlOrQuery) {
                         runOnUiThread(() -> emitToolbarAction("navigate", urlOrQuery));
@@ -13064,15 +13050,25 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             styleNativeToolbar();
                         });
                     }
+                    @Override public void onTintChanged(int tintIdx) {
+                        runOnUiThread(() -> {
+                            String nextId = tintIdx == 1 ? "ios26_sunset" : (tintIdx == 2 ? "ios26_mint" : "ios26_sky");
+                            setActiveHomeThemeId(nextId);
+                            styleNativeHomeScreen();
+                            styleNativeToolbar();
+                        });
+                    }
                     @Override public int getBlockedCount() {
                         return getBlockedTotalCountSafe();
                     }
                 }
             );
-            nativeHomeHost.setVisibility(View.GONE);
             nativeHomeRoot.addView(composeHome, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) {
+            nativeHomeRoot.addView(nativeHomeHost, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
         applyHomeSectionVisibility();
         mountCountryLoadingOverlay();
         maybeShowFirstTimeCountryOnboarding();
@@ -16575,7 +16571,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         et.setOnFocusChangeListener((v, hasFocus) -> {
             ((android.widget.EditText) v).setCursorVisible(hasFocus);
             if (et == nhChromeSearchInput && nativeDockWrap != null) {
-                nativeDockWrap.setVisibility((hasFocus || readerEnabled) ? View.GONE : View.VISIBLE);
+                nativeDockWrap.setVisibility((hasFocus || readerEnabled || nativeToolbarOnHome) ? View.GONE : View.VISIBLE);
             }
             if (hasFocus) {
                 applyVisibleSearchCursor(et);
@@ -18894,6 +18890,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void styleNativeHomeScreen() {
         if (nativeHomeRoot == null || nativeHomeCol == null) return;
         applyNativeWallpaper(nativeActiveWpId, false);
+        try {
+            String curTh = getActiveHomeThemeId();
+            int tintIdx = "ios26_sunset".equals(curTh) ? 1 : ("ios26_mint".equals(curTh) ? 2 : 0);
+            com.smartbrowser.app.compose.SmartComposeHomeHost.syncTint(tintIdx);
+            com.smartbrowser.app.compose.SmartComposeHomeHost.syncState(nativeToolbarDark, getBlockedTotalCountSafe());
+        } catch (Throwable ignored) {}
     }
 
     private void updateSystemStatusBarForTone(boolean darkSurface) {
@@ -25342,7 +25344,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void applyHomeLayoutVisibility() {
         boolean chrome = isChromeHomeLayout();
         if (nhChromeSection != null) nhChromeSection.setVisibility(chrome ? View.VISIBLE : View.GONE);
-        if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(chrome ? View.GONE : View.VISIBLE);
+        if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(View.GONE);
         if (nhSmartQpCard != null) nhSmartQpCard.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartPillHsv != null) nhSmartPillHsv.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhYdCustBtn != null) nhYdCustBtn.setVisibility(chrome ? View.VISIBLE : View.GONE);
