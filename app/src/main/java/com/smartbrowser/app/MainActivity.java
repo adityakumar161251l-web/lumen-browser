@@ -6224,6 +6224,17 @@ public class MainActivity extends Activity {
         applyVdlSoftShadow(v, elevDp, shCol);
     }
 
+    private android.graphics.drawable.Drawable makeIos26GlassDrawable(boolean dark, int radiusDp, boolean elevated) {
+        int[] cols = dark
+            ? new int[]{ Color.argb(elevated ? 204 : 163, 46, 52, 70), Color.argb(elevated ? 196 : 133, 24, 28, 40), Color.argb(elevated ? 200 : 158, 38, 44, 62) }
+            : new int[]{ Color.argb(elevated ? 224 : 198, 255, 255, 255), Color.argb(elevated ? 208 : 148, 255, 255, 255), Color.argb(elevated ? 218 : 188, 255, 255, 255) };
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, cols);
+        gd.setCornerRadius(dpToPx(radiusDp));
+        gd.setStroke(dpToPx(1), dark ? Color.argb(46, 255, 255, 255) : Color.argb(232, 255, 255, 255));
+        return gd;
+    }
+
     private HomeThemeSpec getHomeThemeSpec(String rawId, boolean darkMode) {
         String id = normalizeHomeThemeId(rawId);
         HomeThemeSpec t = new HomeThemeSpec();
