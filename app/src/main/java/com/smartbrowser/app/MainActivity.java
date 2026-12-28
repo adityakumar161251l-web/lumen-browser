@@ -6608,40 +6608,40 @@ public class MainActivity extends Activity {
         if ("coral".equals(id)) {
             t.isGlass = false;
             t.effectiveDark = darkMode;
-            t.headerDark = true;
+            t.headerDark = darkMode;
             t.hasHeaderCircleTranslucent = true;
             t.hasTopHeroFade = true;
-            t.topHero1 = darkMode ? Color.parseColor("#9A4128") : Color.parseColor("#E96E47");
-            t.topHero2 = darkMode ? Color.parseColor("#4B2820") : Color.parseColor("#F4B293");
-            t.canvasTop = darkMode ? Color.parseColor("#141313") : Color.parseColor("#F2F2F2");
-            t.canvasMid = darkMode ? Color.parseColor("#121111") : Color.parseColor("#F2F2F2");
-            t.canvasBot = darkMode ? Color.parseColor("#0F0E0E") : Color.parseColor("#ECECEC");
-            t.cardBg = darkMode ? Color.parseColor("#1D1B1B") : Color.WHITE;
-            t.cardRim = darkMode ? Color.parseColor("#302C2A") : Color.parseColor("#E5E5E5");
-            t.pillBg = darkMode ? Color.parseColor("#292524") : Color.parseColor("#F2F1EF");
+            t.topHero1 = darkMode ? Color.parseColor("#A8472A") : Color.parseColor("#E8744A");
+            t.topHero2 = darkMode ? Color.parseColor("#542B20") : Color.parseColor("#F5B692");
+            t.canvasTop = darkMode ? Color.parseColor("#141313") : Color.parseColor("#F5F3F0");
+            t.canvasMid = darkMode ? Color.parseColor("#121111") : Color.parseColor("#F4F3F1");
+            t.canvasBot = darkMode ? Color.parseColor("#0F0E0E") : Color.parseColor("#EFECE8");
+            t.cardBg = darkMode ? Color.argb(226, 29, 27, 27) : Color.argb(196, 255, 255, 255);
+            t.cardRim = darkMode ? Color.argb(68, 255, 255, 255) : Color.argb(232, 255, 255, 255);
+            t.pillBg = darkMode ? Color.argb(210, 41, 37, 36) : Color.argb(190, 255, 255, 255);
             t.ink1 = darkMode ? Color.parseColor("#F5F5F4") : Color.parseColor("#1A1A1A");
-            t.ink2 = darkMode ? Color.parseColor("#A8A29E") : Color.parseColor("#6B7280");
+            t.ink2 = darkMode ? Color.parseColor("#A8A29E") : Color.parseColor("#6B6460");
             t.accent = Color.parseColor("#E86434");
-            t.accent2 = Color.parseColor("#262626");
-            t.activePillBg = darkMode ? Color.parseColor("#E86434") : Color.parseColor("#262626");
+            t.accent2 = Color.parseColor("#242427");
+            t.activePillBg = darkMode ? Color.parseColor("#E86434") : Color.parseColor("#242427");
             t.activePillInk = Color.WHITE;
-            t.qaTileBg1 = darkMode ? Color.parseColor("#292524") : Color.parseColor("#F5F5F5");
-            t.qaTileBg2 = darkMode ? Color.parseColor("#221F1E") : Color.parseColor("#EEEEEE");
-            t.qaTileRim = darkMode ? Color.parseColor("#36312F") : Color.parseColor("#E4E4E4");
+            t.qaTileBg1 = darkMode ? Color.parseColor("#292524") : Color.argb(235, 255, 255, 255);
+            t.qaTileBg2 = darkMode ? Color.parseColor("#221F1E") : Color.argb(220, 248, 246, 244);
+            t.qaTileRim = darkMode ? Color.parseColor("#36312F") : Color.argb(215, 255, 255, 255);
             t.hasSpecialWeather = true;
-            t.weatherBg1 = darkMode ? Color.parseColor("#1D1B1B") : Color.WHITE;
-            t.weatherBg2 = darkMode ? Color.parseColor("#1A1818") : Color.WHITE;
-            t.weatherInk1 = darkMode ? Color.parseColor("#F5F5F4") : Color.parseColor("#1A1A1A");
-            t.weatherInk2 = darkMode ? Color.parseColor("#A8A29E") : Color.parseColor("#6B7280");
-            t.wxCityBg = darkMode ? Color.argb(62, 232, 100, 52) : Color.parseColor("#FFEDD5");
-            t.wxCityInk = darkMode ? Color.parseColor("#FDBA74") : Color.parseColor("#C2410C");
-            t.wxPctBg = darkMode ? Color.argb(58, 244, 63, 94) : Color.parseColor("#FFE4E6");
-            t.wxPctInk = darkMode ? Color.parseColor("#FDA4AF") : Color.parseColor("#BE123C");
-            t.dockBg = darkMode ? Color.parseColor("#1A1818") : Color.WHITE;
-            t.dockRim = darkMode ? Color.parseColor("#302B29") : Color.parseColor("#E2E2E2");
-            t.omniBg = darkMode ? Color.parseColor("#292524") : Color.parseColor("#F3F2F0");
-            t.dockActiveBg = darkMode ? Color.parseColor("#E86434") : Color.parseColor("#262626");
-            t.dockActiveInk = Color.WHITE;
+            t.weatherBg1 = Color.parseColor("#F17B4E");
+            t.weatherBg2 = Color.parseColor("#DE5A33");
+            t.weatherInk1 = Color.WHITE;
+            t.weatherInk2 = Color.parseColor("#FFE8DE");
+            t.wxCityBg = Color.argb(68, 255, 255, 255);
+            t.wxCityInk = Color.WHITE;
+            t.wxPctBg = Color.argb(68, 255, 255, 255);
+            t.wxPctInk = Color.WHITE;
+            t.dockBg = darkMode ? Color.argb(232, 26, 24, 24) : Color.argb(226, 255, 255, 255);
+            t.dockRim = darkMode ? Color.argb(62, 255, 255, 255) : Color.argb(232, 255, 255, 255);
+            t.omniBg = darkMode ? Color.parseColor("#292524") : Color.argb(185, 244, 239, 235);
+            t.dockActiveBg = darkMode ? Color.parseColor("#E86434") : Color.argb(30, 232, 100, 52);
+            t.dockActiveInk = darkMode ? Color.WHITE : Color.parseColor("#E86434");
             t.floatFill1 = darkMode ? Color.argb(244, 34, 28, 26) : Color.argb(248, 255, 250, 247);
             t.floatFill2 = darkMode ? Color.argb(248, 24, 20, 19) : Color.argb(244, 247, 241, 237);
             t.floatRim = Color.argb(190, 232, 100, 52);
@@ -6709,11 +6709,24 @@ public class MainActivity extends Activity {
                     wave.close();
                     c.drawPath(wave, p);
                 } else if (th.hasTopHeroFade) {
-                    float heroH = dpToPx(310);
-                    p.setShader(new LinearGradient(0, 0, 0, heroH,
-                        new int[]{ th.topHero1, th.topHero2, Color.argb(0, Color.red(th.canvasTop), Color.green(th.canvasTop), Color.blue(th.canvasTop)) },
-                        new float[]{ 0f, 0.52f, 1f }, Shader.TileMode.CLAMP));
-                    c.drawRect(0, 0, w, heroH, p);
+                    float r1 = Math.max(w * 0.90f, dpToPx(330));
+                    p.setShader(new RadialGradient(w * 0.80f, dpToPx(86), r1,
+                        new int[]{
+                            Color.argb(198, Color.red(th.topHero1), Color.green(th.topHero1), Color.blue(th.topHero1)),
+                            Color.argb(122, Color.red(th.topHero2), Color.green(th.topHero2), Color.blue(th.topHero2)),
+                            Color.TRANSPARENT
+                        },
+                        new float[]{ 0f, 0.48f, 1f }, Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, dpToPx(430), p);
+
+                    float r2 = Math.max(w * 0.55f, dpToPx(200));
+                    p.setShader(new RadialGradient(w * 0.36f, dpToPx(18), r2,
+                        new int[]{
+                            Color.argb(85, Color.red(th.topHero2), Color.green(th.topHero2), Color.blue(th.topHero2)),
+                            Color.TRANSPARENT
+                        },
+                        new float[]{ 0f, 1f }, Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, w, dpToPx(260), p);
                 }
             }
             @Override public void setAlpha(int alpha) { p.setAlpha(alpha); }
@@ -12392,7 +12405,9 @@ public class MainActivity extends Activity {
                         if (sub instanceof NativeLineIconView) {
                             boolean isHomeActive = nativeToolbarOnHome && !inc && (ch == nativeDockHomeBtn);
                             if (ch == nativeDockHomeBtn) {
-                                ch.setBackground(isHomeActive ? makeRoundBg(dockTh.dockActiveBg, 99, Color.TRANSPARENT, 0) : null);
+                                ch.setBackground(isHomeActive
+                                    ? new android.graphics.drawable.InsetDrawable(makeRoundBg(dockTh.dockActiveBg, 99, Color.TRANSPARENT, 0), dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3))
+                                    : null);
                             }
                             int cUse = isHomeActive
                                 ? dockTh.dockActiveInk
@@ -19189,7 +19204,7 @@ public class MainActivity extends Activity {
         } else if ("nhBentoQaCard".equals(tag) || "nhBentoWxCard".equals(tag) || "nhBentoCricCard".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeLumenGlassDrawable(dark, 22, false));
             if (solid) {
-                if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+                if (Build.VERSION.SDK_INT >= 21) v.setElevation(Color.alpha(cardBg) < 250 ? 0f : dpToPx(2));
             } else {
                 applyLumenFloatingShadow(v, dark, false);
             }
@@ -19212,14 +19227,28 @@ public class MainActivity extends Activity {
         } else if ("nhChromeSearchBar".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(cardBg, 99, rimUse, 1) : makeLumenGlassDrawable(dark, 99, false));
             if (solid) {
-                if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+                if (Build.VERSION.SDK_INT >= 21) v.setElevation(Color.alpha(cardBg) < 250 ? 0f : dpToPx(2));
             } else {
                 applyLumenFloatingShadow(v, dark, false);
             }
         } else if ("nhChromeCircle".equals(tag)) {
-            v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeLumenGlassDrawable(dark, 99, false));
-            if (Build.VERSION.SDK_INT >= 21) {
-                v.setElevation(solid ? dpToPx(2) : 0f);
+            if (!activeTh.isGlass && activeTh.hasHeaderCircleTranslucent) {
+                int cFill = activeTh.headerDark ? Color.argb(68, 255, 255, 255) : Color.argb(132, 255, 255, 255);
+                int cRim  = activeTh.headerDark ? Color.argb(105, 255, 255, 255) : Color.argb(215, 255, 255, 255);
+                v.setBackground(makeRoundBg(cFill, 99, cRim, 1));
+                if (Build.VERSION.SDK_INT >= 21) v.setElevation(0f);
+                if (v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0 && ((ViewGroup) v).getChildAt(0) instanceof NativeLineIconView) {
+                    NativeLineIconView hIc = (NativeLineIconView) ((ViewGroup) v).getChildAt(0);
+                    int icCol = activeTh.headerDark ? Color.WHITE : activeTh.ink1;
+                    hIc.p.setColor(icCol);
+                    hIc.fillP.setColor(icCol);
+                    hIc.invalidate();
+                }
+            } else {
+                v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeLumenGlassDrawable(dark, 99, false));
+                if (Build.VERSION.SDK_INT >= 21) {
+                    v.setElevation(solid ? dpToPx(2) : 0f);
+                }
             }
         } else if ("nhNewsThumbSoft".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#111114") : Color.parseColor("#222226")) : Color.parseColor("#E5E7EB"), 14, 0, 0));
