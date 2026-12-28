@@ -6220,7 +6220,7 @@ public class MainActivity extends Activity {
                         ? new int[]{ Color.argb(189, 52, 58, 78), Color.argb(158, 26, 30, 44), Color.argb(176, 38, 44, 62) }
                         : new int[]{ Color.argb(163, 46, 52, 70), Color.argb(133, 24, 28, 40), Color.argb(158, 38, 44, 62) })
                     : (elevated
-                        ? new int[]{ Color.argb(210, 255, 255, 255), Color.argb(154, 248, 251, 255), Color.argb(192, 255, 255, 255) }
+                        ? new int[]{ Color.argb(246, 255, 255, 255), Color.argb(236, 248, 251, 255), Color.argb(242, 255, 255, 255) }
                         : new int[]{ Color.argb(184, 255, 255, 255), Color.argb(118, 255, 255, 255), Color.argb(158, 255, 255, 255) });
 
                 c.save();
@@ -12685,7 +12685,7 @@ public class MainActivity extends Activity {
         ydTitle.setTextSize(19.5f); ydTitle.setTypeface(null, android.graphics.Typeface.BOLD); ydTitle.setTag("nhYdTitle");
         ydHead.addView(ydTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ydCust = new TextView(this);
-        ydCust.setText("Customize");
+        ydCust.setText("Edit");
         ydCust.setTag("nhCustomizePill");
         ydCust.setTextColor(Color.parseColor("#007AFF")); ydCust.setTextSize(12.5f); ydCust.setTypeface(null, android.graphics.Typeface.BOLD);
         ydCust.setPadding(dpToPx(12), dpToPx(5), dpToPx(12), dpToPx(5));
@@ -12767,6 +12767,12 @@ public class MainActivity extends Activity {
         nhSyncCats = this::rebuildHomeCategoryPills;
         rebuildHomeCategoryPills();
         catHsv.addView(nhCatRow);
+        catHsv.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), view.getHeight() / 2f);
+            }
+        });
+        catHsv.setClipToOutline(true);
         android.widget.LinearLayout.LayoutParams chLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         chLp.bottomMargin = dpToPx(16);
         hub.addView(catHsv, chLp);
@@ -19489,7 +19495,7 @@ public class MainActivity extends Activity {
             item.setClipToPadding(false);
 
             FrameLayout tile = buildUniformQuickPageTile(qPages.get(i)[0], label, url, dark, 52);
-            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(52)));
+            item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)));
 
             TextView lbl = new TextView(this);
             lbl.setText(label);
@@ -19504,8 +19510,8 @@ public class MainActivity extends Activity {
             item.setOnClickListener(v -> emitToolbarAction("navigate", url));
             item.setOnLongClickListener(v -> { showQuickPageLongPressMenu(label, url); return true; });
 
-            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(66), ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) ilp.leftMargin = dpToPx(8);
+            android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(56), ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) ilp.leftMargin = dpToPx(5);
             nhQpRow.addView(item, ilp);
         }
         // '+' Add Custom Quick Page tile at the end
@@ -19523,7 +19529,7 @@ public class MainActivity extends Activity {
         plusTv.setTypeface(null, android.graphics.Typeface.BOLD);
         plusTv.setGravity(android.view.Gravity.CENTER);
         addTile.addView(plusTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(52)));
+        addCol.addView(addTile, new android.widget.LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)));
         TextView addLbl = new TextView(this);
         addLbl.setText("Add");
         addLbl.setTextSize(11.5f);
@@ -19534,8 +19540,8 @@ public class MainActivity extends Activity {
         addCol.addView(addLbl);
         addCol.setOnClickListener(v -> openAddQuickPageDialog(null));
         rebuildChromeQuickShortcutsRow();
-        android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(dpToPx(62), ViewGroup.LayoutParams.WRAP_CONTENT);
-        aLp.leftMargin = dpToPx(8);
+        android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(dpToPx(56), ViewGroup.LayoutParams.WRAP_CONTENT);
+        aLp.leftMargin = dpToPx(5);
         nhQpRow.addView(addCol, aLp);
     }
 
@@ -25172,7 +25178,7 @@ public class MainActivity extends Activity {
         if (nhSmartHeaderPill != null) nhSmartHeaderPill.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartQpCard != null) nhSmartQpCard.setVisibility(chrome ? View.GONE : View.VISIBLE);
         if (nhSmartPillHsv != null) nhSmartPillHsv.setVisibility(chrome ? View.GONE : View.VISIBLE);
-        if (nhYdCustBtn != null) nhYdCustBtn.setVisibility(chrome ? View.VISIBLE : View.GONE);
+        if (nhYdCustBtn != null) nhYdCustBtn.setVisibility(View.VISIBLE);
         applyHomeSectionVisibility();
         if (chrome) {
             if (nhBentoGreetTv != null) nhBentoGreetTv.setText(getNativeGreeting());
