@@ -6180,6 +6180,8 @@ public class MainActivity extends Activity {
         int topGlow1, topGlow2;
         boolean hasHeaderCircleTranslucent;
         boolean headerCircleLightIcons;
+        boolean isIos26;
+        int orb1, orb2, orb3;
     }
 
     private String normalizeHomeThemeId(String id) {
