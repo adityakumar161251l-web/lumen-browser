@@ -334,7 +334,7 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
             else startService(i);
         } catch (Exception e) {
-            Toast.makeText(this, "Could not start App-Only DNS", Toast.LENGTH_SHORT).show();
+            showIosToast("Could not start App-Only DNS");
         }
     }
 
@@ -2081,7 +2081,7 @@ public class MainActivity extends Activity {
 
     private void enterPipModeNow() {
         if (Build.VERSION.SDK_INT < 26) {
-            Toast.makeText(this, "PiP requires Android 8+", Toast.LENGTH_SHORT).show();
+            showIosToast("PiP requires Android 8+");
             return;
         }
         try {
@@ -2094,7 +2094,7 @@ public class MainActivity extends Activity {
             enterPictureInPictureMode(buildPipParams(pipIsPlaying));
         } catch (Throwable e) {
             pipTransitionPending = false;
-            Toast.makeText(this, "Picture-in-Picture unavailable", Toast.LENGTH_SHORT).show();
+            showIosToast("Picture-in-Picture unavailable");
         }
     }
 
@@ -2485,7 +2485,7 @@ public class MainActivity extends Activity {
                     }
                     clearBlurAndDismiss.run();
                 } else {
-                    Toast.makeText(MainActivity.this, "Incorrect PIN code", Toast.LENGTH_SHORT).show();
+                    showIosToast("Incorrect PIN code");
                     pinEt.setText("");
                 }
             });
@@ -2514,7 +2514,7 @@ public class MainActivity extends Activity {
                     clearBlurAndDismiss.run();
                     openFallbackPinSetupDialog(true, null);
                 } else {
-                    Toast.makeText(MainActivity.this, "No Fallback PIN set in Privacy & Biometric Lock", Toast.LENGTH_SHORT).show();
+                    showIosToast("No Fallback PIN set in Privacy & Biometric Lock");
                 }
             });
 
@@ -3818,7 +3818,7 @@ public class MainActivity extends Activity {
                     Intent ext = new Intent(Intent.ACTION_VIEW, uri);
                     startActivity(ext);
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "No app found to open link", Toast.LENGTH_SHORT).show();
+                    showIosToast("No app found to open link");
                 }
                 return true;
             }
@@ -4167,7 +4167,7 @@ public class MainActivity extends Activity {
                     return true;
                 } catch (Exception e) {
                     fileUploadCallback = null;
-                    Toast.makeText(MainActivity.this, "Cannot open file chooser", Toast.LENGTH_SHORT).show();
+                    showIosToast("Cannot open file chooser");
                     return false;
                 }
             }
@@ -4368,14 +4368,14 @@ public class MainActivity extends Activity {
                     handleAbortChunkedDownload(token, reason);
                 }
                 @JavascriptInterface public void onBlobDownloadFailed(final String reason) {
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed: " + (reason != null ? reason : "blob error"), Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Download failed: " + (reason != null ? reason : "blob error")));
                 }
                 @JavascriptInterface public void onImagePickedForSearch(final String imgUrl) {
                     runOnUiThread(() -> {
                         if (imgUrl != null && !imgUrl.isEmpty()) {
                             openReverseImageEngineSheet(imgUrl);
                         } else {
-                            Toast.makeText(MainActivity.this, "Could not read image URL", Toast.LENGTH_SHORT).show();
+                            showIosToast("Could not read image URL");
                         }
                     });
                 }
@@ -4425,13 +4425,13 @@ public class MainActivity extends Activity {
                         try {
                             String pageUrl = nativeCurrentPageUrl != null ? nativeCurrentPageUrl.toLowerCase(java.util.Locale.US) : "";
                             if (pageUrl.contains("youtube.com") || pageUrl.contains("youtu.be")) {
-                                android.widget.Toast.makeText(MainActivity.this, "YouTube video downloads are not supported", android.widget.Toast.LENGTH_SHORT).show();
+                                showIosToast("YouTube video downloads are not supported");
                                 return;
                             }
                             handleDirectVideoAssistantDownload(rawUrl);
                         } catch (Throwable t) {
                             android.util.Log.w("SmartVA", "downloadActiveVideo failed", t);
-                            android.widget.Toast.makeText(MainActivity.this, "Could not start video download", android.widget.Toast.LENGTH_SHORT).show();
+                            showIosToast("Could not start video download");
                         }
                     });
                 }
@@ -4440,7 +4440,7 @@ public class MainActivity extends Activity {
                         try {
                             String pageUrl = nativeCurrentPageUrl != null ? nativeCurrentPageUrl.toLowerCase(java.util.Locale.US) : "";
                             if (pageUrl.contains("youtube.com") || pageUrl.contains("youtu.be")) {
-                                android.widget.Toast.makeText(MainActivity.this, "YouTube video downloads are not supported", android.widget.Toast.LENGTH_SHORT).show();
+                                showIosToast("YouTube video downloads are not supported");
                                 return;
                             }
                             org.json.JSONObject jo = (jsonMeta != null && !jsonMeta.isEmpty()) ? new org.json.JSONObject(jsonMeta) : new org.json.JSONObject();
@@ -4451,7 +4451,7 @@ public class MainActivity extends Activity {
                             handleDirectVideoAssistantDownloadEx(url, assetId, audioUrl, playTs);
                         } catch (Throwable t) {
                             android.util.Log.w("SmartVA", "downloadActiveVideoEx failed", t);
-                            android.widget.Toast.makeText(MainActivity.this, "Could not start video download", android.widget.Toast.LENGTH_SHORT).show();
+                            showIosToast("Could not start video download");
                         }
                     });
                 }
@@ -4551,10 +4551,10 @@ public class MainActivity extends Activity {
                                 i.putExtra(BgMediaService.EXTRA_TITLE, (title != null && !title.isEmpty()) ? title : "Smart Player Audio");
                                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
                                 else startService(i);
-                                android.widget.Toast.makeText(MainActivity.this, "Background Audio ON", android.widget.Toast.LENGTH_SHORT).show();
+                                showIosToast("Background Audio ON");
                             } else {
                                 stopBgService();
-                                android.widget.Toast.makeText(MainActivity.this, "Background Audio OFF", android.widget.Toast.LENGTH_SHORT).show();
+                                showIosToast("Background Audio OFF");
                             }
                             if (activeContentWebView != null) {
                                 activeContentWebView.evaluateJavascript("if(window.__smartSetBgState)window.__smartSetBgState(" + turnOn + ");", null);
@@ -4688,7 +4688,7 @@ public class MainActivity extends Activity {
             if (granted) {
                 openInAppQrScannerDialog();
             } else {
-                android.widget.Toast.makeText(this, "Camera permission is required to scan QR codes", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast("Camera permission is required to scan QR codes");
             }
         }
     }
@@ -4718,7 +4718,7 @@ public class MainActivity extends Activity {
                 launchDnsVpnService(pendingDohUrl, pendingDnsName);
             } else {
                 notifyDnsStatusChanged(false, "Off", LumenDnsVpnService.getResolvedCount());
-                Toast.makeText(this, "VPN permission needed for App-Only DNS", Toast.LENGTH_SHORT).show();
+                showIosToast("VPN permission needed for App-Only DNS");
             }
         } else if (requestCode == REQ_IMPORT_BOOKMARKS) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
@@ -4994,7 +4994,7 @@ public class MainActivity extends Activity {
             String ref = "smart:" + item.id;
             // v85: SmartDownloadManager already tracks all downloads natively
         } catch (Exception e) {
-            Toast.makeText(this, "Download failed", Toast.LENGTH_SHORT).show();
+            showIosToast("Download failed");
         }
     }
 
@@ -5162,7 +5162,7 @@ public class MainActivity extends Activity {
                 // Global download listener already displays the sleek bottom Open bar (no duplicate Toast overlap)
             } catch (Throwable e) {
                 if (sess.tempFile != null && sess.tempFile.exists()) { try { sess.tempFile.delete(); } catch (Throwable ignored) {} }
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Download failed"));
             }
         }).start();
     }
@@ -5180,7 +5180,7 @@ public class MainActivity extends Activity {
                 try { sess.tempFile.delete(); } catch (Throwable ignored) {}
             }
         }
-        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
+        runOnUiThread(() -> showIosToast("Download failed"));
     }
 
     /** v175: Hook URL.createObjectURL, URL.revokeObjectURL & <a download> click so AI Studio audio & large blobs stay alive & cached */
@@ -5346,7 +5346,7 @@ public class MainActivity extends Activity {
                 SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(tmp, name, mime);
             } catch (Throwable e) {
                 if (tmp != null && tmp.exists()) { try { tmp.delete(); } catch (Throwable ignored) {} }
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Download failed", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Download failed"));
             }
         }).start();
     }
@@ -5599,12 +5599,12 @@ public class MainActivity extends Activity {
     private void toggleReaderTts(final String text) {
         if (readerTtsSpeaking) {
             stopReaderTtsNow();
-            Toast.makeText(this, "Stopped reading aloud", Toast.LENGTH_SHORT).show();
+            showIosToast("Stopped reading aloud");
             return;
         }
         final String clean = text != null ? text.replaceAll("\\s+", " ").trim() : "";
         if (clean.isEmpty()) {
-            Toast.makeText(this, "No article text to read", Toast.LENGTH_SHORT).show();
+            showIosToast("No article text to read");
             return;
         }
         final String speakText = clean.length() > 3800 ? clean.substring(0, 3800) : clean;
@@ -5616,17 +5616,17 @@ public class MainActivity extends Activity {
                         readerTts.setSpeechRate(1.0f);
                         readerTtsSpeaking = true;
                         readerTts.speak(speakText, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "sb_reader_tts");
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Reading article aloud…", Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("Reading article aloud…"));
                     } catch (Throwable ignored) {}
                 } else {
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Text-to-Speech unavailable", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Text-to-Speech unavailable"));
                 }
             });
         } else {
             try {
                 readerTtsSpeaking = true;
                 readerTts.speak(speakText, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "sb_reader_tts");
-                Toast.makeText(this, "Reading article aloud…", Toast.LENGTH_SHORT).show();
+                showIosToast("Reading article aloud…");
             } catch (Throwable ignored) {}
         }
     }
@@ -6097,6 +6097,10 @@ public class MainActivity extends Activity {
             applyLiquidElevation(v, 4, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(28, 15, 23, 42));
         } else {
             v.setElevation(0f);
+            if (Build.VERSION.SDK_INT >= 28) {
+                v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+                v.setOutlineSpotShadowColor(Color.TRANSPARENT);
+            }
         }
     }
 
@@ -6133,6 +6137,81 @@ public class MainActivity extends Activity {
         int inset = Math.max(1, dpToPx(1));
         ld.setLayerInset(1, inset, inset, inset, inset);
         return ld;
+    }
+
+    /**
+     * Selected iOS 26 liquid-glass card with opaque outline (alpha 1.0f) so Android's
+     * genuine GPU elevation shadow (applyHomeSoftShadow) renders identically to Privacy Report & Home cards.
+     */
+    private android.graphics.drawable.Drawable makeIos26SelectedGlassDrawable(
+            final boolean dark, final int radiusDp, final int accentCol) {
+        final float d = getResources().getDisplayMetrics().density;
+        final boolean amoled = dark && isAmoledBlackEnabled();
+        final int fillCol = dark
+            ? (amoled ? Color.parseColor("#12192A") : Color.parseColor("#1B263B"))
+            : Color.parseColor("#EEF5FF");
+        final int rimCol = Color.argb(dark ? 215 : 205,
+            Color.red(accentCol), Color.green(accentCol), Color.blue(accentCol));
+        return new android.graphics.drawable.Drawable() {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint rimP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF rf = new RectF();
+
+            @Override public void draw(Canvas c) {
+                android.graphics.Rect b = getBounds();
+                if (b.isEmpty()) return;
+                float strokePx = 1.9f * d;
+                float ins = strokePx * 0.5f;
+                rf.set(b.left + ins, b.top + ins, b.right - ins, b.bottom - ins);
+                float r = radiusDp >= 90 ? Math.min(rf.width(), rf.height()) * 0.5f : radiusDp * d;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(fillCol);
+                c.drawRoundRect(rf, r, r, p);
+                rimP.setStyle(Paint.Style.STROKE);
+                rimP.setStrokeWidth(strokePx);
+                rimP.setColor(rimCol);
+                c.drawRoundRect(rf, r, r, rimP);
+            }
+
+            @Override public void getOutline(android.graphics.Outline outline) {
+                android.graphics.Rect b = getBounds();
+                if (b.isEmpty()) return;
+                float r = radiusDp >= 90 ? Math.min(b.width(), b.height()) * 0.5f : radiusDp * d;
+                outline.setRoundRect(b.left, b.top, b.right, b.bottom, r);
+                outline.setAlpha(1.0f);
+            }
+
+            @Override public void setAlpha(int alpha) { p.setAlpha(alpha); rimP.setAlpha(alpha); }
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); rimP.setColorFilter(cf); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    /** Ultra-subtle 1px translucent hairline drawn ABOVE flag ImageView so white stripes stay readable (not a solid border) */
+    private android.graphics.drawable.Drawable makeFlagEdgeRimOverlay(
+            final boolean isDark, final boolean isOval, final int radiusDp) {
+        final float d = getResources().getDisplayMetrics().density;
+        return new android.graphics.drawable.Drawable() {
+            private final Paint rimP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF rf = new RectF();
+
+            @Override public void draw(Canvas c) {
+                android.graphics.Rect b = getBounds();
+                if (b.isEmpty()) return;
+                float stroke = Math.max(1f, 0.7f * d);
+                float ins = stroke * 0.5f;
+                rf.set(b.left + ins, b.top + ins, b.right - ins, b.bottom - ins);
+                float r = isOval ? Math.min(rf.width(), rf.height()) * 0.5f : radiusDp * d;
+                rimP.setStyle(Paint.Style.STROKE);
+                rimP.setStrokeWidth(stroke);
+                rimP.setColor(isDark ? Color.argb(42, 255, 255, 255) : Color.argb(20, 15, 23, 42));
+                c.drawRoundRect(rf, r, r, rimP);
+            }
+
+            @Override public void setAlpha(int alpha) { rimP.setAlpha(alpha); }
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) { rimP.setColorFilter(cf); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
     }
 
     private boolean isAndroidUiStyle() {
@@ -6202,6 +6281,10 @@ public class MainActivity extends Activity {
         if (v == null || Build.VERSION.SDK_INT < 21) return;
         if (elevDp <= 0) {
             v.setElevation(0f);
+            if (Build.VERSION.SDK_INT >= 28) {
+                v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+                v.setOutlineSpotShadowColor(Color.TRANSPARENT);
+            }
             return;
         }
         boolean dark = (th != null && th.effectiveDark);
@@ -7475,6 +7558,8 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout adCapRow = new android.widget.LinearLayout(this);
             adCapRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             adCapRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            adCapRow.setClipChildren(false);
+            adCapRow.setClipToPadding(false);
             adCapRow.setBackground(menuSolid ? mBg(glassFill, 19f, glassStroke, 1.1f) : makeIos26GlassDrawable(isDark, 19, true));
             adCapRow.setPadding(mp(12f), mp(10f), mp(12f), mp(10f));
             applyLiquidElevation(adCapRow, isDark ? 4 : 3, tileShadow);
@@ -7617,22 +7702,49 @@ public class MainActivity extends Activity {
 
 
 
+    private void applyRoundedShadowOutline(final View v, final int radiusDp) {
+        if (v == null || Build.VERSION.SDK_INT < 21) return;
+        v.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                int w = view.getWidth();
+                int h = view.getHeight();
+                if (w <= 0 || h <= 0) return;
+                float r = radiusDp >= 90
+                    ? Math.min(w, h) * 0.5f
+                    : Math.min(dpToPx(radiusDp), Math.min(w, h) * 0.5f);
+                outline.setRoundRect(0, 0, w, h, r);
+                outline.setAlpha(1.0f);
+            }
+        });
+    }
+
     private void applyLiquidElevation(View v, int dp, int shadowColor) {
-        if (Build.VERSION.SDK_INT >= 21) {
-            int a = Color.alpha(shadowColor);
-            boolean isLightShadow = a > 0 && a <= 65;
-            int effDp = isLightShadow ? Math.min(Math.max(dp, 3), 5) : Math.min(Math.max(dp, 3), 7);
-            v.setElevation(dpToPx(effDp));
-            if (Build.VERSION.SDK_INT >= 28 && shadowColor != 0) {
+        if (v == null || Build.VERSION.SDK_INT < 21) return;
+        if (dp <= 0) {
+            v.setElevation(0f);
+            if (Build.VERSION.SDK_INT >= 28) {
+                v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+                v.setOutlineSpotShadowColor(Color.TRANSPARENT);
+            }
+            return;
+        }
+        int a = Color.alpha(shadowColor);
+        boolean isLightShadow = a > 0 && a <= 65;
+        int effDp = isLightShadow ? Math.min(Math.max(dp, 3), 5) : Math.min(Math.max(dp, 3), 7);
+        v.setElevation(dpToPx(effDp));
+        if (Build.VERSION.SDK_INT >= 28) {
+            v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+            if (shadowColor != 0) {
                 if (isLightShadow) {
-                    v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
                     v.setOutlineSpotShadowColor(Color.argb(Math.max(32, Math.min(48, a + 10)),
                         Color.red(shadowColor), Color.green(shadowColor), Color.blue(shadowColor)));
                 } else {
-                    v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
                     v.setOutlineSpotShadowColor(Color.argb(Math.min(165, Math.max(a, 125)),
                         Color.red(shadowColor), Color.green(shadowColor), Color.blue(shadowColor)));
                 }
+            } else {
+                v.setOutlineSpotShadowColor(Color.argb(64, 15, 23, 42));
             }
         }
     }
@@ -7652,6 +7764,7 @@ public class MainActivity extends Activity {
             new int[]{ Color.parseColor(c1Hex), Color.parseColor(c2Hex) });
         gd.setCornerRadius(dpToPx(radiusDp));
         box.setBackground(gd);
+        applyRoundedShadowOutline(box, radiusDp);
         applyLiquidElevation(box, 3, shadowColor);
         NativeLineIconView iv = new NativeLineIconView(this, iconKind, Color.WHITE, 1.9f);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dpToPx(iconDp), dpToPx(iconDp));
@@ -7663,9 +7776,17 @@ public class MainActivity extends Activity {
     private FrameLayout makeIosLiquidSwitch(boolean isDark, boolean initialOn, java.util.function.Consumer<Boolean> onToggle) {
         final boolean[] st = new boolean[]{ initialOn };
         final FrameLayout track = new FrameLayout(this);
+        track.setClipChildren(false);
+        track.setClipToPadding(false);
+        applyRoundedShadowOutline(track, 99);
         final View thumb = new View(this);
         thumb.setBackground(makeRoundBg(Color.WHITE, 99, 0, 0));
+        applyRoundedShadowOutline(thumb, 99);
         if (Build.VERSION.SDK_INT >= 21) thumb.setElevation(dpToPx(2));
+        if (Build.VERSION.SDK_INT >= 28) {
+            thumb.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+            thumb.setOutlineSpotShadowColor(Color.argb(isDark ? 105 : 44, 15, 23, 42));
+        }
         final FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24));
         tlp.gravity = android.view.Gravity.CENTER_VERTICAL;
         tlp.leftMargin = dpToPx(3);
@@ -8361,9 +8482,9 @@ public class MainActivity extends Activity {
 
         android.widget.LinearLayout body = new android.widget.LinearLayout(this);
         body.setOrientation(android.widget.LinearLayout.VERTICAL);
-        body.setClipChildren(true);
-        body.setClipToPadding(true);
-        body.setPadding(dpToPx(1), dpToPx(2), dpToPx(1), dpToPx(4));
+        body.setClipChildren(false);
+        body.setClipToPadding(false);
+        body.setPadding(dpToPx(4), dpToPx(2), dpToPx(4), dpToPx(10));
 
         if (maxHeightRatio > 0f) {
             final int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * maxHeightRatio);
@@ -8375,7 +8496,7 @@ public class MainActivity extends Activity {
             };
             sv.setVerticalScrollBarEnabled(false);
             sv.setClipChildren(true);
-            sv.setClipToPadding(true);
+            sv.setClipToPadding(false);
             sv.setVerticalFadingEdgeEnabled(false);
             sv.addView(body);
             sheet.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -8417,7 +8538,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    /** Wires transparent edge-to-edge bottom window, RenderEffect root blur, and true iOS spring entry */
+    /** Wires transparent edge-to-edge bottom window (no black nav bar), RenderEffect root blur, and true iOS spring entry */
     private void attachIosSheetWindowSetup(final android.app.Dialog dlg, final View containerView, final View animSheet, final boolean isDark) {
         if (dlg == null) return;
         try {
@@ -8426,11 +8547,66 @@ public class MainActivity extends Activity {
                 win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
                 win.setGravity(android.view.Gravity.BOTTOM);
                 win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                win.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                    | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+                win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                win.setStatusBarColor(Color.TRANSPARENT);
+                win.setNavigationBarColor(Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    win.setStatusBarContrastEnforced(false);
+                    win.setNavigationBarContrastEnforced(false);
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    win.setDecorFitsSystemWindows(false);
+                    WindowInsetsController ctrl = win.getInsetsController();
+                    if (ctrl != null) {
+                        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        ctrl.setSystemBarsAppearance(isDark ? 0 : mask, mask);
+                    }
+                } else {
+                    int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                    if (!isDark) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                    win.getDecorView().setSystemUiVisibility(flags);
+                }
                 applyUniformDialogDimAndBlur(win, isDark);
                 win.setWindowAnimations(0);
             }
         } catch (Throwable ignored) {}
         if (containerView == null) return;
+        if (Build.VERSION.SDK_INT >= 20) {
+            final int origL = containerView.getPaddingLeft();
+            final int origT = containerView.getPaddingTop();
+            final int origR = containerView.getPaddingRight();
+            final int origB = containerView.getPaddingBottom();
+            containerView.setOnApplyWindowInsetsListener((v, insets) -> {
+                if (insets == null) return insets;
+                int imeB = 0;
+                int navB = 0;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    imeB = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                    navB = insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom;
+                } else {
+                    int sysB = insets.getSystemWindowInsetBottom();
+                    if (sysB > Math.max(navInsetPx + dpToPx(24), dpToPx(80))) {
+                        imeB = sysB;
+                    } else {
+                        navB = sysB;
+                    }
+                }
+                int targetB = (imeB > 0)
+                    ? (imeB + dpToPx(10))
+                    : Math.max(origB, Math.max(navB, navInsetPx) + dpToPx(8));
+                if (v.getPaddingBottom() != targetB) {
+                    v.setPadding(origL, origT, origR, targetB);
+                    v.post(() -> { try { if (v.isAttachedToWindow()) v.requestApplyInsets(); } catch (Throwable ignored) {} });
+                }
+                return v.onApplyWindowInsets(insets);
+            });
+        }
         containerView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             private boolean counted = false;
             @Override
@@ -8444,6 +8620,10 @@ public class MainActivity extends Activity {
                         rootLayout.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
                             24f, 24f, android.graphics.Shader.TileMode.CLAMP));
                     } catch (Throwable ignored) {}
+                }
+                if (Build.VERSION.SDK_INT >= 20) {
+                    try { v.requestApplyInsets(); } catch (Throwable ignored) {}
+                    v.post(() -> { try { if (v.isAttachedToWindow()) v.requestApplyInsets(); } catch (Throwable ignored) {} });
                 }
                 animateIosSheetEnter(animSheet != null ? animSheet : v);
             }
@@ -8718,7 +8898,7 @@ public class MainActivity extends Activity {
         wrap.setClipChildren(false);
         wrap.setClipToPadding(false);
         int sidePx = dpToPx(11);
-        int botPx  = dpToPx(14);
+        int botPx  = Math.max(dpToPx(14), navInsetPx + dpToPx(8));
         wrap.setPadding(sidePx, dpToPx(8), sidePx, botPx);
         wrap.addView(sheet, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -8756,6 +8936,8 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
         row.setBackground(makeLiquidGlassCard(isDark, 22));
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
         applyLiquidElevation(row, 4, isDark ? Color.argb(95, 0, 0, 0) : Color.argb(34, 15, 23, 42));
@@ -8787,11 +8969,14 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
         row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
         int rawCol = parseColorSafe(c1Hex, getActiveAccentColor(isDark));
         FrameLayout ico = makeIconBox(iconKind, podIconColor(isDark, rawCol), Color.TRANSPARENT, 38, 19, 99);
         ico.setBackground(makeWhiteCirclePodBg(isDark));
+        applyRoundedShadowOutline(ico, 12);
         applyLiquidElevation(ico, 3, isDark ? Color.argb(85, 0, 0, 0) : Color.argb(36, 15, 23, 42));
         android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
         ilp.rightMargin = dpToPx(12);
@@ -8962,7 +9147,7 @@ public class MainActivity extends Activity {
                     pi.addCategory(Intent.CATEGORY_OPENABLE);
                     pi.setType("text/html");
                     startActivityForResult(pi, REQ_IMPORT_BOOKMARKS);
-                } catch (Throwable e) { Toast.makeText(MainActivity.this, "File picker unavailable", Toast.LENGTH_SHORT).show(); }
+                } catch (Throwable e) { showIosToast("File picker unavailable"); }
             });
             android.widget.LinearLayout.LayoutParams iLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             iLp.rightMargin = dpToPx(8);
@@ -9394,10 +9579,10 @@ public class MainActivity extends Activity {
         final HomeThemeSpec activeTh = getHomeThemeSpec(getActiveHomeThemeId(), isDark);
         final int topBase = isDark
             ? (amoled ? Color.argb(248, 8, 10, 16) : Color.argb(246, 15, 20, 33))
-            : Color.argb(248, 255, 255, 255);
+            : Color.argb(250, 238, 243, 251);
         final int botBase = isDark
             ? (amoled ? Color.argb(250, 5, 7, 12) : Color.argb(250, 10, 14, 24))
-            : Color.argb(242, 243, 247, 255);
+            : Color.argb(248, 230, 236, 248);
         final int tintA = activeTh.isIos26 ? activeTh.orb1
             : (isDark ? Color.argb(24, 37, 99, 235) : Color.argb(30, 96, 165, 250));
         final int tintB = activeTh.isIos26 ? activeTh.orb2
@@ -10307,6 +10492,7 @@ public class MainActivity extends Activity {
                 isDark ? Color.parseColor("#93C5FD") : accentCol,
                 v -> {
                     String nxt = getNextNativeWallpaperId(nativeActiveWpId);
+                    syncIos26ThemeForWallpaper(nxt);
                     applyNativeWallpaper(nxt, true);
                     emitSheetAction("selectWallpaper", nxt);
                     if (refreshGridsRef[0] != null) refreshGridsRef[0].run();
@@ -10502,6 +10688,7 @@ public class MainActivity extends Activity {
                 tile.addView(cap, capLp);
 
                 tile.setOnClickListener(v -> {
+                    syncIos26ThemeForWallpaper(wid);
                     applyNativeWallpaper(wid, true);
                     emitSheetAction("selectWallpaper", wid);
                     dlg.dismiss();
@@ -10587,9 +10774,17 @@ public class MainActivity extends Activity {
     private FrameLayout makeRefSwitch(boolean isDark, boolean initialOn, String lightOnHex, String darkOnHex, java.util.function.Consumer<Boolean> onToggle) {
         final boolean[] st = new boolean[]{ initialOn };
         final FrameLayout track = new FrameLayout(this);
+        track.setClipChildren(false);
+        track.setClipToPadding(false);
+        applyRoundedShadowOutline(track, 99);
         final View thumb = new View(this);
         thumb.setBackground(makeRoundBg(Color.WHITE, 99, isDark ? 0 : Color.argb(26, 15, 23, 42), isDark ? 0 : 1));
+        applyRoundedShadowOutline(thumb, 99);
         if (Build.VERSION.SDK_INT >= 21) thumb.setElevation(dpToPx(2));
+        if (Build.VERSION.SDK_INT >= 28) {
+            thumb.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+            thumb.setOutlineSpotShadowColor(Color.argb(isDark ? 105 : 44, 15, 23, 42));
+        }
         final FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
         tlp.gravity = android.view.Gravity.CENTER_VERTICAL;
         tlp.leftMargin = dpToPx(3);
@@ -10690,6 +10885,8 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout row = new android.widget.LinearLayout(this);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
         row.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
 
         FrameLayout ico = makeRefCircleIconBadge(isDark, iconKind, lightBgHex, lightFgHex, darkBgHex, darkFgHex, 30, 15);
@@ -11096,7 +11293,7 @@ public class MainActivity extends Activity {
             zValTv.setOnClickListener(v -> {
                 zSeek.setProgress(10);
                 applyZoomPct.accept(100);
-                Toast.makeText(MainActivity.this, "Page Zoom reset to 100%", Toast.LENGTH_SHORT).show();
+                showIosToast("Page Zoom reset to 100%");
             });
             zoomCard.addView(zCtrl);
             addSpacedRow(body, zoomCard);
@@ -11181,27 +11378,13 @@ public class MainActivity extends Activity {
             applyLiquidElevation(privGrp, isDark ? 8 : 9, softShadow);
 
             privGrp.addView(makeRefInCardHeader(isDark, "Privacy"));
-            privGrp.addView(makeRefGroupedSwitchRow(isDark, "shield_check", "#FDE4E1", "#E11D48", "#7C3AED", "#FFFFFF",
-                "Ad blocker", "AdGuard & uBlock · " + AdBlockEngine.getTotalRuleCount() + " rules", adOn,
-                on -> emitSheetAction("setAdBlock", on ? "1" : "0")));
-            privGrp.addView(makeRefGroupedDivider(isDark));
-            privGrp.addView(makeRefGroupedSwitchRow(isDark, "shield_globe", "#EDE4FF", "#7C3AED", "#8B5CF6", "#FFFFFF",
-                "Clean URLs (Strip Trackers)", "Remove utm_, fbclid & gclid params",
-                v72Sp.getBoolean("clean_urls_enabled", true),
-                on -> v72Sp.edit().putBoolean("clean_urls_enabled", on).apply()));
-            privGrp.addView(makeRefGroupedDivider(isDark));
-            privGrp.addView(makeRefGroupedNavRow(isDark, "shield", "#D8F5E5", "#059669", "#10B981", "#FFFFFF",
-                "Ad Filter Lists", "EasyList, Mobile ads & custom lists", 0,
-                v -> { dlg.dismiss(); openAdFilterManagerDialog(isDark); }));
+            privGrp.addView(makeRefGroupedNavRow(isDark, "shield_check", "#D8F5E5", "#16A34A", "#10B981", "#FFFFFF",
+                "Privacy & Ad Shield", "Ad Shield, trackers, HTTPS & " + AdBlockEngine.getTotalRuleCount() + " filter rules", 0,
+                v -> { dlg.dismiss(); openPrivacyReportDialog(); }));
             privGrp.addView(makeRefGroupedDivider(isDark));
             privGrp.addView(makeRefGroupedSwitchRow(isDark, "clock", "#EDE4FF", "#6D28D9", "#6366F1", "#FFFFFF",
                 "Don't Save History", "Pause saving browsing history (Default ON)", dontSave,
                 on -> emitSheetAction("setDontSaveHistory", on ? "1" : "0")));
-            privGrp.addView(makeRefGroupedDivider(isDark));
-            privGrp.addView(makeRefGroupedSwitchRow(isDark, "lock", "#D8F5E5", "#059669", "#059669", "#FFFFFF",
-                "HTTPS-Only Mode", "Auto-upgrade http:// to https://",
-                v72Sp.getBoolean("https_only_mode", false),
-                on -> v72Sp.edit().putBoolean("https_only_mode", on).apply()));
             privGrp.addView(makeRefGroupedDivider(isDark));
             privGrp.addView(makeRefGroupedSwitchRow(isDark, "trash", "#FDE4E1", "#E11D48", "#E11D48", "#FFFFFF",
                 "Clear Data on Exit", "Auto-wipe cache & cookies on close",
@@ -11356,7 +11539,7 @@ public class MainActivity extends Activity {
             amoGrp.addView(makeGroupedIconSwitchRow(isDark, "moon", "#000000", "#111827", "True AMOLED Pure Black", "Pure #000000 OLED dark surfaces & glass borders", isAmoledBlackEnabled(),
                 on -> {
                     setAmoledBlackEnabled(on);
-                    Toast.makeText(MainActivity.this, on ? "True AMOLED Black ON" : "Standard Dark Mode ON", Toast.LENGTH_SHORT).show();
+                    showIosToast(on ? "True AMOLED Black ON" : "Standard Dark Mode ON");
                 }));
             addSpacedRow(body, amoGrp);
 
@@ -11423,7 +11606,7 @@ public class MainActivity extends Activity {
 
                     origCard.setOnClickListener(v -> {
                         emitSheetAction("setHomeTheme", tk0);
-                        Toast.makeText(MainActivity.this, "Theme: " + tName0 + " (Original)", Toast.LENGTH_SHORT).show();
+                        showIosToast("Theme: " + tName0 + " (Original)");
                         refreshCustRows[0].run();
                     });
                     themeGridBox.addView(origCard, new android.widget.LinearLayout.LayoutParams(
@@ -11488,7 +11671,7 @@ public class MainActivity extends Activity {
                         tc.addView(tt2);
                         tc.setOnClickListener(v -> {
                             emitSheetAction("setHomeTheme", tk);
-                            Toast.makeText(MainActivity.this, "Theme: " + tName, Toast.LENGTH_SHORT).show();
+                            showIosToast("Theme: " + tName);
                             refreshCustRows[0].run();
                         });
                         android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -11515,7 +11698,7 @@ public class MainActivity extends Activity {
                     hc.addView(ht1); hc.addView(ht2);
                     hc.setOnClickListener(v -> {
                         emitSheetAction("setHomeLayout", hk);
-                        Toast.makeText(MainActivity.this, "Home Layout: " + hLbl, Toast.LENGTH_SHORT).show();
+                        showIosToast("Home Layout: " + hLbl);
                         refreshCustRows[0].run();
                     });
                     android.widget.LinearLayout.LayoutParams hLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -12124,7 +12307,7 @@ public class MainActivity extends Activity {
                     new int[]{ Color.TRANSPARENT, veilMid, veilBot });
                 nativeDockWrap.setBackground(dockVeil);
             } else {
-                int veilBase = dockTh.canvasBot;
+                int veilBase = (nativeToolbarOnHome && dockTh.isIos26) ? nativeWpBackdropColor : dockTh.canvasBot;
                 int veilSolid = Color.argb(255, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
                 int veilHigh  = Color.argb(effDark ? 242 : 238, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
                 int veilMid   = Color.argb(effDark ? 120 : 108, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
@@ -12739,6 +12922,8 @@ public class MainActivity extends Activity {
         nativeHomeHost = new android.widget.ScrollView(this);
         nativeHomeHost.setVerticalScrollBarEnabled(false);
         nativeHomeHost.setFillViewport(true);
+        nativeHomeHost.setClipChildren(false);
+        nativeHomeHost.setClipToPadding(false);
 
         nativeHomeCol = new android.widget.LinearLayout(this);
         nativeHomeCol.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -12762,21 +12947,25 @@ public class MainActivity extends Activity {
         hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
         hdr.setTag("nhHeaderPill");
+        hdr.setClipChildren(false);
+        hdr.setClipToPadding(false);
         hdr.setPadding(dpToPx(9), dpToPx(7), dpToPx(17), dpToPx(7));
         if (Build.VERSION.SDK_INT >= 21) hdr.setElevation(0f);
 
         initActiveCountryFromPrefs();
         FrameLayout flagBtn = new FrameLayout(this);
-        flagBtn.setTag("nhAccentBg");
+        flagBtn.setTag("nhHomeFlagBtn");
         flagBtn.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 99, 0, 0));
         if (Build.VERSION.SDK_INT >= 21) {
             flagBtn.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
                     outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                    outline.setAlpha(1.0f);
                 }
             });
             flagBtn.setClipToOutline(true);
         }
+        applyHomeSoftShadow(flagBtn, 4, getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark));
         nhHeaderFlagEmojiTv = new TextView(this);
         nhHeaderFlagEmojiTv.setTextSize(20.5f);
         nhHeaderFlagEmojiTv.setGravity(android.view.Gravity.CENTER);
@@ -12787,8 +12976,16 @@ public class MainActivity extends Activity {
         nhHeaderFlagIv.setVisibility(View.GONE);
         flagBtn.addView(nhHeaderFlagIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        View flagRim = new View(this);
+        flagRim.setTag("nhFlagRim");
+        flagRim.setClickable(false);
+        flagRim.setFocusable(false);
+        flagRim.setBackground(makeFlagEdgeRimOverlay(nativeToolbarDark, true, 99));
+        flagBtn.addView(flagRim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         updateHeaderCountryFlag();
         flagBtn.setOnClickListener(v -> openNativeCountryPickerDialog());
+        attachIosSpringPress(flagBtn);
         android.widget.LinearLayout.LayoutParams avLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
         avLp.rightMargin = dpToPx(10);
         hdr.addView(flagBtn, avLp);
@@ -12802,16 +12999,20 @@ public class MainActivity extends Activity {
         nhGreetTv.setIncludeFontPadding(false);
         nhGreetTv.setPadding(0, 0, 0, dpToPx(1));
         nhGreetTv.setTag("nhInk2");
-        TextView brandBottomTv = new TextView(this);
-        brandBottomTv.setText("Smart Browser");
+        final TextView brandBottomTv = new TextView(this);
+        String savedBrandTxt = "";
+        try {
+            savedBrandTxt = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("custom_home_brand_text", "");
+        } catch (Throwable ignored) {}
+        brandBottomTv.setText((savedBrandTxt != null && !savedBrandTxt.trim().isEmpty()) ? savedBrandTxt.trim() : "Smart Browser");
         brandBottomTv.setTextSize(16.0f);
         brandBottomTv.setTypeface(null, android.graphics.Typeface.BOLD);
         brandBottomTv.setIncludeFontPadding(false);
         brandBottomTv.setTag("nhInk1");
         titleCol.addView(nhGreetTv);
         titleCol.addView(brandBottomTv);
+        titleCol.setOnClickListener(v -> openEditHomeBrandDialog(brandBottomTv));
         hdr.addView(titleCol, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        attachIosSpringPress(hdr);
         hdrRow.addView(hdr, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(54)));
 
         hdrRow.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
@@ -12832,7 +13033,7 @@ public class MainActivity extends Activity {
         nhShieldCntTv.setTypeface(null, android.graphics.Typeface.BOLD);
         nhShieldCntTv.setTag("nhInk1");
         shPill.addView(nhShieldCntTv);
-        shPill.setOnClickListener(v -> emitToolbarAction("menu", ""));
+        shPill.setOnClickListener(v -> openPrivacyReportDialog());
         attachIosSpringPress(shPill);
         android.widget.LinearLayout.LayoutParams spLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(54));
         spLp.rightMargin = dpToPx(8);
@@ -12840,19 +13041,7 @@ public class MainActivity extends Activity {
 
         FrameLayout wpCycleBtn = makeIconBox("sparkle", Color.parseColor("#007AFF"), Color.argb(235, 255, 255, 255), 54, 22, 99);
         wpCycleBtn.setTag("nhHdrCircleBtn");
-        wpCycleBtn.setOnClickListener(v -> {
-            String curTh = getActiveHomeThemeId();
-            if ("ios26_sky".equals(curTh) || "ios26_sunset".equals(curTh) || "ios26_mint".equals(curTh)) {
-                String nxtTh = "ios26_sky".equals(curTh) ? "ios26_sunset" : ("ios26_sunset".equals(curTh) ? "ios26_mint" : "ios26_sky");
-                emitSheetAction("setHomeTheme", nxtTh);
-                android.widget.Toast.makeText(MainActivity.this, "Tint: " + ("ios26_sky".equals(nxtTh) ? "Sky" : ("ios26_sunset".equals(nxtTh) ? "Sunset" : "Mint")), android.widget.Toast.LENGTH_SHORT).show();
-            } else {
-                String nxt = getNextNativeWallpaperId(nativeActiveWpId);
-                applyNativeWallpaper(nxt, true);
-                emitSheetAction("selectWallpaper", nxt);
-                android.widget.Toast.makeText(MainActivity.this, "Wallpaper: " + getNativeWallpaperName(nxt), android.widget.Toast.LENGTH_SHORT).show();
-            }
-        });
+        wpCycleBtn.setOnClickListener(v -> emitSheetAction("openWallpaper", ""));
         wpCycleBtn.setOnLongClickListener(v -> { emitSheetAction("openWallpaper", ""); return true; });
         attachIosSpringPress(wpCycleBtn);
         android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54));
@@ -12878,6 +13067,8 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout qpCard = new android.widget.LinearLayout(this);
         nhSmartQpCard = qpCard;
         qpCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+        qpCard.setClipChildren(false);
+        qpCard.setClipToPadding(false);
         qpCard.setTag("nhGlassCard");
         qpCard.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(18));
         if (Build.VERSION.SDK_INT >= 21) qpCard.setElevation(0f);
@@ -12914,7 +13105,7 @@ public class MainActivity extends Activity {
         nhQpRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         nhQpRow.setClipChildren(false);
         nhQpRow.setClipToPadding(false);
-        nhQpRow.setPadding(dpToPx(2), dpToPx(2), dpToPx(2), dpToPx(10));
+        nhQpRow.setPadding(dpToPx(5), dpToPx(4), dpToPx(5), dpToPx(10));
         rebuildNativeQuickPagesRow();
         qpHsv.addView(nhQpRow);
         qpCard.addView(qpHsv);
@@ -12932,7 +13123,7 @@ public class MainActivity extends Activity {
         pillRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         pillRow.setClipChildren(false);
         pillRow.setClipToPadding(false);
-        pillRow.setPadding(0, dpToPx(2), 0, dpToPx(8));
+        pillRow.setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(10));
         String[][] pills = new String[][]{
             {"currency", "#007AFF", "Currency", "https://www.google.com/search?q=currency+converter"},
             {"qr",       "#28CD41", "QR Scan",  "action:qr"},
@@ -12983,7 +13174,12 @@ public class MainActivity extends Activity {
             pillRow.addView(p, plp);
         }
         pillHsv.addView(pillRow);
-        addHomeBlock(pillHsv, 10);
+        android.widget.LinearLayout.LayoutParams pillLp = new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pillLp.leftMargin = -dpToPx(4);
+        pillLp.rightMargin = -dpToPx(4);
+        pillLp.bottomMargin = dpToPx(8);
+        nativeHomeCol.addView(pillHsv, pillLp);
 
         // 4. EMBEDDED ADMOB NATIVE AD SLOT (Directly inside ScrollView -> true 120Hz native scroll, NEVER hides!)
         nativeHomeAdSlot = new FrameLayout(this);
@@ -13052,14 +13248,14 @@ public class MainActivity extends Activity {
         nhYdHsvView = ydHsv;
         ydHsv.setHorizontalScrollBarEnabled(false);
         ydHsv.setPadding(0, 0, 0, 0);
-        ydHsv.setClipChildren(true);
-        ydHsv.setClipToPadding(true);
+        ydHsv.setClipChildren(false);
+        ydHsv.setClipToPadding(false);
         ydHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         android.widget.LinearLayout ydRow = new android.widget.LinearLayout(this);
         ydRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         ydRow.setClipChildren(false);
         ydRow.setClipToPadding(false);
-        ydRow.setPadding(dpToPx(4), dpToPx(6), dpToPx(4), dpToPx(14));
+        ydRow.setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(16));
 
         // Card 1: Rich Time & Weather Card (Purple-Indigo gradient matching screenshot!)
         nhTimeCard = buildNativeTimeWeatherCard();
@@ -13097,34 +13293,35 @@ public class MainActivity extends Activity {
         ydHsv.addView(ydRow);
         android.widget.LinearLayout.LayoutParams ydLp = new android.widget.LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ydLp.leftMargin = -dpToPx(4);
-        ydLp.rightMargin = -dpToPx(4);
-        ydLp.bottomMargin = dpToPx(4);
+        ydLp.leftMargin = -dpToPx(6);
+        ydLp.rightMargin = -dpToPx(6);
+        ydLp.bottomMargin = dpToPx(2);
         nativeHomeCol.addView(ydHsv, ydLp);
         addHomeBlock(nativeHomeAdSlot, 14);
 
         // 6. Unified White Glass News, Trending & Watch Hub Card (Exact match to screenshots 2 & 3!)
         android.widget.LinearLayout hub = new android.widget.LinearLayout(this);
         hub.setOrientation(android.widget.LinearLayout.VERTICAL);
+        hub.setClipChildren(false);
+        hub.setClipToPadding(false);
         hub.setTag("nhHubCard");
         nhHubView = hub;
         hub.setPadding(dpToPx(15), dpToPx(15), dpToPx(15), dpToPx(16));
-        if (Build.VERSION.SDK_INT >= 21) hub.setElevation(dpToPx(3));
+        if (Build.VERSION.SDK_INT >= 21) hub.setElevation(0f);
 
         // Dynamic Left-Right Scrollable Segmented Control (For You + Active Interests Only + ✦ Interests)
         android.widget.HorizontalScrollView catHsv = new android.widget.HorizontalScrollView(this);
         catHsv.setHorizontalScrollBarEnabled(false);
-        catHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         catHsv.setFillViewport(true);
-        catHsv.setClipToPadding(false);
-        catHsv.setPadding(0, 0, 0, 0);
         catHsv.setTag("nhSegTrack");
+        catHsv.setPadding(0, 0, 0, 0);
+        catHsv.setClipChildren(false);
+        catHsv.setClipToPadding(false);
         if (Build.VERSION.SDK_INT >= 21) {
-            catHsv.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override public void getOutline(View view, android.graphics.Outline outline) {
-                    int w = view.getWidth();
-                    int h = view.getHeight();
-                    if (w > 0 && h > 0) outline.setRoundRect(0, 0, w, h, h / 2f);
+            catHsv.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), view.getHeight() / 2f);
+                    outline.setAlpha(1.0f);
                 }
             });
             catHsv.setClipToOutline(true);
@@ -13132,12 +13329,12 @@ public class MainActivity extends Activity {
         nhCatRow = new android.widget.LinearLayout(this);
         nhCatRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         nhCatRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        nhCatRow.setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(4));
         nhCatRow.setClipChildren(false);
         nhCatRow.setClipToPadding(false);
+        nhCatRow.setPadding(dpToPx(5), dpToPx(5), dpToPx(5), dpToPx(6));
         nhSyncCats = this::rebuildHomeCategoryPills;
         rebuildHomeCategoryPills();
-        catHsv.addView(nhCatRow, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        catHsv.addView(nhCatRow);
         android.widget.LinearLayout.LayoutParams chLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         chLp.bottomMargin = dpToPx(14);
         hub.addView(catHsv, chLp);
@@ -13411,10 +13608,10 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout wxBox = new android.widget.LinearLayout(this);
         wxBox.setOrientation(android.widget.LinearLayout.VERTICAL);
         wxBox.setGravity(android.view.Gravity.CENTER);
-        wxBox.setBackground(null);
         wxBox.setClipChildren(false);
         wxBox.setClipToPadding(false);
-        wxBox.setPadding(dpToPx(4), 0, dpToPx(2), 0);
+        wxBox.setBackground(null);
+        wxBox.setPadding(0, 0, 0, 0);
 
         NativeLineIconView sunIco = new NativeLineIconView(this, "sun_filled", Color.parseColor("#F59E0B"), 1.9f);
         sunIco.setTag("nhSunKeep");
@@ -13423,16 +13620,17 @@ public class MainActivity extends Activity {
         nhWxTv = new TextView(this);
         nhWxTv.setText("--°");
         nhWxTv.setTag("nhInk1");
-        nhWxTv.setTextSize(19.5f);
-        nhWxTv.setSingleLine(true);
-        nhWxTv.setMinWidth(dpToPx(56));
-        nhWxTv.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        nhWxTv.setTextSize(19.0f);
+        nhWxTv.setSingleLine(false);
+        nhWxTv.setMaxLines(1);
+        nhWxTv.setHorizontallyScrolling(false);
+        nhWxTv.setGravity(android.view.Gravity.CENTER);
         nhWxTv.setIncludeFontPadding(false);
         nhWxTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhWxTv.setPadding(dpToPx(2), dpToPx(2), dpToPx(4), 0);
-        wxBox.addView(nhWxTv);
+        nhWxTv.setPadding(0, dpToPx(2), 0, 0);
+        wxBox.addView(nhWxTv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        mid.addView(wxBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mid.addView(wxBox, new android.widget.LinearLayout.LayoutParams(dpToPx(66), ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(mid, midLp);
 
         // Day Progress Bar (iOS 26 Weather Card with glowing circular thumb dot)
@@ -14536,10 +14734,11 @@ public class MainActivity extends Activity {
             }
             if (imgU != null && !imgU.isEmpty()) loadImageAsync(imgU, iv);
 
-            // Subtle cool tint for bright white cover art (e.g. Free Games) so cards feel visually unified
+            // Subtle cool tint in Day, deeper calming dim in Night Mode so bright white cover blends smoothly
             if ("GAMES_INTERSTITIAL".equals(navU)) {
                 View tintOv = new View(this);
-                tintOv.setBackgroundColor(Color.argb(12, 15, 23, 42));
+                tintOv.setTag("nhGamesTintOv");
+                tintOv.setBackgroundColor(nativeWpEffectiveDark ? Color.argb(92, 10, 14, 24) : Color.argb(12, 15, 23, 42));
                 box.addView(tintOv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
 
@@ -15020,16 +15219,53 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Unified iOS 26 Liquid Glass Flag Box (with subtle 1dp hairline rim so white-edge flags stay crisp) */
+    private FrameLayout buildUnifiedCountryFlagBox(boolean dk, String[] cp, int softShadow) {
+        FrameLayout flagBox = new FrameLayout(this);
+        flagBox.setBackground(makeLiquidGlassSurface(
+            dk ? Color.parseColor("#2A354D") : Color.parseColor("#FFFFFF"),
+            dk ? Color.parseColor("#1F283B") : Color.parseColor("#E6ECF5"),
+            10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1,
+            Color.argb(110, 255, 255, 255)));
+        applyLiquidElevation(flagBox, 2, softShadow);
+        if (Build.VERSION.SDK_INT >= 21) {
+            flagBox.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(10));
+                }
+            });
+            flagBox.setClipToOutline(true);
+        }
+        TextView flTv = new TextView(this);
+        flTv.setText(cp[2]);
+        flTv.setTextColor(dk ? Color.WHITE : Color.BLACK);
+        flTv.setTextSize(18f);
+        flTv.setGravity(android.view.Gravity.CENTER);
+        flagBox.addView(flTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (cp[3] != null && !cp[3].isEmpty()) {
+            android.widget.ImageView fIv = new android.widget.ImageView(this);
+            fIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            fIv.setVisibility(View.GONE);
+            flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
+        }
+        View rimOv = new View(this);
+        rimOv.setBackground(makeRoundBg(Color.TRANSPARENT, 10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(34, 15, 23, 42), 1));
+        flagBox.addView(rimOv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return flagBox;
+    }
+
     private void maybeShowFirstTimeCountryOnboarding() {
         try {
             android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
             if (sp.getBoolean("country_confirmed", false)) return;
         } catch (Throwable ignored) { return; }
 
-        final boolean dk = false; // v82: Always crisp, clean White Native Country Selection!
+        final boolean dk = false; // Crisp iOS 26 Liquid Glass Light Onboarding unified with Select Country / Region
         final int accentCol = getActiveAccentColor(false);
-        final int softShadow = Color.argb(20, 15, 23, 42);
-        final int activeShadow = Color.argb(56, Color.red(accentCol), Color.green(accentCol), Color.blue(accentCol));
+        final int softShadow = Color.argb(26, 15, 23, 42);
+        final int activeShadow = Color.argb(72, Color.red(accentCol), Color.green(accentCol), Color.blue(accentCol));
+        final HomeThemeSpec thSpec = getHomeThemeSpec(getActiveHomeThemeId(), dk);
         final String[] pickedCode = new String[]{ "GLOBAL" };
         final java.util.ArrayList<View> rowViews = new java.util.ArrayList<>();
         final java.util.ArrayList<TextView> chkViews = new java.util.ArrayList<>();
@@ -15042,17 +15278,18 @@ public class MainActivity extends Activity {
 
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#FFFFFF"));
-        root.setClipChildren(true);
-        root.setClipToPadding(true);
+        root.setBackground(makeLiquidSheetSurface(dk, 0));
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
         int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(14);
-        int safeBotPx = Math.max(navInsetPx, dpToPx(24)) + dpToPx(16);
-        root.setPadding(dpToPx(18), safeTopPx, dpToPx(18), safeBotPx);
+        int safeBotPx = Math.max(navInsetPx, dpToPx(24)) + dpToPx(12);
+        root.setPadding(0, safeTopPx, 0, 0);
 
-        // Luminous Liquid Glass Header Block
+        // Unified Luminous Liquid Glass Header Block
         android.widget.LinearLayout hdrRow = new android.widget.LinearLayout(this);
         hdrRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         hdrRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        hdrRow.setPadding(dpToPx(18), 0, dpToPx(18), 0);
         FrameLayout globePod = makeGradientIconBox("globe", "#38BDF8", "#2563EB", 44, 22, 15, Color.argb(95, 37, 99, 235));
         android.widget.LinearLayout.LayoutParams gpLp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
         gpLp.rightMargin = dpToPx(12);
@@ -15062,38 +15299,42 @@ public class MainActivity extends Activity {
         hdrTxt.setOrientation(android.widget.LinearLayout.VERTICAL);
         TextView titleTv = new TextView(this);
         titleTv.setText("Choose Your Country");
-        titleTv.setTextColor(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
-        titleTv.setTextSize(23f);
+        titleTv.setTextColor(Color.parseColor("#0F172A"));
+        titleTv.setTextSize(22f);
         titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
         TextView subHdr = new TextView(this);
         subHdr.setText("Tailors live weather, news, markets & local feeds");
-        subHdr.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
-        subHdr.setTextSize(12.8f);
+        subHdr.setTextColor(Color.parseColor("#475569"));
+        subHdr.setTextSize(12.5f);
         subHdr.setPadding(0, dpToPx(2), 0, 0);
         hdrTxt.addView(titleTv);
         hdrTxt.addView(subHdr);
         hdrRow.addView(hdrTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.LinearLayout.LayoutParams hrLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hrLp.bottomMargin = dpToPx(14);
+        hrLp.bottomMargin = dpToPx(12);
         root.addView(hdrRow, hrLp);
 
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        sv.setClipToPadding(true);
-        sv.setClipChildren(true);
+        sv.setClipToPadding(false);
+        sv.setClipChildren(false);
         android.widget.LinearLayout listCol = new android.widget.LinearLayout(this);
         listCol.setOrientation(android.widget.LinearLayout.VERTICAL);
-        listCol.setPadding(dpToPx(2), dpToPx(4), dpToPx(2), dpToPx(10));
+        listCol.setClipChildren(false);
+        listCol.setClipToPadding(false);
+        listCol.setPadding(dpToPx(16), dpToPx(4), dpToPx(16), dpToPx(14));
 
         Runnable refreshRows = () -> {
             for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
                 boolean s = COUNTRY_PROFILES[i][0].equals(pickedCode[0]);
-                rowViews.get(i).setBackground(s
-                    ? makeRoundBg(Color.argb(24, Color.red(accentCol), Color.green(accentCol), Color.blue(accentCol)), 18, accentCol, 2)
-                    : makeRoundBg(Color.parseColor("#F8FAFC"), 18, Color.parseColor("#E2E8F0"), 1));
+                View rv = rowViews.get(i);
+                rv.setBackground(s
+                    ? makeLiquidGlassCardSelected(dk, 20, accentCol)
+                    : makeLiquidGlassCard(dk, 20));
+                applyHomeSoftShadow(rv, s ? 5 : 4, thSpec);
                 chkViews.get(i).setVisibility(s ? View.VISIBLE : View.INVISIBLE);
-                nameViews.get(i).setTextColor(s ? accentCol : Color.parseColor("#0F172A"));
+                nameViews.get(i).setTextColor(s ? Color.parseColor("#1D4ED8") : Color.parseColor("#0F172A"));
             }
         };
 
@@ -15107,34 +15348,7 @@ public class MainActivity extends Activity {
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
 
-            FrameLayout flagBox = new FrameLayout(this);
-            flagBox.setBackground(makeLiquidGlassSurface(
-                dk ? Color.parseColor("#2A354D") : Color.parseColor("#FFFFFF"),
-                dk ? Color.parseColor("#1F283B") : Color.parseColor("#E6ECF5"),
-                10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1,
-                Color.argb(110, 255, 255, 255)));
-            applyLiquidElevation(flagBox, 2, softShadow);
-            if (Build.VERSION.SDK_INT >= 21) {
-                flagBox.setOutlineProvider(new ViewOutlineProvider() {
-                    @Override public void getOutline(View view, Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(10));
-                    }
-                });
-                flagBox.setClipToOutline(true);
-            }
-            TextView flTv = new TextView(this);
-            flTv.setText(cp[2]);
-            flTv.setTextColor(dk ? Color.WHITE : Color.BLACK);
-            flTv.setTextSize(18f);
-            flTv.setGravity(android.view.Gravity.CENTER);
-            flagBox.addView(flTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            if (cp[3] != null && !cp[3].isEmpty()) {
-                android.widget.ImageView fIv = new android.widget.ImageView(this);
-                fIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                fIv.setVisibility(View.GONE);
-                flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
-            }
+            FrameLayout flagBox = buildUnifiedCountryFlagBox(dk, cp, softShadow);
             android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(28));
             fbLp.rightMargin = dpToPx(13);
             row.addView(flagBox, fbLp);
@@ -15143,31 +15357,34 @@ public class MainActivity extends Activity {
             txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
             TextView nameTv = new TextView(this);
             nameTv.setText(cp[1]);
-            nameTv.setTextColor(dk ? Color.WHITE : Color.parseColor("#0F172A"));
+            nameTv.setTextColor(Color.parseColor("#0F172A"));
             nameTv.setTextSize(15f);
             nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
             TextView subTv = new TextView(this);
-            subTv.setText(cp[4] + " \u00B7 " + cp[7]);
-            subTv.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
+            subTv.setText(cp[4] + " · " + cp[7] + " · " + cp[12]);
+            subTv.setTextColor(Color.parseColor("#475569"));
             subTv.setTextSize(11.8f);
+            subTv.setSingleLine(true);
+            subTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             subTv.setPadding(0, dpToPx(1), 0, 0);
             txtCol.addView(nameTv);
             txtCol.addView(subTv);
             row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView chk = new TextView(this);
-            chk.setText("\u2713");
+            chk.setText("✓");
             chk.setTextColor(Color.WHITE);
-            chk.setTextSize(13f);
+            chk.setTextSize(12.5f);
             chk.setTypeface(null, android.graphics.Typeface.BOLD);
             chk.setGravity(android.view.Gravity.CENTER);
             chk.setBackground(makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 99));
             applyLiquidElevation(chk, 3, activeShadow);
-            row.addView(chk, new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28)));
+            row.addView(chk, new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26)));
 
             rowViews.add(row);
             chkViews.add(chk);
             nameViews.add(nameTv);
+            attachIosSpringPress(row);
             row.setOnClickListener(v -> {
                 pickedCode[0] = cp[0];
                 refreshRows.run();
@@ -15180,6 +15397,17 @@ public class MainActivity extends Activity {
         sv.addView(listCol);
         root.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // Frosted Glass Bottom Bar holding Confirm & Continue Pill
+        android.widget.LinearLayout botBar = new android.widget.LinearLayout(this);
+        botBar.setOrientation(android.widget.LinearLayout.VERTICAL);
+        botBar.setBackground(makeLiquidGlassSurface(
+            Color.argb(235, 248, 251, 255),
+            Color.argb(245, 236, 243, 253),
+            0, Color.argb(200, 255, 255, 255), 1, Color.argb(140, 255, 255, 255)));
+        botBar.setPadding(dpToPx(18), dpToPx(12), dpToPx(18), safeBotPx);
+        botBar.setClipChildren(false);
+        botBar.setClipToPadding(false);
+
         TextView confirmBtn = new TextView(this);
         confirmBtn.setText("Confirm & Continue");
         confirmBtn.setTextColor(Color.WHITE);
@@ -15187,10 +15415,9 @@ public class MainActivity extends Activity {
         confirmBtn.setTypeface(null, android.graphics.Typeface.BOLD);
         confirmBtn.setGravity(android.view.Gravity.CENTER);
         confirmBtn.setPadding(dpToPx(18), dpToPx(15), dpToPx(18), dpToPx(15));
-        confirmBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 20));
+        confirmBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 99));
         applyLiquidElevation(confirmBtn, 8, activeShadow);
-        android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        blp.topMargin = dpToPx(14);
+        attachIosSpringPress(confirmBtn);
         confirmBtn.setOnClickListener(v -> {
             try {
                 getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
@@ -15199,29 +15426,30 @@ public class MainActivity extends Activity {
             try { dlg.dismiss(); } catch (Throwable ignored) {}
             applySelectedCountry(pickedCode[0]);
         });
-        root.addView(confirmBtn, blp);
+        botBar.addView(confirmBtn, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(botBar, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         dlg.setContentView(root);
         attachPredictiveBack(dlg, root, true);
         android.view.Window win = dlg.getWindow();
         if (win != null) {
-            int barCol = dk ? Color.parseColor("#0D0D0F") : Color.parseColor("#E6EEFB");
+            int barCol = Color.parseColor("#EBF2FC");
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(barCol));
             if (Build.VERSION.SDK_INT >= 21) {
                 win.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                 win.setStatusBarColor(barCol);
-                win.setNavigationBarColor(dk ? Color.parseColor("#0D0D0F") : Color.parseColor("#E3EAF7"));
+                win.setNavigationBarColor(Color.parseColor("#ECF3FD"));
             }
             if (Build.VERSION.SDK_INT >= 30) {
                 android.view.WindowInsetsController ic = win.getInsetsController();
                 if (ic != null) {
                     int fl = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                    ic.setSystemBarsAppearance(dk ? 0 : fl, fl);
+                    ic.setSystemBarsAppearance(fl, fl);
                 }
             } else if (Build.VERSION.SDK_INT >= 23) {
-                win.getDecorView().setSystemUiVisibility(dk ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                win.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
             }
         }
         mainHandler.post(() -> {
@@ -15257,11 +15485,28 @@ public class MainActivity extends Activity {
         try {
             final boolean dk = nativeToolbarDark || nativeWpEffectiveDark;
             final int accentCol = getActiveAccentColor(dk);
-            final int softShadow = dk ? Color.argb(95, 0, 0, 0) : Color.argb(30, 15, 23, 42);
+            final int softShadow = dk ? Color.argb(95, 0, 0, 0) : Color.argb(26, 15, 23, 42);
             final int activeShadow = Color.argb(dk ? 120 : 72, Color.red(accentCol), Color.green(accentCol), Color.blue(accentCol));
+            final HomeThemeSpec thSpec = getHomeThemeSpec(getActiveHomeThemeId(), dk);
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final android.app.Dialog dlg = createBaseNativeSheet(dk, "Select Country / Region", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
+
+            // Matching compact Liquid Glass globe identity strip unified with Onboarding
+            android.widget.LinearLayout introRow = new android.widget.LinearLayout(this);
+            introRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            introRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            introRow.setPadding(dpToPx(2), 0, dpToPx(2), dpToPx(8));
+            FrameLayout smGlobe = makeGradientIconBox("globe", "#38BDF8", "#2563EB", 34, 17, 11, Color.argb(85, 37, 99, 235));
+            android.widget.LinearLayout.LayoutParams sgLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
+            sgLp.rightMargin = dpToPx(10);
+            introRow.addView(smGlobe, sgLp);
+            TextView introSub = new TextView(this);
+            introSub.setText("Tailors live weather, news, markets & local feeds");
+            introSub.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
+            introSub.setTextSize(12.2f);
+            introRow.addView(introSub, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            body.addView(introRow);
 
             body.addView(makeSectionHdr(dk, "SOUTH ASIA & NEIGHBORS"));
             for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
@@ -15276,39 +15521,11 @@ public class MainActivity extends Activity {
                 row.setBackground(sel
                     ? makeLiquidGlassCardSelected(dk, 20, accentCol)
                     : makeLiquidGlassCard(dk, 20));
-                applyLiquidElevation(row, sel ? 6 : 3, sel ? activeShadow : softShadow);
+                applyHomeSoftShadow(row, sel ? 5 : 4, thSpec);
 
-                FrameLayout flagBox = new FrameLayout(this);
-                flagBox.setBackground(makeLiquidGlassSurface(
-                    dk ? Color.parseColor("#2A354D") : Color.parseColor("#FFFFFF"),
-                    dk ? Color.parseColor("#1F283B") : Color.parseColor("#E6ECF5"),
-                    10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1,
-                    Color.argb(110, 255, 255, 255)));
-                applyLiquidElevation(flagBox, 2, softShadow);
-                if (Build.VERSION.SDK_INT >= 21) {
-                    flagBox.setOutlineProvider(new ViewOutlineProvider() {
-                        @Override public void getOutline(View view, Outline outline) {
-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(10));
-                        }
-                    });
-                    flagBox.setClipToOutline(true);
-                }
-                TextView flTv = new TextView(this);
-                flTv.setText(cp[2]);
-                flTv.setTextColor(dk ? Color.WHITE : Color.BLACK);
-                flTv.setTextSize(17.5f);
-                flTv.setGravity(android.view.Gravity.CENTER);
-                flagBox.addView(flTv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-                if (cp[3] != null && !cp[3].isEmpty()) {
-                    android.widget.ImageView fIv = new android.widget.ImageView(this);
-                    fIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                    fIv.setVisibility(View.GONE);
-                    flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                    loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
-                }
-                android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(26));
-                fbLp.rightMargin = dpToPx(12);
+                FrameLayout flagBox = buildUnifiedCountryFlagBox(dk, cp, softShadow);
+                android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(28));
+                fbLp.rightMargin = dpToPx(13);
                 row.addView(flagBox, fbLp);
 
                 android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
@@ -15321,17 +15538,19 @@ public class MainActivity extends Activity {
                 nameTv.setTextSize(15f);
                 nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
                 TextView subTv = new TextView(this);
-                subTv.setText(cp[4] + " \u00B7 " + cp[7] + " \u00B7 " + cp[12]);
+                subTv.setText(cp[4] + " · " + cp[7] + " · " + cp[12]);
                 subTv.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
                 subTv.setTextSize(11.8f);
                 subTv.setSingleLine(true);
+                subTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                subTv.setPadding(0, dpToPx(1), 0, 0);
                 txtCol.addView(nameTv);
                 txtCol.addView(subTv);
                 row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                 if (sel) {
                     TextView chk = new TextView(this);
-                    chk.setText("\u2713");
+                    chk.setText("✓");
                     chk.setTextColor(Color.WHITE);
                     chk.setTextSize(12.5f);
                     chk.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -15341,6 +15560,7 @@ public class MainActivity extends Activity {
                     row.addView(chk, new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26)));
                 }
 
+                attachIosSpringPress(row);
                 row.setOnClickListener(v -> {
                     dlg.dismiss();
                     if (!cp[0].equals(activeCountryCode)) {
@@ -16071,6 +16291,14 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private void syncIos26ThemeForWallpaper(String wid) {
+        if (wid == null || wid.isEmpty()) return;
+        if ("glass".equals(getActiveHomeThemeId())) return;
+        if ("art_ios26_sky".equals(wid)) setActiveHomeThemeId("ios26_sky");
+        else if ("art_ios26_sunset".equals(wid)) setActiveHomeThemeId("ios26_sunset");
+        else if ("art_ios26_mint".equals(wid)) setActiveHomeThemeId("ios26_mint");
+    }
+
     private void applyNativeWallpaper(String wpId, boolean persist) {
         if (wpId != null && !wpId.isEmpty()) nativeActiveWpId = normalizeLegacyWpId(wpId);
         else nativeActiveWpId = normalizeLegacyWpId(nativeActiveWpId);
@@ -16085,9 +16313,15 @@ public class MainActivity extends Activity {
         // Clear any previous color filter on background image
         if (nativeHomeBgImg != null) nativeHomeBgImg.clearColorFilter();
 
-        // 10-Theme Engine: Non-glass themes render their bespoke themed backdrop, cards, dock & floating ball
+        // iOS 26 themes use their bespoke canvas ONLY when their matching iOS 26 wallpaper is selected;
+        // any other chosen wallpaper (art, gradient, or 1080p photo) renders cleanly behind iOS 26 cards.
         HomeThemeSpec activeTheme = getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark);
-        if (!activeTheme.isGlass) {
+        boolean matchesIos26Backdrop = activeTheme.isIos26 && (
+            ("ios26_sky".equals(activeTheme.id) && "art_ios26_sky".equals(nativeActiveWpId))
+            || ("ios26_sunset".equals(activeTheme.id) && "art_ios26_sunset".equals(nativeActiveWpId))
+            || ("ios26_mint".equals(activeTheme.id) && "art_ios26_mint".equals(nativeActiveWpId))
+        );
+        if (!activeTheme.isGlass && (!activeTheme.isIos26 || matchesIos26Backdrop)) {
             if (nativeHomeBgImg != null) nativeHomeBgImg.setVisibility(View.GONE);
             nativeWpEffectiveDark = activeTheme.effectiveDark;
             nativeWpWallpaperDark = activeTheme.headerDark;
@@ -16115,7 +16349,12 @@ public class MainActivity extends Activity {
                 int ac1 = Color.parseColor(w[2]), ac2 = Color.parseColor(w[3]);
                 double aLum = (0.299 * ((Color.red(ac1) + Color.red(ac2)) / 2.0) + 0.587 * ((Color.green(ac1) + Color.green(ac2)) / 2.0) + 0.114 * ((Color.blue(ac1) + Color.blue(ac2)) / 2.0));
                 nativeWpWallpaperDark = dark || "1".equals(w[5]) || (aLum < 175.0);
-                nativeHomeRoot.setBackground(createLumenArtWallpaperDrawable(w[0], nativeToolbarDark, 0f));
+                android.graphics.drawable.Drawable artD = createLumenArtWallpaperDrawable(w[0], nativeToolbarDark, 0f);
+                if (dark) {
+                    artD = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                        artD, new android.graphics.drawable.ColorDrawable(Color.argb(122, 10, 14, 24)) });
+                }
+                nativeHomeRoot.setBackground(artD);
                 configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", w[7], w[8]);
                 applyCurrentHomeGlassPalette();
                 styleNativeToolbar();
@@ -16137,8 +16376,13 @@ public class MainActivity extends Activity {
                              + 0.587 * ((Color.green(c1) + Color.green(c2) + Color.green(c3)) / 3.0)
                              + 0.114 * ((Color.blue(c1) + Color.blue(c2) + Color.blue(c3)) / 3.0));
                 nativeWpWallpaperDark = dark || "1".equals(w[5]) || (gLum < 175.0);
-                nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2, c3 }));
+                android.graphics.drawable.Drawable gradD = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ c1, c2, c3 });
+                if (dark) {
+                    gradD = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                        gradD, new android.graphics.drawable.ColorDrawable(Color.argb(112, 10, 14, 24)) });
+                }
+                nativeHomeRoot.setBackground(gradD);
                 configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", w[7], w[8]);
                 applyCurrentHomeGlassPalette();
                 styleNativeToolbar();
@@ -16162,7 +16406,7 @@ public class MainActivity extends Activity {
                 styleNativeToolbar();
                 if (nativeHomeBgImg != null) {
                     if (nativeToolbarDark) {
-                        nativeHomeBgImg.setColorFilter(Color.argb(115, 11, 16, 29), android.graphics.PorterDuff.Mode.SRC_ATOP);
+                        nativeHomeBgImg.setColorFilter(Color.argb(142, 10, 14, 24), android.graphics.PorterDuff.Mode.SRC_ATOP);
                     }
                     if (nativeImgCache.get(w[4]) == null) {
                         nativeHomeBgImg.setImageDrawable(null);
@@ -16269,7 +16513,7 @@ public class MainActivity extends Activity {
     private void openPerSiteSettingsDialog() {
         final String host = getCurrentHostKey();
         if (host.isEmpty() || nativeToolbarOnHome) {
-            Toast.makeText(this, "Open a website first to customize site settings", Toast.LENGTH_SHORT).show();
+            showIosToast("Open a website first to customize site settings");
             return;
         }
         try {
@@ -16287,7 +16531,7 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout grp = makeGroupedCardContainer(isDark);
             grp.addView(makeGroupedIconSwitchRow(isDark, "shield", "#10B981", "#059669", "Allow Ads on This Site", "Whitelist " + host + " from Ad Shield", whitelisted, on -> {
                 savePerSitePref(host, "ad_whitelist", on);
-                Toast.makeText(this, on ? ("Ad Shield paused for " + host) : ("Ad Shield active for " + host), Toast.LENGTH_SHORT).show();
+                showIosToast(on ? ("Ad Shield paused for " + host) : ("Ad Shield active for " + host));
                 if (activeContentWebView != null) activeContentWebView.reload();
             }));
             grp.addView(makeGroupedDivider(isDark));
@@ -16297,7 +16541,7 @@ public class MainActivity extends Activity {
                 if (activeContentWebView != null) {
                     try { activeContentWebView.getSettings().setTextZoom(nextZ); } catch (Throwable ignored) {}
                 }
-                Toast.makeText(this, host + " zoom: " + nextZ + "%", Toast.LENGTH_SHORT).show();
+                showIosToast(host + " zoom: " + nextZ + "%");
                 dlg.dismiss();
             }));
             addSpacedRow(body, grp);
@@ -16307,7 +16551,7 @@ public class MainActivity extends Activity {
 
     private void saveCurrentPageAsPdf() {
         if (nativeToolbarOnHome || activeContentWebView == null) {
-            Toast.makeText(this, "Open a website first to save as PDF", Toast.LENGTH_SHORT).show();
+            showIosToast("Open a website first to save as PDF");
             return;
         }
         try {
@@ -16330,13 +16574,13 @@ public class MainActivity extends Activity {
                 .build();
             pm.print(jobName, adapter, attrs);
         } catch (Throwable e) {
-            Toast.makeText(this, "Unable to export PDF", Toast.LENGTH_SHORT).show();
+            showIosToast("Unable to export PDF");
         }
     }
 
     private void translateCurrentPage() {
         if (nativeToolbarOnHome || activeContentWebView == null || nativeCurrentPageUrl == null || !nativeCurrentPageUrl.startsWith("http")) {
-            Toast.makeText(this, "Open a website first to translate", Toast.LENGTH_SHORT).show();
+            showIosToast("Open a website first to translate");
             return;
         }
         try {
@@ -16364,7 +16608,7 @@ public class MainActivity extends Activity {
                     activeContentWebView.evaluateJavascript(
                         "(function(){if(!window.__sbOrigNodes)return;for(var i=0;i<window.__sbOrigNodes.length;i++){try{window.__sbOrigNodes[i].n.nodeValue=window.__sbOrigNodes[i].t;}catch(e){}}window.__sbOrigNodes=null;})();",
                         null);
-                    Toast.makeText(MainActivity.this, "Restored original page", Toast.LENGTH_SHORT).show();
+                    showIosToast("Restored original page");
                 }
             });
             addSpacedRow(body, origBtn);
@@ -16444,7 +16688,7 @@ public class MainActivity extends Activity {
     private void runInPageTranslation(final String targetLang, final String langLabel) {
         final WebView wv = activeContentWebView;
         if (wv == null) return;
-        Toast.makeText(this, "Translating to " + langLabel + "…", Toast.LENGTH_SHORT).show();
+        showIosToast("Translating to " + langLabel + "…");
         String extractJs = "(function(){"
             + "if(window.__sbOrigNodes){for(var k=0;k<window.__sbOrigNodes.length;k++){try{window.__sbOrigNodes[k].n.nodeValue=window.__sbOrigNodes[k].t;}catch(e){}}}"
             + "var out=[],nodes=[];"
@@ -16465,7 +16709,7 @@ public class MainActivity extends Activity {
                     org.json.JSONArray arr = new org.json.JSONArray(unquoted);
                     int n = arr.length();
                     if (n == 0) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "No translatable text found", Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("No translatable text found"));
                         return;
                     }
                     int idx = 0;
@@ -16527,12 +16771,12 @@ public class MainActivity extends Activity {
                         });
                     }
                     if (appliedAny > 0) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Translated to " + langLabel, Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("Translated to " + langLabel));
                     } else {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Translation failed — try Open in Google Translate", Toast.LENGTH_LONG).show());
+                        runOnUiThread(() -> showIosToast("Translation failed — try Open in Google Translate"));
                     }
                 } catch (Throwable e) {
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Translation failed — try Open in Google Translate", Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> showIosToast("Translation failed — try Open in Google Translate"));
                 }
             }).start();
         });
@@ -17115,7 +17359,7 @@ public class MainActivity extends Activity {
                 copyBtn.setOnClickListener(v -> {
                     android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("url", fullLink));
-                    Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
+                    showIosToast("Link copied");
                     clearSearchBarFocus();
                     hideSearchSuggestionsOverlay();
                 });
@@ -17356,7 +17600,7 @@ public class MainActivity extends Activity {
 
     private void saveCurrentPageOfflineMht() {
         if (nativeToolbarOnHome || activeContentWebView == null || nativeCurrentPageUrl == null || !nativeCurrentPageUrl.startsWith("http")) {
-            Toast.makeText(this, "Open a website first to download page", Toast.LENGTH_SHORT).show();
+            showIosToast("Open a website first to download page");
             return;
         }
         try {
@@ -17370,7 +17614,7 @@ public class MainActivity extends Activity {
             if (!tmpDir.exists()) tmpDir.mkdirs();
             final java.io.File tmpFile = new java.io.File(tmpDir, "page_" + System.currentTimeMillis() + ".mht");
 
-            Toast.makeText(this, "Saving page offline…", Toast.LENGTH_SHORT).show();
+            showIosToast("Saving page offline…");
             activeContentWebView.saveWebArchive(tmpFile.getAbsolutePath(), false, value -> {
                 if (value != null && !value.isEmpty()) {
                     new Thread(() -> {
@@ -17379,24 +17623,24 @@ public class MainActivity extends Activity {
                             .registerSavedOfflineFile(new java.io.File(value), displayFileName, "multipart/related");
                         runOnUiThread(() -> {
                             if (saved != null) {
-                                Toast.makeText(MainActivity.this, "Saved to Downloads: " + saved.fileName, Toast.LENGTH_LONG).show();
+                                showIosToast("Saved to Downloads: " + saved.fileName);
                             } else {
-                                Toast.makeText(MainActivity.this, "Unable to save page to Downloads", Toast.LENGTH_SHORT).show();
+                                showIosToast("Unable to save page to Downloads");
                             }
                         });
                     }).start();
                 } else {
-                    Toast.makeText(MainActivity.this, "Unable to save page offline", Toast.LENGTH_SHORT).show();
+                    showIosToast("Unable to save page offline");
                 }
             });
         } catch (Throwable e) {
-            Toast.makeText(this, "Unable to save page offline", Toast.LENGTH_SHORT).show();
+            showIosToast("Unable to save page offline");
         }
     }
 
     private void openDownloadedItemSmart(SmartDownloadManager.DownloadItem item) {
         if (item == null || item.savedUri == null || item.savedUri.isEmpty()) {
-            Toast.makeText(this, "File not ready yet", Toast.LENGTH_SHORT).show();
+            showIosToast("File not ready yet");
             return;
         }
         String fn = item.fileName != null ? item.fileName.toLowerCase(java.util.Locale.US) : "";
@@ -17451,7 +17695,7 @@ public class MainActivity extends Activity {
                     syncNativeUiNow();
                     styleNativeToolbar();
                     updateNativeToolbarLayout();
-                    Toast.makeText(this, "Opened offline page: " + item.fileName, Toast.LENGTH_SHORT).show();
+                    showIosToast("Opened offline page: " + item.fileName);
                     return;
                 }
             } catch (Throwable ignored) {}
@@ -17506,7 +17750,7 @@ public class MainActivity extends Activity {
                         applySettingsToWebView(activeContentWebView);
                         if (!nativeToolbarOnHome) activeContentWebView.reload();
                     }
-                    Toast.makeText(MainActivity.this, "User Agent: " + lbl, Toast.LENGTH_SHORT).show();
+                    showIosToast("User Agent: " + lbl);
                     dlg.dismiss();
                 });
                 grp.addView(r);
@@ -17532,7 +17776,7 @@ public class MainActivity extends Activity {
             saveCu.setOnClickListener(v -> {
                 String cu = cuEt.getText().toString().trim();
                 if (cu.isEmpty()) {
-                    Toast.makeText(MainActivity.this, "Enter a User Agent string first", Toast.LENGTH_SHORT).show();
+                    showIosToast("Enter a User Agent string first");
                     return;
                 }
                 sp.edit().putString("ua_preset", "custom").putString("ua_custom", cu).apply();
@@ -17542,7 +17786,7 @@ public class MainActivity extends Activity {
                     applySettingsToWebView(activeContentWebView);
                     if (!nativeToolbarOnHome) activeContentWebView.reload();
                 }
-                Toast.makeText(MainActivity.this, "Custom User Agent applied", Toast.LENGTH_SHORT).show();
+                showIosToast("Custom User Agent applied");
                 dlg.dismiss();
             });
             addSpacedRow(body, saveCu);
@@ -17651,16 +17895,16 @@ public class MainActivity extends Activity {
                 String a = pin1.getText().toString().trim();
                 String b = pin2.getText().toString().trim();
                 if (a.length() < 4) {
-                    Toast.makeText(MainActivity.this, "Enter at least 4 digits", Toast.LENGTH_SHORT).show();
+                    showIosToast("Enter at least 4 digits");
                     return;
                 }
                 if (!a.equals(b)) {
-                    Toast.makeText(MainActivity.this, "PINs do not match", Toast.LENGTH_SHORT).show();
+                    showIosToast("PINs do not match");
                     return;
                 }
                 saveFallbackPin(a);
                 hideSoftKeyboard(pin2);
-                Toast.makeText(MainActivity.this, "Fallback PIN saved securely", Toast.LENGTH_SHORT).show();
+                showIosToast("Fallback PIN saved securely");
                 pDlg.dismiss();
                 if (onSaved != null) onSaved.run();
             });
@@ -17674,7 +17918,7 @@ public class MainActivity extends Activity {
                 remBtn.setPadding(0, dpToPx(12), 0, dpToPx(2));
                 remBtn.setOnClickListener(v -> {
                     clearFallbackPin();
-                    Toast.makeText(MainActivity.this, "Fallback PIN removed", Toast.LENGTH_SHORT).show();
+                    showIosToast("Fallback PIN removed");
                     pDlg.dismiss();
                     if (onSaved != null) onSaved.run();
                 });
@@ -17898,7 +18142,7 @@ public class MainActivity extends Activity {
                         if (on) dlg.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
                         else dlg.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
                     }
-                    Toast.makeText(MainActivity.this, on ? "Screenshots & Recents preview blocked" : "Screenshots allowed", Toast.LENGTH_SHORT).show();
+                    showIosToast(on ? "Screenshots & Recents preview blocked" : "Screenshots allowed");
                 }
             }));
 
@@ -18021,7 +18265,7 @@ public class MainActivity extends Activity {
                         incognitoUnlockedThisSession = true;
                         applyWindowSecurityFlags();
                         syncHero.run();
-                        Toast.makeText(MainActivity.this, "Lock settings reset", Toast.LENGTH_SHORT).show();
+                        showIosToast("Lock settings reset");
                     }
                     return true;
                 });
@@ -18425,10 +18669,10 @@ public class MainActivity extends Activity {
                 final String bu = urlEt.getText().toString().trim().replaceAll("/+$", "");
                 final String ak = keyEt.getText().toString().trim();
                 if (bu.isEmpty() || ak.isEmpty()) {
-                    Toast.makeText(MainActivity.this, "Enter Base URL & API Key first", Toast.LENGTH_SHORT).show();
+                    showIosToast("Enter Base URL & API Key first");
                     return;
                 }
-                Toast.makeText(MainActivity.this, "Validating API key…", Toast.LENGTH_SHORT).show();
+                showIosToast("Validating API key…");
                 new Thread(() -> {
                     try {
                         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(bu + "/models").openConnection();
@@ -18436,11 +18680,9 @@ public class MainActivity extends Activity {
                         c.setRequestProperty("Authorization", "Bearer " + ak);
                         int code = c.getResponseCode();
                         c.disconnect();
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                            (code >= 200 && code < 300) ? "API Key valid! (" + code + ")" : "Validation HTTP " + code,
-                            Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast((code >= 200 && code < 300) ? "API Key valid! (" + code + ")" : "Validation HTTP " + code));
                     } catch (Throwable e) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Connection error: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("Connection error: " + e.getMessage()));
                     }
                 }).start();
             });
@@ -18471,7 +18713,7 @@ public class MainActivity extends Activity {
                 String rawBase = urlEt.getText().toString().trim();
                 if (!rawBase.isEmpty() && !rawBase.startsWith("https://")
                         && !rawBase.startsWith("http://localhost") && !rawBase.startsWith("http://127.0.0.1")) {
-                    Toast.makeText(MainActivity.this, "AI Base URL must use https:// for security", Toast.LENGTH_LONG).show();
+                    showIosToast("AI Base URL must use https:// for security");
                     return;
                 }
                 String rawKey = keyEt.getText().toString().trim();
@@ -18485,7 +18727,7 @@ public class MainActivity extends Activity {
                 if (!encKey.isEmpty()) aiEd.putString("ai_api_key_enc_v1", encKey);
                 else aiEd.remove("ai_api_key_enc_v1");
                 aiEd.apply();
-                Toast.makeText(MainActivity.this, "AI Settings saved (" + activeModel[0] + ")", Toast.LENGTH_SHORT).show();
+                showIosToast("AI Settings saved (" + activeModel[0] + ")");
                 dlg.dismiss();
             });
             actRow.addView(saveBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
@@ -18547,7 +18789,7 @@ public class MainActivity extends Activity {
             final String prov = provRaw.isEmpty() ? "Gemini" : provRaw;
             final boolean isDark = isCurrentDark();
             if (apiKey.isEmpty() || baseUrl.isEmpty() || model.isEmpty()) {
-                Toast.makeText(this, "Configure Base URL, API Key & Model ID first", Toast.LENGTH_SHORT).show();
+                showIosToast("Configure Base URL, API Key & Model ID first");
                 openNativeAiSettingsDialog(isDark);
                 return;
             }
@@ -18723,7 +18965,7 @@ public class MainActivity extends Activity {
                 copyBtn.setOnClickListener(v -> {
                     android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("ai_reply", tv.getText().toString()));
-                    Toast.makeText(this, "Copied!", Toast.LENGTH_SHORT).show();
+                    showIosToast("Copied!");
                 });
                 tools.addView(copyBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(30), dpToPx(26)));
 
@@ -18743,7 +18985,7 @@ public class MainActivity extends Activity {
                 upBtn.addView(upIv, new FrameLayout.LayoutParams(dpToPx(15), dpToPx(15), android.view.Gravity.CENTER));
                 upBtn.setOnClickListener(v -> {
                     upBtn.setBackground(makeRoundBg(Color.argb(36, 37, 99, 235), 99, 0, 0));
-                    Toast.makeText(this, "Thanks for the feedback", Toast.LENGTH_SHORT).show();
+                    showIosToast("Thanks for the feedback");
                 });
                 tools.addView(upBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(30), dpToPx(26)));
 
@@ -18752,7 +18994,7 @@ public class MainActivity extends Activity {
                 dnBtn.addView(dnIv, new FrameLayout.LayoutParams(dpToPx(15), dpToPx(15), android.view.Gravity.CENTER));
                 dnBtn.setOnClickListener(v -> {
                     dnBtn.setBackground(makeRoundBg(Color.argb(32, 239, 68, 68), 99, 0, 0));
-                    Toast.makeText(this, "Feedback noted", Toast.LENGTH_SHORT).show();
+                    showIosToast("Feedback noted");
                 });
                 tools.addView(dnBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(30), dpToPx(26)));
 
@@ -19105,9 +19347,9 @@ public class MainActivity extends Activity {
                 File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), fname);
                 try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) { fos.write(data); }
             }
-            Toast.makeText(this, "Exported " + n + " bookmarks to Downloads/" + fname, Toast.LENGTH_LONG).show();
+            showIosToast("Exported " + n + " bookmarks to Downloads/" + fname);
         } catch (Throwable e) {
-            Toast.makeText(this, "Bookmark export failed", Toast.LENGTH_SHORT).show();
+            showIosToast("Bookmark export failed");
         }
     }
 
@@ -19136,7 +19378,7 @@ public class MainActivity extends Activity {
                 final String payload = arr.toString();
                 runOnUiThread(() -> emitSheetAction("importBookmarksJson", payload));
             } catch (Throwable e) {
-                runOnUiThread(() -> Toast.makeText(this, "Could not read HTML bookmarks file", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Could not read HTML bookmarks file"));
             }
         }).start();
     }
@@ -19278,6 +19520,7 @@ public class MainActivity extends Activity {
                 applyHomeSoftShadow(v, 4, activeTh);
             } else {
                 v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
+                applyHomeSoftShadow(v, 0, activeTh);
             }
         } else if ("nhGlassCard".equals(tag) || "nhHubCard".equals(tag)) {
             if (activeTh.isIos26) {
@@ -19287,7 +19530,7 @@ public class MainActivity extends Activity {
                 int rDp = 22;
                 v.setBackground(solid ? makeRoundBg(cardBg, rDp, rimUse, 1) : makeLumenGlassDrawable(dark, rDp, false));
                 if (solid) {
-                    if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+                    applyHomeSoftShadow(v, 2, activeTh);
                 } else {
                     applyLumenFloatingShadow(v, dark, false);
                 }
@@ -19324,7 +19567,7 @@ public class MainActivity extends Activity {
             } else {
                 v.setBackground(solid ? makeRoundBg(cardBg, 22, rimUse, 1) : makeLumenGlassDrawable(dark, 22, false));
                 if (solid) {
-                    if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+                    applyHomeSoftShadow(v, 2, activeTh);
                 } else {
                     applyLumenFloatingShadow(v, dark, false);
                 }
@@ -19352,7 +19595,8 @@ public class MainActivity extends Activity {
             } else {
                 v.setBackground(solid ? makeRoundBg(cardBg, 99, rimUse, 1) : makeLumenGlassDrawable(dark, 99, false));
                 if (solid) {
-                    if (Build.VERSION.SDK_INT >= 21) v.setElevation(dpToPx(2));
+                    applyRoundedShadowOutline(v, 99);
+                    applyHomeSoftShadow(v, 2, activeTh);
                 } else {
                     applyLumenFloatingShadow(v, dark, false);
                 }
@@ -19363,9 +19607,8 @@ public class MainActivity extends Activity {
                 applyHomeSoftShadow(v, 4, activeTh);
             } else {
                 v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeLumenGlassDrawable(dark, 99, false));
-                if (Build.VERSION.SDK_INT >= 21) {
-                    v.setElevation(solid ? dpToPx(2) : 0f);
-                }
+                if (solid) applyRoundedShadowOutline(v, 99);
+                applyHomeSoftShadow(v, solid ? 2 : 0, activeTh);
             }
         } else if ("nhNewsThumbSoft".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#111114") : Color.parseColor("#222226")) : Color.parseColor("#E5E7EB"), 14, 0, 0));
@@ -19374,6 +19617,8 @@ public class MainActivity extends Activity {
         } else if ("nhTrendBorder".equals(tag)) {
             v.setBackground(makeRoundBg(Color.TRANSPARENT, 16,
                 dark ? Color.argb(38, 255, 255, 255) : Color.argb(26, 15, 23, 42), 1));
+        } else if ("nhGamesTintOv".equals(tag)) {
+            v.setBackgroundColor(dark ? Color.argb(92, 10, 14, 24) : Color.argb(12, 15, 23, 42));
         } else if ("nhDayBarBg".equals(tag)) {
             v.setBackground(makeRoundBg(dark ? Color.argb(32, 255, 255, 255) : Color.argb(22, 15, 23, 42), 99, 0, 0));
         } else if ("nhCatChip".equals(tag)) {
@@ -19392,6 +19637,7 @@ public class MainActivity extends Activity {
                 applyHomeSoftShadow(v, 3, activeTh);
             } else {
                 v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
+                applyHomeSoftShadow(v, 0, activeTh);
             }
         } else if ("nhPillBtn".equals(tag)) {
             v.setBackground(solid ? makeRoundBg(pillBg, 99, rimUse, 1) : makeHairlineBg(pillBg, 99, rimUse));
@@ -19399,6 +19645,12 @@ public class MainActivity extends Activity {
         } else if ("nhAccentBg".equals(tag)) {
             int avBg = !activeTh.isGlass ? activeTh.accent : (dark ? Color.parseColor("#6366F1") : nativeWpAccentColor);
             v.setBackground(makeRoundBg(avBg, 99, 0, 0));
+        } else if ("nhHomeFlagBtn".equals(tag)) {
+            int avBg = !activeTh.isGlass ? activeTh.accent : (dark ? Color.parseColor("#6366F1") : nativeWpAccentColor);
+            v.setBackground(makeRoundBg(avBg, 99, 0, 0));
+            applyHomeSoftShadow(v, 4, activeTh);
+        } else if ("nhFlagRim".equals(tag)) {
+            v.setBackground(makeFlagEdgeRimOverlay(dark, true, 99));
         } else if ("nhCustomizePill".equals(tag) && v instanceof TextView) {
             TextView tv = (TextView) v;
             int cpBg = !activeTh.isGlass
@@ -19413,9 +19665,10 @@ public class MainActivity extends Activity {
                 ? activeTh.accent
                 : (dark ? Color.parseColor("#38BDF8") : Color.parseColor("#007AFF"));
             tv.setBackground(activeTh.isIos26 ? makeIos26GlassDrawable(dark, 99, false) : makeRoundBg(cpBg, 99, cpRim, cpRim == Color.TRANSPARENT ? 0 : 1));
+            if (!activeTh.isIos26) applyRoundedShadowOutline(tv, 99);
             tv.setTextColor(cpTxt);
             tv.setShadowLayer(0f, 0f, 0f, 0);
-            if (Build.VERSION.SDK_INT >= 21) tv.setElevation(dark ? 0f : dpToPx(2));
+            applyHomeSoftShadow(tv, dark ? 0 : (activeTh.isIos26 ? 3 : 2), activeTh);
         } else if ("nhYdTitle".equals(tag) && v instanceof TextView) {
             TextView tv = (TextView) v;
             tv.setTextColor(!activeTh.isGlass ? activeTh.ink1 : (nativeWpWallpaperDark ? Color.WHITE : Color.parseColor("#0F172A")));
@@ -19482,8 +19735,8 @@ public class MainActivity extends Activity {
         }
 
         boolean compactFit = (pills.size() + 1) <= 5;
-        float tabSp = compactFit ? 11.8f : 12.4f;
-        int tabPadH = dpToPx(compactFit ? 8 : 13);
+        float tabTextSp = compactFit ? 11.8f : 12.8f;
+        int tabPadH = dpToPx(compactFit ? 8 : 14);
         int tabGap = dpToPx(compactFit ? 2 : 4);
 
         for (int i = 0; i < pills.size(); i++) {
@@ -19492,15 +19745,15 @@ public class MainActivity extends Activity {
             boolean act = ck.equals(nhActiveCat);
             TextView cb = new TextView(this);
             cb.setText(label);
-            cb.setTextSize(tabSp);
+            cb.setTextSize(tabTextSp);
             cb.setSingleLine(true);
-            cb.setIncludeFontPadding(false);
             cb.setGravity(android.view.Gravity.CENTER);
             cb.setTypeface(null, android.graphics.Typeface.BOLD);
             cb.setPadding(tabPadH, dpToPx(7), tabPadH, dpToPx(7));
             if (act) {
                 cb.setBackground(makeRoundBg(actBg, 99, actRim, 1));
                 cb.setTextColor(actFg);
+                applyRoundedShadowOutline(cb, 99);
                 if (Build.VERSION.SDK_INT >= 21) cb.setElevation(dpToPx(2));
                 if (Build.VERSION.SDK_INT >= 28) {
                     cb.setOutlineAmbientShadowColor(Color.TRANSPARENT);
@@ -19510,6 +19763,10 @@ public class MainActivity extends Activity {
                 cb.setBackground(null);
                 cb.setTextColor(inactFg);
                 if (Build.VERSION.SDK_INT >= 21) cb.setElevation(0f);
+                if (Build.VERSION.SDK_INT >= 28) {
+                    cb.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+                    cb.setOutlineSpotShadowColor(Color.TRANSPARENT);
+                }
             }
             attachIosSpringPress(cb);
             cb.setOnClickListener(v -> {
@@ -19517,9 +19774,7 @@ public class MainActivity extends Activity {
                 rebuildHomeCategoryPills();
                 loadNativeHomeNews(ck);
             });
-            android.widget.LinearLayout.LayoutParams clp = compactFit
-                ? new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                : new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, compactFit ? 1f : 0f);
             if (i > 0) clp.leftMargin = tabGap;
             nhCatRow.addView(cb, clp);
         }
@@ -19530,19 +19785,16 @@ public class MainActivity extends Activity {
         int starCol = effDk ? Color.parseColor("#A5B4FC") : Color.parseColor("#6366F1");
         intSpan.setSpan(new android.text.style.ForegroundColorSpan(starCol), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         intBtn.setText(intSpan);
-        intBtn.setTextSize(tabSp);
+        intBtn.setTextSize(tabTextSp);
         intBtn.setSingleLine(true);
-        intBtn.setIncludeFontPadding(false);
         intBtn.setGravity(android.view.Gravity.CENTER);
         intBtn.setTypeface(null, android.graphics.Typeface.BOLD);
         intBtn.setBackground(null);
         intBtn.setTextColor(inactFg);
-        intBtn.setPadding(dpToPx(compactFit ? 7 : 12), dpToPx(7), dpToPx(compactFit ? 7 : 12), dpToPx(7));
+        intBtn.setPadding(compactFit ? tabPadH : dpToPx(13), dpToPx(7), compactFit ? tabPadH : dpToPx(13), dpToPx(7));
         attachIosSpringPress(intBtn);
         intBtn.setOnClickListener(v -> openNativeInterestsDialog());
-        android.widget.LinearLayout.LayoutParams intLp = compactFit
-            ? new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            : new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        android.widget.LinearLayout.LayoutParams intLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, compactFit ? 1f : 0f);
         intLp.leftMargin = tabGap;
         nhCatRow.addView(intBtn, intLp);
     }
@@ -19887,14 +20139,14 @@ public class MainActivity extends Activity {
         java.util.ArrayList<String[]> list = getUserQuickPages();
         for (String[] it : list) {
             if (it[2].equalsIgnoreCase(url)) {
-                android.widget.Toast.makeText(this, name + " is already in Quick Pages", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast(name + " is already in Quick Pages");
                 return;
             }
         }
         list.add(0, new String[]{ "", name, url });
         saveUserQuickPages(list);
         rebuildNativeQuickPagesRow();
-        android.widget.Toast.makeText(this, "Added " + name + " to Quick Pages", android.widget.Toast.LENGTH_SHORT).show();
+        showIosToast("Added " + name + " to Quick Pages");
     }
 
     private String resolveQuickPageBrandKey(String brandKey, String url) {
@@ -19981,6 +20233,7 @@ public class MainActivity extends Activity {
             tile.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
                     outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(15));
+                    outline.setAlpha(1.0f);
                 }
             });
             tile.setClipToOutline(true);
@@ -20051,13 +20304,13 @@ public class MainActivity extends Activity {
             FrameLayout tile = buildUniformQuickPageTile(qPages.get(i)[0], label, url, dark, tileDp);
             item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(tileDp), dpToPx(tileDp)));
 
-            String dispLabel = label == null ? "" : label.trim().replaceFirst("(?i)\\.(com|co\\.in|in|org|net)$", "");
-            if (dispLabel.isEmpty()) dispLabel = label;
+            String displayLabel = (label == null ? "" : label.trim()).replaceFirst("(?i)\\.(co\\.in|com|in|org|net)$", "");
+            if (displayLabel.isEmpty()) displayLabel = (label == null ? "Site" : label);
             TextView lbl = new TextView(this);
-            lbl.setText(dispLabel);
+            lbl.setText(displayLabel);
             lbl.setTextSize(11.2f);
             lbl.setIncludeFontPadding(false);
-            lbl.setTextColor(dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
+            lbl.setTextColor(ink1);
             lbl.setTag("nhInk1");
             lbl.setGravity(android.view.Gravity.CENTER);
             lbl.setSingleLine(true);
@@ -20075,10 +20328,13 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout addCol = new android.widget.LinearLayout(this);
         addCol.setOrientation(android.widget.LinearLayout.VERTICAL);
         addCol.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        addCol.setClipChildren(false);
+        addCol.setClipToPadding(false);
         FrameLayout addTile = new FrameLayout(this);
         addTile.setTag("nhQpAddTile");
         addTile.setBackground(buildUniformQuickPageTileBg(dark));
-        if (Build.VERSION.SDK_INT >= 21) addTile.setElevation(dark ? 0f : dpToPx(2));
+        applyRoundedShadowOutline(addTile, 15);
+        applyHomeSoftShadow(addTile, 3, getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark));
         TextView plusTv = new TextView(this);
         plusTv.setText("+");
         plusTv.setTextColor(nativeWpAccentColor);
@@ -20188,7 +20444,7 @@ public class MainActivity extends Activity {
                                         cur.remove(uIdx);
                                         saveUserQuickPages(cur);
                                         rebuildNativeQuickPagesRow();
-                                        android.widget.Toast.makeText(MainActivity.this, "Removed " + it[1], android.widget.Toast.LENGTH_SHORT).show();
+                                        showIosToast("Removed " + it[1]);
                                         if (renderMyPagesRef[0] != null) renderMyPagesRef[0].run();
                                     }
                                     return true;
@@ -21196,13 +21452,10 @@ public class MainActivity extends Activity {
             FrameLayout infoBtn = new FrameLayout(this);
             infoBtn.addView(new NativeLineIconView(this, "info", isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"), 1.85f),
                 new FrameLayout.LayoutParams(dpToPx(21), dpToPx(21), android.view.Gravity.CENTER));
-            infoBtn.setOnClickListener(v -> {
-                new android.app.AlertDialog.Builder(MainActivity.this)
-                    .setTitle("About Secure DNS (DoH)")
-                    .setMessage("DNS-over-HTTPS encrypts domain lookups inside Smart Browser so your ISP and Wi-Fi network cannot monitor the websites you visit.\n\nOther phone apps stay unaffected. Android shows a key icon while active and automatically turns it off when you close Smart Browser.")
-                    .setPositiveButton("Got it", null)
-                    .show();
-            });
+            infoBtn.setOnClickListener(v -> showIosInfoDialog(
+                "About Secure DNS (DoH)",
+                "DNS-over-HTTPS encrypts domain lookups inside Smart Browser so your ISP and Wi-Fi network cannot monitor the websites you visit.\n\nOther phone apps stay unaffected. Android shows a key icon while active and automatically turns it off when you close Smart Browser.",
+                "Got it"));
             attachIosSpringPress(infoBtn);
             head.addView(infoBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)));
 
@@ -21442,7 +21695,7 @@ public class MainActivity extends Activity {
                     emitSheetAction("setDnsMode", "custom");
                     dlg.dismiss();
                 } else {
-                    android.widget.Toast.makeText(MainActivity.this, "Enter a valid https:// DoH URL", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast("Enter a valid https:// DoH URL");
                 }
             });
             btnRow.addView(useBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
@@ -21628,7 +21881,7 @@ public class MainActivity extends Activity {
                     !adPaused,
                     on -> {
                         savePerSitePref(adHost, "ad_whitelist", !on);
-                        Toast.makeText(MainActivity.this, on ? ("Ad Shield active for " + adHost) : ("Ad Shield paused for " + adHost), Toast.LENGTH_SHORT).show();
+                        showIosToast(on ? ("Ad Shield active for " + adHost) : ("Ad Shield paused for " + adHost));
                         if (activeContentWebView != null) activeContentWebView.reload();
                     }));
 
@@ -22089,7 +22342,7 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable ignored) {}
                 c2.setText("0 B stored · No active cookies");
-                android.widget.Toast.makeText(MainActivity.this, "Cookies & site data deleted", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast("Cookies & site data deleted");
             });
             addSpacedRow(body, clrBtn);
             dlg.show();
@@ -22259,7 +22512,7 @@ public class MainActivity extends Activity {
             tabAll.setOnClickListener(v -> { currentSiteMode[0] = false; renderPermsList.run(); });
             tabCur.setOnClickListener(v -> {
                 if (fCurHost.isEmpty()) {
-                    android.widget.Toast.makeText(MainActivity.this, "Open a website to manage site-specific permissions", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast("Open a website to manage site-specific permissions");
                     return;
                 }
                 currentSiteMode[0] = true;
@@ -22290,7 +22543,7 @@ public class MainActivity extends Activity {
                     if (activeContentWebView != null) applySettingsToWebView(activeContentWebView);
                 } catch (Throwable ignored) {}
                 renderPermsList.run();
-                android.widget.Toast.makeText(MainActivity.this, "Permissions reset to defaults", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast("Permissions reset to defaults");
             });
             resetRow.addView(resetPill);
             addSpacedRow(body, resetRow);
@@ -22515,7 +22768,7 @@ public class MainActivity extends Activity {
                     emitSheetAction("addCustomEngine", u);
                     dlg.dismiss();
                 } else {
-                    android.widget.Toast.makeText(MainActivity.this, "Enter https:// URL containing %s", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast("Enter https:// URL containing %s");
                 }
             });
             addSpacedRow(body, saveBtn);
@@ -22572,7 +22825,7 @@ public class MainActivity extends Activity {
                     dlg.dismiss();
                     emitSheetAction("savePin", code);
                 } else {
-                    android.widget.Toast.makeText(MainActivity.this, "Please enter a 4-digit PIN", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast("Please enter a 4-digit PIN");
                 }
             });
             addSpacedRow(body, saveBtn);
@@ -22681,7 +22934,7 @@ public class MainActivity extends Activity {
                 dlg.dismiss();
                 String flags = (opts[0]?"1":"0") + "," + (opts[1]?"1":"0") + "," + (opts[2]?"1":"0") + "," + (opts[3]?"1":"0") + "," + (opts[4]?"1":"0");
                 emitSheetAction("execClearData", flags);
-                android.widget.Toast.makeText(MainActivity.this, "Selected browsing data deleted", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast("Selected browsing data deleted");
             });
             android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.topMargin = dpToPx(6);
@@ -22780,7 +23033,7 @@ public class MainActivity extends Activity {
                         try {
                             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", fUrl));
-                            android.widget.Toast.makeText(MainActivity.this, "Link copied", android.widget.Toast.LENGTH_SHORT).show();
+                            showIosToast("Link copied");
                         } catch (Throwable ignored) {}
                     } else if ("bookmark".equals(kind)) {
                         emitSheetAction("bookmarkCurrent", fUrl);
@@ -23095,9 +23348,9 @@ public class MainActivity extends Activity {
                     smartState.createTab(false);
                     if (last.url != null && !last.url.isEmpty()) navigateNative(last.url);
                     else renderActiveTabNative();
-                    Toast.makeText(this, "Reopened: " + (last.title.isEmpty() ? last.url : last.title), Toast.LENGTH_SHORT).show();
+                    showIosToast("Reopened: " + (last.title.isEmpty() ? last.url : last.title));
                 } else {
-                    Toast.makeText(this, "No recently closed tabs", Toast.LENGTH_SHORT).show();
+                    showIosToast("No recently closed tabs");
                 }
                 break;
             case "tabs":
@@ -23112,7 +23365,7 @@ public class MainActivity extends Activity {
                 smartState.topSearchBar = !smartState.topSearchBar;
                 smartState.saveSettings();
                 syncNativeUiNow();
-                Toast.makeText(this, smartState.topSearchBar ? "Compact Top Search Bar ON" : "Main Bottom Dock ON", Toast.LENGTH_SHORT).show();
+                showIosToast(smartState.topSearchBar ? "Compact Top Search Bar ON" : "Main Bottom Dock ON");
                 break;
         }
     }
@@ -23144,46 +23397,46 @@ public class MainActivity extends Activity {
                 smartState.floatBallMode = !smartState.floatBallMode;
                 smartState.saveSettings();
                 nativeBridge.setFloatBallMode(smartState.floatBallMode);
-                Toast.makeText(this, smartState.floatBallMode ? "Floating Ball ON" : "Floating Ball OFF", Toast.LENGTH_SHORT).show();
+                showIosToast(smartState.floatBallMode ? "Floating Ball ON" : "Floating Ball OFF");
                 break;
             case "mAdBlock":
             case "adSwitch2":
                 smartState.adBlock = !smartState.adBlock;
                 smartState.saveSettings();
                 nativeBridge.setAdBlock(smartState.adBlock);
-                Toast.makeText(this, smartState.adBlock ? "Ad Shield ON" : "Ad Shield OFF", Toast.LENGTH_SHORT).show();
+                showIosToast(smartState.adBlock ? "Ad Shield ON" : "Ad Shield OFF");
                 break;
             case "mDesktopSite":
                 smartState.desktopMode = !smartState.desktopMode;
                 smartState.saveSettings();
                 nativeBridge.setDesktopMode(smartState.desktopMode);
-                Toast.makeText(this, smartState.desktopMode ? "Desktop Site ON" : "Mobile Site ON", Toast.LENGTH_SHORT).show();
+                showIosToast(smartState.desktopMode ? "Desktop Site ON" : "Mobile Site ON");
                 break;
             case "mReader": {
                 if (onHomeScreen || activeContentWebView == null) {
-                    Toast.makeText(this, "Open a webpage to use Reader Mode", Toast.LENGTH_SHORT).show();
+                    showIosToast("Open a webpage to use Reader Mode");
                     break;
                 }
                 boolean nextReader = !readerEnabled;
                 smartState.readerEnabled = nextReader;
                 nativeBridge.setReaderModeTheme(nextReader, smartState.readerFontSize, dark ? "dark" : "light");
-                Toast.makeText(this, nextReader ? "Reader Mode ON" : "Reader Mode OFF", Toast.LENGTH_SHORT).show();
+                showIosToast(nextReader ? "Reader Mode ON" : "Reader Mode OFF");
                 break;
             }
             case "mForceDark":
                 smartState.forceDark = !smartState.forceDark;
                 smartState.saveSettings();
                 nativeBridge.setForceDark(smartState.forceDark);
-                Toast.makeText(this, smartState.forceDark ? "Force Dark ON" : "Force Dark OFF", Toast.LENGTH_SHORT).show();
+                showIosToast(smartState.forceDark ? "Force Dark ON" : "Force Dark OFF");
                 break;
             case "mZapper":
                 if (onHomeScreen || activeContentWebView == null) {
-                    Toast.makeText(this, "Open a webpage first to use Zapper Mode", Toast.LENGTH_SHORT).show();
+                    showIosToast("Open a webpage first to use Zapper Mode");
                 } else {
                     smartState.zapperEnabled = !smartState.zapperEnabled;
                     nativeBridge.setZapper(smartState.zapperEnabled);
                     showNativeZapperBar(smartState.zapperEnabled);
-                    Toast.makeText(this, smartState.zapperEnabled ? "Zapper Mode ON · Tap any element to hide" : "Zapper Mode OFF", Toast.LENGTH_SHORT).show();
+                    showIosToast(smartState.zapperEnabled ? "Zapper Mode ON · Tap any element to hide" : "Zapper Mode OFF");
                 }
                 break;
             case "mPasswords":
@@ -23444,20 +23697,20 @@ public class MainActivity extends Activity {
                 SmartState.TabItem cur = smartState.getActiveTab();
                 String u = (arg != null && !arg.isEmpty()) ? arg : cur.url;
                 boolean added = smartState.addBookmark(u, cur.title);
-                Toast.makeText(this, added ? "Bookmarked!" : "Already in Bookmarks", Toast.LENGTH_SHORT).show();
+                showIosToast(added ? "Bookmarked!" : "Already in Bookmarks");
                 break;
             }
             case "pinCurrent": {
                 SmartState.TabItem cur = smartState.getActiveTab();
                 String u = (arg != null && !arg.isEmpty()) ? arg : cur.url;
                 smartState.addBookmark(u, cur.title);
-                Toast.makeText(this, "Pinned to Quick Pages & Bookmarks", Toast.LENGTH_SHORT).show();
+                showIosToast("Pinned to Quick Pages & Bookmarks");
                 break;
             }
             case "clearHistory":
                 smartState.history.clear();
                 smartState.saveHistory();
-                Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show();
+                showIosToast("History cleared");
                 break;
             case "openHistory":
                 openNativeHistoryDialog(smartState.toHistoryJson(dark));
@@ -23465,7 +23718,7 @@ public class MainActivity extends Activity {
             case "setDontSaveHistory":
                 smartState.dontSaveHistory = "1".equals(arg);
                 smartState.saveSettings();
-                Toast.makeText(this, smartState.dontSaveHistory ? "History saving paused" : "History saving enabled", Toast.LENGTH_SHORT).show();
+                showIosToast(smartState.dontSaveHistory ? "History saving paused" : "History saving enabled");
                 break;
             case "openWallpaper":
                 openNativeWallpaperDialog(smartState.toWallpaperJson(dark));
@@ -23483,7 +23736,7 @@ public class MainActivity extends Activity {
                 if (arg != null && !arg.isEmpty()) {
                     smartState.wpAuto = arg;
                     smartState.saveSettings();
-                    Toast.makeText(this, "Auto wallpaper: " + arg, Toast.LENGTH_SHORT).show();
+                    showIosToast("Auto wallpaper: " + arg);
                 }
                 break;
             case "setThemeMode":
@@ -23503,6 +23756,9 @@ public class MainActivity extends Activity {
             case "setHomeTheme":
                 if (arg != null && !arg.isEmpty()) {
                     setActiveHomeThemeId(arg);
+                    if ("ios26_sky".equals(arg)) applyNativeWallpaper("art_ios26_sky", true);
+                    else if ("ios26_sunset".equals(arg)) applyNativeWallpaper("art_ios26_sunset", true);
+                    else if ("ios26_mint".equals(arg)) applyNativeWallpaper("art_ios26_mint", true);
                     applyThemeNative(isCurrentDark());
                 }
                 break;
@@ -23526,7 +23782,7 @@ public class MainActivity extends Activity {
                     smartState.engine = arg;
                     smartState.saveSettings();
                     styleNativeToolbar();
-                    Toast.makeText(this, "Search engine: " + arg.toUpperCase(), Toast.LENGTH_SHORT).show();
+                    showIosToast("Search engine: " + arg.toUpperCase());
                 }
                 break;
             case "addCustomEngine":
@@ -23535,7 +23791,7 @@ public class MainActivity extends Activity {
                     smartState.engine = "custom";
                     smartState.saveSettings();
                     styleNativeToolbar();
-                    Toast.makeText(this, "Custom Search Engine saved", Toast.LENGTH_SHORT).show();
+                    showIosToast("Custom Search Engine saved");
                 }
                 break;
             case "setTopBar":
@@ -23601,12 +23857,12 @@ public class MainActivity extends Activity {
             case "savePin":
                 smartState.pinCode = arg == null ? "" : arg;
                 smartState.saveSettings();
-                Toast.makeText(this, "Privacy PIN saved", Toast.LENGTH_SHORT).show();
+                showIosToast("Privacy PIN saved");
                 break;
             case "removePin":
                 smartState.pinCode = "";
                 smartState.saveSettings();
-                Toast.makeText(this, "Privacy PIN removed", Toast.LENGTH_SHORT).show();
+                showIosToast("Privacy PIN removed");
                 break;
             case "openClearData":
                 openNativeClearDataDialog(smartState.toClearDataJson(dark, dlCount));
@@ -23638,7 +23894,7 @@ public class MainActivity extends Activity {
                                 added++;
                             }
                         }
-                        Toast.makeText(this, "Imported " + added + " bookmarks", Toast.LENGTH_SHORT).show();
+                        showIosToast("Imported " + added + " bookmarks");
                     } catch (Throwable ignored) {}
                 }
                 break;
@@ -24490,7 +24746,7 @@ public class MainActivity extends Activity {
                     i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search in Smart Browser");
                     startActivityForResult(i, REQ_VOICE_SEARCH);
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Voice search unavailable on this device", Toast.LENGTH_SHORT).show();
+                    showIosToast("Voice search unavailable on this device");
                 }
             });
         }
@@ -24516,7 +24772,7 @@ public class MainActivity extends Activity {
                         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                     }
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Cannot open external app", Toast.LENGTH_SHORT).show();
+                    showIosToast("Cannot open external app");
                 }
             });
         }
@@ -24554,7 +24810,7 @@ public class MainActivity extends Activity {
                     File tmpOut = new File(cacheDir, safe);
                     activeContentWebView.saveWebArchive(tmpOut.getAbsolutePath(), false, savedPath -> {
                         if (savedPath == null) {
-                            Toast.makeText(MainActivity.this, "Could not save page", Toast.LENGTH_SHORT).show();
+                            showIosToast("Could not save page");
                             return;
                         }
                         try {
@@ -24593,13 +24849,13 @@ public class MainActivity extends Activity {
                                 }
                             }
                             // v85: already registered in SmartDownloadManager
-                            Toast.makeText(MainActivity.this, "Saved to Downloads: " + safe, Toast.LENGTH_SHORT).show();
+                            showIosToast("Saved to Downloads: " + safe);
                         } catch (Exception ex) {
-                            Toast.makeText(MainActivity.this, "Saved offline: " + safe, Toast.LENGTH_SHORT).show();
+                            showIosToast("Saved offline: " + safe);
                         }
                     });
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Could not save page", Toast.LENGTH_SHORT).show();
+                    showIosToast("Could not save page");
                 }
             });
         }
@@ -24673,7 +24929,7 @@ public class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Downloads folder unavailable", Toast.LENGTH_SHORT).show();
+                    showIosToast("Downloads folder unavailable");
                 }
             });
         }
@@ -25790,16 +26046,18 @@ public class MainActivity extends Activity {
 
         initActiveCountryFromPrefs();
         FrameLayout bentoFlagBtn = new FrameLayout(this);
-        bentoFlagBtn.setTag("nhAccentBg");
+        bentoFlagBtn.setTag("nhHomeFlagBtn");
         bentoFlagBtn.setBackground(makeRoundBg(Color.parseColor("#4C4ACA"), 99, 0, 0));
         if (Build.VERSION.SDK_INT >= 21) {
             bentoFlagBtn.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
                     outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                    outline.setAlpha(1.0f);
                 }
             });
             bentoFlagBtn.setClipToOutline(true);
         }
+        applyHomeSoftShadow(bentoFlagBtn, 4, getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark));
         nhBentoFlagEmojiTv = new TextView(this);
         nhBentoFlagEmojiTv.setTextSize(20f);
         nhBentoFlagEmojiTv.setGravity(android.view.Gravity.CENTER);
@@ -25810,8 +26068,16 @@ public class MainActivity extends Activity {
         nhBentoFlagIv.setVisibility(View.GONE);
         bentoFlagBtn.addView(nhBentoFlagIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        View bentoFlagRim = new View(this);
+        bentoFlagRim.setTag("nhFlagRim");
+        bentoFlagRim.setClickable(false);
+        bentoFlagRim.setFocusable(false);
+        bentoFlagRim.setBackground(makeFlagEdgeRimOverlay(nativeToolbarDark, true, 99));
+        bentoFlagBtn.addView(bentoFlagRim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         updateHeaderCountryFlag();
         bentoFlagBtn.setOnClickListener(v -> openNativeCountryPickerDialog());
+        attachIosSpringPress(bentoFlagBtn);
         android.widget.LinearLayout.LayoutParams bbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
         bbLp.rightMargin = dpToPx(12);
         hdr.addView(bentoFlagBtn, bbLp);
@@ -25929,14 +26195,6 @@ public class MainActivity extends Activity {
         qaCard.setOrientation(android.widget.LinearLayout.VERTICAL);
         qaCard.setClipChildren(true);
         qaCard.setClipToPadding(true);
-        if (Build.VERSION.SDK_INT >= 21) {
-            qaCard.setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(22));
-                }
-            });
-            qaCard.setClipToOutline(true);
-        }
         qaCard.setTag("nhBentoQaCard");
         qaCard.setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(15));
 
@@ -25982,13 +26240,14 @@ public class MainActivity extends Activity {
 
         android.widget.HorizontalScrollView qaHsv = new android.widget.HorizontalScrollView(this);
         qaHsv.setHorizontalScrollBarEnabled(false);
-        qaHsv.setClipChildren(true);
-        qaHsv.setClipToPadding(true);
+        qaHsv.setClipChildren(false);
+        qaHsv.setClipToPadding(false);
         nhChromeQpRow = new android.widget.LinearLayout(this);
         nhChromeQpRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         nhChromeQpRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         nhChromeQpRow.setClipChildren(false);
         nhChromeQpRow.setClipToPadding(false);
+        nhChromeQpRow.setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(8));
         qaHsv.addView(nhChromeQpRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         qaCard.addView(qaHsv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         rebuildChromeQuickShortcutsRow();
@@ -26055,7 +26314,8 @@ public class MainActivity extends Activity {
         FrameLayout addTile = new FrameLayout(this);
         addTile.setTag("nhQpAddTile");
         addTile.setBackground(buildUniformQuickPageTileBg(dark));
-        if (Build.VERSION.SDK_INT >= 21) addTile.setElevation(dark ? 0f : dpToPx(2));
+        applyRoundedShadowOutline(addTile, 15);
+        applyHomeSoftShadow(addTile, 3, getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark));
         TextView plusTv = new TextView(this);
         plusTv.setText("+");
         plusTv.setTextColor(nativeWpAccentColor);
@@ -26102,7 +26362,7 @@ public class MainActivity extends Activity {
                 dlg.dismiss();
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("url", url));
-                Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
+                showIosToast("Link copied");
             }));
             grp.addView(makeGroupedIconNavRow(isDark, "trash", "#F43F5E", "#DC2626", "Delete Shortcut", "Remove from Quick Pages", Color.parseColor("#EF4444"), false, v -> {
                 dlg.dismiss();
@@ -26115,7 +26375,7 @@ public class MainActivity extends Activity {
                 }
                 saveUserQuickPages(list);
                 rebuildNativeQuickPagesRow();
-                Toast.makeText(this, "Deleted " + label, Toast.LENGTH_SHORT).show();
+                showIosToast("Deleted " + label);
             }));
             addSpacedRow(body, grp);
             dlg.show();
@@ -26172,7 +26432,7 @@ public class MainActivity extends Activity {
                 saveUserQuickPages(list);
                 rebuildNativeQuickPagesRow();
                 dlg.dismiss();
-                Toast.makeText(this, "Updated " + n, Toast.LENGTH_SHORT).show();
+                showIosToast("Updated " + n);
             });
             addSpacedRow(body, saveBtn);
             dlg.show();
@@ -26444,7 +26704,7 @@ public class MainActivity extends Activity {
                 String finalPass = passEt.getText().toString();
                 if (smartState != null && !finalPass.isEmpty()) {
                     smartState.saveOrUpdatePassword(cleanHost, finalUser, finalPass);
-                    Toast.makeText(this, "Password saved for " + cleanHost, Toast.LENGTH_SHORT).show();
+                    showIosToast("Password saved for " + cleanHost);
                 }
                 dlg.dismiss();
             });
@@ -26591,7 +26851,7 @@ public class MainActivity extends Activity {
 
             FrameLayout asSw = makeRefSwitch(isDark, autoSaveOn, "#1EB960", "#22C55E", on -> {
                 sp.edit().putBoolean("pw_autosave_enabled", on).apply();
-                Toast.makeText(MainActivity.this, on ? "Password Auto-Save ON" : "Password Auto-Save OFF", Toast.LENGTH_SHORT).show();
+                showIosToast(on ? "Password Auto-Save ON" : "Password Auto-Save OFF");
             });
             vaultCard.addView(asSw, new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(26)));
             vaultCard.setOnClickListener(v -> asSw.performClick());
@@ -26778,7 +27038,7 @@ public class MainActivity extends Activity {
                             if (smartState != null && smartState.isHostMatchForPassword(curHost, item.host)) {
                                 fillCredentialsIntoWebView(activeContentWebView, item.username, item.password);
                                 dlg.dismiss();
-                                Toast.makeText(this, "Auto-filled login for " + item.host, Toast.LENGTH_SHORT).show();
+                                showIosToast("Auto-filled login for " + item.host);
                             } else {
                                 showIosConfirmSheet(
                                     "Domain Mismatch",
@@ -26787,7 +27047,7 @@ public class MainActivity extends Activity {
                                     () -> {
                                         fillCredentialsIntoWebView(activeContentWebView, item.username, item.password);
                                         dlg.dismiss();
-                                        Toast.makeText(this, "Auto-filled login for " + item.host, Toast.LENGTH_SHORT).show();
+                                        showIosToast("Auto-filled login for " + item.host);
                                     },
                                     null
                                 );
@@ -26804,7 +27064,7 @@ public class MainActivity extends Activity {
                     delBtn.setPadding(dpToPx(10), dpToPx(4), dpToPx(6), dpToPx(4));
                     delBtn.setOnClickListener(v -> {
                         smartState.deletePassword(item.id);
-                        Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show();
+                        showIosToast("Deleted");
                         dlg.dismiss();
                         openNativePasswordManagerDialog(isDark);
                     });
@@ -26817,7 +27077,7 @@ public class MainActivity extends Activity {
                     copyBtn.setOnClickListener(v -> {
                         android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                         if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("password", item.password));
-                        Toast.makeText(this, "Password copied", Toast.LENGTH_SHORT).show();
+                        showIosToast("Password copied");
                     });
                     row.addView(copyBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)));
 
@@ -26953,10 +27213,10 @@ public class MainActivity extends Activity {
                 if (smartState != null && smartState.saveOrUpdatePassword(h, u, p)) {
                     hideSoftKeyboard(passEt);
                     dlg.dismiss();
-                    Toast.makeText(this, "Password saved!", Toast.LENGTH_SHORT).show();
+                    showIosToast("Password saved!");
                     openNativePasswordManagerDialog(isDark);
                 } else {
-                    Toast.makeText(this, "Enter website and password", Toast.LENGTH_SHORT).show();
+                    showIosToast("Enter website and password");
                 }
             });
             addSpacedRow(body, saveBtn);
@@ -26981,7 +27241,7 @@ public class MainActivity extends Activity {
 
     private void startNativeImagePickerSearch() {
         if (activeContentWebView == null || onHomeScreen) {
-            android.widget.Toast.makeText(this, "Open a webpage first to pick an image", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Open a webpage first to pick an image");
             return;
         }
         String pickerJs =
@@ -27023,7 +27283,7 @@ public class MainActivity extends Activity {
             + "document.addEventListener('click', onTap, true);"
             + "})();";
         activeContentWebView.evaluateJavascript(pickerJs, null);
-        android.widget.Toast.makeText(this, "Tap any image on the page", android.widget.Toast.LENGTH_SHORT).show();
+        showIosToast("Tap any image on the page");
     }
 
     private void launchAllReverseImageSearch(final String imgUrl) {
@@ -27055,7 +27315,7 @@ public class MainActivity extends Activity {
             }
             smartState.saveTabs();
             renderActiveTabNative();
-            android.widget.Toast.makeText(this, "Searching on " + engines.length + " engines...", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Searching on " + engines.length + " engines...");
         } catch (Throwable t) {
             android.util.Log.w("SmartAddons", "launchAllReverseImageSearch failed", t);
         }
@@ -27129,7 +27389,7 @@ public class MainActivity extends Activity {
     private void translateCurrentPageInPlace(final String targetLangCode, final String langLabel) {
         if (activeContentWebView == null || onHomeScreen) return;
         final WebView wv = activeContentWebView;
-        android.widget.Toast.makeText(this, "Translating page to " + langLabel + "...", android.widget.Toast.LENGTH_SHORT).show();
+        showIosToast("Translating page to " + langLabel + "...");
         String collectJs =
             "(function(){"
             + "try{"
@@ -27158,7 +27418,7 @@ public class MainActivity extends Activity {
                     String unq = new org.json.JSONArray("[" + raw + "]").optString(0, "[]");
                     org.json.JSONArray arr = new org.json.JSONArray(unq);
                     if (arr.length() == 0) {
-                        runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "No text found to translate", android.widget.Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("No text found to translate"));
                         return;
                     }
                     final String SEP = "\n|||SB_TR|||\n";
@@ -27216,13 +27476,10 @@ public class MainActivity extends Activity {
                         });
                     }
                     final int finalCnt = translatedCount;
-                    runOnUiThread(() -> android.widget.Toast.makeText(
-                        MainActivity.this,
-                        finalCnt > 0 ? ("Translated to " + langLabel) : "Translation unavailable right now",
-                        android.widget.Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast(finalCnt > 0 ? ("Translated to " + langLabel) : "Translation unavailable right now"));
                 } catch (Throwable t) {
                     android.util.Log.w("SmartAddons", "In-page translate failed", t);
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Translation failed — check internet connection", android.widget.Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Translation failed — check internet connection"));
                 }
             });
         });
@@ -27234,7 +27491,7 @@ public class MainActivity extends Activity {
             activeContentWebView.evaluateJavascript(
                 "(function(){var ns=window.__sbTrNodes||[];for(var i=0;i<ns.length;i++){if(ns[i]&&typeof ns[i].__sbOrig==='string')ns[i].nodeValue=ns[i].__sbOrig;}})();",
                 null);
-            android.widget.Toast.makeText(this, "Restored original page text", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Restored original page text");
         } catch (Throwable ignored) {}
     }
 
@@ -27242,7 +27499,7 @@ public class MainActivity extends Activity {
         final String curUrl = (activeContentWebView != null && activeContentWebView.getUrl() != null)
             ? activeContentWebView.getUrl() : "";
         if (onHomeScreen || curUrl.isEmpty() || !curUrl.startsWith("http")) {
-            android.widget.Toast.makeText(this, "Open a webpage first to translate", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Open a webpage first to translate");
             return;
         }
         final String[][] langs = new String[][]{
@@ -27943,7 +28200,7 @@ public class MainActivity extends Activity {
 
     private void openNativeMediaSnifferDialog(final boolean isDark, final String initialFilter) {
         if (activeContentWebView == null || onHomeScreen) {
-            android.widget.Toast.makeText(this, "Open a webpage first to sniff media", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Open a webpage first to sniff media");
             return;
         }
         String sniffJs =
@@ -28036,7 +28293,7 @@ public class MainActivity extends Activity {
                     }
                 }
                 if (arr.length() == 0) {
-                    android.widget.Toast.makeText(this, "No downloadable media found on this page", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast("No downloadable media found on this page");
                     return;
                 }
 
@@ -28132,7 +28389,7 @@ public class MainActivity extends Activity {
                 allItems.addAll(imageItems);
                 int vCnt = videoItems.size(), iCnt = imageItems.size(), aCnt = audioItems.size();
                 if (allItems.isEmpty()) {
-                    android.widget.Toast.makeText(this, "No downloadable media found on this page", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast("No downloadable media found on this page");
                     return;
                 }
 
@@ -28354,12 +28611,12 @@ public class MainActivity extends Activity {
                                         openVideoQualityPickerSheet("Select Video Quality", qOpts, dlName);
                                     } else {
                                         nativeBridge.downloadUrl(u, dlName);
-                                        android.widget.Toast.makeText(this, "Downloading " + dlName, android.widget.Toast.LENGTH_SHORT).show();
+                                        showIosToast("Downloading " + dlName);
                                     }
                                 }
                             } else {
                                 nativeBridge.downloadUrl(u, dlName);
-                                android.widget.Toast.makeText(this, "Downloading " + dlName, android.widget.Toast.LENGTH_SHORT).show();
+                                showIosToast("Downloading " + dlName);
                             }
                         };
                         dlBtn.setOnClickListener(doDl);
@@ -28384,7 +28641,7 @@ public class MainActivity extends Activity {
                 mDlg.show();
             } catch (Throwable t) {
                 android.util.Log.w("SmartAddons", "Media sniffer parse failed", t);
-                android.widget.Toast.makeText(this, "No downloadable media found", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast("No downloadable media found");
             }
         }));
     }
@@ -28883,9 +29140,7 @@ public class MainActivity extends Activity {
         final String finalName = tmpName;
         final SmartDownloadManager dlMgr = SmartDownloadManager.getInstance(this);
         final SmartDownloadManager.DownloadItem dlItem = dlMgr.beginExternalStreamDownload(videoUrl, finalName, "video/mp4");
-        runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-            audioUrl != null ? "Downloading video + audio..." : "Downloading video...",
-            android.widget.Toast.LENGTH_SHORT).show());
+        runOnUiThread(() -> showIosToast(audioUrl != null ? "Downloading video + audio..." : "Downloading video..."));
         new Thread(() -> {
             long ts = System.currentTimeMillis();
             java.io.File vidTmp = new java.io.File(getCacheDir(), "sb_dash_v_" + ts + ".mp4");
@@ -28903,8 +29158,7 @@ public class MainActivity extends Activity {
                 }
                 if (!vOk || vidTmp.length() < 50_000L) {
                     dlMgr.failExternalStreamDownload(dlItem, "Video stream unavailable or blocked");
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                        "Video stream unavailable or too small", android.widget.Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Video stream unavailable or too small"));
                     return;
                 }
                 boolean aOk = (audioUrl != null) && downloadUrlToTempFile(audioUrl, audTmp, refererUrl, ua, 80L * 1024L * 1024L, null, null) && audTmp.length() >= 1024L;
@@ -28914,8 +29168,7 @@ public class MainActivity extends Activity {
                     } else {
                         saveLocalMp4ToDownloads(vidTmp, finalName);
                     }
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                        "Saved video (no separate audio track found)", android.widget.Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Saved video (no separate audio track found)"));
                     return;
                 }
 
@@ -28962,8 +29215,7 @@ public class MainActivity extends Activity {
                     } else {
                         saveLocalMp4ToDownloads(vidTmp, finalName);
                     }
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                        "Saved video track", android.widget.Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Saved video track"));
                     return;
                 }
 
@@ -28981,8 +29233,7 @@ public class MainActivity extends Activity {
                 } else {
                     saveLocalMp4ToDownloads(outTmp, finalName);
                 }
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                    "Saved with audio: " + finalName, android.widget.Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Saved with audio: " + finalName));
             } catch (Throwable t) {
                 android.util.Log.w("SmartVA", "DASH mux failed, saving video-only", t);
                 try {
@@ -28992,14 +29243,12 @@ public class MainActivity extends Activity {
                         } else {
                             saveLocalMp4ToDownloads(vidTmp, finalName);
                         }
-                        runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                            "Saved video-only (codec mux unavailable)", android.widget.Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("Saved video-only (codec mux unavailable)"));
                     } else {
                         if (dlItem != null) {
                             dlMgr.failExternalStreamDownload(dlItem, "Video download failed");
                         }
-                        runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                            "Could not download video stream", android.widget.Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("Could not download video stream"));
                     }
                 } catch (Throwable ignored) {
                     if (dlItem != null) dlMgr.failExternalStreamDownload(dlItem, "Could not save video");
@@ -29072,7 +29321,7 @@ public class MainActivity extends Activity {
             openVideoQualityPickerSheet("Select Video Quality", qOpts, baseName);
         } else {
             nativeBridge.downloadUrl(cleanUrl, baseName);
-            android.widget.Toast.makeText(this, "Downloading video...", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Downloading video...");
         }
     }
 
@@ -29162,7 +29411,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (candidates.isEmpty()) {
-            android.widget.Toast.makeText(this, "Play the video for a moment, then tap Download", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Play the video for a moment, then tap Download");
             return;
         }
         if (playTs > 0L && candidates.size() > 1) {
@@ -29255,7 +29504,7 @@ public class MainActivity extends Activity {
                             downloadAndMuxDashMp4(url, pairedAud, suggestedName);
                         } else {
                             nativeBridge.downloadUrl(url, suggestedName);
-                            android.widget.Toast.makeText(MainActivity.this, "Downloading " + label + "...", android.widget.Toast.LENGTH_SHORT).show();
+                            showIosToast("Downloading " + label + "...");
                         }
                     }
                 });
@@ -29325,7 +29574,7 @@ public class MainActivity extends Activity {
         if (m3u8Url == null || !m3u8Url.startsWith("http")) return;
         String low = m3u8Url.toLowerCase(java.util.Locale.US);
         if (low.contains("youtube.com") || low.contains("googlevideo.com") || low.contains("youtu.be")) {
-            android.widget.Toast.makeText(this, "YouTube downloads are not supported", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("YouTube downloads are not supported");
             return;
         }
         final String refUrl = (nativeCurrentPageUrl != null && nativeCurrentPageUrl.startsWith("http")) ? nativeCurrentPageUrl : m3u8Url;
@@ -29339,18 +29588,18 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
         final String cookieHdr = tmpCookie;
         final String originHdr = extractOriginHeader(refUrl);
-        android.widget.Toast.makeText(this, "Preparing HLS video stream...", android.widget.Toast.LENGTH_SHORT).show();
+        showIosToast("Preparing HLS video stream...");
         ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
         if (pool == null || pool.isShutdown()) return;
         pool.execute(() -> {
             try {
                 String text = fetchTextUrlSimple(m3u8Url, refUrl, originHdr, cookieHdr);
                 if (text == null || text.isEmpty()) {
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Could not load stream playlist", android.widget.Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Could not load stream playlist"));
                     return;
                 }
                 if (text.contains("#EXT-X-KEY") && !text.contains("METHOD=NONE")) {
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Protected/encrypted stream cannot be downloaded", android.widget.Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> showIosToast("Protected/encrypted stream cannot be downloaded"));
                     return;
                 }
                 // Master playlist -> parse variants and let user choose quality if >1
@@ -29391,7 +29640,7 @@ public class MainActivity extends Activity {
                 downloadHlsMediaPlaylistNow(m3u8Url, text, suggestedName, refUrl, originHdr, cookieHdr);
             } catch (Throwable t) {
                 android.util.Log.w("SmartAddons", "downloadHlsStreamToFile failed", t);
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("HLS stream download failed"));
             }
         });
     }
@@ -29403,7 +29652,7 @@ public class MainActivity extends Activity {
         pool.execute(() -> {
             String text = fetchTextUrlSimple(mediaPlaylistUrl, refUrl, originHdr, cookieHdr);
             if (text == null || text.isEmpty()) {
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Could not load selected quality stream", android.widget.Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Could not load selected quality stream"));
                 return;
             }
             downloadHlsMediaPlaylistNow(mediaPlaylistUrl, text, suggestedName, refUrl, originHdr, cookieHdr);
@@ -29426,7 +29675,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
         try {
             if (text.contains("#EXT-X-KEY") && !text.contains("METHOD=NONE")) {
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Protected/encrypted stream cannot be downloaded", android.widget.Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> showIosToast("Protected/encrypted stream cannot be downloaded"));
                 return;
             }
             java.net.URL base = new java.net.URL(mediaPlaylistUrl);
@@ -29442,7 +29691,7 @@ public class MainActivity extends Activity {
                 }
             }
             if (segs.isEmpty()) {
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "No video segments found in stream", android.widget.Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("No video segments found in stream"));
                 return;
             }
             final boolean isFmp4 = (initMapUrl != null) || segs.get(0).toLowerCase(java.util.Locale.US).contains(".m4s");
@@ -29460,8 +29709,7 @@ public class MainActivity extends Activity {
             final SmartDownloadManager dm = SmartDownloadManager.getInstance(MainActivity.this);
             final SmartDownloadManager.DownloadItem dlItem = dm.beginExternalStreamDownload(mediaPlaylistUrl, outName, outMime);
 
-            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this,
-                "Downloading video (" + totalSegs + " parts)...", android.widget.Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> showIosToast("Downloading video (" + totalSegs + " parts)..."));
 
             java.io.File tmp = new java.io.File(getCacheDir(), outName);
             java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp);
@@ -29525,7 +29773,7 @@ public class MainActivity extends Activity {
             if (okSegs == 0 || tmp.length() < 1024) {
                 try { tmp.delete(); } catch (Throwable ignored) {}
                 if (dlItem != null) dm.failExternalStreamDownload(dlItem, "Stream download failed");
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("HLS stream download failed"));
                 return;
             }
             // Remux fragmented fMP4 / MPEG-TS into a standard seekable MP4 (fixes Google Photos 0:00 seek lock)
@@ -29553,13 +29801,13 @@ public class MainActivity extends Activity {
             final String finalMsg = (okSegs < totalSegs || truncated)
                 ? ("Saved video (" + okSegs + "/" + totalSegs + " parts): " + finalOutName)
                 : ("Saved video: " + finalOutName);
-            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, finalMsg, android.widget.Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> showIosToast(finalMsg));
         } catch (Throwable t) {
             if (nm != null) {
                 try { nm.cancel(notifId); } catch (Throwable ignored) {}
             }
             android.util.Log.w("SmartAddons", "downloadHlsMediaPlaylistNow failed", t);
-            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "HLS stream download failed", android.widget.Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> showIosToast("HLS stream download failed"));
         }
     }
 
@@ -29860,7 +30108,7 @@ public class MainActivity extends Activity {
                             pick.addCategory(Intent.CATEGORY_OPENABLE);
                             startActivityForResult(Intent.createChooser(pick, "Select Image"), REQ_REVERSE_IMAGE_UPLOAD);
                         } catch (Throwable t) {
-                            android.widget.Toast.makeText(this, "Could not open gallery picker", android.widget.Toast.LENGTH_SHORT).show();
+                            showIosToast("Could not open gallery picker");
                         }
                     } else {
                         final android.widget.EditText et = new android.widget.EditText(this);
@@ -29875,7 +30123,7 @@ public class MainActivity extends Activity {
                             if (u.startsWith("http://") || u.startsWith("https://")) {
                                 openReverseImageEngineSheet(u);
                             } else {
-                                android.widget.Toast.makeText(this, "Enter a valid http/https image URL", android.widget.Toast.LENGTH_SHORT).show();
+                                showIosToast("Enter a valid http/https image URL");
                             }
                         });
                     }
@@ -29893,7 +30141,7 @@ public class MainActivity extends Activity {
 
     private void handleUploadedImageForReverseSearch(final android.net.Uri uri) {
         if (uri == null) return;
-        android.widget.Toast.makeText(this, "Uploading image for visual search...", android.widget.Toast.LENGTH_SHORT).show();
+        showIosToast("Uploading image for visual search...");
         ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
         if (pool == null || pool.isShutdown()) return;
         pool.execute(() -> {
@@ -29925,17 +30173,17 @@ public class MainActivity extends Activity {
                             smartState.createTab(smartState.activeIncognito);
                             navigateNative(finalLensUrl);
                         } catch (Throwable e) {
-                            android.widget.Toast.makeText(MainActivity.this, "Could not open visual search", android.widget.Toast.LENGTH_SHORT).show();
+                            showIosToast("Could not open visual search");
                         }
                     } else {
                         smartState.createTab(smartState.activeIncognito);
                         navigateNative("https://lens.google.com/");
-                        android.widget.Toast.makeText(MainActivity.this, "Opened Google Lens — select photo to search", android.widget.Toast.LENGTH_LONG).show();
+                        showIosToast("Opened Google Lens — select photo to search");
                     }
                 });
             } catch (Throwable t) {
                 android.util.Log.w("SmartAddons", "Reverse image upload failed", t);
-                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Could not process selected image", android.widget.Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Could not process selected image"));
             }
         });
     }
@@ -30058,10 +30306,10 @@ public class MainActivity extends Activity {
 
     private void captureFullPageScreenshot() {
         if (activeContentWebView == null || onHomeScreen) {
-            android.widget.Toast.makeText(this, "Open a webpage first to capture screenshot", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Open a webpage first to capture screenshot");
             return;
         }
-        android.widget.Toast.makeText(this, "Capturing long screenshot...", android.widget.Toast.LENGTH_SHORT).show();
+        showIosToast("Capturing long screenshot...");
         final WebView wv = activeContentWebView;
         final int vw = Math.max(1, wv.getWidth());
         final int vh = Math.max(1, wv.getHeight());
@@ -30110,7 +30358,7 @@ public class MainActivity extends Activity {
                         } catch (Throwable err) {
                             try { tileBmp.recycle(); fullBmp.recycle(); } catch (Throwable ignored) {}
                             wv.scrollTo(origScrollX, origScrollY);
-                            android.widget.Toast.makeText(MainActivity.this, "Screenshot capture failed", android.widget.Toast.LENGTH_SHORT).show();
+                            showIosToast("Screenshot capture failed");
                         }
                     }, 150L);
                 } catch (Throwable err) {
@@ -30121,7 +30369,7 @@ public class MainActivity extends Activity {
             stepRef[0].run();
         } catch (Throwable t) {
             android.util.Log.w("SmartAddons", "captureFullPageScreenshot failed", t);
-            android.widget.Toast.makeText(this, "Could not capture full page (page too large)", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Could not capture full page (page too large)");
         }
     }
 
@@ -30281,7 +30529,7 @@ public class MainActivity extends Activity {
                             cropped.recycle();
                             if (!doShare) {
                                 SmartDownloadManager.getInstance(MainActivity.this).registerSavedOfflineFile(tmp, fName, "image/png");
-                                runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Saved screenshot: " + fName, android.widget.Toast.LENGTH_LONG).show());
+                                runOnUiThread(() -> showIosToast("Saved screenshot: " + fName));
                             } else {
                                 runOnUiThread(() -> {
                                     try {
@@ -30292,12 +30540,12 @@ public class MainActivity extends Activity {
                                         sh.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                         startActivity(Intent.createChooser(sh, "Share Screenshot"));
                                     } catch (Throwable e) {
-                                        android.widget.Toast.makeText(MainActivity.this, "Saved to Downloads", android.widget.Toast.LENGTH_SHORT).show();
+                                        showIosToast("Saved to Downloads");
                                     }
                                 });
                             }
                         } catch (Throwable err) {
-                            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Screenshot save failed", android.widget.Toast.LENGTH_SHORT).show());
+                            runOnUiThread(() -> showIosToast("Screenshot save failed"));
                         }
                     });
                 };
@@ -30368,7 +30616,7 @@ public class MainActivity extends Activity {
 
     private void openListenToWebpageTtsSheet(final boolean isDark) {
         if (activeContentWebView == null || onHomeScreen) {
-            android.widget.Toast.makeText(this, "Open an article or webpage first", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Open an article or webpage first");
             return;
         }
         String js =
@@ -30402,7 +30650,7 @@ public class MainActivity extends Activity {
                 final String fullTxt = data.optString("full", "").trim();
                 final String pageLang = data.optString("lang", "").trim();
                 if (fullTxt.isEmpty() && selTxt.isEmpty()) {
-                    android.widget.Toast.makeText(this, "No readable text found on this page", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast("No readable text found on this page");
                     return;
                 }
                 stopActiveWebTts();
@@ -31169,7 +31417,7 @@ public class MainActivity extends Activity {
                         }, bgHandler);
                     } catch (Throwable t) {
                         android.util.Log.w("SmartQR", "Camera2 start failed", t);
-                        runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Could not start camera scanner", android.widget.Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> showIosToast("Could not start camera scanner"));
                     }
                 }
                 @Override public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture st, int w, int h) {}
@@ -31230,7 +31478,7 @@ public class MainActivity extends Activity {
                     return;
                 }
             } catch (Throwable ignored) {}
-            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "No QR or barcode found in selected image", android.widget.Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> showIosToast("No QR or barcode found in selected image"));
         });
     }
 
@@ -31239,12 +31487,12 @@ public class MainActivity extends Activity {
         final String text = raw.trim();
         String low = text.toLowerCase(java.util.Locale.US);
         if (low.startsWith("http://") || low.startsWith("https://")) {
-            android.widget.Toast.makeText(this, "Opening QR link...", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Opening QR link...");
             navigateNative(text);
             return;
         }
         if (low.startsWith("www.") && !text.contains(" ")) {
-            android.widget.Toast.makeText(this, "Opening QR link...", android.widget.Toast.LENGTH_SHORT).show();
+            showIosToast("Opening QR link...");
             navigateNative("https://" + text);
             return;
         }
@@ -31281,7 +31529,7 @@ public class MainActivity extends Activity {
             cpBtn.setOnClickListener(v -> {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("QR", text));
-                android.widget.Toast.makeText(this, "Copied to clipboard", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast("Copied to clipboard");
                 rDlg.dismiss();
             });
             android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -31328,6 +31576,836 @@ public class MainActivity extends Activity {
     }
 
     /** v162: Premium iOS Bottom Action Sheet replacing stock PopupMenu for Downloads 3-dot button */
+    private android.widget.PopupWindow activeIosToastPw = null;
+    private Runnable activeIosToastDismiss = null;
+
+    /** iOS 26 Top Floating Liquid Glass Toast Pill (replaces bottom Android Toast across the app) */
+    private void showIosToast(final CharSequence msg) {
+        if (msg == null) return;
+        final String text = msg.toString().trim();
+        if (text.isEmpty()) return;
+        Runnable r = () -> {
+            try {
+                if (isFinishing() || isDestroyed()) return;
+                if (activeIosToastDismiss != null) {
+                    mainHandler.removeCallbacks(activeIosToastDismiss);
+                    activeIosToastDismiss = null;
+                }
+                if (activeIosToastPw != null) {
+                    try { if (activeIosToastPw.isShowing()) activeIosToastPw.dismiss(); } catch (Throwable ignored) {}
+                    activeIosToastPw = null;
+                }
+
+                final boolean dk = nativeToolbarDark || (onHomeScreen && nativeWpEffectiveDark);
+                final HomeThemeSpec th = getHomeThemeSpec(getActiveHomeThemeId(), dk);
+
+                android.widget.LinearLayout pill = new android.widget.LinearLayout(this);
+                pill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                pill.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                pill.setPadding(dpToPx(16), dpToPx(10), dpToPx(18), dpToPx(10));
+                pill.setBackground(makeIos26GlassDrawable(dk, 99, true));
+                applyHomeSoftShadow(pill, 5, th);
+
+                TextView tv = new TextView(this);
+                tv.setText(text);
+                tv.setTextColor(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
+                tv.setTextSize(13.2f);
+                tv.setTypeface(null, android.graphics.Typeface.BOLD);
+                tv.setIncludeFontPadding(false);
+                tv.setMaxLines(2);
+                tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tv.setGravity(android.view.Gravity.CENTER);
+                pill.addView(tv);
+
+                FrameLayout wrap = new FrameLayout(this);
+                wrap.setClipChildren(false);
+                wrap.setClipToPadding(false);
+                wrap.setPadding(dpToPx(18), dpToPx(4), dpToPx(18), dpToPx(14));
+                FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                plp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+                wrap.addView(pill, plp);
+
+                final android.widget.PopupWindow pw = new android.widget.PopupWindow(
+                    wrap, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false);
+                pw.setTouchable(false);
+                pw.setOutsideTouchable(false);
+                pw.setClippingEnabled(false);
+                pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+
+                View anchor = null;
+                if (activeNativeSheetDialog != null && activeNativeSheetDialog.isShowing() && activeNativeSheetDialog.getWindow() != null) {
+                    anchor = activeNativeSheetDialog.getWindow().getDecorView();
+                } else if (getWindow() != null) {
+                    anchor = getWindow().getDecorView();
+                }
+                if (anchor == null || anchor.getWindowToken() == null) return;
+
+                pill.setAlpha(0f);
+                pill.setScaleX(0.90f);
+                pill.setScaleY(0.90f);
+                pill.setTranslationY(-dpToPx(18));
+                int topY = Math.max(dpToPx(36), statusInsetPx + dpToPx(10));
+                pw.showAtLocation(anchor, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL, 0, topY);
+                activeIosToastPw = pw;
+
+                pill.animate()
+                    .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                    .setDuration(260L)
+                    .setInterpolator(makeIosSpringInterpolator(5.2, 6.2))
+                    .start();
+
+                final Runnable dismissRun = () -> {
+                    try {
+                        if (activeIosToastPw != pw) return;
+                        pill.animate()
+                            .alpha(0f).scaleX(0.92f).scaleY(0.92f).translationY(-dpToPx(12))
+                            .setDuration(180L)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                            .withEndAction(() -> {
+                                try { if (pw.isShowing()) pw.dismiss(); } catch (Throwable ignored) {}
+                                if (activeIosToastPw == pw) activeIosToastPw = null;
+                            })
+                            .start();
+                    } catch (Throwable ignored) {
+                        if (activeIosToastPw == pw) activeIosToastPw = null;
+                    }
+                };
+                activeIosToastDismiss = dismissRun;
+                mainHandler.postDelayed(dismissRun, 2200L);
+            } catch (Throwable ignored) {}
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) r.run();
+        else mainHandler.post(r);
+    }
+
+    /** iOS 26 Floating Liquid Glass Info Dialog (replaces stock AlertDialog) */
+    private void showIosInfoDialog(final String title, final String message, final String btnLabel) {
+        try {
+            final boolean isDark = nativeToolbarDark || (onHomeScreen && nativeWpEffectiveDark);
+            final HomeThemeSpec th = getHomeThemeSpec(getActiveHomeThemeId(), isDark);
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569");
+
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+            final android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+            card.setOrientation(android.widget.LinearLayout.VERTICAL);
+            card.setBackground(makeGeminiGlassSheet(isDark, 30));
+            card.setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(18));
+            applyHomeSoftShadow(card, 6, th);
+
+            View grabber = new View(this);
+            grabber.setBackground(makeRoundBg(isDark ? Color.argb(72, 255, 255, 255) : Color.parseColor("#CBD5E1"), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams glp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(4));
+            glp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            glp.bottomMargin = dpToPx(14);
+            card.addView(grabber, glp);
+
+            TextView tTv = new TextView(this);
+            tTv.setText(title);
+            tTv.setTextColor(ink1);
+            tTv.setTextSize(19f);
+            tTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            card.addView(tTv);
+
+            TextView mTv = new TextView(this);
+            mTv.setText(message);
+            mTv.setTextColor(ink2);
+            mTv.setTextSize(14f);
+            mTv.setLineSpacing(dpToPx(3), 1.18f);
+            mTv.setPadding(0, dpToPx(10), 0, dpToPx(18));
+            card.addView(mTv);
+
+            TextView okBtn = new TextView(this);
+            okBtn.setText(btnLabel != null ? btnLabel : "Done");
+            okBtn.setTextColor(Color.WHITE);
+            okBtn.setTextSize(15f);
+            okBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            okBtn.setGravity(android.view.Gravity.CENTER);
+            okBtn.setBackground(makeRoundBg(Color.parseColor("#007AFF"), 99, 0, 0));
+            applyLiquidElevation(okBtn, 5, Color.argb(85, 0, 122, 255));
+            attachIosSpringPress(okBtn);
+            okBtn.setOnClickListener(v -> dismissSheetWithIosSpring(dlg, card));
+            card.addView(okBtn, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(46)));
+
+            final FrameLayout wrap = wrapFloatingSheet(card);
+            dlg.setContentView(wrap);
+            attachPredictiveBack(dlg, card, false);
+            attachIosSheetWindowSetup(dlg, wrap, card, isDark);
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    /** iOS 26 Floating Liquid Glass Form Dialog (1 or 2 rounded input pills + Reset/Cancel/Save actions) */
+    private void showIosFormDialog(final String title, final String hint1, final String initial1,
+                                   final String hint2, final String initial2,
+                                   final String neutralLabel, final Runnable onNeutral,
+                                   final String positiveLabel, final java.util.function.BiConsumer<String, String> onPositive) {
+        try {
+            final boolean isDark = nativeToolbarDark || (onHomeScreen && nativeWpEffectiveDark);
+            final HomeThemeSpec th = getHomeThemeSpec(getActiveHomeThemeId(), isDark);
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int fieldBg = isDark ? Color.argb(235, 22, 29, 46) : Color.WHITE;
+            final int fieldRim = isDark ? Color.argb(56, 255, 255, 255) : Color.parseColor("#CBD5E1");
+            final int secBg = isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#E2E8F0");
+
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+            final android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+            card.setOrientation(android.widget.LinearLayout.VERTICAL);
+            card.setClipChildren(false);
+            card.setClipToPadding(false);
+            card.setBackground(makeGeminiGlassSheet(isDark, 30));
+            card.setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(18));
+            applyHomeSoftShadow(card, 7, th);
+
+            View grabber = new View(this);
+            grabber.setBackground(makeRoundBg(isDark ? Color.argb(72, 255, 255, 255) : Color.parseColor("#CBD5E1"), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams glp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(4));
+            glp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            glp.bottomMargin = dpToPx(14);
+            card.addView(grabber, glp);
+
+            TextView tTv = new TextView(this);
+            tTv.setText(title);
+            tTv.setTextColor(ink1);
+            tTv.setTextSize(19f);
+            tTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            android.widget.LinearLayout.LayoutParams tLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tLp.bottomMargin = dpToPx(14);
+            card.addView(tTv, tLp);
+
+            final android.widget.EditText et1 = new android.widget.EditText(this);
+            et1.setHint(hint1);
+            et1.setHintTextColor(ink2);
+            et1.setTextColor(ink1);
+            et1.setTextSize(15f);
+            et1.setSingleLine(true);
+            if (initial1 != null) { et1.setText(initial1); et1.setSelection(initial1.length()); }
+            et1.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            et1.setBackground(makeIos26GlassDrawable(isDark, 16, true));
+            applyHomeSoftShadow(et1, 4, th);
+            et1.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+            android.widget.LinearLayout.LayoutParams e1Lp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            e1Lp.bottomMargin = dpToPx(hint2 != null ? 11 : 18);
+            card.addView(et1, e1Lp);
+
+            final android.widget.EditText et2;
+            if (hint2 != null) {
+                et2 = new android.widget.EditText(this);
+                et2.setHint(hint2);
+                et2.setHintTextColor(ink2);
+                et2.setTextColor(ink1);
+                et2.setTextSize(14.5f);
+                et2.setSingleLine(true);
+                if (initial2 != null) { et2.setText(initial2); et2.setSelection(initial2.length()); }
+                et2.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+                et2.setBackground(makeIos26GlassDrawable(isDark, 16, true));
+                applyHomeSoftShadow(et2, 4, th);
+                et2.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+                android.widget.LinearLayout.LayoutParams e2Lp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                e2Lp.bottomMargin = dpToPx(18);
+                card.addView(et2, e2Lp);
+            } else {
+                et2 = null;
+            }
+
+            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(this);
+            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            btnRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            btnRow.setClipChildren(false);
+            btnRow.setClipToPadding(false);
+
+            if (neutralLabel != null && onNeutral != null) {
+                TextView neuBtn = new TextView(this);
+                neuBtn.setText(neutralLabel);
+                neuBtn.setTextColor(isDark ? Color.parseColor("#FCA5A5") : Color.parseColor("#DC2626"));
+                neuBtn.setTextSize(14f);
+                neuBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                neuBtn.setGravity(android.view.Gravity.CENTER);
+                neuBtn.setBackground(isDark
+                    ? makeLiquidGlassSurface(Color.argb(66, 239, 68, 68), Color.argb(46, 220, 38, 38), 99, Color.argb(85, 252, 165, 165), 1, Color.argb(48, 255, 255, 255))
+                    : makeLiquidGlassSurface(Color.parseColor("#FFF5F5"), Color.parseColor("#FEE2E2"), 99, Color.argb(235, 255, 255, 255), 1, Color.argb(210, 255, 255, 255)));
+                applyRoundedShadowOutline(neuBtn, 99);
+                applyLiquidElevation(neuBtn, 4, Color.argb(isDark ? 95 : 52, 220, 38, 38));
+                neuBtn.setPadding(dpToPx(16), 0, dpToPx(16), 0);
+                attachIosSpringPress(neuBtn);
+                neuBtn.setOnClickListener(v -> {
+                    onNeutral.run();
+                    dismissSheetWithIosSpring(dlg, card);
+                });
+                android.widget.LinearLayout.LayoutParams nLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(44));
+                nLp.rightMargin = dpToPx(8);
+                btnRow.addView(neuBtn, nLp);
+            }
+
+            TextView cancelBtn = new TextView(this);
+            cancelBtn.setText("Cancel");
+            cancelBtn.setTextColor(ink1);
+            cancelBtn.setTextSize(14.5f);
+            cancelBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            cancelBtn.setGravity(android.view.Gravity.CENTER);
+            cancelBtn.setBackground(makeIos26GlassDrawable(isDark, 99, true));
+            applyHomeSoftShadow(cancelBtn, 4, th);
+            attachIosSpringPress(cancelBtn);
+            cancelBtn.setOnClickListener(v -> dismissSheetWithIosSpring(dlg, card));
+            android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(44), 1f);
+            cLp.rightMargin = dpToPx(8);
+            btnRow.addView(cancelBtn, cLp);
+
+            TextView saveBtn = new TextView(this);
+            saveBtn.setText(positiveLabel != null ? positiveLabel : "Save");
+            saveBtn.setTextColor(Color.WHITE);
+            saveBtn.setTextSize(14.5f);
+            saveBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            saveBtn.setGravity(android.view.Gravity.CENTER);
+            saveBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
+            applyRoundedShadowOutline(saveBtn, 99);
+            applyLiquidElevation(saveBtn, 6, Color.argb(105, 0, 122, 255));
+            attachIosSpringPress(saveBtn);
+            saveBtn.setOnClickListener(v -> {
+                String v1 = et1.getText() == null ? "" : et1.getText().toString();
+                String v2 = (et2 != null && et2.getText() != null) ? et2.getText().toString() : "";
+                if (onPositive != null) onPositive.accept(v1, v2);
+                dismissSheetWithIosSpring(dlg, card);
+            });
+            btnRow.addView(saveBtn, new android.widget.LinearLayout.LayoutParams(0, dpToPx(44), 1f));
+            card.addView(btnRow);
+
+            final FrameLayout overlay = new FrameLayout(this);
+            overlay.setBackgroundColor(Color.TRANSPARENT);
+            overlay.setClipChildren(false);
+            overlay.setClipToPadding(false);
+            final int sidePx = dpToPx(11);
+            final int baseBotPx = Math.max(dpToPx(14), navInsetPx + dpToPx(8));
+            overlay.setPadding(sidePx, dpToPx(8), sidePx, baseBotPx);
+            overlay.setOnClickListener(v -> dismissSheetWithIosSpring(dlg, card));
+            card.setClickable(true);
+            card.setFocusable(true);
+            overlay.addView(card, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM));
+            dlg.setContentView(overlay);
+
+            final android.view.Window win = dlg.getWindow();
+            if (win != null) {
+                win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                win.setGravity(android.view.Gravity.FILL);
+                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                win.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+                    | WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                    | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+                win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                win.setStatusBarColor(Color.TRANSPARENT);
+                win.setNavigationBarColor(Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    win.setStatusBarContrastEnforced(false);
+                    win.setNavigationBarContrastEnforced(false);
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    win.setDecorFitsSystemWindows(false);
+                    WindowInsetsController ctrl = win.getInsetsController();
+                    if (ctrl != null) {
+                        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        ctrl.setSystemBarsAppearance(isDark ? 0 : mask, mask);
+                    }
+                } else {
+                    int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                    if (!isDark) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                    win.getDecorView().setSystemUiVisibility(flags);
+                }
+                applyUniformDialogDimAndBlur(win, isDark);
+                win.setWindowAnimations(0);
+                win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED);
+            }
+
+            final int[] lastImeInset = new int[]{ 0 };
+            final int[] lastNavInset = new int[]{ navInsetPx };
+            final android.graphics.Rect visDlg = new android.graphics.Rect();
+            final android.graphics.Rect visAct = new android.graphics.Rect();
+            final int[] scrLoc = new int[2];
+            final Runnable syncImePad = () -> {
+                try {
+                    int imeFromInset = lastImeInset[0];
+                    int navB = Math.max(lastNavInset[0], navInsetPx);
+                    int ovH = overlay.getHeight();
+                    int imeFromRect = 0;
+                    if (ovH > 0) {
+                        overlay.getLocationOnScreen(scrLoc);
+                        int ovBottomOnScreen = scrLoc[1] + ovH;
+                        if (win != null && win.getDecorView() != null) {
+                            win.getDecorView().getWindowVisibleDisplayFrame(visDlg);
+                            if (visDlg.bottom > 0) {
+                                int ov = ovBottomOnScreen - visDlg.bottom;
+                                if (ov > Math.max(navB + dpToPx(36), dpToPx(100))) imeFromRect = Math.max(imeFromRect, ov);
+                            }
+                        }
+                        if (rootLayout != null) {
+                            rootLayout.getWindowVisibleDisplayFrame(visAct);
+                            int screenH = getResources().getDisplayMetrics().heightPixels;
+                            if (visAct.bottom > 0 && visAct.bottom < screenH - Math.max(navB + dpToPx(36), dpToPx(100))) {
+                                int ov = ovBottomOnScreen - visAct.bottom;
+                                if (ov > Math.max(navB + dpToPx(36), dpToPx(100))) imeFromRect = Math.max(imeFromRect, ov);
+                            }
+                        }
+                    }
+                    int effectiveIme = Math.max(imeFromInset, imeFromRect);
+                    int targetB = (effectiveIme > 0)
+                        ? (effectiveIme + dpToPx(12))
+                        : Math.max(baseBotPx, navB + dpToPx(8));
+                    int cardH = card.getHeight() > 0 ? card.getHeight() : card.getMeasuredHeight();
+                    if (ovH > 0 && cardH > 0) {
+                        int maxPad = Math.max(baseBotPx, ovH - cardH - statusInsetPx - dpToPx(20));
+                        if (targetB > maxPad) targetB = maxPad;
+                    }
+                    if (overlay.getPaddingBottom() != targetB) {
+                        overlay.setPadding(sidePx, dpToPx(8), sidePx, targetB);
+                    }
+                } catch (Throwable ignored) {}
+            };
+
+            if (Build.VERSION.SDK_INT >= 20) {
+                overlay.setOnApplyWindowInsetsListener((v, insets) -> {
+                    if (insets != null) {
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            lastImeInset[0] = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                            lastNavInset[0] = insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom;
+                        } else {
+                            int sysB = insets.getSystemWindowInsetBottom();
+                            if (sysB > Math.max(navInsetPx + dpToPx(36), dpToPx(100))) {
+                                lastImeInset[0] = sysB;
+                            } else {
+                                lastImeInset[0] = 0;
+                                lastNavInset[0] = sysB;
+                            }
+                        }
+                        syncImePad.run();
+                    }
+                    return v.onApplyWindowInsets(insets);
+                });
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                overlay.setWindowInsetsAnimationCallback(new android.view.WindowInsetsAnimation.Callback(
+                        android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                    @Override
+                    public android.view.WindowInsets onProgress(
+                            android.view.WindowInsets insets,
+                            java.util.List<android.view.WindowInsetsAnimation> runningAnimations) {
+                        lastImeInset[0] = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                        lastNavInset[0] = insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom;
+                        syncImePad.run();
+                        return insets;
+                    }
+                });
+            }
+            final android.view.ViewTreeObserver.OnGlobalLayoutListener imeLayoutListener = syncImePad::run;
+            overlay.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                private boolean counted = false;
+                @Override public void onViewAttachedToWindow(View v) {
+                    if (!counted) { counted = true; activeDialogBlurCount++; }
+                    if (Build.VERSION.SDK_INT >= 31 && rootLayout != null) {
+                        try {
+                            rootLayout.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                                24f, 24f, android.graphics.Shader.TileMode.CLAMP));
+                        } catch (Throwable ignored) {}
+                    }
+                    try { v.getViewTreeObserver().addOnGlobalLayoutListener(imeLayoutListener); } catch (Throwable ignored) {}
+                    if (Build.VERSION.SDK_INT >= 20) {
+                        try { v.requestApplyInsets(); } catch (Throwable ignored) {}
+                        v.post(() -> { try { if (v.isAttachedToWindow()) { v.requestApplyInsets(); syncImePad.run(); } } catch (Throwable ignored) {} });
+                    }
+                    animateIosSheetEnter(card);
+                }
+                @Override public void onViewDetachedFromWindow(View v) {
+                    try { v.getViewTreeObserver().removeOnGlobalLayoutListener(imeLayoutListener); } catch (Throwable ignored) {}
+                    if (counted) { counted = false; activeDialogBlurCount = Math.max(0, activeDialogBlurCount - 1); }
+                    if (activeDialogBlurCount <= 0 && Build.VERSION.SDK_INT >= 31 && rootLayout != null
+                            && (activeLockDialog == null || !activeLockDialog.isShowing())) {
+                        try { rootLayout.setRenderEffect(null); } catch (Throwable ignored) {}
+                    }
+                }
+            });
+
+            attachPredictiveBack(dlg, card, false);
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void openEditHomeBrandDialog(final TextView targetTv) {
+        try {
+            final android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            String cur = sp.getString("custom_home_brand_text", "Smart Browser");
+            if (cur == null || cur.trim().isEmpty()) cur = "Smart Browser";
+            showIosFormDialog(
+                "Edit Home Title",
+                "Smart Browser", cur,
+                null, null,
+                "Reset", () -> {
+                    sp.edit().putString("custom_home_brand_text", "Smart Browser").apply();
+                    if (targetTv != null) targetTv.setText("Smart Browser");
+                },
+                "Save", (val, unused) -> {
+                    String next = val == null ? "" : val.trim();
+                    if (next.isEmpty()) next = "Smart Browser";
+                    sp.edit().putString("custom_home_brand_text", next).apply();
+                    if (targetTv != null) targetTv.setText(next);
+                });
+        } catch (Throwable ignored) {}
+    }
+
+    /** Unified iOS 26 Liquid Glass Privacy Report & Ad Shield Hub (clean single-line toggles, Home 3D depth, colored ↻/+ buttons) */
+    private void openPrivacyReportDialog() {
+        try {
+            final boolean isDark = nativeToolbarDark;
+            final HomeThemeSpec th = getHomeThemeSpec(getActiveHomeThemeId(), isDark);
+            final android.content.SharedPreferences v72Sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int iosGreen = isDark ? Color.parseColor("#4ADE80") : Color.parseColor("#22C55E");
+            final int divCol = isDark ? Color.argb(28, 255, 255, 255) : Color.argb(22, 15, 23, 42);
+            final int closeBg = isDark ? Color.argb(44, 255, 255, 255) : Color.parseColor("#E2E8F0");
+            final int closeFg = isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155");
+
+            final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+            final android.widget.LinearLayout sheet = new android.widget.LinearLayout(this);
+            sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sheet.setClipChildren(false);
+            sheet.setClipToPadding(false);
+            sheet.setBackground(makeGeminiGlassSheet(isDark, 34));
+            sheet.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(14));
+            applyLiquidElevation(sheet, 16, isDark ? Color.argb(130, 0, 0, 0) : Color.argb(48, 15, 23, 42));
+
+            // Top grabber pill
+            View grabber = new View(this);
+            grabber.setBackground(makeRoundBg(isDark ? Color.argb(72, 255, 255, 255) : Color.parseColor("#CBD5E1"), 99, 0, 0));
+            android.widget.LinearLayout.LayoutParams glp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(4));
+            glp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            glp.bottomMargin = dpToPx(12);
+            sheet.addView(grabber, glp);
+
+            // Header: Privacy Report + Circular X Close Button
+            android.widget.LinearLayout hdr = new android.widget.LinearLayout(this);
+            hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            hdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            hdr.setPadding(dpToPx(4), 0, dpToPx(4), 0);
+            TextView titleTv = new TextView(this);
+            titleTv.setText("Privacy Report");
+            titleTv.setTextColor(ink1);
+            titleTv.setTextSize(20.5f);
+            titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            hdr.addView(titleTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView closeBtn = new TextView(this);
+            closeBtn.setText("✕");
+            closeBtn.setTextSize(14f);
+            closeBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            closeBtn.setTextColor(closeFg);
+            closeBtn.setGravity(android.view.Gravity.CENTER);
+            closeBtn.setBackground(makeRoundBg(closeBg, 99, 0, 0));
+            closeBtn.setOnClickListener(v -> dismissSheetWithIosSpring(dlg, sheet));
+            attachIosSpringPress(closeBtn);
+            hdr.addView(closeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)));
+            android.widget.LinearLayout.LayoutParams hdrLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hdrLp.bottomMargin = dpToPx(12);
+            sheet.addView(hdr, hdrLp);
+
+            final int maxScrollH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.68f);
+            android.widget.ScrollView sc = new android.widget.ScrollView(this) {
+                @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    int mode = MeasureSpec.getMode(heightMeasureSpec);
+                    int size = MeasureSpec.getSize(heightMeasureSpec);
+                    int capped = (mode == MeasureSpec.UNSPECIFIED) ? maxScrollH : Math.min(size, maxScrollH);
+                    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(capped, MeasureSpec.AT_MOST));
+                }
+            };
+            sc.setVerticalScrollBarEnabled(false);
+            sc.setClipChildren(true);
+            sc.setClipToPadding(false);
+
+            android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+            body.setOrientation(android.widget.LinearLayout.VERTICAL);
+            body.setClipChildren(false);
+            body.setClipToPadding(false);
+            body.setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(14));
+
+            // 1. Top Stat Card (Big green blocked count + live Green/Dim shield badge)
+            final boolean[] adOn = new boolean[]{ smartState == null || smartState.adBlock };
+            android.widget.LinearLayout statCard = new android.widget.LinearLayout(this);
+            statCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            statCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            statCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            statCard.setPadding(dpToPx(18), dpToPx(16), dpToPx(18), dpToPx(16));
+            applyHomeSoftShadow(statCard, 5, th);
+
+            android.widget.LinearLayout statTxtCol = new android.widget.LinearLayout(this);
+            statTxtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            final TextView statNumTv = new TextView(this);
+            statNumTv.setText(String.valueOf(smartState != null ? smartState.blockedCount : 0));
+            statNumTv.setTextColor(iosGreen);
+            statNumTv.setTextSize(32f);
+            statNumTv.setIncludeFontPadding(false);
+            statNumTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            statTxtCol.addView(statNumTv);
+
+            TextView statSubTv = new TextView(this);
+            statSubTv.setText("Ads & trackers blocked");
+            statSubTv.setTextColor(ink2);
+            statSubTv.setTextSize(12.5f);
+            statSubTv.setPadding(0, dpToPx(3), 0, 0);
+            statTxtCol.addView(statSubTv);
+            statCard.addView(statTxtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            final FrameLayout shBadge = new FrameLayout(this);
+            final NativeLineIconView shIcon = new NativeLineIconView(this, "shield_check", Color.parseColor("#22C55E"), 2.1f);
+            FrameLayout.LayoutParams shILp = new FrameLayout.LayoutParams(dpToPx(24), dpToPx(24));
+            shILp.gravity = android.view.Gravity.CENTER;
+            shBadge.addView(shIcon, shILp);
+            statCard.addView(shBadge, new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44)));
+            final Runnable syncShieldBadge = () -> {
+                if (adOn[0]) {
+                    shBadge.setBackground(makeRoundBg(Color.argb(isDark ? 48 : 34, 34, 197, 94), 99, 0, 0));
+                    shIcon.p.setColor(isDark ? Color.parseColor("#4ADE80") : Color.parseColor("#16A34A"));
+                    shIcon.fillP.setColor(shIcon.p.getColor());
+                } else {
+                    shBadge.setBackground(makeRoundBg(isDark ? Color.argb(38, 100, 116, 139) : Color.argb(26, 91, 138, 166), 99, 0, 0));
+                    shIcon.p.setColor(isDark ? Color.parseColor("#64748B") : Color.parseColor("#64748B"));
+                    shIcon.fillP.setColor(shIcon.p.getColor());
+                }
+                shIcon.invalidate();
+            };
+            syncShieldBadge.run();
+            android.widget.LinearLayout.LayoutParams statLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            statLp.bottomMargin = dpToPx(14);
+            body.addView(statCard, statLp);
+
+            // 2. Unified Core Toggles Card (clean single-line labels, Home 3D depth)
+            android.widget.LinearLayout ctrlCard = new android.widget.LinearLayout(this);
+            ctrlCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            ctrlCard.setClipChildren(false);
+            ctrlCard.setClipToPadding(false);
+            ctrlCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            ctrlCard.setPadding(dpToPx(16), dpToPx(4), dpToPx(14), dpToPx(4));
+            applyHomeSoftShadow(ctrlCard, 5, th);
+
+            android.widget.LinearLayout rAd = new android.widget.LinearLayout(this);
+            rAd.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            rAd.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            rAd.setClipChildren(false);
+            rAd.setClipToPadding(false);
+            rAd.setPadding(0, dpToPx(12), dpToPx(6), dpToPx(12));
+            TextView rAdT = new TextView(this);
+            rAdT.setText("Ad Shield");
+            rAdT.setTextColor(ink1); rAdT.setTextSize(14.8f); rAdT.setTypeface(null, android.graphics.Typeface.BOLD);
+            rAd.addView(rAdT, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            FrameLayout rAdSw = makeIosLiquidSwitch(isDark, adOn[0], on -> {
+                adOn[0] = on;
+                if (smartState != null) { smartState.adBlock = on; smartState.saveSettings(); }
+                nativeBridge.setAdBlock(on);
+                syncShieldBadge.run();
+            });
+            rAd.addView(rAdSw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
+            rAd.setOnClickListener(v -> rAdSw.performClick());
+            ctrlCard.addView(rAd);
+
+            View dv1 = new View(this); dv1.setBackgroundColor(divCol);
+            ctrlCard.addView(dv1, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+            android.widget.LinearLayout rClean = new android.widget.LinearLayout(this);
+            rClean.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            rClean.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            rClean.setClipChildren(false);
+            rClean.setClipToPadding(false);
+            rClean.setPadding(0, dpToPx(12), dpToPx(6), dpToPx(12));
+            TextView rCleanT = new TextView(this);
+            rCleanT.setText("Clean URLs (Strip Trackers)");
+            rCleanT.setTextColor(ink1); rCleanT.setTextSize(14.8f); rCleanT.setTypeface(null, android.graphics.Typeface.BOLD);
+            rClean.addView(rCleanT, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            boolean cleanOn = v72Sp.getBoolean("clean_urls_enabled", true);
+            FrameLayout rCleanSw = makeIosLiquidSwitch(isDark, cleanOn, on -> v72Sp.edit().putBoolean("clean_urls_enabled", on).apply());
+            rClean.addView(rCleanSw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
+            rClean.setOnClickListener(v -> rCleanSw.performClick());
+            ctrlCard.addView(rClean);
+
+            View dv2 = new View(this); dv2.setBackgroundColor(divCol);
+            ctrlCard.addView(dv2, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+            android.widget.LinearLayout rHttps = new android.widget.LinearLayout(this);
+            rHttps.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            rHttps.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            rHttps.setClipChildren(false);
+            rHttps.setClipToPadding(false);
+            rHttps.setPadding(0, dpToPx(12), dpToPx(6), dpToPx(12));
+            TextView rHttpsT = new TextView(this);
+            rHttpsT.setText("HTTPS-Only Upgrade");
+            rHttpsT.setTextColor(ink1); rHttpsT.setTextSize(14.8f); rHttpsT.setTypeface(null, android.graphics.Typeface.BOLD);
+            rHttps.addView(rHttpsT, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            boolean httpsOn = v72Sp.getBoolean("https_only_mode", false);
+            FrameLayout rHttpsSw = makeIosLiquidSwitch(isDark, httpsOn, on -> v72Sp.edit().putBoolean("https_only_mode", on).apply());
+            rHttps.addView(rHttpsSw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
+            rHttps.setOnClickListener(v -> rHttpsSw.performClick());
+            ctrlCard.addView(rHttps);
+
+            // Per-site toggle ONLY when viewing an actual webpage (hidden on Home page)
+            if (!nativeToolbarOnHome) {
+                final String adHost = getCurrentHostKey();
+                if (adHost != null && !adHost.isEmpty()) {
+                    View dvSite = new View(this); dvSite.setBackgroundColor(divCol);
+                    ctrlCard.addView(dvSite, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+                    boolean siteShieldOn = !isCurrentSiteAdWhitelisted();
+                    android.widget.LinearLayout rSite = new android.widget.LinearLayout(this);
+                    rSite.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    rSite.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    rSite.setClipChildren(false);
+                    rSite.setClipToPadding(false);
+                    rSite.setPadding(0, dpToPx(12), dpToPx(6), dpToPx(12));
+                    TextView rSiteT = new TextView(this);
+                    rSiteT.setText("Ad Shield on " + adHost);
+                    rSiteT.setSingleLine(true);
+                    rSiteT.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    rSiteT.setTextColor(ink1); rSiteT.setTextSize(14.8f); rSiteT.setTypeface(null, android.graphics.Typeface.BOLD);
+                    rSite.addView(rSiteT, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    FrameLayout rSiteSw = makeIosLiquidSwitch(isDark, siteShieldOn, on -> {
+                        savePerSitePref(adHost, "ad_whitelist", !on);
+                        showIosToast(on ? ("Ad Shield active for " + adHost) : ("Ad Shield paused for " + adHost));
+                        if (activeContentWebView != null) activeContentWebView.reload();
+                    });
+                    rSite.addView(rSiteSw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
+                    rSite.setOnClickListener(v -> rSiteSw.performClick());
+                    ctrlCard.addView(rSite);
+                }
+            }
+
+            android.widget.LinearLayout.LayoutParams ctrlLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ctrlLp.bottomMargin = dpToPx(16);
+            body.addView(ctrlCard, ctrlLp);
+
+            // 3. Ad Filter Lists Section (Large colored 3D ↻ & + buttons, clean single-line rows, no footer text)
+            final android.widget.LinearLayout filterContainer = new android.widget.LinearLayout(this);
+            filterContainer.setOrientation(android.widget.LinearLayout.VERTICAL);
+            filterContainer.setClipChildren(false);
+            filterContainer.setClipToPadding(false);
+            filterContainer.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            filterContainer.setPadding(dpToPx(16), dpToPx(4), dpToPx(14), dpToPx(4));
+            applyHomeSoftShadow(filterContainer, 5, th);
+
+            final Runnable[] reloadFiltersRef = new Runnable[1];
+            android.widget.LinearLayout flHdr = new android.widget.LinearLayout(this);
+            flHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            flHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            flHdr.setClipChildren(false);
+            flHdr.setClipToPadding(false);
+            flHdr.setPadding(dpToPx(4), 0, dpToPx(2), dpToPx(10));
+            TextView flTitle = new TextView(this);
+            flTitle.setText("AD FILTER LISTS");
+            flTitle.setTextColor(ink2);
+            flTitle.setTextSize(11.5f);
+            flTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            if (Build.VERSION.SDK_INT >= 21) flTitle.setLetterSpacing(0.05f);
+            flHdr.addView(flTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            FrameLayout refBtn = makeIconBox("reload", Color.WHITE, Color.parseColor("#10B981"), 40, 19, 99);
+            refBtn.setBackground(makeRoundBg(Color.parseColor("#10B981"), 99, Color.argb(60, 255, 255, 255), 1));
+            applyRoundedShadowOutline(refBtn, 99);
+            applyLiquidElevation(refBtn, 6, Color.argb(120, 16, 185, 129));
+            attachIosSpringPress(refBtn);
+            android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
+            rLp.rightMargin = dpToPx(10);
+            refBtn.setOnClickListener(v -> {
+                showIosToast("Updating filter lists...");
+                AdBlockEngine.updateOnlineFilters(getApplicationContext(), (added, total) -> runOnUiThread(() -> {
+                    showIosToast("Filters updated (" + total + " rules active)");
+                    if (reloadFiltersRef[0] != null) reloadFiltersRef[0].run();
+                }));
+            });
+            flHdr.addView(refBtn, rLp);
+
+            FrameLayout addBtn = makeIconBox("plus", Color.WHITE, Color.parseColor("#007AFF"), 40, 19, 99);
+            addBtn.setBackground(makeRoundBg(Color.parseColor("#007AFF"), 99, Color.argb(60, 255, 255, 255), 1));
+            applyRoundedShadowOutline(addBtn, 99);
+            applyLiquidElevation(addBtn, 6, Color.argb(120, 0, 122, 255));
+            attachIosSpringPress(addBtn);
+            addBtn.setOnClickListener(v -> showIosFormDialog(
+                "Add Filter List",
+                "List name (e.g. EasyPrivacy)", "",
+                "https://example.com/filter.txt", "",
+                null, null,
+                "Add", (nameStr, urlStr) -> {
+                    AdBlockEngine.FilterListItem added = AdBlockEngine.addCustomFilterList(
+                        getApplicationContext(), nameStr, urlStr);
+                    if (added == null) {
+                        showIosToast("Enter a valid https:// filter URL");
+                    } else {
+                        showIosToast("Added " + added.name + ". Tap ↻ to download.");
+                        if (reloadFiltersRef[0] != null) reloadFiltersRef[0].run();
+                    }
+                }));
+            flHdr.addView(addBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40)));
+            body.addView(flHdr);
+
+            reloadFiltersRef[0] = () -> {
+                filterContainer.removeAllViews();
+                java.util.List<AdBlockEngine.FilterListItem> lists = AdBlockEngine.getFilterLists(getApplicationContext());
+                for (int fi = 0; fi < lists.size(); fi++) {
+                    final AdBlockEngine.FilterListItem it = lists.get(fi);
+                    if (fi > 0) {
+                        View fDiv = new View(this);
+                        fDiv.setBackgroundColor(divCol);
+                        filterContainer.addView(fDiv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+                    }
+                    android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    row.setClipChildren(false);
+                    row.setClipToPadding(false);
+                    row.setPadding(0, dpToPx(12), dpToPx(6), dpToPx(12));
+
+                    TextView nm = new TextView(this);
+                    nm.setText(it.name);
+                    nm.setTextSize(14.6f); nm.setTextColor(ink1);
+                    nm.setTypeface(null, android.graphics.Typeface.BOLD);
+                    row.addView(nm, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    FrameLayout fSw = makeIosLiquidSwitch(isDark, it.enabled, on ->
+                        AdBlockEngine.setFilterListEnabled(getApplicationContext(), it.id, on));
+                    row.addView(fSw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
+                    row.setOnClickListener(v -> fSw.performClick());
+                    if (!it.builtIn) {
+                        row.setOnLongClickListener(v -> {
+                            AdBlockEngine.removeCustomFilterList(getApplicationContext(), it.id);
+                            showIosToast("Removed " + it.name);
+                            reloadFiltersRef[0].run();
+                            return true;
+                        });
+                    }
+                    filterContainer.addView(row);
+                }
+            };
+            reloadFiltersRef[0].run();
+            body.addView(filterContainer);
+
+            sc.addView(body);
+            sheet.addView(sc, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            final FrameLayout wrap = wrapFloatingSheet(sheet);
+            dlg.setContentView(wrap);
+            attachPredictiveBack(dlg, sheet, false);
+            attachIosSheetWindowSetup(dlg, wrap, sheet, isDark);
+            activeNativeSheetDialog = dlg;
+            dlg.show();
+        } catch (Throwable ignored) {}
+    }
+
     private void openAdFilterManagerDialog(final boolean isDark) {
         try {
             final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
@@ -31374,9 +32452,9 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38));
             rLp.rightMargin = dpToPx(8);
             refBtn.setOnClickListener(v -> {
-                Toast.makeText(this, "Updating filter lists...", Toast.LENGTH_SHORT).show();
+                showIosToast("Updating filter lists...");
                 AdBlockEngine.updateOnlineFilters(getApplicationContext(), (added, total) -> runOnUiThread(() -> {
-                    Toast.makeText(this, "Filters updated (" + total + " rules active)", Toast.LENGTH_SHORT).show();
+                    showIosToast("Filters updated (" + total + " rules active)");
                     if (reloadRef[0] != null) reloadRef[0].run();
                 }));
             });
@@ -31386,35 +32464,21 @@ public class MainActivity extends Activity {
             addBtn.setText("+"); addBtn.setTextSize(22f); addBtn.setTextColor(accent);
             addBtn.setGravity(android.view.Gravity.CENTER);
             addBtn.setBackground(makeRoundBg(isDark ? Color.argb(34, 56, 189, 248) : Color.parseColor("#E6F1FF"), 99, 0, 0));
-            addBtn.setOnClickListener(v -> {
-                android.widget.LinearLayout form = new android.widget.LinearLayout(this);
-                form.setOrientation(android.widget.LinearLayout.VERTICAL);
-                form.setPadding(dpToPx(18), dpToPx(12), dpToPx(18), dpToPx(8));
-                android.widget.EditText nameEt = new android.widget.EditText(this);
-                nameEt.setHint("List name (e.g. EasyPrivacy)");
-                android.widget.EditText urlEt = new android.widget.EditText(this);
-                urlEt.setHint("https://example.com/filter.txt");
-                form.addView(nameEt);
-                form.addView(urlEt);
-                new android.app.AlertDialog.Builder(this)
-                    .setTitle("Add Filter List")
-                    .setView(form)
-                    .setPositiveButton("Add", (d2, w2) -> {
-                        AdBlockEngine.FilterListItem added = AdBlockEngine.addCustomFilterList(
-                            getApplicationContext(),
-                            nameEt.getText().toString(),
-                            urlEt.getText().toString()
-                        );
-                        if (added == null) {
-                            Toast.makeText(this, "Enter a valid https:// filter URL", Toast.LENGTH_SHORT).show();
-                        } else {
-                            Toast.makeText(this, "Added " + added.name + ". Tap ↻ to download.", Toast.LENGTH_SHORT).show();
-                            if (reloadRef[0] != null) reloadRef[0].run();
-                        }
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            });
+            addBtn.setOnClickListener(v -> showIosFormDialog(
+                "Add Filter List",
+                "List name (e.g. EasyPrivacy)", "",
+                "https://example.com/filter.txt", "",
+                null, null,
+                "Add", (nameStr, urlStr) -> {
+                    AdBlockEngine.FilterListItem added = AdBlockEngine.addCustomFilterList(
+                        getApplicationContext(), nameStr, urlStr);
+                    if (added == null) {
+                        showIosToast("Enter a valid https:// filter URL");
+                    } else {
+                        showIosToast("Added " + added.name + ". Tap ↻ to download.");
+                        if (reloadRef[0] != null) reloadRef[0].run();
+                    }
+                }));
             hdr.addView(addBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)));
 
             android.widget.LinearLayout.LayoutParams hdrLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -31465,7 +32529,7 @@ public class MainActivity extends Activity {
                     if (!it.builtIn) {
                         card.setOnLongClickListener(v -> {
                             AdBlockEngine.removeCustomFilterList(getApplicationContext(), it.id);
-                            Toast.makeText(this, "Removed " + it.name, Toast.LENGTH_SHORT).show();
+                            showIosToast("Removed " + it.name);
                             reloadRef[0].run();
                             return true;
                         });
@@ -31602,6 +32666,8 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout group = new android.widget.LinearLayout(this);
             group.setOrientation(android.widget.LinearLayout.VERTICAL);
+            group.setClipChildren(false);
+            group.setClipToPadding(false);
             group.setBackground(makeGeminiGlassCard(isDark, 22));
             applyLiquidElevation(group, 6, shadowCol);
 
@@ -31609,6 +32675,8 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout fRow = new android.widget.LinearLayout(this);
             fRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             fRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            fRow.setClipChildren(false);
+            fRow.setClipToPadding(false);
             fRow.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             int fTint = Color.parseColor("#2563EB");
             FrameLayout fSq = makeGeminiCircleBadge(isDark, "bolt", isDark ? Color.parseColor("#60A5FA") : Color.parseColor("#1D4ED8"), fTint, 38, 18);
@@ -31625,7 +32693,7 @@ public class MainActivity extends Activity {
             fRow.addView(fCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             FrameLayout fSw = makeIosLiquidSwitch(isDark, mgr.isFastDownloadEnabled(), on -> {
                 mgr.setFastDownloadEnabled(on);
-                android.widget.Toast.makeText(MainActivity.this, on ? "Fast Download (4x) ON" : "Fast Download OFF", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast(on ? "Fast Download (4x) ON" : "Fast Download OFF");
             });
             fRow.addView(fSw, new android.widget.LinearLayout.LayoutParams(dpToPx(52), dpToPx(30)));
             fRow.setOnClickListener(v -> fSw.performClick());
@@ -31783,7 +32851,7 @@ public class MainActivity extends Activity {
             addRow.accept(new String[]{"copy", "#0EA5E9", "Copy Download Link", ""}, () -> {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 if (cm != null && it.url != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", it.url));
-                android.widget.Toast.makeText(MainActivity.this, "Copied link", android.widget.Toast.LENGTH_SHORT).show();
+                showIosToast("Copied link");
             });
             addRow.accept(new String[]{"trash", "#EF4444", "Delete", "danger"}, () -> { mgr.delete(it.id); onRefresh.run(); });
 
@@ -31921,7 +32989,7 @@ public class MainActivity extends Activity {
                         cpBtn.setOnClickListener(v -> {
                             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("note", nText));
-                            Toast.makeText(MainActivity.this, "Note copied", Toast.LENGTH_SHORT).show();
+                            showIosToast("Note copied");
                         });
                         android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                         bLp.rightMargin = dpToPx(8);
@@ -31967,7 +33035,7 @@ public class MainActivity extends Activity {
             saveBtn.setOnClickListener(v -> {
                 String txt = noteEt.getText() != null ? noteEt.getText().toString().trim() : "";
                 if (txt.isEmpty()) {
-                    Toast.makeText(MainActivity.this, "Write a note first", Toast.LENGTH_SHORT).show();
+                    showIosToast("Write a note first");
                     return;
                 }
                 try {
@@ -31983,7 +33051,7 @@ public class MainActivity extends Activity {
                     sp.edit().putString("notes_json", next.toString()).apply();
                     noteEt.setText("");
                     hideSoftKeyboard(noteEt);
-                    Toast.makeText(MainActivity.this, "Note saved", Toast.LENGTH_SHORT).show();
+                    showIosToast("Note saved");
                     renderNotes[0].run();
                 } catch (Throwable ignored) {}
             });
@@ -32183,7 +33251,7 @@ public class MainActivity extends Activity {
         final String finalName = base;
         final SmartDownloadManager dlMgr = SmartDownloadManager.getInstance(this);
         final SmartDownloadManager.DownloadItem dlItem = dlMgr.beginExternalStreamDownload(videoUrl, finalName, "audio/mp4");
-        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Extracting audio (M4A)...", Toast.LENGTH_SHORT).show());
+        runOnUiThread(() -> showIosToast("Extracting audio (M4A)..."));
         new Thread(() -> {
             long ts = System.currentTimeMillis();
             java.io.File vidTmp = new java.io.File(getCacheDir(), "sb_aext_v_" + ts + ".mp4");
@@ -32195,7 +33263,7 @@ public class MainActivity extends Activity {
                 boolean ok = downloadUrlToTempFile(videoUrl, vidTmp, ref, ua, 250L * 1024L * 1024L, dlMgr, dlItem);
                 if (!ok || vidTmp.length() < 30_000L) {
                     dlMgr.failExternalStreamDownload(dlItem, "Video stream unavailable for audio extract");
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not fetch audio from this link", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("Could not fetch audio from this link"));
                     return;
                 }
                 ex = new android.media.MediaExtractor();
@@ -32215,7 +33283,7 @@ public class MainActivity extends Activity {
                 }
                 if (aIdx < 0 || aFmt == null) {
                     dlMgr.failExternalStreamDownload(dlItem, "No audio track in video");
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "This video has no audio track", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showIosToast("This video has no audio track"));
                     return;
                 }
                 muxer = new android.media.MediaMuxer(audOut.getAbsolutePath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
@@ -32227,11 +33295,11 @@ public class MainActivity extends Activity {
                 muxStarted = false;
                 if (dlItem != null) dlMgr.finishExternalStreamDownload(dlItem, audOut, "audio/mp4");
                 else saveLocalMp4ToDownloads(audOut, finalName);
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved audio: " + finalName, Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Saved audio: " + finalName));
             } catch (Throwable t) {
                 android.util.Log.w("SmartVDL", "Audio extract failed", t);
                 if (dlItem != null) dlMgr.failExternalStreamDownload(dlItem, "Audio extract failed");
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not extract audio track", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showIosToast("Could not extract audio track"));
             } finally {
                 if (muxer != null) {
                     try { if (muxStarted) muxer.stop(); } catch (Throwable ignored) {}
@@ -34263,7 +35331,7 @@ public class MainActivity extends Activity {
                         ? (fn.toLowerCase(java.util.Locale.US).endsWith(".mp3") ? "audio/mpeg" : "audio/mp4")
                         : "video/mp4";
                     dlMgr.enqueue(u, ua, ck != null ? ck : "", mime, fn, -1L, ref);
-                    Toast.makeText(MainActivity.this, "Downloading " + fn, Toast.LENGTH_SHORT).show();
+                    showIosToast("Downloading " + fn);
                 }
                 syncMiniDownloads.run();
             });
@@ -34638,7 +35706,7 @@ public class MainActivity extends Activity {
                 }
                 String lowIn = rawIn.toLowerCase(java.util.Locale.US);
                 if (lowIn.contains("youtube.com") || lowIn.contains("youtu.be")) {
-                    Toast.makeText(this, "YouTube downloads are not supported", Toast.LENGTH_SHORT).show();
+                    showIosToast("YouTube downloads are not supported");
                     return;
                 }
                 errTv.setVisibility(View.GONE);
@@ -35152,6 +36220,8 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setClipChildren(false);
+                row.setClipToPadding(false);
                 row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
 
                 int tRgb = Color.parseColor(meta[1]);
@@ -35192,7 +36262,7 @@ public class MainActivity extends Activity {
                         if (on) injectVideoAssistantHook(activeContentWebView);
                         else activeContentWebView.evaluateJavascript("if(window.__smartVaTeardown)window.__smartVaTeardown();", null);
                     }
-                    android.widget.Toast.makeText(this, on ? "Video Assistant ON" : "Video Assistant OFF", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast(on ? "Video Assistant ON" : "Video Assistant OFF");
                 }
             );
             addDivider.run();
@@ -35203,7 +36273,7 @@ public class MainActivity extends Activity {
                     String.valueOf(isSmartAddonEnabled("addon_yt_sponsorblock", false))},
                 on -> {
                     setSmartAddonEnabled("addon_yt_sponsorblock", on);
-                    android.widget.Toast.makeText(this, on ? "YouTube SponsorBlock ON" : "YouTube SponsorBlock OFF", android.widget.Toast.LENGTH_SHORT).show();
+                    showIosToast(on ? "YouTube SponsorBlock ON" : "YouTube SponsorBlock OFF");
                 }
             );
             addDivider.run();
