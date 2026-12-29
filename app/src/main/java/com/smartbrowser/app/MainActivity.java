@@ -13099,8 +13099,9 @@ public class MainActivity extends Activity {
 
         android.widget.HorizontalScrollView qpHsv = new android.widget.HorizontalScrollView(this);
         qpHsv.setHorizontalScrollBarEnabled(false);
-        qpHsv.setClipChildren(false);
-        qpHsv.setClipToPadding(false);
+        qpHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        qpHsv.setClipChildren(true);
+        qpHsv.setClipToPadding(true);
         nhQpRow = new android.widget.LinearLayout(this);
         nhQpRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         nhQpRow.setClipChildren(false);
@@ -13156,9 +13157,11 @@ public class MainActivity extends Activity {
 
             TextView tv = new TextView(this);
             tv.setText(txt);
-            tv.setTextSize(11.2f);
+            tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11.2f);
             tv.setTypeface(null, android.graphics.Typeface.BOLD);
             tv.setSingleLine(true);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tv.setIncludeFontPadding(false);
             tv.setTag("nhInk1");
             p.addView(tv);
 
@@ -13183,7 +13186,9 @@ public class MainActivity extends Activity {
 
         // 4. EMBEDDED ADMOB NATIVE AD SLOT (Directly inside ScrollView -> true 120Hz native scroll, NEVER hides!)
         nativeHomeAdSlot = new FrameLayout(this);
+        nativeHomeAdSlot.setVisibility(smartNativeAdView != null ? View.VISIBLE : View.GONE);
         android.widget.LinearLayout adFb = new android.widget.LinearLayout(this);
+        adFb.setVisibility(View.GONE);
         adFb.setOrientation(android.widget.LinearLayout.VERTICAL);
         adFb.setGravity(android.view.Gravity.CENTER);
         adFb.setTag("nhGlassCard");
@@ -13248,8 +13253,8 @@ public class MainActivity extends Activity {
         nhYdHsvView = ydHsv;
         ydHsv.setHorizontalScrollBarEnabled(false);
         ydHsv.setPadding(0, 0, 0, 0);
-        ydHsv.setClipChildren(false);
-        ydHsv.setClipToPadding(false);
+        ydHsv.setClipChildren(true);
+        ydHsv.setClipToPadding(true);
         ydHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         android.widget.LinearLayout ydRow = new android.widget.LinearLayout(this);
         ydRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -13302,8 +13307,8 @@ public class MainActivity extends Activity {
         // 6. Unified White Glass News, Trending & Watch Hub Card (Exact match to screenshots 2 & 3!)
         android.widget.LinearLayout hub = new android.widget.LinearLayout(this);
         hub.setOrientation(android.widget.LinearLayout.VERTICAL);
-        hub.setClipChildren(false);
-        hub.setClipToPadding(false);
+        hub.setClipChildren(true);
+        hub.setClipToPadding(true);
         hub.setTag("nhHubCard");
         nhHubView = hub;
         hub.setPadding(dpToPx(15), dpToPx(15), dpToPx(15), dpToPx(16));
@@ -13352,6 +13357,24 @@ public class MainActivity extends Activity {
         trUpdated.setText("Updated just now");
         trUpdated.setTextSize(11.2f);
         trUpdated.setTag("nhInk2");
+        trUpdated.setPadding(dpToPx(6), dpToPx(4), dpToPx(2), dpToPx(4));
+        attachIosSpringPress(trUpdated);
+        trUpdated.setOnClickListener(v -> {
+            trUpdated.setText("Updating…");
+            loadNativeHomeWeather();
+            loadNativeHomeMarkets();
+            loadNativeHomeNews(nhActiveCat);
+            new LumenBridge().fetchYourDayAutoData();
+            new LumenBridge().fetchTrendingGallery();
+            mainHandler.postDelayed(() -> {
+                try {
+                    String tStr = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(new java.util.Date());
+                    trUpdated.setText("Updated " + tStr);
+                } catch (Throwable ignored) {
+                    trUpdated.setText("Updated just now");
+                }
+            }, 900L);
+        });
         trHdr.addView(trUpdated);
         android.widget.LinearLayout.LayoutParams thLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         thLp.bottomMargin = dpToPx(10);
@@ -13362,6 +13385,9 @@ public class MainActivity extends Activity {
         android.widget.HorizontalScrollView trHsv = new android.widget.HorizontalScrollView(this);
         nhTrHsvView = trHsv;
         trHsv.setHorizontalScrollBarEnabled(false);
+        trHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        trHsv.setClipChildren(true);
+        trHsv.setClipToPadding(true);
         nhTrendRow = new android.widget.LinearLayout(this);
         nhTrendRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         trHsv.addView(nhTrendRow);
@@ -13419,6 +13445,9 @@ public class MainActivity extends Activity {
         android.widget.HorizontalScrollView wtHsv = new android.widget.HorizontalScrollView(this);
         nhWtHsvView = wtHsv;
         wtHsv.setHorizontalScrollBarEnabled(false);
+        wtHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        wtHsv.setClipChildren(true);
+        wtHsv.setClipToPadding(true);
         nhWatchRow = new android.widget.LinearLayout(this);
         nhWatchRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         wtHsv.addView(nhWatchRow);
@@ -14078,10 +14107,12 @@ public class MainActivity extends Activity {
         row.addView(nameTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView scoreTv = new TextView(this);
-        scoreTv.setText(score); scoreTv.setTag("nhInk1"); scoreTv.setTextSize(13.5f);
+        scoreTv.setText(score); scoreTv.setTag("nhInk1"); scoreTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13.0f);
         scoreTv.setTypeface(null, android.graphics.Typeface.BOLD); scoreTv.setSingleLine(true);
+        scoreTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        scoreTv.setMaxWidth(dpToPx(135));
         scoreTv.setGravity(android.view.Gravity.END);
-        scoreTv.setPadding(dpToPx(8), 0, 0, 0);
+        scoreTv.setPadding(dpToPx(6), 0, 0, 0);
         row.addView(scoreTv);
 
         android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -14158,7 +14189,9 @@ public class MainActivity extends Activity {
                 badge.setBackground(null);
                 badge.setTypeface(null, android.graphics.Typeface.NORMAL);
             } else {
-                badge.setText(shortTeamCode(teamName));
+                String cleanLetters = teamName == null ? "" : teamName.replaceAll("[^A-Za-z ]", " ").trim();
+                String safeCode = cleanLetters.isEmpty() ? "TM" : shortTeamCode(cleanLetters);
+                badge.setText(safeCode);
                 badge.setTextSize(9.5f);
                 badge.setTextColor(Color.WHITE);
                 badge.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -14222,7 +14255,8 @@ public class MainActivity extends Activity {
                 nhCricT1Score.setTypeface(null, android.graphics.Typeface.NORMAL);
                 nhCricT1Score.setTextColor(inkMuted);
             } else {
-                nhCricT1Score.setTextSize(13.5f);
+                boolean longS1 = m[1] != null && m[1].length() > 12;
+                nhCricT1Score.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, longS1 ? 11.8f : 13.0f);
                 nhCricT1Score.setTypeface(null, android.graphics.Typeface.BOLD);
                 nhCricT1Score.setTextColor(inkPrimary);
             }
@@ -14237,7 +14271,8 @@ public class MainActivity extends Activity {
                 nhCricT2Score.setTypeface(null, android.graphics.Typeface.BOLD);
                 nhCricT2Score.setTextColor(inkPrimary);
             } else {
-                nhCricT2Score.setTextSize(13.5f);
+                boolean longS2 = m[3] != null && m[3].length() > 12;
+                nhCricT2Score.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, longS2 ? 11.8f : 13.0f);
                 nhCricT2Score.setTypeface(null, android.graphics.Typeface.BOLD);
                 nhCricT2Score.setTextColor(inkPrimary);
             }
@@ -15279,8 +15314,8 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
         root.setBackground(makeLiquidSheetSurface(dk, 0));
-        root.setClipChildren(false);
-        root.setClipToPadding(false);
+        root.setClipChildren(true);
+        root.setClipToPadding(true);
         int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(14);
         int safeBotPx = Math.max(navInsetPx, dpToPx(24)) + dpToPx(12);
         root.setPadding(0, safeTopPx, 0, 0);
@@ -15317,8 +15352,8 @@ public class MainActivity extends Activity {
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        sv.setClipToPadding(false);
-        sv.setClipChildren(false);
+        sv.setClipToPadding(true);
+        sv.setClipChildren(true);
         android.widget.LinearLayout listCol = new android.widget.LinearLayout(this);
         listCol.setOrientation(android.widget.LinearLayout.VERTICAL);
         listCol.setClipChildren(false);
@@ -15397,13 +15432,13 @@ public class MainActivity extends Activity {
         sv.addView(listCol);
         root.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // Frosted Glass Bottom Bar holding Confirm & Continue Pill
+        // Solid Opaque Soft-Blue Bottom Bar (prevents scrolled rows bleeding through button)
         android.widget.LinearLayout botBar = new android.widget.LinearLayout(this);
         botBar.setOrientation(android.widget.LinearLayout.VERTICAL);
-        botBar.setBackground(makeLiquidGlassSurface(
-            Color.argb(235, 248, 251, 255),
-            Color.argb(245, 236, 243, 253),
-            0, Color.argb(200, 255, 255, 255), 1, Color.argb(140, 255, 255, 255)));
+        botBar.setBackgroundColor(Color.parseColor("#EDF3FC"));
+        View botDiv = new View(this);
+        botDiv.setBackgroundColor(Color.parseColor("#DCE6F5"));
+        root.addView(botDiv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(1)));
         botBar.setPadding(dpToPx(18), dpToPx(12), dpToPx(18), safeBotPx);
         botBar.setClipChildren(false);
         botBar.setClipToPadding(false);
@@ -19745,7 +19780,7 @@ public class MainActivity extends Activity {
             boolean act = ck.equals(nhActiveCat);
             TextView cb = new TextView(this);
             cb.setText(label);
-            cb.setTextSize(tabTextSp);
+            cb.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, tabTextSp);
             cb.setSingleLine(true);
             cb.setGravity(android.view.Gravity.CENTER);
             cb.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -19785,7 +19820,7 @@ public class MainActivity extends Activity {
         int starCol = effDk ? Color.parseColor("#A5B4FC") : Color.parseColor("#6366F1");
         intSpan.setSpan(new android.text.style.ForegroundColorSpan(starCol), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         intBtn.setText(intSpan);
-        intBtn.setTextSize(tabTextSp);
+        intBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, tabTextSp);
         intBtn.setSingleLine(true);
         intBtn.setGravity(android.view.Gravity.CENTER);
         intBtn.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -20244,10 +20279,14 @@ public class MainActivity extends Activity {
             NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey, true);
             tile.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            // Glossy translucent rim overlay (crisp specular glass border in Light & Night)
+            // Glossy translucent rim overlay (extra crisp rim for dark icons like GitHub/X in Night mode)
+            boolean darkBrand = "github".equals(brandKey) || "x".equals(brandKey) || "twitter".equals(brandKey) || "threads".equals(brandKey) || "apple".equals(brandKey);
             View rimOverlay = new View(this);
-            rimOverlay.setBackground(makeRoundBg(Color.TRANSPARENT, 15,
-                dark ? Color.argb(60, 255, 255, 255) : Color.argb(190, 255, 255, 255), 1));
+            int rimCol = dark
+                ? (darkBrand ? Color.argb(128, 226, 232, 240) : Color.argb(68, 255, 255, 255))
+                : Color.argb(190, 255, 255, 255);
+            int tintFill = (dark && darkBrand) ? Color.argb(28, 148, 163, 184) : Color.TRANSPARENT;
+            rimOverlay.setBackground(makeRoundBg(tintFill, 15, rimCol, 1));
             tile.addView(rimOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
             int iconDp = Math.max(32, Math.round(tileDp * 0.68f));
