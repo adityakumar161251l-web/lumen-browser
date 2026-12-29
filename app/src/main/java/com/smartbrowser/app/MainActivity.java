@@ -12965,7 +12965,13 @@ public class MainActivity extends Activity {
             });
             flagBtn.setClipToOutline(true);
         }
-        applyHomeSoftShadow(flagBtn, 5, getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark));
+        if (Build.VERSION.SDK_INT >= 21) {
+            flagBtn.setElevation(dpToPx(7));
+            if (Build.VERSION.SDK_INT >= 28) {
+                flagBtn.setOutlineAmbientShadowColor(nativeToolbarDark ? Color.argb(120, 0, 0, 0) : Color.argb(44, 15, 23, 42));
+                flagBtn.setOutlineSpotShadowColor(nativeToolbarDark ? Color.argb(235, 0, 0, 0) : Color.argb(180, 15, 23, 42));
+            }
+        }
         nhHeaderFlagEmojiTv = new TextView(this);
         nhHeaderFlagEmojiTv.setTextSize(20.5f);
         nhHeaderFlagEmojiTv.setGravity(android.view.Gravity.CENTER);
@@ -15266,14 +15272,19 @@ public class MainActivity extends Activity {
             dk ? Color.parseColor("#1F283B") : Color.parseColor("#E6ECF5"),
             10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1,
             Color.argb(110, 255, 255, 255)));
-        applyHomeSoftShadow(flagBox, 4, getHomeThemeSpec(getActiveHomeThemeId(), dk));
         if (Build.VERSION.SDK_INT >= 21) {
             flagBox.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
                     outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(10));
+                    outline.setAlpha(1.0f);
                 }
             });
             flagBox.setClipToOutline(true);
+            flagBox.setElevation(dpToPx(6));
+            if (Build.VERSION.SDK_INT >= 28) {
+                flagBox.setOutlineAmbientShadowColor(dk ? Color.argb(120, 0, 0, 0) : Color.argb(48, 15, 23, 42));
+                flagBox.setOutlineSpotShadowColor(dk ? Color.argb(235, 0, 0, 0) : Color.argb(182, 15, 23, 42));
+            }
         }
         TextView flTv = new TextView(this);
         flTv.setText(cp[2]);
@@ -15356,12 +15367,10 @@ public class MainActivity extends Activity {
         hdrRow.addView(hdrTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(hdrRow, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // Crisp 12C Bottom Depth Shadow strip under Header Card (consistent across API 26-37)
-        View hdrDepth = new View(this);
-        hdrDepth.setBackground(new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.argb(30, 15, 23, 42), Color.argb(10, 15, 23, 42), Color.TRANSPARENT }));
-        root.addView(hdrDepth, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(7)));
+        // Middle FrameLayout holds ScrollView underneath soft 16dp Your-Day (12C) top & bottom depth glows
+        FrameLayout midWrap = new FrameLayout(this);
+        midWrap.setClipChildren(true);
+        midWrap.setClipToPadding(true);
 
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -15372,7 +15381,7 @@ public class MainActivity extends Activity {
         listCol.setOrientation(android.widget.LinearLayout.VERTICAL);
         listCol.setClipChildren(false);
         listCol.setClipToPadding(false);
-        listCol.setPadding(dpToPx(16), dpToPx(4), dpToPx(16), dpToPx(14));
+        listCol.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(18));
 
         Runnable refreshRows = () -> {
             for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
@@ -15383,7 +15392,7 @@ public class MainActivity extends Activity {
                     : makeLiquidGlassCard(dk, 20));
                 applyHomeSoftShadow(rv, s ? 5 : 4, thSpec);
                 chkViews.get(i).setVisibility(s ? View.VISIBLE : View.INVISIBLE);
-                nameViews.get(i).setTextColor(s ? Color.parseColor("#1D4ED8") : Color.parseColor("#0F172A"));
+                nameViews.get(i).setTextColor(Color.parseColor("#0F172A"));
             }
         };
 
@@ -15446,14 +15455,27 @@ public class MainActivity extends Activity {
         }
         refreshRows.run();
         sv.addView(listCol);
-        root.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        midWrap.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Crisp 12C Upward Depth Shadow strip above Bottom Card (consistent across API 26-37)
+        // Lush 16dp Your-Day (12C) Bottom Depth Effect floating below Top Header Card
+        View hdrDepth = new View(this);
+        hdrDepth.setClickable(false);
+        hdrDepth.setFocusable(false);
+        hdrDepth.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.argb(46, 15, 23, 42), Color.argb(24, 15, 23, 42), Color.argb(9, 15, 23, 42), Color.TRANSPARENT }));
+        midWrap.addView(hdrDepth, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(16), android.view.Gravity.TOP));
+
+        // Lush 16dp Your-Day (12C) Upward Depth Effect floating above Bottom Confirm Card
         View botDepth = new View(this);
+        botDepth.setClickable(false);
+        botDepth.setFocusable(false);
         botDepth.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{ Color.argb(30, 15, 23, 42), Color.argb(10, 15, 23, 42), Color.TRANSPARENT }));
-        root.addView(botDepth, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(8)));
+            new int[]{ Color.argb(46, 15, 23, 42), Color.argb(24, 15, 23, 42), Color.argb(9, 15, 23, 42), Color.TRANSPARENT }));
+        midWrap.addView(botDepth, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(16), android.view.Gravity.BOTTOM));
+
+        root.addView(midWrap, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // Solid Opaque Soft-Blue Bottom Card with Top 12C Depth Effect
         android.widget.LinearLayout botBar = new android.widget.LinearLayout(this);
