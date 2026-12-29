@@ -551,6 +551,9 @@ public class MainActivity extends Activity {
     private double nhMktNifty = 0, nhMktSensex = 0, nhMktSp500 = 0, nhMktNasdaq = 0;
     private TextView nhTimeTv = null, nhAmPmTv = null, nhDateTv = null, nhWxTv = null;
     private TextView nhWxCityTv = null, nhWxDayPctTv = null, nhWxCondTv = null, nhWxHiLoTv = null;
+    private FrameLayout nhDayBarTrack = null;
+    private View nhDayBarFill = null, nhDayBarDot = null;
+    private int nhLastDayPct = -1;
     private TextView nhCricTitleTv = null, nhCricSubTv = null;
     private TextView nhCricT1Badge = null, nhCricT1Name = null, nhCricT1Score = null;
     private TextView nhCricT2Badge = null, nhCricT2Name = null, nhCricT2Score = null;
@@ -6202,12 +6205,12 @@ public class MainActivity extends Activity {
             return;
         }
         boolean dark = (th != null && th.effectiveDark);
-        // Crisp iOS 26 shadow: ultra-clean subtle slate shadow in Light Mode (no muddy dark halo), refined depth in Dark
-        int effDp = dark ? Math.min(8, Math.max(3, elevDp)) : Math.min(4, Math.max(2, elevDp - 1));
+        // Real directional Apple 3D drop shadow: ambient=0 (no top/side cloudy halo), visible downward spot below
+        int effDp = Math.min(dark ? 10 : 8, Math.max(4, Math.round(elevDp * 1.45f)));
         v.setElevation(dpToPx(effDp));
         if (Build.VERSION.SDK_INT >= 28) {
             v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
-            v.setOutlineSpotShadowColor(dark ? Color.argb(180, 0, 0, 0) : Color.argb(36, 15, 23, 42));
+            v.setOutlineSpotShadowColor(dark ? Color.argb(235, 0, 0, 0) : Color.argb(158, 15, 23, 42));
         }
     }
 
@@ -6227,22 +6230,22 @@ public class MainActivity extends Activity {
                 rf.set(strokePx * 0.5f, strokePx * 0.5f, w - strokePx * 0.5f, h - strokePx * 0.5f);
                 clip.reset();
                 clip.addRoundRect(rf, r, r, Path.Direction.CW);
+                int[] darkCols = new int[]{
+                    Color.argb(elevated ? 242 : 226, 24, 31, 48),
+                    Color.argb(elevated ? 246 : 232, 16, 21, 34),
+                    Color.argb(elevated ? 244 : 228, 20, 26, 41) };
                 c.save();
                 c.clipPath(clip);
                 p.setStyle(Paint.Style.FILL);
                 if (dark) {
-                    int[] cols = new int[]{
-                        Color.argb(elevated ? 242 : 226, 24, 31, 48),
-                        Color.argb(elevated ? 246 : 232, 16, 21, 34),
-                        Color.argb(elevated ? 244 : 228, 20, 26, 41) };
-                    p.setShader(new LinearGradient(0f, 0f, w * 0.4f, h, cols, new float[]{ 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
+                    p.setShader(new LinearGradient(0f, 0f, w * 0.4f, h, darkCols, new float[]{ 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
                     c.drawRoundRect(rf, r, r, p);
                     float topBevelH = Math.min(h * 0.14f, 2.0f * d);
                     p.setShader(new LinearGradient(0f, 0f, 0f, topBevelH,
                         new int[]{ Color.argb(38, 255, 255, 255), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
                     c.drawRect(0f, 0f, w, topBevelH, p);
                 } else {
-                    // Crystal-clear uniform bright white card surface (matches 5675.jpg — zero milky haze/bevel)
+                    // Crystal-clear uniform bright white card surface (zero milky haze/bevel)
                     p.setShader(null);
                     p.setColor(Color.argb(elevated ? 246 : 234, 255, 255, 255));
                     c.drawRoundRect(rf, r, r, p);
@@ -11582,7 +11585,7 @@ public class MainActivity extends Activity {
             bPrev.setBackground(makeRoundBg(isDark ? Color.parseColor("#131A29") : Color.parseColor("#F1F5F9"), 12, 0, 0));
             bPrev.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8));
             TextView bPill = new TextView(this);
-            bPill.setText("G   Search Google or enter website");
+            bPill.setText("G   Search or enter website");
             bPill.setTextColor(ink2); bPill.setTextSize(10.5f);
             bPill.setBackground(makeRoundBg(isDark ? Color.parseColor("#222B3E") : Color.WHITE, 99, 0, 0));
             bPill.setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5));
@@ -11893,7 +11896,7 @@ public class MainActivity extends Activity {
                 return super.onKeyPreIme(keyCode, event);
             }
         };
-        nativeDockInput.setHint("Search Google or enter website");
+        nativeDockInput.setHint("Search or enter website");
         nativeDockInput.setSingleLine(true);
         nativeDockInput.setBackground(null);
         nativeDockInput.setTextSize(14f);
@@ -11999,9 +12002,9 @@ public class MainActivity extends Activity {
 
     private FrameLayout makeNavBtn(String iconKind, View.OnClickListener onClick) {
         FrameLayout f = new FrameLayout(this);
-        NativeLineIconView iv = new NativeLineIconView(this, iconKind, Color.parseColor("#334155"), 1.9f);
+        NativeLineIconView iv = new NativeLineIconView(this, iconKind, Color.parseColor("#0F172A"), 2.25f);
         iv.setTag("navIcon");
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dpToPx(21), dpToPx(21));
         lp.gravity = android.view.Gravity.CENTER;
         f.addView(iv, lp);
         f.setOnClickListener(onClick);
@@ -12122,23 +12125,25 @@ public class MainActivity extends Activity {
                 nativeDockWrap.setBackground(dockVeil);
             } else {
                 int veilBase = dockTh.canvasBot;
-                int veilSolid = Color.argb(effDark ? 236 : 228, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
-                int veilMid   = Color.argb(effDark ? 128 : 112, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
+                int veilSolid = Color.argb(255, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
+                int veilHigh  = Color.argb(effDark ? 242 : 238, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
+                int veilMid   = Color.argb(effDark ? 120 : 108, Color.red(veilBase), Color.green(veilBase), Color.blue(veilBase));
                 android.graphics.drawable.GradientDrawable dockVeil = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{ Color.TRANSPARENT, veilMid, veilSolid, veilSolid });
+                    new int[]{ Color.TRANSPARENT, veilMid, veilHigh, veilSolid });
                 nativeDockWrap.setBackground(dockVeil);
             }
-            nativeDockWrap.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
+            nativeDockWrap.setPadding(dpToPx(12), dpToPx(dockSolid ? 22 : 12), dpToPx(12), Math.max(dpToPx(10), navInsetPx + dpToPx(6)));
 
             boolean dockFocusedStyle = (nativeDockInput != null && nativeDockInput.hasFocus());
             boolean hideOmniStyle = nativeToolbarOnHome && isChromeHomeLayout() && !dockFocusedStyle;
             if (dockSolid) {
                 if (dockTh.isIos26 && !inc) {
                     if (effDark) {
-                        nativeDockCard.setBackground(makeRoundBg(Color.argb(246, 16, 21, 34), 28, Color.argb(48, 255, 255, 255), 1));
+                        nativeDockCard.setBackground(makeRoundBg(Color.argb(252, 13, 18, 30), 28, Color.argb(48, 255, 255, 255), 1));
                     } else {
-                        nativeDockCard.setBackground(makeIos26GlassDrawable(false, 28, true));
+                        // Crisp frosted-ice backing so pure white Search Bar pops and scrolling text never bleeds behind nav icons
+                        nativeDockCard.setBackground(makeRoundBg(Color.argb(252, 240, 245, 253), 28, Color.argb(255, 255, 255, 255), 1));
                     }
                     nativeDockCard.setPadding(dpToPx(12), dpToPx(hideOmniStyle ? 5 : 11), dpToPx(12), dpToPx(8));
                     applyHomeSoftShadow(nativeDockCard, 5, dockTh);
@@ -12163,9 +12168,58 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 21) nativeOmniPill.setElevation(0f);
             if (dockSolid) {
                 if (dockTh.isIos26 && !inc) {
-                    int oBg = effDark ? Color.argb(32, 255, 255, 255) : Color.argb(248, 255, 255, 255);
-                    int oRim = effDark ? Color.argb(32, 255, 255, 255) : Color.parseColor("#E6ECF5");
-                    nativeOmniPill.setBackground(makeRoundBg(oBg, 24, oRim, 1));
+                    if (effDark) {
+                        // Reference iOS 26 Dark Search Bar: deep sapphire-obsidian gradient + crisp glass rim
+                        android.graphics.drawable.GradientDrawable nightSearch = new android.graphics.drawable.GradientDrawable(
+                            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                            new int[]{ Color.parseColor("#212D48"), Color.parseColor("#161F33") });
+                        nightSearch.setCornerRadius(dpToPx(24));
+                        nightSearch.setStroke(Math.max(2, dpToPx(1)), Color.argb(72, 148, 197, 255));
+                        nativeOmniPill.setBackground(nightSearch);
+                    } else {
+                        // Day Mode iOS 26 Search Bar: pure white capsule + soft #D4DEEC hairline + subtle top inner gloss
+                        final float sd = getResources().getDisplayMetrics().density;
+                        nativeOmniPill.setBackground(new android.graphics.drawable.Drawable() {
+                            private final Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                            private final Paint rimP = new Paint(Paint.ANTI_ALIAS_FLAG);
+                            private final Path clip = new Path();
+                            private final RectF rf = new RectF();
+                            @Override public void draw(Canvas c) {
+                                android.graphics.Rect b = getBounds();
+                                float w = b.width(), h = b.height();
+                                if (w <= 0 || h <= 0) return;
+                                float r = Math.min(dpToPx(24), h * 0.5f);
+                                float sw = Math.max(1f, 1.0f * sd);
+                                rf.set(sw * 0.5f, sw * 0.5f, w - sw * 0.5f, h - sw * 0.5f);
+                                clip.reset();
+                                clip.addRoundRect(rf, r, r, Path.Direction.CW);
+                                c.save();
+                                c.clipPath(clip);
+                                sp.setShader(new LinearGradient(0f, 0f, 0f, h,
+                                    new int[]{ Color.WHITE, Color.parseColor("#F8FAFF") }, null, Shader.TileMode.CLAMP));
+                                c.drawRoundRect(rf, r, r, sp);
+                                float glossH = Math.max(dpToPx(10), h * 0.36f);
+                                sp.setShader(new LinearGradient(0f, 0f, 0f, glossH,
+                                    new int[]{ Color.argb(190, 255, 255, 255), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
+                                c.drawRect(0f, 0f, w, glossH, sp);
+                                c.restore();
+                                sp.setShader(null);
+                                rimP.setStyle(Paint.Style.STROKE);
+                                rimP.setStrokeWidth(sw);
+                                rimP.setColor(Color.parseColor("#D4DEEC"));
+                                c.drawRoundRect(rf, r, r, rimP);
+                            }
+                            @Override public void getOutline(android.graphics.Outline outline) {
+                                android.graphics.Rect b = getBounds();
+                                if (b.isEmpty()) return;
+                                outline.setRoundRect(b.left, b.top, b.right, b.bottom, Math.min(dpToPx(24), b.height() * 0.5f));
+                                outline.setAlpha(1.0f);
+                            }
+                            @Override public void setAlpha(int alpha) { sp.setAlpha(alpha); }
+                            @Override public void setColorFilter(android.graphics.ColorFilter cf) { sp.setColorFilter(cf); }
+                            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+                        });
+                    }
                 } else {
                     int oBg = inc ? Color.parseColor("#2B1E4A") : dockTh.omniBg;
                     nativeOmniPill.setBackground(makeRoundBg(oBg, 24, Color.TRANSPARENT, 0));
@@ -12192,15 +12246,24 @@ public class MainActivity extends Activity {
         if (nativeDockInput != null) {
             nativeDockInput.setTextColor(ink1);
             nativeDockInput.setHintTextColor(inc ? Color.parseColor("#C4B5FD") : ink2);
-            nativeDockInput.setHint(inc ? "Private Incognito search…" : "Search Google or enter website");
+            nativeDockInput.setHint(inc ? "Private Incognito search…" : "Search or enter website");
         }
+        int searchIconCol = effDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#0F172A");
         if (nativeDockMicBtn != null) {
             nativeDockMicBtn.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
             if (nativeDockMicBtn.getChildCount() > 0 && nativeDockMicBtn.getChildAt(0) instanceof NativeLineIconView) {
                 NativeLineIconView mv = (NativeLineIconView) nativeDockMicBtn.getChildAt(0);
-                mv.p.setColor(effDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155"));
+                mv.p.setColor(searchIconCol);
+                mv.p.setStrokeWidth(2.15f * getResources().getDisplayMetrics().density);
                 mv.invalidate();
             }
+        }
+        if (nativeDockQrBtn != null && nativeDockQrBtn.getChildCount() > 0 && nativeDockQrBtn.getChildAt(0) instanceof NativeLineIconView) {
+            NativeLineIconView qv = (NativeLineIconView) nativeDockQrBtn.getChildAt(0);
+            qv.p.setColor(searchIconCol);
+            qv.fillP.setColor(searchIconCol);
+            qv.p.setStrokeWidth(2.15f * getResources().getDisplayMetrics().density);
+            qv.invalidate();
         }
         if (nativeDockGLogo != null) nativeDockGLogo.setVisibility(nativeToolbarOnHome ? View.VISIBLE : View.GONE);
         if (nativeDockGlobeIcon != null) nativeDockGlobeIcon.setVisibility(nativeToolbarOnHome ? View.GONE : View.VISIBLE);
@@ -12465,6 +12528,7 @@ public class MainActivity extends Activity {
                     java.util.Calendar nowC = java.util.Calendar.getInstance(tz);
                     int pctDay = Math.max(1, Math.min(99, Math.round(((nowC.get(java.util.Calendar.HOUR_OF_DAY) * 60 + nowC.get(java.util.Calendar.MINUTE)) / 1440f) * 100f)));
                     nhWxDayPctTv.setText(pctDay + "% day");
+                    if (pctDay != nhLastDayPct) updateWeatherDayProgressUi(pctDay);
                 }
             }
             mainHandler.postDelayed(this, 1000L);
@@ -12734,43 +12798,47 @@ public class MainActivity extends Activity {
         nhGreetTv = new TextView(this);
         nhGreetTv.setText(getNativeGreeting());
         nhGreetTv.setTextSize(11.5f);
+        nhGreetTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        nhGreetTv.setIncludeFontPadding(false);
+        nhGreetTv.setPadding(0, 0, 0, dpToPx(1));
         nhGreetTv.setTag("nhInk2");
-        TextView brandTv = new TextView(this);
-        brandTv.setText("Smart Browser");
-        brandTv.setTextSize(16.0f);
-        brandTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        brandTv.setTag("nhInk1");
+        TextView brandBottomTv = new TextView(this);
+        brandBottomTv.setText("Smart Browser");
+        brandBottomTv.setTextSize(16.0f);
+        brandBottomTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        brandBottomTv.setIncludeFontPadding(false);
+        brandBottomTv.setTag("nhInk1");
         titleCol.addView(nhGreetTv);
-        titleCol.addView(brandTv);
+        titleCol.addView(brandBottomTv);
         hdr.addView(titleCol, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         attachIosSpringPress(hdr);
-        hdrRow.addView(hdr, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        hdrRow.addView(hdr, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(54)));
 
         hdrRow.addView(new View(this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
 
-        // Right Action Controls: Shield Pill + AI Sparkle Circle + Contrast Circle (larger 46dp iOS 26 circles)
+        // Right Action Controls: Shield Pill + AI Sparkle Circle + Contrast Circle (exact 54dp height matching capsule)
         android.widget.LinearLayout shPill = new android.widget.LinearLayout(this);
         shPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         shPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
         shPill.setTag("nhHeaderPill");
-        shPill.setPadding(dpToPx(13), dpToPx(12), dpToPx(14), dpToPx(12));
-        NativeLineIconView shIco = new NativeLineIconView(this, "shield_check", Color.parseColor("#28CD41"), 2.05f);
-        android.widget.LinearLayout.LayoutParams sLp = new android.widget.LinearLayout.LayoutParams(dpToPx(21), dpToPx(21));
+        shPill.setPadding(dpToPx(14), 0, dpToPx(16), 0);
+        NativeLineIconView shIco = new NativeLineIconView(this, "shield_check", Color.parseColor("#28CD41"), 2.15f);
+        android.widget.LinearLayout.LayoutParams sLp = new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22));
         sLp.rightMargin = dpToPx(6);
         shPill.addView(shIco, sLp);
         nhShieldCntTv = new TextView(this);
         nhShieldCntTv.setText("0");
-        nhShieldCntTv.setTextSize(14.5f);
+        nhShieldCntTv.setTextSize(15.0f);
         nhShieldCntTv.setTypeface(null, android.graphics.Typeface.BOLD);
         nhShieldCntTv.setTag("nhInk1");
         shPill.addView(nhShieldCntTv);
         shPill.setOnClickListener(v -> emitToolbarAction("menu", ""));
         attachIosSpringPress(shPill);
-        android.widget.LinearLayout.LayoutParams spLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        android.widget.LinearLayout.LayoutParams spLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(54));
         spLp.rightMargin = dpToPx(8);
         hdrRow.addView(shPill, spLp);
 
-        FrameLayout wpCycleBtn = makeIconBox("sparkle", Color.parseColor("#007AFF"), Color.argb(235, 255, 255, 255), 46, 21, 99);
+        FrameLayout wpCycleBtn = makeIconBox("sparkle", Color.parseColor("#007AFF"), Color.argb(235, 255, 255, 255), 54, 22, 99);
         wpCycleBtn.setTag("nhHdrCircleBtn");
         wpCycleBtn.setOnClickListener(v -> {
             String curTh = getActiveHomeThemeId();
@@ -12787,11 +12855,11 @@ public class MainActivity extends Activity {
         });
         wpCycleBtn.setOnLongClickListener(v -> { emitSheetAction("openWallpaper", ""); return true; });
         attachIosSpringPress(wpCycleBtn);
-        android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(46), dpToPx(46));
+        android.widget.LinearLayout.LayoutParams wcLp = new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54));
         wcLp.rightMargin = dpToPx(8);
         hdrRow.addView(wpCycleBtn, wcLp);
 
-        FrameLayout modeBtn = makeIconBox("contrast_half", Color.parseColor("#0F172A"), Color.argb(235, 255, 255, 255), 46, 21, 99);
+        FrameLayout modeBtn = makeIconBox("contrast_half", Color.parseColor("#0F172A"), Color.argb(235, 255, 255, 255), 54, 22, 99);
         modeBtn.setTag("nhHdrCircleBtn");
         attachIosSpringPress(modeBtn);
         if (modeBtn.getChildCount() > 0) modeBtn.getChildAt(0).setTag("nhIconInk");
@@ -12802,7 +12870,7 @@ public class MainActivity extends Activity {
             styleNativeHomeScreen();
             styleNativeToolbar();
         });
-        hdrRow.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(46), dpToPx(46)));
+        hdrRow.addView(modeBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(54)));
 
         addHomeBlock(hdrRow, 14);
 
@@ -12850,9 +12918,9 @@ public class MainActivity extends Activity {
         rebuildNativeQuickPagesRow();
         qpHsv.addView(nhQpRow);
         qpCard.addView(qpHsv);
-        addHomeBlock(qpCard, 12);
+        addHomeBlock(qpCard, 14);
 
-        // 3. Quick Action Pills (Currency, QR Scan, Notes, Customize — 4 pills fit cleanly across)
+        // 3. Quick Action Pills (Currency, QR Scan, Notes, Edit — 4 larger pills fitted cleanly inside margins)
         android.widget.HorizontalScrollView pillHsv = new android.widget.HorizontalScrollView(this);
         nhSmartPillHsv = pillHsv;
         pillHsv.setHorizontalScrollBarEnabled(false);
@@ -12864,12 +12932,12 @@ public class MainActivity extends Activity {
         pillRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         pillRow.setClipChildren(false);
         pillRow.setClipToPadding(false);
-        pillRow.setPadding(dpToPx(2), dpToPx(3), dpToPx(2), dpToPx(10));
+        pillRow.setPadding(0, dpToPx(2), 0, dpToPx(8));
         String[][] pills = new String[][]{
-            {"currency", "#007AFF", "Currency",  "https://www.google.com/search?q=currency+converter"},
-            {"qr",       "#28CD41", "QR Scan",   "action:qr"},
-            {"file_doc", "#FF9500", "Notes",     "action:notes"},
-            {"sliders",  "#AF52DE", "Customize", "action:customize"}
+            {"currency", "#007AFF", "Currency", "https://www.google.com/search?q=currency+converter"},
+            {"qr",       "#28CD41", "QR Scan",  "action:qr"},
+            {"file_doc", "#FF9500", "Notes",    "action:notes"},
+            {"sliders",  "#AF52DE", "Edit",     "action:customize"}
         };
         for (int i = 0; i < pills.length; i++) {
             final String icoK = pills[i][0];
@@ -12881,23 +12949,23 @@ public class MainActivity extends Activity {
             p.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             p.setGravity(android.view.Gravity.CENTER);
             p.setTag("nhPill");
-            p.setPadding(dpToPx(11), dpToPx(8), dpToPx(13), dpToPx(8));
+            p.setPadding(dpToPx(6), dpToPx(9), dpToPx(8), dpToPx(9));
             if (Build.VERSION.SDK_INT >= 21) p.setElevation(0f);
 
             int dotCol = Color.parseColor(icoC);
             FrameLayout dot = new FrameLayout(this);
             dot.setBackground(makeRoundBg(Color.argb(38, Color.red(dotCol), Color.green(dotCol), Color.blue(dotCol)), 99, 0, 0));
-            NativeLineIconView iv = new NativeLineIconView(this, icoK, dotCol, 1.95f);
+            NativeLineIconView iv = new NativeLineIconView(this, icoK, dotCol, 2.0f);
             FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dpToPx(13), dpToPx(13));
             ivLp.gravity = android.view.Gravity.CENTER;
             dot.addView(iv, ivLp);
             android.widget.LinearLayout.LayoutParams dotLp = new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22));
-            dotLp.rightMargin = dpToPx(6);
+            dotLp.rightMargin = dpToPx(4);
             p.addView(dot, dotLp);
 
             TextView tv = new TextView(this);
             tv.setText(txt);
-            tv.setTextSize(12.6f);
+            tv.setTextSize(11.2f);
             tv.setTypeface(null, android.graphics.Typeface.BOLD);
             tv.setSingleLine(true);
             tv.setTag("nhInk1");
@@ -12915,7 +12983,7 @@ public class MainActivity extends Activity {
             pillRow.addView(p, plp);
         }
         pillHsv.addView(pillRow);
-        addHomeBlock(pillHsv, 6);
+        addHomeBlock(pillHsv, 10);
 
         // 4. EMBEDDED ADMOB NATIVE AD SLOT (Directly inside ScrollView -> true 120Hz native scroll, NEVER hides!)
         nativeHomeAdSlot = new FrameLayout(this);
@@ -12959,12 +13027,13 @@ public class MainActivity extends Activity {
         }
         // v106: Ad slot mounted cleanly below Your Day / Bento Dashboard right above Discover Hub
 
-        // 5. "Your Day" — 6 Rich Automatic Live Cards Carousel (Time+Weather first, Live Cricket second, matching screenshot!)
+        // 5. Your Day Live Cards Carousel (heading text removed per user request; Edit pill lives in row 3)
         android.widget.LinearLayout ydHead = new android.widget.LinearLayout(this);
         ydHead.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         ydHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView ydTitle = new TextView(this);
         ydTitle.setText("Your Day");
+        ydTitle.setVisibility(View.GONE);
         ydTitle.setTextSize(21f); ydTitle.setTypeface(null, android.graphics.Typeface.BOLD); ydTitle.setTag("nhYdTitle");
         ydHead.addView(ydTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ydCust = new TextView(this);
@@ -12976,19 +13045,21 @@ public class MainActivity extends Activity {
         nhYdCustBtn = ydCust;
         ydHead.addView(ydCust);
         nhYdHeadView = ydHead;
-        addHomeBlock(ydHead, 10);
+        nhYdHeadView.setVisibility(View.GONE);
+        addHomeBlock(ydHead, 8);
 
         android.widget.HorizontalScrollView ydHsv = new android.widget.HorizontalScrollView(this);
         nhYdHsvView = ydHsv;
         ydHsv.setHorizontalScrollBarEnabled(false);
-        ydHsv.setClipChildren(false);
-        ydHsv.setClipToPadding(false);
+        ydHsv.setPadding(0, 0, 0, 0);
+        ydHsv.setClipChildren(true);
+        ydHsv.setClipToPadding(true);
         ydHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         android.widget.LinearLayout ydRow = new android.widget.LinearLayout(this);
         ydRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         ydRow.setClipChildren(false);
         ydRow.setClipToPadding(false);
-        ydRow.setPadding(dpToPx(2), dpToPx(2), dpToPx(2), dpToPx(12));
+        ydRow.setPadding(dpToPx(4), dpToPx(6), dpToPx(4), dpToPx(14));
 
         // Card 1: Rich Time & Weather Card (Purple-Indigo gradient matching screenshot!)
         nhTimeCard = buildNativeTimeWeatherCard();
@@ -13024,7 +13095,12 @@ public class MainActivity extends Activity {
         ydRow.addView(nhGoldCard, dayCardLp(true));
 
         ydHsv.addView(ydRow);
-        addHomeBlock(ydHsv, 6);
+        android.widget.LinearLayout.LayoutParams ydLp = new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ydLp.leftMargin = -dpToPx(4);
+        ydLp.rightMargin = -dpToPx(4);
+        ydLp.bottomMargin = dpToPx(4);
+        nativeHomeCol.addView(ydHsv, ydLp);
         addHomeBlock(nativeHomeAdSlot, 14);
 
         // 6. Unified White Glass News, Trending & Watch Hub Card (Exact match to screenshots 2 & 3!)
@@ -13038,13 +13114,30 @@ public class MainActivity extends Activity {
         // Dynamic Left-Right Scrollable Segmented Control (For You + Active Interests Only + ✦ Interests)
         android.widget.HorizontalScrollView catHsv = new android.widget.HorizontalScrollView(this);
         catHsv.setHorizontalScrollBarEnabled(false);
+        catHsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        catHsv.setFillViewport(true);
+        catHsv.setClipToPadding(false);
+        catHsv.setPadding(0, 0, 0, 0);
         catHsv.setTag("nhSegTrack");
-        catHsv.setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(4));
+        if (Build.VERSION.SDK_INT >= 21) {
+            catHsv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View view, android.graphics.Outline outline) {
+                    int w = view.getWidth();
+                    int h = view.getHeight();
+                    if (w > 0 && h > 0) outline.setRoundRect(0, 0, w, h, h / 2f);
+                }
+            });
+            catHsv.setClipToOutline(true);
+        }
         nhCatRow = new android.widget.LinearLayout(this);
         nhCatRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        nhCatRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        nhCatRow.setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(4));
+        nhCatRow.setClipChildren(false);
+        nhCatRow.setClipToPadding(false);
         nhSyncCats = this::rebuildHomeCategoryPills;
         rebuildHomeCategoryPills();
-        catHsv.addView(nhCatRow);
+        catHsv.addView(nhCatRow, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         android.widget.LinearLayout.LayoutParams chLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         chLp.bottomMargin = dpToPx(14);
         hub.addView(catHsv, chLp);
@@ -13275,6 +13368,7 @@ public class MainActivity extends Activity {
 
         android.widget.LinearLayout leftCol = new android.widget.LinearLayout(this);
         leftCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+        leftCol.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
         android.widget.LinearLayout timeRow = new android.widget.LinearLayout(this);
         timeRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -13288,7 +13382,8 @@ public class MainActivity extends Activity {
         nhTimeTv = new TextView(this);
         nhTimeTv.setText(timeStr);
         nhTimeTv.setTag("nhInk1");
-        nhTimeTv.setTextSize(24.5f);
+        nhTimeTv.setTextSize(21.5f);
+        nhTimeTv.setIncludeFontPadding(false);
         if (Build.VERSION.SDK_INT >= 21) nhTimeTv.setFontFeatureSettings("tnum");
         nhTimeTv.setTypeface(null, android.graphics.Typeface.BOLD);
         timeRow.addView(nhTimeTv);
@@ -13296,16 +13391,18 @@ public class MainActivity extends Activity {
         nhAmPmTv = new TextView(this);
         nhAmPmTv.setText(" " + amPmStr);
         nhAmPmTv.setTag("nhInk2");
-        nhAmPmTv.setTextSize(12.5f);
+        nhAmPmTv.setTextSize(12.2f);
+        nhAmPmTv.setIncludeFontPadding(false);
         nhAmPmTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhAmPmTv.setPadding(0, 0, 0, dpToPx(3));
+        nhAmPmTv.setPadding(0, 0, 0, dpToPx(2));
         timeRow.addView(nhAmPmTv);
         leftCol.addView(timeRow);
 
         nhDateTv = new TextView(this);
         nhDateTv.setText(dateStr);
         nhDateTv.setTag("nhInk2");
-        nhDateTv.setTextSize(12.2f);
+        nhDateTv.setTextSize(12.0f);
+        nhDateTv.setIncludeFontPadding(false);
         nhDateTv.setPadding(0, dpToPx(2), 0, 0);
         leftCol.addView(nhDateTv);
 
@@ -13315,37 +13412,89 @@ public class MainActivity extends Activity {
         wxBox.setOrientation(android.widget.LinearLayout.VERTICAL);
         wxBox.setGravity(android.view.Gravity.CENTER);
         wxBox.setBackground(null);
-        wxBox.setPadding(dpToPx(4), dpToPx(2), dpToPx(4), dpToPx(2));
+        wxBox.setClipChildren(false);
+        wxBox.setClipToPadding(false);
+        wxBox.setPadding(dpToPx(4), 0, dpToPx(2), 0);
 
         NativeLineIconView sunIco = new NativeLineIconView(this, "sun_filled", Color.parseColor("#F59E0B"), 1.9f);
         sunIco.setTag("nhSunKeep");
-        wxBox.addView(sunIco, new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28)));
+        wxBox.addView(sunIco, new android.widget.LinearLayout.LayoutParams(dpToPx(24), dpToPx(24)));
 
         nhWxTv = new TextView(this);
         nhWxTv.setText("--°");
         nhWxTv.setTag("nhInk1");
-        nhWxTv.setTextSize(20.5f);
+        nhWxTv.setTextSize(19.5f);
+        nhWxTv.setSingleLine(true);
+        nhWxTv.setMinWidth(dpToPx(56));
+        nhWxTv.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        nhWxTv.setIncludeFontPadding(false);
         nhWxTv.setTypeface(null, android.graphics.Typeface.BOLD);
-        nhWxTv.setPadding(0, dpToPx(2), 0, 0);
+        nhWxTv.setPadding(dpToPx(2), dpToPx(2), dpToPx(4), 0);
         wxBox.addView(nhWxTv);
 
         mid.addView(wxBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(mid, midLp);
 
-        // Day Progress Bar (iOS 26 Weather Card)
-        FrameLayout dayBarTrack = new FrameLayout(this);
-        dayBarTrack.setBackground(makeRoundBg(Color.argb(22, 15, 23, 42), 99, 0, 0));
-        View dayBarFill = new View(this);
+        // Day Progress Bar (iOS 26 Weather Card with glowing circular thumb dot)
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
+        nhDayBarTrack = new FrameLayout(this);
+        nhDayBarTrack.setClipChildren(false);
+        nhDayBarTrack.setClipToPadding(false);
+
+        View dayBarBg = new View(this);
+        dayBarBg.setTag("nhDayBarBg");
+        dayBarBg.setBackground(makeRoundBg(Color.argb(22, 15, 23, 42), 99, 0, 0));
+        FrameLayout.LayoutParams bgLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(4));
+        bgLp.gravity = android.view.Gravity.CENTER_VERTICAL;
+        nhDayBarTrack.addView(dayBarBg, bgLp);
+
+        nhDayBarFill = new View(this);
         android.graphics.drawable.GradientDrawable fillGd = new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
             new int[]{ Color.parseColor("#007AFF"), Color.parseColor("#AF52DE") });
         fillGd.setCornerRadius(dpToPx(99));
-        dayBarFill.setBackground(fillGd);
-        int fillW = Math.max(dpToPx(16), Math.round(dpToPx(204) * (pctDay / 100f)));
-        dayBarTrack.addView(dayBarFill, new FrameLayout.LayoutParams(fillW, ViewGroup.LayoutParams.MATCH_PARENT));
-        android.widget.LinearLayout.LayoutParams dbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(4));
-        dbLp.bottomMargin = dpToPx(10);
-        card.addView(dayBarTrack, dbLp);
+        nhDayBarFill.setBackground(fillGd);
+        int initFillW = Math.max(dpToPx(12), Math.round(dpToPx(190) * (pctDay / 100f)));
+        FrameLayout.LayoutParams fillLp = new FrameLayout.LayoutParams(initFillW, dpToPx(4));
+        fillLp.gravity = android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START;
+        nhDayBarTrack.addView(nhDayBarFill, fillLp);
+
+        nhDayBarDot = new View(this);
+        nhDayBarDot.setBackground(new android.graphics.drawable.Drawable() {
+            private final Paint dpPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float cx = b.centerX(), cy = b.centerY();
+                float r = Math.min(b.width(), b.height()) * 0.5f;
+                if (r <= 0f) return;
+                dpPaint.setShader(new RadialGradient(cx, cy, r,
+                    new int[]{ Color.argb(128, 175, 82, 222), Color.argb(46, 0, 122, 255), Color.TRANSPARENT },
+                    new float[]{ 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
+                c.drawCircle(cx, cy, r, dpPaint);
+                dpPaint.setShader(null);
+                dpPaint.setColor(Color.WHITE);
+                c.drawCircle(cx, cy, r * 0.58f, dpPaint);
+                dpPaint.setColor(Color.parseColor("#AF52DE"));
+                c.drawCircle(cx, cy, r * 0.42f, dpPaint);
+            }
+            @Override public void setAlpha(int alpha) { dpPaint.setAlpha(alpha); }
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) { dpPaint.setColorFilter(cf); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        });
+        int dotSz = dpToPx(14);
+        FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dotSz, dotSz);
+        dotLp.gravity = android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START;
+        dotLp.leftMargin = Math.max(0, initFillW - dotSz / 2);
+        nhDayBarTrack.addView(nhDayBarDot, dotLp);
+
+        nhLastDayPct = pctDay;
+        nhDayBarTrack.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if ((r - l) != (or - ol) && (r - l) > 0) updateWeatherDayProgressUi(nhLastDayPct > 0 ? nhLastDayPct : pctDay);
+        });
+        android.widget.LinearLayout.LayoutParams dbLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dotSz);
+        dbLp.bottomMargin = dpToPx(6);
+        card.addView(nhDayBarTrack, dbLp);
 
         View div = new View(this);
         div.setTag("nhDivider");
@@ -13362,7 +13511,7 @@ public class MainActivity extends Activity {
         nhWxCondTv.setText("Clear Sky");
         nhWxCondTv.setTextColor(Color.parseColor("#007AFF"));
         nhWxCondTv.setTag("nhAccentTxt");
-        nhWxCondTv.setTextSize(12.2f);
+        nhWxCondTv.setTextSize(12.4f);
         nhWxCondTv.setTypeface(null, android.graphics.Typeface.BOLD);
         foot.addView(nhWxCondTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -13376,6 +13525,29 @@ public class MainActivity extends Activity {
 
         card.setOnClickListener(v -> emitToolbarAction("navigate", "https://www.google.com/search?q=weather"));
         return card;
+    }
+
+    private void updateWeatherDayProgressUi(int pctDay) {
+        int clamped = Math.max(1, Math.min(99, pctDay));
+        nhLastDayPct = clamped;
+        if (nhDayBarTrack == null || nhDayBarFill == null || nhDayBarDot == null) return;
+        int trackW = nhDayBarTrack.getWidth();
+        if (trackW <= 0) return;
+        int dotSz = dpToPx(14);
+        int fillW = Math.max(dpToPx(6), Math.min(trackW, Math.round(trackW * (clamped / 100f))));
+        ViewGroup.LayoutParams flp = nhDayBarFill.getLayoutParams();
+        if (flp != null && flp.width != fillW) {
+            flp.width = fillW;
+            nhDayBarFill.setLayoutParams(flp);
+        }
+        if (nhDayBarDot.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) nhDayBarDot.getLayoutParams();
+            int targetLeft = Math.max(0, Math.min(trackW - dotSz, fillW - dotSz / 2));
+            if (dlp.leftMargin != targetLeft) {
+                dlp.leftMargin = targetLeft;
+                nhDayBarDot.setLayoutParams(dlp);
+            }
+        }
     }
 
     /** Exact Sportskeeda Featured Cricket Card Layout:
@@ -14364,7 +14536,52 @@ public class MainActivity extends Activity {
             }
             if (imgU != null && !imgU.isEmpty()) loadImageAsync(imgU, iv);
 
-            // Clean photo box: NO text or badge overlay on top of Trending photos!
+            // Subtle cool tint for bright white cover art (e.g. Free Games) so cards feel visually unified
+            if ("GAMES_INTERSTITIAL".equals(navU)) {
+                View tintOv = new View(this);
+                tintOv.setBackgroundColor(Color.argb(12, 15, 23, 42));
+                box.addView(tintOv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+
+            // Soft bottom dark gradient scrim for crisp glass pill contrast over any photo/cover
+            View scrim = new View(this);
+            android.graphics.drawable.GradientDrawable scrimGd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{ Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(148, 8, 12, 22) });
+            scrim.setBackground(scrimGd);
+            box.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            // Unified 1px crisp border overlay (prevents white-bg Free Games from disappearing on white cards)
+            View borderOv = new View(this);
+            borderOv.setTag("nhTrendBorder");
+            boolean trDark = nativeWpEffectiveDark;
+            borderOv.setBackground(makeRoundBg(Color.TRANSPARENT, 16,
+                trDark ? Color.argb(38, 255, 255, 255) : Color.argb(26, 15, 23, 42), 1));
+            box.addView(borderOv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            // Compact dark frosted glass pill badge at bottom-left
+            String badgeTxt = label;
+            if ("Photo Gallery".equals(label)) badgeTxt = "Photos";
+            else if ("Free Games".equals(label)) badgeTxt = "Instant Play";
+            else if ("Shorts".equals(label)) badgeTxt = "Shorts";
+            else if ("Pinterest".equals(label)) badgeTxt = "Ideas";
+            else if ("Celeb Pics".equals(label)) badgeTxt = "Gallery";
+            else if ("Free Movie".equals(label)) badgeTxt = "Watch";
+            else if ("Playlist".equals(label)) badgeTxt = "Music";
+            TextView badgeTv = new TextView(this);
+            badgeTv.setText(badgeTxt);
+            badgeTv.setTextColor(Color.WHITE);
+            badgeTv.setTextSize(10.0f);
+            badgeTv.setIncludeFontPadding(false);
+            badgeTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            badgeTv.setBackground(makeRoundBg(Color.argb(162, 15, 23, 42), 99, Color.argb(56, 255, 255, 255), 1));
+            badgeTv.setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3));
+            FrameLayout.LayoutParams bdgLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bdgLp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.START;
+            bdgLp.leftMargin = dpToPx(8);
+            bdgLp.bottomMargin = dpToPx(8);
+            box.addView(badgeTv, bdgLp);
+
             col.addView(box, new android.widget.LinearLayout.LayoutParams(sqSize, boxH));
 
             TextView lblTv = new TextView(this);
@@ -14707,7 +14924,7 @@ public class MainActivity extends Activity {
             boolean showTr = sp.getBoolean("sec_tr", true);
             boolean showRd = sp.getBoolean("sec_rd", true);
             boolean showWt = sp.getBoolean("sec_wt", true);
-            if (nhYdHeadView != null) nhYdHeadView.setVisibility(showYd ? View.VISIBLE : View.GONE);
+            if (nhYdHeadView != null) nhYdHeadView.setVisibility((showYd && isChromeHomeLayout()) ? View.VISIBLE : View.GONE);
             if (nhYdHsvView != null) nhYdHsvView.setVisibility(showYd ? View.VISIBLE : View.GONE);
             if (nhTrHdrView != null) nhTrHdrView.setVisibility(showTr ? View.VISIBLE : View.GONE);
             if (nhTrHsvView != null) nhTrHsvView.setVisibility(showTr ? View.VISIBLE : View.GONE);
@@ -19065,7 +19282,7 @@ public class MainActivity extends Activity {
         } else if ("nhGlassCard".equals(tag) || "nhHubCard".equals(tag)) {
             if (activeTh.isIos26) {
                 v.setBackground(makeIos26GlassDrawable(dark, 28, false));
-                applyHomeSoftShadow(v, 5, activeTh);
+                applyHomeSoftShadow(v, "nhGlassCard".equals(tag) ? 4 : 5, activeTh);
             } else {
                 int rDp = 22;
                 v.setBackground(solid ? makeRoundBg(cardBg, rDp, rimUse, 1) : makeLumenGlassDrawable(dark, rDp, false));
@@ -19154,6 +19371,11 @@ public class MainActivity extends Activity {
             v.setBackground(makeRoundBg(dark ? (amoled ? Color.parseColor("#111114") : Color.parseColor("#222226")) : Color.parseColor("#E5E7EB"), 14, 0, 0));
         } else if ("nhDivider".equals(tag)) {
             v.setBackgroundColor(dark ? Color.argb(24, 255, 255, 255) : Color.argb(20, 15, 23, 42));
+        } else if ("nhTrendBorder".equals(tag)) {
+            v.setBackground(makeRoundBg(Color.TRANSPARENT, 16,
+                dark ? Color.argb(38, 255, 255, 255) : Color.argb(26, 15, 23, 42), 1));
+        } else if ("nhDayBarBg".equals(tag)) {
+            v.setBackground(makeRoundBg(dark ? Color.argb(32, 255, 255, 255) : Color.argb(22, 15, 23, 42), 99, 0, 0));
         } else if ("nhCatChip".equals(tag)) {
             int chipBg = !activeTh.isGlass
                 ? activeTh.pillBg
@@ -19259,19 +19481,31 @@ public class MainActivity extends Activity {
             pills.add(new String[]{ topic.toLowerCase(java.util.Locale.US), topic });
         }
 
+        boolean compactFit = (pills.size() + 1) <= 5;
+        float tabSp = compactFit ? 11.8f : 12.4f;
+        int tabPadH = dpToPx(compactFit ? 8 : 13);
+        int tabGap = dpToPx(compactFit ? 2 : 4);
+
         for (int i = 0; i < pills.size(); i++) {
             final String ck = pills.get(i)[0];
             final String label = pills.get(i)[1];
             boolean act = ck.equals(nhActiveCat);
             TextView cb = new TextView(this);
             cb.setText(label);
-            cb.setTextSize(12.8f);
+            cb.setTextSize(tabSp);
+            cb.setSingleLine(true);
+            cb.setIncludeFontPadding(false);
+            cb.setGravity(android.view.Gravity.CENTER);
             cb.setTypeface(null, android.graphics.Typeface.BOLD);
-            cb.setPadding(dpToPx(14), dpToPx(7), dpToPx(14), dpToPx(7));
+            cb.setPadding(tabPadH, dpToPx(7), tabPadH, dpToPx(7));
             if (act) {
                 cb.setBackground(makeRoundBg(actBg, 99, actRim, 1));
                 cb.setTextColor(actFg);
-                applyHomeSoftShadow(cb, 2, th);
+                if (Build.VERSION.SDK_INT >= 21) cb.setElevation(dpToPx(2));
+                if (Build.VERSION.SDK_INT >= 28) {
+                    cb.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+                    cb.setOutlineSpotShadowColor(effDk ? Color.argb(180, 0, 0, 0) : Color.argb(52, 15, 23, 42));
+                }
             } else {
                 cb.setBackground(null);
                 cb.setTextColor(inactFg);
@@ -19283,23 +19517,33 @@ public class MainActivity extends Activity {
                 rebuildHomeCategoryPills();
                 loadNativeHomeNews(ck);
             });
-            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) clp.leftMargin = dpToPx(4);
+            android.widget.LinearLayout.LayoutParams clp = compactFit
+                ? new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                : new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) clp.leftMargin = tabGap;
             nhCatRow.addView(cb, clp);
         }
 
-        // ✦ Interests pill always at the end
+        // ✦ Interests pill always at the end with blue/purple star accent
         TextView intBtn = new TextView(this);
-        intBtn.setText("✦ Interests");
-        intBtn.setTextSize(12.8f);
+        android.text.SpannableString intSpan = new android.text.SpannableString("✦ Interests");
+        int starCol = effDk ? Color.parseColor("#A5B4FC") : Color.parseColor("#6366F1");
+        intSpan.setSpan(new android.text.style.ForegroundColorSpan(starCol), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        intBtn.setText(intSpan);
+        intBtn.setTextSize(tabSp);
+        intBtn.setSingleLine(true);
+        intBtn.setIncludeFontPadding(false);
+        intBtn.setGravity(android.view.Gravity.CENTER);
         intBtn.setTypeface(null, android.graphics.Typeface.BOLD);
         intBtn.setBackground(null);
         intBtn.setTextColor(inactFg);
-        intBtn.setPadding(dpToPx(13), dpToPx(7), dpToPx(13), dpToPx(7));
+        intBtn.setPadding(dpToPx(compactFit ? 7 : 12), dpToPx(7), dpToPx(compactFit ? 7 : 12), dpToPx(7));
         attachIosSpringPress(intBtn);
         intBtn.setOnClickListener(v -> openNativeInterestsDialog());
-        android.widget.LinearLayout.LayoutParams intLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        intLp.leftMargin = dpToPx(4);
+        android.widget.LinearLayout.LayoutParams intLp = compactFit
+            ? new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            : new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        intLp.leftMargin = tabGap;
         nhCatRow.addView(intBtn, intLp);
     }
 
@@ -19491,6 +19735,9 @@ public class MainActivity extends Activity {
                     cv.setBackground(makeIos26WeatherGlassDrawable(th, rDp));
                     applyHomeSoftShadow(cv, 5, th);
                     tintCardTextRecursive(cv, th.weatherInk1, th.weatherInk2);
+                    if (nhWxCondTv != null) {
+                        nhWxCondTv.setTextColor(th.effectiveDark ? Color.parseColor("#60A5FA") : Color.parseColor("#007AFF"));
+                    }
                     if (nhWxCityTv != null) {
                         nhWxCityTv.setBackground(makeRoundBg(th.wxCityBg, 99, 0, 0));
                         nhWxCityTv.setTextColor(th.wxCityInk);
@@ -19744,11 +19991,11 @@ public class MainActivity extends Activity {
             NativeBrandLogoView logo = new NativeBrandLogoView(this, brandKey, true);
             tile.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            if (dark) {
-                View rimOverlay = new View(this);
-                rimOverlay.setBackground(makeRoundBg(Color.TRANSPARENT, 15, Color.argb(56, 255, 255, 255), 1));
-                tile.addView(rimOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            }
+            // Glossy translucent rim overlay (crisp specular glass border in Light & Night)
+            View rimOverlay = new View(this);
+            rimOverlay.setBackground(makeRoundBg(Color.TRANSPARENT, 15,
+                dark ? Color.argb(60, 255, 255, 255) : Color.argb(190, 255, 255, 255), 1));
+            tile.addView(rimOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
             int iconDp = Math.max(32, Math.round(tileDp * 0.68f));
             TextView mono = new TextView(this);
@@ -19804,10 +20051,13 @@ public class MainActivity extends Activity {
             FrameLayout tile = buildUniformQuickPageTile(qPages.get(i)[0], label, url, dark, tileDp);
             item.addView(tile, new android.widget.LinearLayout.LayoutParams(dpToPx(tileDp), dpToPx(tileDp)));
 
+            String dispLabel = label == null ? "" : label.trim().replaceFirst("(?i)\\.(com|co\\.in|in|org|net)$", "");
+            if (dispLabel.isEmpty()) dispLabel = label;
             TextView lbl = new TextView(this);
-            lbl.setText(label);
-            lbl.setTextSize(11f);
-            lbl.setTextColor(ink1);
+            lbl.setText(dispLabel);
+            lbl.setTextSize(11.2f);
+            lbl.setIncludeFontPadding(false);
+            lbl.setTextColor(dark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
             lbl.setTag("nhInk1");
             lbl.setGravity(android.view.Gravity.CENTER);
             lbl.setSingleLine(true);
