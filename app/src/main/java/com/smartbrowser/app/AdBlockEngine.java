@@ -301,6 +301,72 @@ public class AdBlockEngine {
         return AD_HOSTS.size() + TRACKER_HOSTS.size();
     }
 
+    public static int getActiveFilterRulesCount(Context context) {
+        int listSum = 0;
+        try {
+            if (context != null) {
+                for (FilterListItem it : getFilterLists(context)) {
+                    if (it.enabled && it.ruleCount > 0) listSum += it.ruleCount;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return Math.max(getTotalRuleCount(), listSum);
+    }
+
+    public static long getFilterTotalFileBytes(Context context) {
+        long total = 0L;
+        if (context == null) return 0L;
+        Context appCtx = context.getApplicationContext();
+        try (InputStream is = appCtx.getAssets().open(ASSET_FILTER_FILE)) {
+            byte[] buf = new byte[4096];
+            int r;
+            while ((r = is.read(buf)) != -1) total += r;
+        } catch (Throwable ignored) {}
+        try {
+            File cached = new File(appCtx.getFilesDir(), ONLINE_CACHE_FILE);
+            if (cached.exists()) total += cached.length();
+        } catch (Throwable ignored) {}
+        try {
+            for (FilterListItem it : getFilterLists(appCtx)) {
+                if (!it.enabled) continue;
+                File f = new File(appCtx.getFilesDir(), "ab_list_" + it.id + ".txt");
+                if (f.exists()) total += f.length();
+            }
+        } catch (Throwable ignored) {}
+        return total;
+    }
+
+    public static long getLastFilterUpdateMs(Context context) {
+        if (context == null) return 0L;
+        long latest = 0L;
+        try {
+            latest = context.getApplicationContext()
+                .getSharedPreferences("smart_native_prefs", Context.MODE_PRIVATE)
+                .getLong("ab_last_update_ms", 0L);
+        } catch (Throwable ignored) {}
+        try {
+            for (FilterListItem it : getFilterLists(context)) {
+                if (it.lastUpdatedMs > latest) latest = it.lastUpdatedMs;
+            }
+        } catch (Throwable ignored) {}
+        return latest;
+    }
+
+    public static void markFilterUpdatedNow(Context context) {
+        if (context == null) return;
+        try {
+            context.getApplicationContext()
+                .getSharedPreferences("smart_native_prefs", Context.MODE_PRIVATE)
+                .edit().putLong("ab_last_update_ms", System.currentTimeMillis()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public static String formatFilterSize(long bytes) {
+        if (bytes < 1024L) return Math.max(0L, bytes) + "B";
+        if (bytes < 1024L * 1024L) return String.format(java.util.Locale.US, "%.1fKB", bytes / 1024.0);
+        return String.format(java.util.Locale.US, "%.2fMB", bytes / (1024.0 * 1024.0));
+    }
+
     /**
      * Parses plain domains, hosts-file lines (0.0.0.0/127.0.0.1 domain),
      * and AdGuard / uBlock Origin ABP domain rules (||domain.com^).

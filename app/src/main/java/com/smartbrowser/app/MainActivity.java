@@ -12965,7 +12965,7 @@ public class MainActivity extends Activity {
             });
             flagBtn.setClipToOutline(true);
         }
-        applyHomeSoftShadow(flagBtn, 4, getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark));
+        applyHomeSoftShadow(flagBtn, 5, getHomeThemeSpec(getActiveHomeThemeId(), nativeToolbarDark));
         nhHeaderFlagEmojiTv = new TextView(this);
         nhHeaderFlagEmojiTv.setTextSize(20.5f);
         nhHeaderFlagEmojiTv.setGravity(android.view.Gravity.CENTER);
@@ -13004,8 +13004,12 @@ public class MainActivity extends Activity {
         try {
             savedBrandTxt = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("custom_home_brand_text", "");
         } catch (Throwable ignored) {}
-        brandBottomTv.setText((savedBrandTxt != null && !savedBrandTxt.trim().isEmpty()) ? savedBrandTxt.trim() : "Smart Browser");
-        brandBottomTv.setTextSize(16.0f);
+        String dispBrandInit = (savedBrandTxt != null && !savedBrandTxt.trim().isEmpty()) ? savedBrandTxt.trim() : "Smart Browser";
+        if (dispBrandInit.length() > 13) dispBrandInit = dispBrandInit.substring(0, 13);
+        brandBottomTv.setText(dispBrandInit);
+        brandBottomTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16.0f);
+        brandBottomTv.setSingleLine(true);
+        brandBottomTv.setMaxLines(1);
         brandBottomTv.setTypeface(null, android.graphics.Typeface.BOLD);
         brandBottomTv.setIncludeFontPadding(false);
         brandBottomTv.setTag("nhInk1");
@@ -15254,7 +15258,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Unified iOS 26 Liquid Glass Flag Box (with subtle 1dp hairline rim so white-edge flags stay crisp) */
+    /** Unified iOS 26 Liquid Glass Flag Box (with soft Your-Day-style depth effect & crisp hairline rim) */
     private FrameLayout buildUnifiedCountryFlagBox(boolean dk, String[] cp, int softShadow) {
         FrameLayout flagBox = new FrameLayout(this);
         flagBox.setBackground(makeLiquidGlassSurface(
@@ -15262,7 +15266,7 @@ public class MainActivity extends Activity {
             dk ? Color.parseColor("#1F283B") : Color.parseColor("#E6ECF5"),
             10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(245, 255, 255, 255), 1,
             Color.argb(110, 255, 255, 255)));
-        applyLiquidElevation(flagBox, 2, softShadow);
+        applyHomeSoftShadow(flagBox, 4, getHomeThemeSpec(getActiveHomeThemeId(), dk));
         if (Build.VERSION.SDK_INT >= 21) {
             flagBox.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
@@ -15316,15 +15320,19 @@ public class MainActivity extends Activity {
         root.setBackground(makeLiquidSheetSurface(dk, 0));
         root.setClipChildren(true);
         root.setClipToPadding(true);
-        int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(14);
+        int safeTopPx = Math.max(statusInsetPx, dpToPx(36)) + dpToPx(12);
         int safeBotPx = Math.max(navInsetPx, dpToPx(24)) + dpToPx(12);
-        root.setPadding(0, safeTopPx, 0, 0);
+        root.setPadding(0, 0, 0, 0);
 
-        // Unified Luminous Liquid Glass Header Block
+        // Unified Luminous Liquid Glass Header Card with Bottom 12C Depth Effect (Your Day style)
         android.widget.LinearLayout hdrRow = new android.widget.LinearLayout(this);
         hdrRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         hdrRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        hdrRow.setPadding(dpToPx(18), 0, dpToPx(18), 0);
+        hdrRow.setBackground(makeLiquidGlassSurface(
+            Color.parseColor("#FAFCFF"), Color.parseColor("#EDF3FC"),
+            0, Color.argb(235, 255, 255, 255), 1, Color.argb(180, 255, 255, 255)));
+        hdrRow.setPadding(dpToPx(18), safeTopPx, dpToPx(18), dpToPx(14));
+        applyHomeSoftShadow(hdrRow, 5, thSpec);
         FrameLayout globePod = makeGradientIconBox("globe", "#38BDF8", "#2563EB", 44, 22, 15, Color.argb(95, 37, 99, 235));
         android.widget.LinearLayout.LayoutParams gpLp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
         gpLp.rightMargin = dpToPx(12);
@@ -15339,15 +15347,21 @@ public class MainActivity extends Activity {
         titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
         TextView subHdr = new TextView(this);
         subHdr.setText("Tailors live weather, news, markets & local feeds");
-        subHdr.setTextColor(Color.parseColor("#475569"));
+        subHdr.setTextColor(Color.parseColor("#334155"));
         subHdr.setTextSize(12.5f);
+        subHdr.setTypeface(null, android.graphics.Typeface.BOLD);
         subHdr.setPadding(0, dpToPx(2), 0, 0);
         hdrTxt.addView(titleTv);
         hdrTxt.addView(subHdr);
         hdrRow.addView(hdrTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.LinearLayout.LayoutParams hrLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hrLp.bottomMargin = dpToPx(12);
-        root.addView(hdrRow, hrLp);
+        root.addView(hdrRow, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Crisp 12C Bottom Depth Shadow strip under Header Card (consistent across API 26-37)
+        View hdrDepth = new View(this);
+        hdrDepth.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.argb(30, 15, 23, 42), Color.argb(10, 15, 23, 42), Color.TRANSPARENT }));
+        root.addView(hdrDepth, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(7)));
 
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -15381,6 +15395,8 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout row = new android.widget.LinearLayout(this);
             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
             row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
 
             FrameLayout flagBox = buildUnifiedCountryFlagBox(dk, cp, softShadow);
@@ -15432,14 +15448,21 @@ public class MainActivity extends Activity {
         sv.addView(listCol);
         root.addView(sv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // Solid Opaque Soft-Blue Bottom Bar (prevents scrolled rows bleeding through button)
+        // Crisp 12C Upward Depth Shadow strip above Bottom Card (consistent across API 26-37)
+        View botDepth = new View(this);
+        botDepth.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[]{ Color.argb(30, 15, 23, 42), Color.argb(10, 15, 23, 42), Color.TRANSPARENT }));
+        root.addView(botDepth, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(8)));
+
+        // Solid Opaque Soft-Blue Bottom Card with Top 12C Depth Effect
         android.widget.LinearLayout botBar = new android.widget.LinearLayout(this);
         botBar.setOrientation(android.widget.LinearLayout.VERTICAL);
-        botBar.setBackgroundColor(Color.parseColor("#EDF3FC"));
-        View botDiv = new View(this);
-        botDiv.setBackgroundColor(Color.parseColor("#DCE6F5"));
-        root.addView(botDiv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(1)));
-        botBar.setPadding(dpToPx(18), dpToPx(12), dpToPx(18), safeBotPx);
+        botBar.setBackground(makeLiquidGlassSurface(
+            Color.parseColor("#F7FAFF"), Color.parseColor("#E9F0FC"),
+            0, Color.argb(235, 255, 255, 255), 1, Color.argb(190, 255, 255, 255)));
+        applyHomeSoftShadow(botBar, 5, thSpec);
+        botBar.setPadding(dpToPx(18), dpToPx(13), dpToPx(18), safeBotPx);
         botBar.setClipChildren(false);
         botBar.setClipToPadding(false);
 
@@ -15451,7 +15474,8 @@ public class MainActivity extends Activity {
         confirmBtn.setGravity(android.view.Gravity.CENTER);
         confirmBtn.setPadding(dpToPx(18), dpToPx(15), dpToPx(18), dpToPx(15));
         confirmBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B82F6"), Color.parseColor("#2563EB"), 99));
-        applyLiquidElevation(confirmBtn, 8, activeShadow);
+        applyRoundedShadowOutline(confirmBtn, 99);
+        applyLiquidElevation(confirmBtn, 7, activeShadow);
         attachIosSpringPress(confirmBtn);
         confirmBtn.setOnClickListener(v -> {
             try {
@@ -15527,21 +15551,7 @@ public class MainActivity extends Activity {
             final android.app.Dialog dlg = createBaseNativeSheet(dk, "Select Country / Region", null, 0, null, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
 
-            // Matching compact Liquid Glass globe identity strip unified with Onboarding
-            android.widget.LinearLayout introRow = new android.widget.LinearLayout(this);
-            introRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            introRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            introRow.setPadding(dpToPx(2), 0, dpToPx(2), dpToPx(8));
-            FrameLayout smGlobe = makeGradientIconBox("globe", "#38BDF8", "#2563EB", 34, 17, 11, Color.argb(85, 37, 99, 235));
-            android.widget.LinearLayout.LayoutParams sgLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
-            sgLp.rightMargin = dpToPx(10);
-            introRow.addView(smGlobe, sgLp);
-            TextView introSub = new TextView(this);
-            introSub.setText("Tailors live weather, news, markets & local feeds");
-            introSub.setTextColor(dk ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
-            introSub.setTextSize(12.2f);
-            introRow.addView(introSub, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            body.addView(introRow);
+            // Ch-2(i): Clean header directly into country list (no globe/subtitle strip)
 
             body.addView(makeSectionHdr(dk, "SOUTH ASIA & NEIGHBORS"));
             for (int i = 0; i < COUNTRY_PROFILES.length; i++) {
@@ -15552,6 +15562,8 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setClipChildren(false);
+                row.setClipToPadding(false);
                 row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
                 row.setBackground(sel
                     ? makeLiquidGlassCardSelected(dk, 20, accentCol)
@@ -15567,9 +15579,7 @@ public class MainActivity extends Activity {
                 txtCol.setOrientation(android.widget.LinearLayout.VERTICAL);
                 TextView nameTv = new TextView(this);
                 nameTv.setText(cp[1]);
-                nameTv.setTextColor(sel
-                    ? (dk ? Color.parseColor("#93C5FD") : Color.parseColor("#1D4ED8"))
-                    : (dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A")));
+                nameTv.setTextColor(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
                 nameTv.setTextSize(15f);
                 nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
                 TextView subTv = new TextView(this);
@@ -31824,7 +31834,14 @@ public class MainActivity extends Activity {
             et1.setTextColor(ink1);
             et1.setTextSize(15f);
             et1.setSingleLine(true);
-            if (initial1 != null) { et1.setText(initial1); et1.setSelection(initial1.length()); }
+            if ("Edit Home Title".equals(title)) {
+                et1.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(13) });
+            }
+            if (initial1 != null) {
+                String initSafe = ("Edit Home Title".equals(title) && initial1.length() > 13) ? initial1.substring(0, 13) : initial1;
+                et1.setText(initSafe);
+                et1.setSelection(initSafe.length());
+            }
             et1.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
             et1.setBackground(makeIos26GlassDrawable(isDark, 16, true));
             applyHomeSoftShadow(et1, 4, th);
@@ -31969,6 +31986,8 @@ public class MainActivity extends Activity {
 
             final int[] lastImeInset = new int[]{ 0 };
             final int[] lastNavInset = new int[]{ navInsetPx };
+            final boolean[] imeAnimActive = new boolean[]{ false };
+            final float[] lastTargetTy = new float[]{ 0f };
             final android.graphics.Rect visDlg = new android.graphics.Rect();
             final android.graphics.Rect visAct = new android.graphics.Rect();
             final int[] scrLoc = new int[2];
@@ -31978,7 +31997,7 @@ public class MainActivity extends Activity {
                     int navB = Math.max(lastNavInset[0], navInsetPx);
                     int ovH = overlay.getHeight();
                     int imeFromRect = 0;
-                    if (ovH > 0) {
+                    if (!imeAnimActive[0] && ovH > 0) {
                         overlay.getLocationOnScreen(scrLoc);
                         int ovBottomOnScreen = scrLoc[1] + ovH;
                         if (win != null && win.getDecorView() != null) {
@@ -31997,7 +32016,7 @@ public class MainActivity extends Activity {
                             }
                         }
                     }
-                    int effectiveIme = Math.max(imeFromInset, imeFromRect);
+                    int effectiveIme = imeAnimActive[0] ? imeFromInset : Math.max(imeFromInset, imeFromRect);
                     int targetB = (effectiveIme > 0)
                         ? (effectiveIme + dpToPx(12))
                         : Math.max(baseBotPx, navB + dpToPx(8));
@@ -32006,8 +32025,19 @@ public class MainActivity extends Activity {
                         int maxPad = Math.max(baseBotPx, ovH - cardH - statusInsetPx - dpToPx(20));
                         if (targetB > maxPad) targetB = maxPad;
                     }
-                    if (overlay.getPaddingBottom() != targetB) {
-                        overlay.setPadding(sidePx, dpToPx(8), sidePx, targetB);
+                    float targetTy = -Math.max(0f, (float) (targetB - baseBotPx));
+                    if (imeAnimActive[0]) {
+                        card.animate().cancel();
+                        card.setTranslationY(targetTy);
+                        lastTargetTy[0] = targetTy;
+                    } else if (Math.abs(targetTy - lastTargetTy[0]) > 1f) {
+                        lastTargetTy[0] = targetTy;
+                        card.animate().cancel();
+                        card.animate()
+                            .translationY(targetTy)
+                            .setDuration(260L)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f))
+                            .start();
                     }
                 } catch (Throwable ignored) {}
             };
@@ -32036,6 +32066,10 @@ public class MainActivity extends Activity {
                 overlay.setWindowInsetsAnimationCallback(new android.view.WindowInsetsAnimation.Callback(
                         android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
                     @Override
+                    public void onPrepare(android.view.WindowInsetsAnimation animation) {
+                        imeAnimActive[0] = true;
+                    }
+                    @Override
                     public android.view.WindowInsets onProgress(
                             android.view.WindowInsets insets,
                             java.util.List<android.view.WindowInsetsAnimation> runningAnimations) {
@@ -32043,6 +32077,11 @@ public class MainActivity extends Activity {
                         lastNavInset[0] = insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom;
                         syncImePad.run();
                         return insets;
+                    }
+                    @Override
+                    public void onEnd(android.view.WindowInsetsAnimation animation) {
+                        imeAnimActive[0] = false;
+                        syncImePad.run();
                     }
                 });
             }
@@ -32095,6 +32134,7 @@ public class MainActivity extends Activity {
                 "Save", (val, unused) -> {
                     String next = val == null ? "" : val.trim();
                     if (next.isEmpty()) next = "Smart Browser";
+                    if (next.length() > 13) next = next.substring(0, 13);
                     sp.edit().putString("custom_home_brand_text", next).apply();
                     if (targetTv != null) targetTv.setText(next);
                 });
@@ -32345,13 +32385,57 @@ public class MainActivity extends Activity {
             flHdr.setClipChildren(false);
             flHdr.setClipToPadding(false);
             flHdr.setPadding(dpToPx(4), 0, dpToPx(2), dpToPx(10));
-            TextView flTitle = new TextView(this);
-            flTitle.setText("AD FILTER LISTS");
-            flTitle.setTextColor(ink2);
-            flTitle.setTextSize(11.5f);
-            flTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-            if (Build.VERSION.SDK_INT >= 21) flTitle.setLetterSpacing(0.05f);
-            flHdr.addView(flTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // Ch-3(iv): Transparent-style Liquid Glass Stats Card (exact 40dp height matching Reset & + buttons)
+            android.widget.LinearLayout flStatsCard = new android.widget.LinearLayout(this);
+            flStatsCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            flStatsCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            flStatsCard.setPadding(dpToPx(12), dpToPx(3), dpToPx(12), dpToPx(3));
+            flStatsCard.setBackground(makeRoundBg(
+                isDark ? Color.argb(26, 255, 255, 255) : Color.argb(92, 255, 255, 255),
+                14,
+                isDark ? Color.argb(56, 255, 255, 255) : Color.argb(175, 255, 255, 255),
+                1));
+
+            final TextView flRulesTv = new TextView(this);
+            flRulesTv.setTextColor(ink1);
+            flRulesTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11.2f);
+            flRulesTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            flRulesTv.setSingleLine(true);
+            flRulesTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            flRulesTv.setIncludeFontPadding(false);
+
+            final TextView flDateTv = new TextView(this);
+            flDateTv.setTextColor(ink2);
+            flDateTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 9.8f);
+            flDateTv.setSingleLine(true);
+            flDateTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            flDateTv.setIncludeFontPadding(false);
+            flDateTv.setPadding(0, dpToPx(2), 0, 0);
+
+            flStatsCard.addView(flRulesTv);
+            flStatsCard.addView(flDateTv);
+
+            final Runnable updateFilterStatsCard = () -> {
+                try {
+                    int activeRules = AdBlockEngine.getActiveFilterRulesCount(getApplicationContext());
+                    long totalBytes = AdBlockEngine.getFilterTotalFileBytes(getApplicationContext());
+                    long lastMs = AdBlockEngine.getLastFilterUpdateMs(getApplicationContext());
+                    String rulesStr = String.format(java.util.Locale.US, "%05d", activeRules);
+                    String sizeStr = AdBlockEngine.formatFilterSize(totalBytes);
+                    flRulesTv.setText("Active Rules " + rulesStr + "  ·  " + sizeStr);
+                    if (lastMs > 0L) {
+                        String dStr = new java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(new java.util.Date(lastMs));
+                        flDateTv.setText("Last Update: " + dStr);
+                    } else {
+                        flDateTv.setText("Tap ↻ to update filter lists");
+                    }
+                } catch (Throwable ignored) {}
+            };
+            updateFilterStatsCard.run();
+
+            android.widget.LinearLayout.LayoutParams scLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(40), 1f);
+            scLp.rightMargin = dpToPx(10);
+            flHdr.addView(flStatsCard, scLp);
 
             FrameLayout refBtn = makeIconBox("reload", Color.WHITE, Color.parseColor("#10B981"), 40, 19, 99);
             refBtn.setBackground(makeRoundBg(Color.parseColor("#10B981"), 99, Color.argb(60, 255, 255, 255), 1));
@@ -32362,9 +32446,13 @@ public class MainActivity extends Activity {
             rLp.rightMargin = dpToPx(10);
             refBtn.setOnClickListener(v -> {
                 showIosToast("Updating filter lists...");
+                AdBlockEngine.markFilterUpdatedNow(getApplicationContext());
+                updateFilterStatsCard.run();
                 AdBlockEngine.updateOnlineFilters(getApplicationContext(), (added, total) -> runOnUiThread(() -> {
+                    AdBlockEngine.markFilterUpdatedNow(getApplicationContext());
                     showIosToast("Filters updated (" + total + " rules active)");
                     if (reloadFiltersRef[0] != null) reloadFiltersRef[0].run();
+                    updateFilterStatsCard.run();
                 }));
             });
             flHdr.addView(refBtn, rLp);
@@ -32415,8 +32503,10 @@ public class MainActivity extends Activity {
                     nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     row.addView(nm, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                    FrameLayout fSw = makeIosLiquidSwitch(isDark, it.enabled, on ->
-                        AdBlockEngine.setFilterListEnabled(getApplicationContext(), it.id, on));
+                    FrameLayout fSw = makeIosLiquidSwitch(isDark, it.enabled, on -> {
+                        AdBlockEngine.setFilterListEnabled(getApplicationContext(), it.id, on);
+                        updateFilterStatsCard.run();
+                    });
                     row.addView(fSw, new android.widget.LinearLayout.LayoutParams(dpToPx(54), dpToPx(32)));
                     row.setOnClickListener(v -> fSw.performClick());
                     if (!it.builtIn) {
