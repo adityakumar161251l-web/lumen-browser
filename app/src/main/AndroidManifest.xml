@@ -170,6 +170,132 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".LauncherMist"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_brand_7_launcher"
+            android:roundIcon="@mipmap/ic_brand_7_launcher"
+            android:label="Smart Browser"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAtlas"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_brand_8_launcher"
+            android:roundIcon="@mipmap/ic_brand_8_launcher"
+            android:label="Smart Browser"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherWave"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_brand_9_launcher"
+            android:roundIcon="@mipmap/ic_brand_9_launcher"
+            android:label="Smart Browser"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOrbit"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_brand_10_launcher"
+            android:roundIcon="@mipmap/ic_brand_10_launcher"
+            android:label="Smart Browser"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherPhone"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_disguise_phone_launcher"
+            android:roundIcon="@mipmap/ic_disguise_phone_launcher"
+            android:label="Phone"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherCalc"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_disguise_calc_launcher"
+            android:roundIcon="@mipmap/ic_disguise_calc_launcher"
+            android:label="Calculator"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherNotes"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_disguise_notes_launcher"
+            android:roundIcon="@mipmap/ic_disguise_notes_launcher"
+            android:label="Notes"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherWeather"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_disguise_weather_launcher"
+            android:roundIcon="@mipmap/ic_disguise_weather_launcher"
+            android:label="Weather"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherClock"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_disguise_clock_launcher"
+            android:roundIcon="@mipmap/ic_disguise_clock_launcher"
+            android:label="Clock"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".BgMediaService"
             android:exported="false"

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- White Clock dial circle inside 66dp safe zone (radius 24dp -> diameter 48dp) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z" />
+    <!-- Subtle cardinal hour dots -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M54,34 A1.4,1.4 0 1,0 54,36.8 A1.4,1.4 0 1,0 54,34 Z M54,71.2 A1.4,1.4 0 1,0 54,74 A1.4,1.4 0 1,0 54,71.2 Z M34,54 A1.4,1.4 0 1,0 36.8,54 A1.4,1.4 0 1,0 34,54 Z M71.2,54 A1.4,1.4 0 1,0 74,54 A1.4,1.4 0 1,0 71.2,54 Z" />
+    <!-- Hour hand (~10 o'clock) -->
+    <path
+        android:strokeColor="#0F172A"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,54 L44.5,46.5" />
+    <!-- Minute hand (~2 o'clock) -->
+    <path
+        android:strokeColor="#0F172A"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M54,54 L65.8,43.0" />
+    <!-- Orange Second hand (6 o'clock) -->
+    <path
+        android:strokeColor="#FF453A"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,50 L54,70.5" />
+    <!-- Center pin -->
+    <path
+        android:fillColor="#FF453A"
+        android:pathData="M54,51.8 A2.2,2.2 0 1,0 54,56.2 A2.2,2.2 0 1,0 54,51.8 Z" />
+</vector>

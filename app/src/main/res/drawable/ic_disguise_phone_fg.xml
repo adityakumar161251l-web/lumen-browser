@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Classic crisp handset well inside 66dp safe zone (32..76) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38.2,33.5 C36.5,33.5 34.8,34.4 34.0,36.0 L33.1,37.8 C32.3,39.5 32.4,41.6 33.1,43.8 C35.5,51.4 40.3,59.1 46.8,65.2 C53.2,71.2 60.8,74.8 67.6,75.4 C69.9,75.6 72.0,74.6 73.1,72.8 L74.3,70.7 C75.2,69.1 74.8,67.0 73.3,66.0 L66.1,61.0 C64.7,60.0 62.7,60.3 61.6,61.6 L59.4,64.2 C59.0,64.7 58.3,64.8 57.7,64.5 C54.1,62.7 50.8,59.7 48.3,56.5 C46.8,54.6 45.6,52.8 44.8,51.3 C44.5,50.7 44.6,50.0 45.1,49.5 L47.7,47.3 C49.0,46.2 49.3,44.2 48.3,42.8 L43.4,35.6 C42.4,34.2 40.4,33.5 38.2,33.5 Z" />
+</vector>

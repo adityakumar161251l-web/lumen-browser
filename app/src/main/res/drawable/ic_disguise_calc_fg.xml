@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 2x2 iOS Calculator pad inside 30..78 safe zone -->
+    <!-- Top-left dark tile (+) -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M36,30 H47 A5,5 0 0 1 52,35 V46 A5,5 0 0 1 47,51 H36 A5,5 0 0 1 31,46 V35 A5,5 0 0 1 36,30 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40.3,35.5 H42.7 V39.3 H46.5 V41.7 H42.7 V45.5 H40.3 V41.7 H36.5 V39.3 H40.3 Z" />
+
+    <!-- Top-right dark tile (-) -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M61,30 H72 A5,5 0 0 1 77,35 V46 A5,5 0 0 1 72,51 H61 A5,5 0 0 1 56,46 V35 A5,5 0 0 1 61,30 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M61.5,39.3 H71.5 V41.7 H61.5 Z" />
+
+    <!-- Bottom-left dark tile (x) -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M36,56 H47 A5,5 0 0 1 52,61 V72 A5,5 0 0 1 47,77 H36 A5,5 0 0 1 31,72 V61 A5,5 0 0 1 36,56 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37.4,61.6 L39.1,59.9 L41.5,62.3 L43.9,59.9 L45.6,61.6 L43.2,64.0 L45.6,66.4 L43.9,68.1 L41.5,65.7 L39.1,68.1 L37.4,66.4 L39.8,64.0 Z" />
+
+    <!-- Bottom-right orange equals tile (=) -->
+    <path
+        android:fillColor="#FF9F0A"
+        android:pathData="M61,56 H72 A5,5 0 0 1 77,61 V72 A5,5 0 0 1 72,77 H61 A5,5 0 0 1 56,72 V61 A5,5 0 0 1 61,56 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M61.5,62.7 H71.5 V65.0 H61.5 Z M61.5,67.8 H71.5 V70.1 H61.5 Z" />
+</vector>

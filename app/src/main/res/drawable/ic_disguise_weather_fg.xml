@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Sun orb inside top-right of safe zone -->
+    <path android:pathData="M61.5,43 m-10.5,0 a10.5,10.5 0 1,0 21,0 a10.5,10.5 0 1,0 -21,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="52"
+                android:startY="32"
+                android:endX="71"
+                android:endY="53">
+                <item android:color="#FDE047" android:offset="0.0" />
+                <item android:color="#F59E0B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Soft white fluffy cloud centered in safe zone -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40.5,69 H67.0 C71.7,69 75.5,65.3 75.5,60.7 C75.5,56.5 72.3,53.0 68.1,52.5 C66.8,46.4 61.3,42.0 54.8,42.0 C48.2,42.0 42.6,46.6 41.3,52.9 C36.2,53.5 32.5,57.6 32.5,62.6 C32.5,66.2 36.0,69 40.5,69 Z" />
+</vector>
