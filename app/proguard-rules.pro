@@ -20,15 +20,7 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# 4. AGP 9 R8 Fix: Firebase ComponentRegistrars, Crashlytics, Remote Config, Analytics, Messaging
--keep class * implements com.google.firebase.components.ComponentRegistrar {
-    <init>(...);
-    *;
-}
--keep class com.google.firebase.** { *; }
--dontwarn com.google.firebase.**
-
-# 5. AGP 9 R8 Fix: Google Mobile Ads (AdMob), UMP Consent SDK & Play Services
+# 4. AGP 9 R8 Fix: Google Mobile Ads (AdMob), UMP Consent SDK & Play Services
 -keep class com.google.android.gms.** { *; }
 -keep class com.google.android.ump.** { *; }
 -dontwarn com.google.android.gms.**

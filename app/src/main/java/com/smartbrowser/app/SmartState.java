@@ -193,7 +193,65 @@ public class SmartState {
     public boolean zapperEnabled = false;
     public String dnsMode = "off";
     public String pinCode = "";
+    public static final int MAX_BLOCKED_COUNT = 10_000;
     public int blockedCount = 0;
+    public int adsBlockedCount = 0;
+    public int trackersBlockedCount = 0;
+
+    public static String formatShieldPillCount(int count) {
+        int safe = Math.max(0, Math.min(MAX_BLOCKED_COUNT, count));
+        if (safe <= 999) return String.valueOf(safe);
+        int tenths = safe / 100;
+        if (tenths % 10 == 0) return (tenths / 10) + "K";
+        return (tenths / 10) + "." + (tenths % 10) + "K";
+    }
+
+    public static String formatFullBlockedCount(int count) {
+        int safe = Math.max(0, Math.min(MAX_BLOCKED_COUNT, count));
+        return java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(safe);
+    }
+
+    /**
+     * Advances (total, ads, trackers) up to MAX_BLOCKED_COUNT (10,000) and automatically resets
+     * all three counters back to 0 once blocking continues past 10,000.
+     */
+    public static int[] computeNextBlockedCounters(
+            int curTotal, int curAds, int curTrackers,
+            int addTotal, int addAds, int addTrackers) {
+        int t = Math.max(0, curTotal);
+        int a = Math.max(0, curAds);
+        int tr = Math.max(0, curTrackers);
+        if (t > MAX_BLOCKED_COUNT) {
+            return new int[]{ 0, 0, 0 };
+        }
+        if (addTotal <= 0) {
+            return new int[]{ t, a, tr };
+        }
+        if (t >= MAX_BLOCKED_COUNT) {
+            return new int[]{ 0, 0, 0 };
+        }
+        long next = (long) t + addTotal;
+        if (next >= MAX_BLOCKED_COUNT) {
+            int remaining = MAX_BLOCKED_COUNT - t;
+            int adsStep = Math.min(Math.max(0, addAds), remaining);
+            int trkStep = Math.min(Math.max(0, addTrackers), Math.max(0, remaining - adsStep));
+            return new int[]{ MAX_BLOCKED_COUNT, a + adsStep, tr + trkStep };
+        }
+        return new int[]{ (int) next, a + Math.max(0, addAds), tr + Math.max(0, addTrackers) };
+    }
+
+    public synchronized void recordBlockedCounts(int addTotal, int addAds, int addTrackers) {
+        int[] next = computeNextBlockedCounters(
+            blockedCount, adsBlockedCount, trackersBlockedCount, addTotal, addAds, addTrackers);
+        blockedCount = next[0];
+        adsBlockedCount = next[1];
+        trackersBlockedCount = next[2];
+        prefs.edit()
+            .putInt("blockedCount", blockedCount)
+            .putInt("adsBlockedCount", adsBlockedCount)
+            .putInt("trackersBlockedCount", trackersBlockedCount)
+            .apply();
+    }
 
     public final JSONObject sitePerms = new JSONObject();
 
@@ -235,6 +293,18 @@ public class SmartState {
             }
         }
         blockedCount = prefs.getInt("blockedCount", 0);
+        adsBlockedCount = prefs.getInt("adsBlockedCount", 0);
+        trackersBlockedCount = prefs.getInt("trackersBlockedCount", 0);
+        if (blockedCount < 0 || blockedCount > MAX_BLOCKED_COUNT) {
+            blockedCount = 0;
+            adsBlockedCount = 0;
+            trackersBlockedCount = 0;
+            prefs.edit()
+                .putInt("blockedCount", 0)
+                .putInt("adsBlockedCount", 0)
+                .putInt("trackersBlockedCount", 0)
+                .apply();
+        }
         nextTabSeq = prefs.getInt("nextTabSeq", 2);
         activeNormalTabId = prefs.getString("activeNormalTabId", "1");
 
@@ -389,6 +459,8 @@ public class SmartState {
             .putBoolean("showMenuZoom", showMenuZoom)
             .putString("dnsMode", dnsMode)
             .putInt("blockedCount", blockedCount)
+            .putInt("adsBlockedCount", adsBlockedCount)
+            .putInt("trackersBlockedCount", trackersBlockedCount)
             .putString("sitePerms", sitePerms.toString());
         savePinEncrypted(ed, pinCode);
         ed.apply();

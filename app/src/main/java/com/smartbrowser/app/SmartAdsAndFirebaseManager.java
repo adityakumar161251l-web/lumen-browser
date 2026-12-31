@@ -9,30 +9,18 @@ import com.google.android.gms.ads.RequestConfiguration;
 import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
-import com.google.firebase.analytics.FirebaseAnalytics;
-import com.google.firebase.crashlytics.FirebaseCrashlytics;
-import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
-import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings;
-import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Modular AdMob, UMP Privacy Consent (v4.0.0) & Firebase Suite Manager (v1.0.85).
- * Includes safe non-EEA fallback so AdMob initializes reliably after a phone factory reset.
+ * Modular AdMob & UMP Privacy Consent Manager (v4.0.0).
+ * Configured strictly with Google Official Test Ad Unit IDs (Firebase removed for now).
  */
 public final class SmartAdsAndFirebaseManager {
-    // v1.0.98: Test Ads enabled per user request for safe testing (flip to false before store release)
-    public static final boolean FORCE_TEST_ADS = false;
+    public static final boolean FORCE_TEST_ADS = true;
 
-    public static final String NATIVE_UNIT_ID = (FORCE_TEST_ADS || BuildConfig.DEBUG)
-        ? "ca-app-pub-3940256099942544/2247696110"
-        : "ca-app-pub-5893817975557872/5182633666";
-
-    public static final String INTERSTITIAL_UNIT_ID = (FORCE_TEST_ADS || BuildConfig.DEBUG)
-        ? "ca-app-pub-3940256099942544/1033173712"
-        : "ca-app-pub-5893817975557872/3510459342";
+    public static final String NATIVE_UNIT_ID = "ca-app-pub-3940256099942544/2247696110";
+    public static final String INTERSTITIAL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
 
     public interface Callbacks {
         void onRemoteAdsChanged(boolean enabled);
@@ -41,8 +29,6 @@ public final class SmartAdsAndFirebaseManager {
         void onLoadInterstitialAd();
     }
 
-    public FirebaseAnalytics firebaseAnalytics = null;
-    public FirebaseRemoteConfig firebaseRemoteConfig = null;
     public volatile boolean remoteAdsEnabled = true;
     private ConsentInformation umpConsentInformation = null;
     private final AtomicBoolean mobileAdsInitialized = new AtomicBoolean(false);
@@ -64,52 +50,6 @@ public final class SmartAdsAndFirebaseManager {
                 if (formError != null) {
                     Toast.makeText(act, "Could not open privacy options", Toast.LENGTH_SHORT).show();
                 }
-            });
-        } catch (Throwable ignored) {}
-    }
-
-    public void initFirebaseSuite(final Activity act, final Callbacks cb) {
-        if (act == null) return;
-        try {
-            firebaseAnalytics = FirebaseAnalytics.getInstance(act);
-        } catch (Throwable ignored) {}
-        try {
-            FirebaseCrashlytics cr = FirebaseCrashlytics.getInstance();
-            cr.setCrashlyticsCollectionEnabled(true);
-            cr.setCustomKey("app_version", BuildConfig.VERSION_NAME);
-        } catch (Throwable ignored) {}
-        try {
-            FirebaseMessaging.getInstance().subscribeToTopic("all_users");
-        } catch (Throwable ignored) {}
-        try {
-            firebaseRemoteConfig = FirebaseRemoteConfig.getInstance();
-            FirebaseRemoteConfigSettings cfgSettings = new FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(3600L)
-                .build();
-            firebaseRemoteConfig.setConfigSettingsAsync(cfgSettings);
-            HashMap<String, Object> defaults = new HashMap<>();
-            defaults.put("ads_enabled", true);
-            defaults.put("min_version_code", 0L);
-            defaults.put("update_title", "Update Available");
-            defaults.put("update_message", "");
-            defaults.put("update_url", "");
-            firebaseRemoteConfig.setDefaultsAsync(defaults);
-            firebaseRemoteConfig.fetchAndActivate().addOnCompleteListener(act, task -> {
-                try {
-                    boolean adsOn = firebaseRemoteConfig.getBoolean("ads_enabled");
-                    remoteAdsEnabled = adsOn;
-                    if (cb != null) cb.onRemoteAdsChanged(adsOn);
-                    long minVer = firebaseRemoteConfig.getLong("min_version_code");
-                    String updMsg = firebaseRemoteConfig.getString("update_message");
-                    String updUrl = firebaseRemoteConfig.getString("update_url");
-                    String updTitle = firebaseRemoteConfig.getString("update_title");
-                    if (minVer > (long) BuildConfig.VERSION_CODE && updMsg != null && !updMsg.trim().isEmpty()) {
-                        String ft = (updTitle != null && !updTitle.trim().isEmpty()) ? updTitle.trim() : "Update Available";
-                        String fm = updMsg.trim();
-                        String fu = updUrl != null ? updUrl.trim() : "";
-                        if (cb != null) cb.onForceUpdatePrompt(ft, fm, fu);
-                    }
-                } catch (Throwable ignored) {}
             });
         } catch (Throwable ignored) {}
     }
@@ -152,7 +92,6 @@ public final class SmartAdsAndFirebaseManager {
             final ExecutorService bgExecutor,
             final Handler mainHandler,
             final Callbacks cb) {
-        initFirebaseSuite(act, cb);
         if (act == null) return;
         try {
             ConsentRequestParameters params = new ConsentRequestParameters.Builder()

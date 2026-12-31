@@ -12,6 +12,7 @@ public class NativeLineIconView extends View {
     final String kind;
     final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     final android.graphics.Paint fillP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    final android.graphics.Paint accentP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
     public NativeLineIconView(android.content.Context ctx, String kind, int color, float strokeDp) {
         super(ctx);
@@ -23,6 +24,11 @@ public class NativeLineIconView extends View {
         p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
         fillP.setColor(color);
         fillP.setStyle(android.graphics.Paint.Style.FILL);
+        accentP.setColor(android.graphics.Color.parseColor("#EF4444"));
+        accentP.setStyle(android.graphics.Paint.Style.STROKE);
+        accentP.setStrokeWidth(p.getStrokeWidth());
+        accentP.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        accentP.setStrokeJoin(android.graphics.Paint.Join.ROUND);
     }
 
     @Override
@@ -81,6 +87,24 @@ public class NativeLineIconView extends View {
                 path.quadTo(19.8f*s, 20.0f*s, 19.8f*s, 17.8f*s);
                 path.lineTo(19.8f*s, 15.0f*s);
                 c.drawPath(path, p);
+                break;
+            case "download_red_arrow":
+                p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                accentP.setStrokeWidth(p.getStrokeWidth());
+                c.drawLine(12*s, 3.8f*s, 12*s, 14.5f*s, accentP);
+                path.moveTo(7.2f*s, 10.2f*s);
+                path.lineTo(12*s, 15.0f*s);
+                path.lineTo(16.8f*s, 10.2f*s);
+                c.drawPath(path, accentP);
+                path.reset();
+                path.moveTo(4.2f*s, 15.0f*s);
+                path.lineTo(4.2f*s, 17.8f*s);
+                path.quadTo(4.2f*s, 20.0f*s, 6.4f*s, 20.0f*s);
+                path.lineTo(17.6f*s, 20.0f*s);
+                path.quadTo(19.8f*s, 20.0f*s, 19.8f*s, 17.8f*s);
+                path.lineTo(19.8f*s, 15.0f*s);
+                c.drawPath(path, accentP);
                 break;
             case "more": {
                 c.drawCircle(12f * s, 5.5f * s, 1.55f * s, fillP);
