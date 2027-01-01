@@ -2793,6 +2793,7 @@ public class MainActivity extends Activity {
             syncNativeUiNow();
         }
         AdBlockEngine.maybeAutoUpdateFilters(getApplicationContext(), null);
+        maybeRunHourlyWallpaperAutoChange(true);
     }
 
     @Override
@@ -10543,7 +10544,12 @@ public class MainActivity extends Activity {
                     new String[]{"off", "hourly", "every_open"}, nativeWpAutoMode,
                     m -> {
                         nativeWpAutoMode = m;
-                        try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("wp_auto", m).apply(); } catch (Throwable ignored) {}
+                        try {
+                            android.content.SharedPreferences.Editor ed = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+                                .putString("wp_auto", m);
+                            if ("hourly".equals(m)) ed.putLong("wp_last_auto_ts", System.currentTimeMillis());
+                            ed.apply();
+                        } catch (Throwable ignored) {}
                         emitSheetAction("setWpAuto", m);
                     }),
                 makeNativeSegPicker(isDark,
@@ -10713,126 +10719,72 @@ public class MainActivity extends Activity {
             netCard.addView(netGridHolder);
             body.addView(netCard, ncLp);
 
-            // ── Card 5: Custom Image Link (URL) ──
+            // ── Card 5: Selected Wallpaper Website Link Card ──
             android.widget.LinearLayout linkCard = new android.widget.LinearLayout(this);
-            linkCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            linkCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            linkCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
             linkCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
-            linkCard.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(14));
+            linkCard.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
             applyHomeSoftShadow(linkCard, 3, th);
             android.widget.LinearLayout.LayoutParams lcLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lcLp.topMargin = dpToPx(4);
             lcLp.bottomMargin = dpToPx(10);
 
-            android.widget.LinearLayout linkHdr = new android.widget.LinearLayout(this);
-            linkHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            linkHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            android.widget.LinearLayout.LayoutParams lhLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lhLp.bottomMargin = dpToPx(10);
+            android.widget.LinearLayout linkInfoCol = new android.widget.LinearLayout(this);
+            linkInfoCol.setOrientation(android.widget.LinearLayout.VERTICAL);
 
-            TextView linkTitle = new TextView(this);
-            linkTitle.setText("Image Link");
+            final TextView linkTitle = new TextView(this);
             linkTitle.setTextColor(ink1);
-            linkTitle.setTextSize(15.2f);
+            linkTitle.setTextSize(14.5f);
             linkTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-            linkHdr.addView(linkTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            linkTitle.setSingleLine(true);
+            linkTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            linkInfoCol.addView(linkTitle);
 
-            TextView linkBadge = new TextView(this);
-            linkBadge.setText("Custom URL");
-            linkBadge.setTextColor(isDark ? Color.parseColor("#67E8F9") : Color.parseColor("#0284C7"));
-            linkBadge.setTextSize(11.5f);
-            linkBadge.setTypeface(null, android.graphics.Typeface.BOLD);
-            linkBadge.setBackground(makeRoundBg(isDark ? Color.argb(40, 14, 165, 233) : Color.parseColor("#E0F2FE"), 99, 0, 0));
-            linkBadge.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
-            linkHdr.addView(linkBadge);
-            linkCard.addView(linkHdr, lhLp);
+            final TextView linkSub = new TextView(this);
+            linkSub.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+            linkSub.setTextSize(12f);
+            linkSub.setTypeface(null, android.graphics.Typeface.BOLD);
+            linkSub.setSingleLine(true);
+            linkSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            linkSub.setPadding(0, dpToPx(2), 0, 0);
+            linkInfoCol.addView(linkSub);
 
-            final int fieldBg  = isDark ? Color.parseColor("#111827") : Color.parseColor("#F8FAFC");
-            final int fieldRim = isDark ? Color.argb(46, 255, 255, 255) : Color.parseColor("#CBD5E1");
-            final int hintInk  = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-            String savedCustomUrl = "";
-            try {
-                if (nativeActiveWpId != null && nativeActiveWpId.startsWith("url:")) {
-                    savedCustomUrl = nativeActiveWpId.substring(4);
-                } else {
-                    savedCustomUrl = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("custom_wp_url", "");
-                }
-            } catch (Throwable ignored) {}
+            android.widget.LinearLayout.LayoutParams licLp = new android.widget.LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            licLp.rightMargin = dpToPx(10);
+            linkCard.addView(linkInfoCol, licLp);
 
-            final android.widget.EditText urlEt = new android.widget.EditText(this);
-            urlEt.setText(savedCustomUrl);
-            urlEt.setHint("Paste image link (https://...)");
-            urlEt.setTextColor(ink1);
-            urlEt.setHintTextColor(hintInk);
-            urlEt.setTextSize(13.8f);
-            urlEt.setTypeface(null, android.graphics.Typeface.BOLD);
-            urlEt.setSingleLine(true);
-            urlEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-            urlEt.setBackground(makeRoundBg(fieldBg, 14, fieldRim, 1));
-            urlEt.setPadding(dpToPx(13), dpToPx(10), dpToPx(13), dpToPx(10));
-            android.widget.LinearLayout.LayoutParams ueLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ueLp.bottomMargin = dpToPx(10);
-            linkCard.addView(urlEt, ueLp);
-
-            android.widget.LinearLayout linkBtnRow = new android.widget.LinearLayout(this);
-            linkBtnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-
-            TextView pasteUrlBtn = new TextView(this);
-            pasteUrlBtn.setText("Paste Link");
-            pasteUrlBtn.setTextColor(ink1);
-            pasteUrlBtn.setTextSize(13.2f);
-            pasteUrlBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            pasteUrlBtn.setGravity(android.view.Gravity.CENTER);
-            pasteUrlBtn.setBackground(makeIos26GlassDrawable(isDark, 99, true));
-            pasteUrlBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
-            attachIosSpringPress(pasteUrlBtn);
-            pasteUrlBtn.setOnClickListener(v -> {
-                try {
-                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
-                        CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
-                        if (cs != null && cs.length() > 0) {
-                            urlEt.setText(cs.toString().trim());
-                            urlEt.setSelection(urlEt.getText().length());
-                        }
-                    }
-                } catch (Throwable ignored) {}
-            });
-            android.widget.LinearLayout.LayoutParams puLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            puLp.rightMargin = dpToPx(8);
-            linkBtnRow.addView(pasteUrlBtn, puLp);
-
-            TextView applyUrlBtn = new TextView(this);
-            applyUrlBtn.setText("Apply Link");
-            applyUrlBtn.setTextColor(Color.WHITE);
-            applyUrlBtn.setTextSize(13.2f);
-            applyUrlBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            applyUrlBtn.setGravity(android.view.Gravity.CENTER);
-            applyUrlBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
-            applyUrlBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
-            attachIosSpringPress(applyUrlBtn);
-            applyUrlBtn.setOnClickListener(v -> {
-                hideSoftKeyboard(urlEt);
-                String u = urlEt.getText() != null ? urlEt.getText().toString().trim() : "";
-                if (!u.startsWith("http://") && !u.startsWith("https://")) {
-                    showIosToast("Enter a valid https:// image link");
-                    return;
-                }
-                try {
-                    getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
-                        .putString("custom_wp_url", u).apply();
-                } catch (Throwable ignored) {}
-                String customId = "url:" + u;
-                applyNativeWallpaper(customId, true);
-                emitSheetAction("selectWallpaper", customId);
-                showIosToast("Custom wallpaper applied");
-                dlg.dismiss();
-            });
-            linkBtnRow.addView(applyUrlBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            linkCard.addView(linkBtnRow);
+            final TextView visitSiteBtn = new TextView(this);
+            visitSiteBtn.setText("Open Website ↗");
+            visitSiteBtn.setTextSize(12.5f);
+            visitSiteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            visitSiteBtn.setGravity(android.view.Gravity.CENTER);
+            visitSiteBtn.setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8));
+            attachIosSpringPress(visitSiteBtn);
+            linkCard.addView(visitSiteBtn);
             body.addView(linkCard, lcLp);
+
+            final String activeWpSourceUrl = getSelectedWallpaperWebsiteUrl(nativeActiveWpId);
+            final String activeWpName = getNativeWallpaperName(nativeActiveWpId);
+            linkTitle.setText(activeWpName);
+            if (activeWpSourceUrl != null && !activeWpSourceUrl.isEmpty()) {
+                String hostLabel = activeWpSourceUrl.contains("unsplash.com") ? "unsplash.com"
+                    : (activeWpSourceUrl.contains("picsum.photos") ? "picsum.photos" : "Web Image Source");
+                linkSub.setText("Source: " + hostLabel);
+                visitSiteBtn.setTextColor(Color.WHITE);
+                visitSiteBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
+                visitSiteBtn.setOnClickListener(v -> {
+                    dlg.dismiss();
+                    emitSheetAction("openUrl", activeWpSourceUrl);
+                });
+            } else {
+                linkSub.setText("Built-in offline wallpaper");
+                visitSiteBtn.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+                visitSiteBtn.setBackground(makeRoundBg(isDark ? Color.argb(30, 255, 255, 255) : Color.parseColor("#E2E8F0"), 99, 0, 0));
+                visitSiteBtn.setOnClickListener(v -> showIosToast("Offline wallpaper has no website link"));
+            }
 
             final String[] liveNames = new String[]{ "Scenic", "Horizon", "Vista", "Nature", "Peak", "Coast" };
             final String[][] liveBgs = new String[][]{
@@ -13806,6 +13758,8 @@ public class MainActivity extends Activity {
             if ("every_open".equals(nativeWpAutoMode)) {
                 nativeActiveWpId = getNextNativeWallpaperId(nativeActiveWpId);
                 wpSp.edit().putString("wp_id", nativeActiveWpId).apply();
+            } else if ("hourly".equals(nativeWpAutoMode)) {
+                maybeRunHourlyWallpaperAutoChange(false);
             }
         } catch (Throwable ignored) {}
 
@@ -16613,6 +16567,44 @@ public class MainActivity extends Activity {
         return all.get((idx + 1) % all.size());
     }
 
+    private String getSelectedWallpaperWebsiteUrl(String wpId) {
+        if (wpId == null || wpId.isEmpty()) return null;
+        for (String[] w : NATIVE_NET_WPS) {
+            if (w[0].equals(wpId)) return w[4];
+        }
+        if (wpId.startsWith("live_")) {
+            return "https://picsum.photos/seed/sbwp_" + wpId.substring(5) + "/1080/2400";
+        }
+        if (wpId.startsWith("url:")) {
+            return wpId.substring(4);
+        }
+        return null;
+    }
+
+    private void maybeRunHourlyWallpaperAutoChange(boolean applyNow) {
+        try {
+            if (!"hourly".equals(nativeWpAutoMode)) return;
+            android.content.SharedPreferences wpSp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            long lastTs = wpSp.getLong("wp_last_auto_ts", 0L);
+            if (lastTs <= 0L) {
+                wpSp.edit().putLong("wp_last_auto_ts", now).apply();
+                return;
+            }
+            if ((now - lastTs) >= 3600000L) {
+                String nextId = getNextNativeWallpaperId(nativeActiveWpId);
+                nativeActiveWpId = nextId;
+                wpSp.edit()
+                    .putString("wp_id", nextId)
+                    .putLong("wp_last_auto_ts", now)
+                    .apply();
+                if (applyNow && nativeHomeRoot != null) {
+                    applyNativeWallpaper(nextId, false);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void loadAdaptiveInternetWallpaper(final String url, final android.widget.ImageView target, final String expectedWpId) {
         if (url == null || url.isEmpty() || target == null) return;
         android.graphics.Bitmap cached = nativeImgCache.get(url);
@@ -16625,13 +16617,39 @@ public class MainActivity extends Activity {
         if (suggestionExecutor == null) return;
         suggestionExecutor.execute(() -> {
             try {
+                // 1. Permanent Disk Cache first (instant & works 100% offline on app restart!)
+                File cacheFile = getImgDiskCacheFile(url);
+                if (cacheFile.exists() && cacheFile.length() > 64) {
+                    final android.graphics.Bitmap diskBmp = android.graphics.BitmapFactory.decodeFile(cacheFile.getAbsolutePath());
+                    if (diskBmp != null) {
+                        nativeImgCache.put(url, diskBmp);
+                        runOnUiThread(() -> {
+                            if (expectedWpId.equals(nativeActiveWpId)) {
+                                target.setImageBitmap(diskBmp);
+                                target.setVisibility(View.VISIBLE);
+                                applyAdaptiveBitmapPalette(diskBmp, expectedWpId);
+                            }
+                        });
+                        return;
+                    }
+                }
+                // 2. Download once (following redirects for Picsum/CDN) and save to Disk + RAM cache
                 java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(6000);
-                conn.setReadTimeout(7000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)");
+                conn.setReadTimeout(8000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
                 try (java.io.InputStream is = conn.getInputStream()) {
-                    final android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(is);
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int r;
+                    while ((r = is.read(buf)) != -1) baos.write(buf, 0, r);
+                    byte[] bytes = baos.toByteArray();
+                    final android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                     if (bmp != null) {
+                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
+                            fos.write(bytes);
+                        } catch (Throwable ignored) {}
                         nativeImgCache.put(url, bmp);
                         runOnUiThread(() -> {
                             if (expectedWpId.equals(nativeActiveWpId)) {
