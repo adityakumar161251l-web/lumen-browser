@@ -10501,14 +10501,17 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    /** 4. Native Wallpaper Studio (Exact Screenshot Match: Next ↻, Blue Done, 3-Col Portrait Cards, 1080p + ↓, Rose Reset New 6) */
+    /** 4. Native Wallpaper Studio (Privacy Report-Style Floating Glass Cards, Compact Settings Card, Blue Ring + Checkmark Selection) */
     private void openNativeWallpaperDialog(String json) {
         try {
             org.json.JSONObject obj = new org.json.JSONObject(json != null && !json.isEmpty() ? json : "{}");
             final boolean isDark  = obj.optBoolean("dark", nativeToolbarDark);
             final String themeM   = obj.optString("theme", "auto");
-            final int cardStroke  = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(28, 15, 23, 42);
+            final int cardStroke  = isDark ? Color.argb(30, 255, 255, 255) : Color.argb(26, 15, 23, 42);
             final int accentCol   = Color.parseColor("#0A84FF");
+            final int ink1        = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
+            final int divCol      = isDark ? Color.argb(26, 255, 255, 255) : Color.argb(22, 15, 23, 42);
+            final int[] th        = resolveHomeThemePalette(isDark);
 
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final Runnable[] refreshGridsRef = new Runnable[1];
@@ -10520,89 +10523,215 @@ public class MainActivity extends Activity {
                     applyNativeWallpaper(nxt, true);
                     emitSheetAction("selectWallpaper", nxt);
                     if (refreshGridsRef[0] != null) refreshGridsRef[0].run();
-                }, "Done", true, 0.78f, bodyRef);
+                }, "Done", true, 0.80f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
+            body.setClipChildren(false);
+            body.setClipToPadding(false);
 
-            body.addView(makeSectionHdr(isDark, "APPEARANCE (DAY / NIGHT / SYSTEM)"));
-            body.addView(makeNativeSegPicker(isDark,
-                new String[]{"Day", "Night", "Auto (System)"},
-                new String[]{"light", "dark", "auto"}, themeM,
-                m -> emitSheetAction("setThemeMode", m)));
+            // ── Card 1: Compact Grouped Settings Card (Appearance, Auto Change, Wallpaper Blur) ──
+            android.widget.LinearLayout settingsCard = new android.widget.LinearLayout(this);
+            settingsCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            settingsCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            settingsCard.setPadding(dpToPx(14), dpToPx(6), dpToPx(14), dpToPx(6));
+            applyHomeSoftShadow(settingsCard, 3, th);
+            android.widget.LinearLayout.LayoutParams scLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            scLp.topMargin = dpToPx(4);
+            scLp.bottomMargin = dpToPx(12);
 
-            body.addView(makeSectionHdr(isDark, "AUTO CHANGE WALLPAPER"));
-            body.addView(makeNativeSegPicker(isDark,
-                new String[]{"Auto Off", "Every Hour", "Every Open"},
-                new String[]{"off", "hourly", "every_open"}, nativeWpAutoMode,
-                m -> {
-                    nativeWpAutoMode = m;
-                    try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("wp_auto", m).apply(); } catch (Throwable ignored) {}
-                    emitSheetAction("setWpAuto", m);
-                }));
+            String[] rowTitles = new String[]{ "Appearance", "Auto Change", "Wallpaper Blur" };
+            android.widget.LinearLayout[] rowPickers = new android.widget.LinearLayout[]{
+                makeNativeSegPicker(isDark,
+                    new String[]{"Day", "Night", "Auto"},
+                    new String[]{"light", "dark", "auto"}, themeM,
+                    m -> emitSheetAction("setThemeMode", m)),
+                makeNativeSegPicker(isDark,
+                    new String[]{"Off", "Hourly", "Open"},
+                    new String[]{"off", "hourly", "every_open"}, nativeWpAutoMode,
+                    m -> {
+                        nativeWpAutoMode = m;
+                        try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("wp_auto", m).apply(); } catch (Throwable ignored) {}
+                        emitSheetAction("setWpAuto", m);
+                    }),
+                makeNativeSegPicker(isDark,
+                    new String[]{"Off", "Medium", "Max"},
+                    new String[]{"off", "medium", "max"}, nativeWpBlurMode,
+                    b -> {
+                        nativeWpBlurMode = b;
+                        try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("wp_blur", b).apply(); } catch (Throwable ignored) {}
+                        applyNativeWallpaperBlur();
+                    })
+            };
 
-            body.addView(makeSectionHdr(isDark, "HOMEPAGE WALLPAPER BLUR"));
-            body.addView(makeNativeSegPicker(isDark,
-                new String[]{"Off", "Medium", "Max"},
-                new String[]{"off", "medium", "max"}, nativeWpBlurMode,
-                b -> {
-                    nativeWpBlurMode = b;
-                    try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putString("wp_blur", b).apply(); } catch (Throwable ignored) {}
-                    applyNativeWallpaperBlur();
-                }));
+            for (int r = 0; r < 3; r++) {
+                if (r > 0) {
+                    View div = new View(this);
+                    div.setBackgroundColor(divCol);
+                    settingsCard.addView(div, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+                }
+                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setPadding(dpToPx(2), dpToPx(10), dpToPx(2), dpToPx(10));
 
-            // 9 WALLPAPERS (OFFLINE) — 3-Column Tall Portrait Cards
-            body.addView(makeSectionHdr(isDark, "9 WALLPAPERS (OFFLINE)"));
+                TextView lbl = new TextView(this);
+                lbl.setText(rowTitles[r]);
+                lbl.setTextColor(ink1);
+                lbl.setTextSize(14.2f);
+                lbl.setTypeface(null, android.graphics.Typeface.BOLD);
+                lbl.setSingleLine(true);
+                android.widget.LinearLayout.LayoutParams lblLp = new android.widget.LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.92f);
+                lblLp.rightMargin = dpToPx(8);
+                row.addView(lbl, lblLp);
+
+                row.addView(rowPickers[r], new android.widget.LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.38f));
+                settingsCard.addView(row);
+            }
+            body.addView(settingsCard, scLp);
+
+            // ── Card 2: Wallpapers (9 Offline) ──
+            android.widget.LinearLayout artCard = new android.widget.LinearLayout(this);
+            artCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            artCard.setClipChildren(false);
+            artCard.setClipToPadding(false);
+            artCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            artCard.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(6));
+            applyHomeSoftShadow(artCard, 3, th);
+            android.widget.LinearLayout.LayoutParams acLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            acLp.bottomMargin = dpToPx(12);
+
+            android.widget.LinearLayout artHdr = new android.widget.LinearLayout(this);
+            artHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            artHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            android.widget.LinearLayout.LayoutParams ahLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ahLp.bottomMargin = dpToPx(11);
+            TextView artTitle = new TextView(this);
+            artTitle.setText("Wallpapers");
+            artTitle.setTextColor(ink1);
+            artTitle.setTextSize(15.2f);
+            artTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            artHdr.addView(artTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView artBadge = new TextView(this);
+            artBadge.setText("9 Offline");
+            artBadge.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#007AFF"));
+            artBadge.setTextSize(11.5f);
+            artBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+            artBadge.setBackground(makeRoundBg(isDark ? Color.argb(40, 59, 130, 246) : Color.parseColor("#E8F2FF"), 99, 0, 0));
+            artBadge.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+            artHdr.addView(artBadge);
+            artCard.addView(artHdr, ahLp);
+
             final android.widget.LinearLayout artGridHolder = new android.widget.LinearLayout(this);
             artGridHolder.setOrientation(android.widget.LinearLayout.VERTICAL);
-            body.addView(artGridHolder);
+            artGridHolder.setClipChildren(false);
+            artGridHolder.setClipToPadding(false);
+            artCard.addView(artGridHolder);
+            body.addView(artCard, acLp);
 
-            // 6 COLOUR GRADIENTS — 3-Column Tall Portrait Cards
-            body.addView(makeSectionHdr(isDark, "6 COLOUR GRADIENTS"));
+            // ── Card 3: Colour Gradients (6 Styles) ──
+            android.widget.LinearLayout gradCard = new android.widget.LinearLayout(this);
+            gradCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            gradCard.setClipChildren(false);
+            gradCard.setClipToPadding(false);
+            gradCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            gradCard.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(6));
+            applyHomeSoftShadow(gradCard, 3, th);
+            android.widget.LinearLayout.LayoutParams gcLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            gcLp.bottomMargin = dpToPx(12);
+
+            android.widget.LinearLayout gradHdr = new android.widget.LinearLayout(this);
+            gradHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            gradHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            android.widget.LinearLayout.LayoutParams ghLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ghLp.bottomMargin = dpToPx(11);
+            TextView gradTitle = new TextView(this);
+            gradTitle.setText("Colour Gradients");
+            gradTitle.setTextColor(ink1);
+            gradTitle.setTextSize(15.2f);
+            gradTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            gradHdr.addView(gradTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView gradBadge = new TextView(this);
+            gradBadge.setText("6 Styles");
+            gradBadge.setTextColor(isDark ? Color.parseColor("#C4B5FD") : Color.parseColor("#7C3AED"));
+            gradBadge.setTextSize(11.5f);
+            gradBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+            gradBadge.setBackground(makeRoundBg(isDark ? Color.argb(42, 139, 92, 246) : Color.parseColor("#F3E8FF"), 99, 0, 0));
+            gradBadge.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+            gradHdr.addView(gradBadge);
+            gradCard.addView(gradHdr, ghLp);
+
             final android.widget.LinearLayout gradGridHolder = new android.widget.LinearLayout(this);
             gradGridHolder.setOrientation(android.widget.LinearLayout.VERTICAL);
-            body.addView(gradGridHolder);
+            gradGridHolder.setClipChildren(false);
+            gradGridHolder.setClipToPadding(false);
+            gradCard.addView(gradGridHolder);
+            body.addView(gradCard, gcLp);
 
-            // 6 INTERNET WALLPAPERS (1080P) + Rose-bordered Reset New 6 pill
+            // ── Card 4: Internet Wallpapers (1080p HD) + Reset New 6 ──
+            android.widget.LinearLayout netCard = new android.widget.LinearLayout(this);
+            netCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            netCard.setClipChildren(false);
+            netCard.setClipToPadding(false);
+            netCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            netCard.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(6));
+            applyHomeSoftShadow(netCard, 3, th);
+            android.widget.LinearLayout.LayoutParams ncLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ncLp.bottomMargin = dpToPx(8);
+
             android.widget.LinearLayout netHdr = new android.widget.LinearLayout(this);
             netHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             netHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            netHdr.setPadding(dpToPx(6), dpToPx(14), dpToPx(2), dpToPx(8));
+            android.widget.LinearLayout.LayoutParams nhLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            nhLp.bottomMargin = dpToPx(11);
+
             TextView netLbl = new TextView(this);
-            netLbl.setText("6 INTERNET WALLPAPERS (1080P)");
-            netLbl.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
-            netLbl.setTextSize(11f);
+            netLbl.setText("Internet Wallpapers");
+            netLbl.setTextColor(ink1);
+            netLbl.setTextSize(15.2f);
             netLbl.setTypeface(null, android.graphics.Typeface.BOLD);
-            if (Build.VERSION.SDK_INT >= 21) netLbl.setLetterSpacing(0.05f);
             netHdr.addView(netLbl, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView resetBtn = new TextView(this);
             resetBtn.setText("↻ Reset New 6");
-            resetBtn.setTextColor(Color.parseColor("#E11D48"));
-            resetBtn.setTextSize(12f);
+            resetBtn.setTextColor(isDark ? Color.parseColor("#FDA4AF") : Color.parseColor("#E11D48"));
+            resetBtn.setTextSize(11.8f);
             resetBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             resetBtn.setBackground(makeRoundBg(
-                isDark ? Color.argb(42, 225, 29, 72) : Color.parseColor("#FFF1F2"),
+                isDark ? Color.argb(44, 225, 29, 72) : Color.parseColor("#FFF1F2"),
                 99,
-                isDark ? Color.argb(72, 225, 29, 72) : Color.parseColor("#FECDD3"), 1));
-            resetBtn.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+                isDark ? Color.argb(74, 225, 29, 72) : Color.parseColor("#FECDD3"), 1));
+            resetBtn.setPadding(dpToPx(11), dpToPx(5), dpToPx(11), dpToPx(5));
+            attachIosSpringPress(resetBtn);
             netHdr.addView(resetBtn);
-            body.addView(netHdr);
+            netCard.addView(netHdr, nhLp);
 
             final android.widget.LinearLayout netGridHolder = new android.widget.LinearLayout(this);
             netGridHolder.setOrientation(android.widget.LinearLayout.VERTICAL);
-            body.addView(netGridHolder);
+            netGridHolder.setClipChildren(false);
+            netGridHolder.setClipToPadding(false);
+            netCard.addView(netGridHolder);
+            body.addView(netCard, ncLp);
 
             Runnable renderNetBatch = () -> {
                 netGridHolder.removeAllViews();
                 int start = (nativeNetWpBatch % 3) * 6;
                 String[][] slice = new String[6][];
                 for (int k = 0; k < 6; k++) slice[k] = NATIVE_NET_WPS[(start + k) % NATIVE_NET_WPS.length];
-                addNativeWpGrid3(netGridHolder, slice, true, cardStroke, accentCol, dlg);
+                addNativeWpGrid3(netGridHolder, slice, true, isDark, cardStroke, accentCol, dlg);
             };
             refreshGridsRef[0] = () -> {
                 artGridHolder.removeAllViews();
-                addNativeWpGrid3(artGridHolder, NATIVE_ART_WPS, false, cardStroke, accentCol, dlg);
+                addNativeWpGrid3(artGridHolder, NATIVE_ART_WPS, false, isDark, cardStroke, accentCol, dlg);
                 gradGridHolder.removeAllViews();
-                addNativeWpGrid3(gradGridHolder, NATIVE_GRAD_WPS, false, cardStroke, accentCol, dlg);
+                addNativeWpGrid3(gradGridHolder, NATIVE_GRAD_WPS, false, isDark, cardStroke, accentCol, dlg);
                 renderNetBatch.run();
             };
             refreshGridsRef[0].run();
@@ -10616,10 +10745,12 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    private void addNativeWpGrid3(android.widget.LinearLayout parent, String[][] items, boolean isNet, int cardStroke, int accentCol, final android.app.Dialog dlg) {
+    private void addNativeWpGrid3(android.widget.LinearLayout parent, String[][] items, boolean isNet, boolean isDark, int cardStroke, int accentCol, final android.app.Dialog dlg) {
         for (int i = 0; i < items.length; i += 3) {
             android.widget.LinearLayout row = new android.widget.LinearLayout(this);
             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
             android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rlp.bottomMargin = dpToPx(10);
@@ -10635,12 +10766,16 @@ public class MainActivity extends Activity {
                 final String wname = w[1];
                 boolean isAct = wid.equals(nativeActiveWpId);
 
+                FrameLayout tileWrap = new FrameLayout(this);
+                tileWrap.setClipChildren(false);
+                tileWrap.setClipToPadding(false);
+
                 FrameLayout tile = new FrameLayout(this);
                 if (!isNet && wid.startsWith("art_")) {
-                    android.graphics.drawable.Drawable artBg = createLumenArtWallpaperDrawable(wid, false, dpToPx(18));
+                    android.graphics.drawable.Drawable artBg = createLumenArtWallpaperDrawable(wid, false, dpToPx(16));
                     android.graphics.drawable.GradientDrawable borderOverlay = new android.graphics.drawable.GradientDrawable();
                     borderOverlay.setColor(Color.TRANSPARENT);
-                    borderOverlay.setCornerRadius(dpToPx(18));
+                    borderOverlay.setCornerRadius(dpToPx(16));
                     borderOverlay.setStroke(dpToPx(isAct ? 2 : 1), isAct ? accentCol : cardStroke);
                     tile.setBackground(new android.graphics.drawable.LayerDrawable(
                         new android.graphics.drawable.Drawable[]{ artBg, borderOverlay }));
@@ -10649,14 +10784,14 @@ public class MainActivity extends Activity {
                         android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                         isNet ? new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]) }
                               : new int[]{ Color.parseColor(w[2]), Color.parseColor(w[3]), Color.parseColor(w[4]) });
-                    gd.setCornerRadius(dpToPx(18));
+                    gd.setCornerRadius(dpToPx(16));
                     gd.setStroke(dpToPx(isAct ? 2 : 1), isAct ? accentCol : cardStroke);
                     tile.setBackground(gd);
                 }
                 if (Build.VERSION.SDK_INT >= 21) {
                     tile.setOutlineProvider(new ViewOutlineProvider() {
                         @Override public void getOutline(View view, Outline outline) {
-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(18));
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(16));
                         }
                     });
                     tile.setClipToOutline(true);
@@ -10681,26 +10816,28 @@ public class MainActivity extends Activity {
                     hdLp.topMargin = dpToPx(7); hdLp.leftMargin = dpToPx(7);
                     tile.addView(hdTag, hdLp);
 
-                    // Top-right dark frosted download circle badge
-                    TextView dlBadge = new TextView(this);
-                    dlBadge.setText("↓"); dlBadge.setTextColor(Color.WHITE); dlBadge.setTextSize(11f);
-                    dlBadge.setTypeface(null, android.graphics.Typeface.BOLD);
-                    dlBadge.setGravity(android.view.Gravity.CENTER);
-                    dlBadge.setBackground(makeRoundBg(Color.argb(150, 15, 23, 42), 99, 0, 0));
-                    FrameLayout.LayoutParams dlLp = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
-                    dlLp.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
-                    dlLp.topMargin = dpToPx(6); dlLp.rightMargin = dpToPx(6);
-                    tile.addView(dlBadge, dlLp);
+                    if (!isAct) {
+                        // Top-right dark frosted download circle badge
+                        TextView dlBadge = new TextView(this);
+                        dlBadge.setText("↓"); dlBadge.setTextColor(Color.WHITE); dlBadge.setTextSize(11f);
+                        dlBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+                        dlBadge.setGravity(android.view.Gravity.CENTER);
+                        dlBadge.setBackground(makeRoundBg(Color.argb(150, 15, 23, 42), 99, 0, 0));
+                        FrameLayout.LayoutParams dlLp = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
+                        dlLp.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
+                        dlLp.topMargin = dpToPx(6); dlLp.rightMargin = dpToPx(6);
+                        tile.addView(dlBadge, dlLp);
+                    }
                 }
 
-                // Bottom gradient scrim + centered white caption
+                // Bottom gradient scrim + centered bold white caption
                 android.graphics.drawable.GradientDrawable scrim = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{ Color.TRANSPARENT, Color.argb(190, 10, 14, 24) });
+                    new int[]{ Color.TRANSPARENT, Color.argb(195, 10, 14, 24) });
                 TextView cap = new TextView(this);
                 cap.setText(wname);
                 cap.setTextColor(Color.WHITE);
-                cap.setTextSize(10.8f);
+                cap.setTextSize(11.2f);
                 cap.setTypeface(null, android.graphics.Typeface.BOLD);
                 cap.setGravity(android.view.Gravity.CENTER);
                 cap.setSingleLine(true);
@@ -10711,16 +10848,33 @@ public class MainActivity extends Activity {
                 capLp.gravity = android.view.Gravity.BOTTOM;
                 tile.addView(cap, capLp);
 
-                tile.setOnClickListener(v -> {
+                tileWrap.addView(tile, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                // Active blue circular checkmark badge at top-right corner (matching Icon sheet)
+                if (isAct) {
+                    FrameLayout chk = new FrameLayout(this);
+                    chk.setBackground(makeRoundBg(accentCol, 99, isDark ? Color.parseColor("#0F172A") : Color.WHITE, 2));
+                    chk.addView(new NativeLineIconView(this, "check", Color.WHITE, 2.5f),
+                        new FrameLayout.LayoutParams(dpToPx(11), dpToPx(11), android.view.Gravity.CENTER));
+                    FrameLayout.LayoutParams chkLp = new FrameLayout.LayoutParams(
+                        dpToPx(20), dpToPx(20), android.view.Gravity.TOP | android.view.Gravity.END);
+                    chkLp.topMargin = -dpToPx(4);
+                    chkLp.rightMargin = -dpToPx(4);
+                    tileWrap.addView(chk, chkLp);
+                }
+
+                attachIosSpringPress(tileWrap);
+                tileWrap.setOnClickListener(v -> {
                     syncIos26ThemeForWallpaper(wid);
                     applyNativeWallpaper(wid, true);
                     emitSheetAction("selectWallpaper", wid);
                     dlg.dismiss();
                 });
 
-                android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(124), 1f);
+                android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(116), 1f);
                 if (c > 0) clp.leftMargin = dpToPx(9);
-                row.addView(tile, clp);
+                row.addView(tileWrap, clp);
             }
             parent.addView(row, rlp);
         }
@@ -33256,11 +33410,16 @@ public class MainActivity extends Activity {
                 selectedIcon[0] = "default";
                 homeEt.setText("Smart Browser");
                 apkEt.setText("Smart Browser");
+                try {
+                    java.io.File cf = getCustomAppIconFile();
+                    if (cf != null && cf.exists()) cf.delete();
+                } catch (Throwable ignored) {}
                 sp.edit()
                     .putString("custom_home_brand_text", "Smart Browser")
                     .putString("custom_apk_name_text", "Smart Browser")
                     .putString("custom_app_icon_id", "default")
                     .apply();
+                renderAllIconSections[0].run();
                 if (nhBrandBottomTv != null) nhBrandBottomTv.setText("Smart Browser");
                 if (nhChromeLogoTv != null) nhChromeLogoTv.setText("Smart Browser");
                 applyAppIdentityTaskDescription();
