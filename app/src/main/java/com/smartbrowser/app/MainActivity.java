@@ -15428,34 +15428,44 @@ public class MainActivity extends Activity {
                 nhBentoFlagIv.setImageBitmap(customFlagBmp);
                 nhBentoFlagIv.setVisibility(View.VISIBLE);
             }
+        } else if (cp[3] == null || cp[3].isEmpty()) {
+            android.graphics.Bitmap defAppBmp = renderAppIconBitmap("default", 144, false);
+            if (nhHeaderFlagEmojiTv != null) {
+                nhHeaderFlagEmojiTv.setVisibility(View.GONE);
+            }
+            if (nhHeaderFlagIv != null) {
+                nhHeaderFlagIv.setTag(null);
+                nhHeaderFlagIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                nhHeaderFlagIv.setImageBitmap(defAppBmp);
+                nhHeaderFlagIv.setVisibility(View.VISIBLE);
+            }
+            if (nhBentoFlagEmojiTv != null) {
+                nhBentoFlagEmojiTv.setVisibility(View.GONE);
+            }
+            if (nhBentoFlagIv != null) {
+                nhBentoFlagIv.setTag(null);
+                nhBentoFlagIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                nhBentoFlagIv.setImageBitmap(defAppBmp);
+                nhBentoFlagIv.setVisibility(View.VISIBLE);
+            }
         } else {
             if (nhHeaderFlagEmojiTv != null) {
                 nhHeaderFlagEmojiTv.setText(cp[2]);
                 nhHeaderFlagEmojiTv.setVisibility(View.VISIBLE);
             }
             if (nhHeaderFlagIv != null) {
-                if (cp[3] != null && !cp[3].isEmpty()) {
-                    nhHeaderFlagIv.setImageDrawable(null);
-                    nhHeaderFlagIv.setVisibility(View.GONE);
-                    loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", nhHeaderFlagIv);
-                } else {
-                    nhHeaderFlagIv.setImageDrawable(null);
-                    nhHeaderFlagIv.setVisibility(View.GONE);
-                }
+                nhHeaderFlagIv.setImageDrawable(null);
+                nhHeaderFlagIv.setVisibility(View.GONE);
+                loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", nhHeaderFlagIv);
             }
             if (nhBentoFlagEmojiTv != null) {
                 nhBentoFlagEmojiTv.setText(cp[2]);
                 nhBentoFlagEmojiTv.setVisibility(View.VISIBLE);
             }
             if (nhBentoFlagIv != null) {
-                if (cp[3] != null && !cp[3].isEmpty()) {
-                    nhBentoFlagIv.setImageDrawable(null);
-                    nhBentoFlagIv.setVisibility(View.GONE);
-                    loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", nhBentoFlagIv);
-                } else {
-                    nhBentoFlagIv.setImageDrawable(null);
-                    nhBentoFlagIv.setVisibility(View.GONE);
-                }
+                nhBentoFlagIv.setImageDrawable(null);
+                nhBentoFlagIv.setVisibility(View.GONE);
+                loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", nhBentoFlagIv);
             }
         }
         if (nhQpViewAllTv != null) {
@@ -15639,6 +15649,12 @@ public class MainActivity extends Activity {
             fIv.setVisibility(View.GONE);
             flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", fIv);
+        } else {
+            flTv.setVisibility(View.GONE);
+            android.widget.ImageView fIv = new android.widget.ImageView(this);
+            fIv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            fIv.setImageBitmap(renderAppIconBitmap("default", 144, true));
+            flagBox.addView(fIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         View rimOv = new View(this);
         rimOv.setBackground(makeRoundBg(Color.TRANSPARENT, 10, dk ? Color.argb(46, 255, 255, 255) : Color.argb(34, 15, 23, 42), 1));
@@ -33282,15 +33298,17 @@ public class MainActivity extends Activity {
                     flagPrevIv.setVisibility(View.VISIBLE);
                 } else {
                     String[] cp = getActiveCountryProfile();
-                    flagPrevEmoji.setText(cp[2]);
-                    flagPrevEmoji.setVisibility(View.VISIBLE);
                     if (cp[3] != null && !cp[3].isEmpty()) {
+                        flagPrevEmoji.setText(cp[2]);
+                        flagPrevEmoji.setVisibility(View.VISIBLE);
                         flagPrevIv.setImageDrawable(null);
                         flagPrevIv.setVisibility(View.GONE);
                         loadImageAsync("https://flagcdn.com/w80/" + cp[3] + ".png", flagPrevIv);
                     } else {
-                        flagPrevIv.setImageDrawable(null);
-                        flagPrevIv.setVisibility(View.GONE);
+                        flagPrevEmoji.setVisibility(View.GONE);
+                        flagPrevIv.setTag(null);
+                        flagPrevIv.setImageBitmap(renderAppIconBitmap("default", 144, false));
+                        flagPrevIv.setVisibility(View.VISIBLE);
                     }
                 }
             };
