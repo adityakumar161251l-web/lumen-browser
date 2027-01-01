@@ -10834,7 +10834,7 @@ public class MainActivity extends Activity {
                     for (int k = 0; k < 6; k++) {
                         int num = nativeNetWpBatch * 6 + k + 1;
                         String seedKey = nativeNetWpBatch + "_" + k;
-                        String url = "https://picsum.photos/seed/sbwp_" + seedKey + "/1080/2400";
+                        String url = "https://picsum.photos/seed/sbwp_" + seedKey + "/1440/3200";
                         slice[k] = new String[]{
                             "live_" + seedKey,
                             liveNames[k] + " #" + num,
@@ -10925,7 +10925,7 @@ public class MainActivity extends Activity {
                     iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
                     iv.setVisibility(View.GONE);
                     tile.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                    String thumbUrl = w[4].replace("w=1080&h=2400", "w=360&h=640").replace("/1080/2400", "/360/640");
+                    String thumbUrl = w[4].replace("w=1440&h=3200", "w=360&h=640").replace("/1440/3200", "/360/640");
                     loadImageAsync(thumbUrl, iv);
 
                     // Clean wallpaper photo tile (no 1080p or download badge)
@@ -16598,24 +16598,24 @@ public class MainActivity extends Activity {
     // 18 HD 1080p Internet Wallpapers with tone metadata + live Bitmap pixel luminance adaptation!
     // {id, name, fb1, fb2, url, tone("light"/"dark")}
     private static final String[][] NATIVE_NET_WPS = new String[][]{
-        {"net_01", "Alpine Peaks",    "#1E3C72", "#2A5298", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_02", "Northern Lights", "#0F2027", "#2C5364", "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_03", "Ocean Coast",     "#2193B0", "#6DD5ED", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_04", "Misty Pines",     "#134E5E", "#71B280", "https://images.unsplash.com/photo-1448375240586-882707db888b?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_05", "Golden Dunes",    "#C94B4B", "#4B134F", "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_06", "Mirror Lake",     "#373B44", "#4286F4", "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_07", "Neon Skyline",    "#141E30", "#243B55", "https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_08", "Autumn Trail",    "#CB356B", "#BD3F32", "https://images.unsplash.com/photo-1507041957456-9c397ce39c97?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_09", "Snowy Ridge",     "#2C3E50", "#3498DB", "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_10", "Emerald Valley",  "#11998E", "#38EF7D", "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_11", "Starry Canyon",   "#090D1A", "#312E81", "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_12", "Coral Sunset",    "#FF5F6D", "#FFC371", "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_13", "Waterfall Mist",  "#1F4037", "#99F2C8", "https://images.unsplash.com/photo-1433086966358-54859d0ed716?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_14", "Cloud Sea",       "#3A7BD5", "#3A6073", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_15", "Sakura Bloom",    "#F8B500", "#FCEABB", "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_16", "Blue Glacier",    "#005C97", "#363795", "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1080&h=2400&fit=crop&q=90&auto=format", "light"},
-        {"net_17", "Calm Fjord",      "#134E5E", "#71B280", "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"},
-        {"net_18", "Tokyo Glow",      "#232526", "#414345", "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=1080&h=2400&fit=crop&q=90&auto=format", "dark"}
+        {"net_01", "Alpine Peaks",    "#1E3C72", "#2A5298", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_02", "Northern Lights", "#0F2027", "#2C5364", "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_03", "Ocean Coast",     "#2193B0", "#6DD5ED", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_04", "Misty Pines",     "#134E5E", "#71B280", "https://images.unsplash.com/photo-1448375240586-882707db888b?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_05", "Golden Dunes",    "#C94B4B", "#4B134F", "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_06", "Mirror Lake",     "#373B44", "#4286F4", "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_07", "Neon Skyline",    "#141E30", "#243B55", "https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_08", "Autumn Trail",    "#CB356B", "#BD3F32", "https://images.unsplash.com/photo-1507041957456-9c397ce39c97?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_09", "Snowy Ridge",     "#2C3E50", "#3498DB", "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_10", "Emerald Valley",  "#11998E", "#38EF7D", "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_11", "Starry Canyon",   "#090D1A", "#312E81", "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_12", "Coral Sunset",    "#FF5F6D", "#FFC371", "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_13", "Waterfall Mist",  "#1F4037", "#99F2C8", "https://images.unsplash.com/photo-1433086966358-54859d0ed716?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_14", "Cloud Sea",       "#3A7BD5", "#3A6073", "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_15", "Sakura Bloom",    "#F8B500", "#FCEABB", "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_16", "Blue Glacier",    "#005C97", "#363795", "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1440&h=3200&fit=crop&q=92&auto=format", "light"},
+        {"net_17", "Calm Fjord",      "#134E5E", "#71B280", "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"},
+        {"net_18", "Tokyo Glow",      "#232526", "#414345", "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=1440&h=3200&fit=crop&q=92&auto=format", "dark"}
     };
 
     private String getNativeWallpaperName(String id) {
@@ -16662,7 +16662,7 @@ public class MainActivity extends Activity {
             if (w[0].equals(wpId)) return w[4];
         }
         if (wpId.startsWith("live_")) {
-            return "https://picsum.photos/seed/sbwp_" + wpId.substring(5) + "/1080/2400";
+            return "https://picsum.photos/seed/sbwp_" + wpId.substring(5) + "/1440/3200";
         }
         if (wpId.startsWith("url:")) {
             return wpId.substring(4);
@@ -16690,7 +16690,7 @@ public class MainActivity extends Activity {
                     }
                 } else {
                     for (int k = 0; k < 6; k++) {
-                        String u = "https://picsum.photos/seed/sbwp_" + batch + "_" + k + "/1080/2400";
+                        String u = "https://picsum.photos/seed/sbwp_" + batch + "_" + k + "/1440/3200";
                         keep.add(getSavedWallpaperFile(u).getName());
                     }
                 }
@@ -16786,19 +16786,35 @@ public class MainActivity extends Activity {
                         getContentResolver().update(uri, cv, null, null);
                     }
                 } else {
-                    java.io.File picDir = new java.io.File(
-                        android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES),
-                        "Smart Browser"
-                    );
-                    if (!picDir.exists()) picDir.mkdirs();
-                    java.io.File outFile = new java.io.File(picDir, fileName);
-                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
-                        fos.write(imgBytes);
-                        fos.flush();
-                        savedOk = true;
+                    java.io.File outFile = null;
+                    try {
+                        java.io.File picDir = new java.io.File(
+                            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES),
+                            "Smart Browser"
+                        );
+                        if (!picDir.exists()) picDir.mkdirs();
+                        outFile = new java.io.File(picDir, fileName);
+                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                            fos.write(imgBytes);
+                            fos.flush();
+                            savedOk = true;
+                        }
+                    } catch (Throwable permFallback) {
+                        java.io.File appPicBase = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+                        if (appPicBase == null) appPicBase = getFilesDir();
+                        java.io.File safeDir = new java.io.File(appPicBase, "Smart Browser");
+                        if (!safeDir.exists()) safeDir.mkdirs();
+                        outFile = new java.io.File(safeDir, fileName);
+                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                            fos.write(imgBytes);
+                            fos.flush();
+                            savedOk = true;
+                        }
                     }
-                    android.media.MediaScannerConnection.scanFile(
-                        this, new String[]{ outFile.getAbsolutePath() }, new String[]{ "image/jpeg" }, null);
+                    if (savedOk && outFile != null) {
+                        android.media.MediaScannerConnection.scanFile(
+                            this, new String[]{ outFile.getAbsolutePath() }, new String[]{ "image/jpeg" }, null);
+                    }
                 }
                 final boolean ok = savedOk;
                 runOnUiThread(() -> showIosToast(ok ? ("Saved to Gallery: " + wpName) : "Could not save image"));
@@ -16852,7 +16868,7 @@ public class MainActivity extends Activity {
             return;
         }
         // 2. Instant thumbnail preview from grid cache while 1080p loads (zero blank gradient flash!)
-        String thumbUrl = url.replace("w=1080&h=2400", "w=360&h=640").replace("/1080/2400", "/360/640");
+        String thumbUrl = url.replace("w=1440&h=3200", "w=360&h=640").replace("/1440/3200", "/360/640");
         android.graphics.Bitmap thumbCached = nativeImgCache.get(thumbUrl);
         if (thumbCached != null && !thumbCached.isRecycled()) {
             target.setImageBitmap(thumbCached);
@@ -17108,7 +17124,7 @@ public class MainActivity extends Activity {
         if (nativeActiveWpId != null && (nativeActiveWpId.startsWith("live_") || nativeActiveWpId.startsWith("url:"))) {
             String dynUrl = nativeActiveWpId.startsWith("url:")
                 ? nativeActiveWpId.substring(4)
-                : ("https://picsum.photos/seed/sbwp_" + nativeActiveWpId.substring(5) + "/1080/2400");
+                : ("https://picsum.photos/seed/sbwp_" + nativeActiveWpId.substring(5) + "/1440/3200");
             boolean dark = nativeToolbarDark;
             nativeWpEffectiveDark = dark;
             nativeWpWallpaperDark = true;
