@@ -345,7 +345,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_brand_chrome_launcher"
             android:roundIcon="@mipmap/ic_brand_chrome_launcher"
-            android:label="@string/app_name"
+            android:label="Smart Browser"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
