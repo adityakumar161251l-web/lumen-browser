@@ -10515,15 +10515,8 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final Runnable[] refreshGridsRef = new Runnable[1];
-            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Wallpaper", "Next ↻",
-                isDark ? Color.parseColor("#93C5FD") : accentCol,
-                v -> {
-                    String nxt = getNextNativeWallpaperId(nativeActiveWpId);
-                    syncIos26ThemeForWallpaper(nxt);
-                    applyNativeWallpaper(nxt, true);
-                    emitSheetAction("selectWallpaper", nxt);
-                    if (refreshGridsRef[0] != null) refreshGridsRef[0].run();
-                }, "Done", true, 0.80f, bodyRef);
+            final android.app.Dialog dlg = createLiquidNativeSheet(isDark, "Wallpaper", null, 0, null,
+                "Done", true, 0.80f, bodyRef);
             android.widget.LinearLayout body = bodyRef[0];
             body.setClipChildren(false);
             body.setClipToPadding(false);
@@ -10720,11 +10713,153 @@ public class MainActivity extends Activity {
             netCard.addView(netGridHolder);
             body.addView(netCard, ncLp);
 
+            // ── Card 5: Custom Image Link (URL) ──
+            android.widget.LinearLayout linkCard = new android.widget.LinearLayout(this);
+            linkCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+            linkCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+            linkCard.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(14));
+            applyHomeSoftShadow(linkCard, 3, th);
+            android.widget.LinearLayout.LayoutParams lcLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lcLp.topMargin = dpToPx(4);
+            lcLp.bottomMargin = dpToPx(10);
+
+            android.widget.LinearLayout linkHdr = new android.widget.LinearLayout(this);
+            linkHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            linkHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            android.widget.LinearLayout.LayoutParams lhLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lhLp.bottomMargin = dpToPx(10);
+
+            TextView linkTitle = new TextView(this);
+            linkTitle.setText("Image Link");
+            linkTitle.setTextColor(ink1);
+            linkTitle.setTextSize(15.2f);
+            linkTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            linkHdr.addView(linkTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView linkBadge = new TextView(this);
+            linkBadge.setText("Custom URL");
+            linkBadge.setTextColor(isDark ? Color.parseColor("#67E8F9") : Color.parseColor("#0284C7"));
+            linkBadge.setTextSize(11.5f);
+            linkBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+            linkBadge.setBackground(makeRoundBg(isDark ? Color.argb(40, 14, 165, 233) : Color.parseColor("#E0F2FE"), 99, 0, 0));
+            linkBadge.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+            linkHdr.addView(linkBadge);
+            linkCard.addView(linkHdr, lhLp);
+
+            final int fieldBg  = isDark ? Color.parseColor("#111827") : Color.parseColor("#F8FAFC");
+            final int fieldRim = isDark ? Color.argb(46, 255, 255, 255) : Color.parseColor("#CBD5E1");
+            final int hintInk  = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            String savedCustomUrl = "";
+            try {
+                if (nativeActiveWpId != null && nativeActiveWpId.startsWith("url:")) {
+                    savedCustomUrl = nativeActiveWpId.substring(4);
+                } else {
+                    savedCustomUrl = getSharedPreferences("smart_native_prefs", MODE_PRIVATE).getString("custom_wp_url", "");
+                }
+            } catch (Throwable ignored) {}
+
+            final android.widget.EditText urlEt = new android.widget.EditText(this);
+            urlEt.setText(savedCustomUrl);
+            urlEt.setHint("Paste image link (https://...)");
+            urlEt.setTextColor(ink1);
+            urlEt.setHintTextColor(hintInk);
+            urlEt.setTextSize(13.8f);
+            urlEt.setTypeface(null, android.graphics.Typeface.BOLD);
+            urlEt.setSingleLine(true);
+            urlEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+            urlEt.setBackground(makeRoundBg(fieldBg, 14, fieldRim, 1));
+            urlEt.setPadding(dpToPx(13), dpToPx(10), dpToPx(13), dpToPx(10));
+            android.widget.LinearLayout.LayoutParams ueLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ueLp.bottomMargin = dpToPx(10);
+            linkCard.addView(urlEt, ueLp);
+
+            android.widget.LinearLayout linkBtnRow = new android.widget.LinearLayout(this);
+            linkBtnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+
+            TextView pasteUrlBtn = new TextView(this);
+            pasteUrlBtn.setText("Paste Link");
+            pasteUrlBtn.setTextColor(ink1);
+            pasteUrlBtn.setTextSize(13.2f);
+            pasteUrlBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            pasteUrlBtn.setGravity(android.view.Gravity.CENTER);
+            pasteUrlBtn.setBackground(makeIos26GlassDrawable(isDark, 99, true));
+            pasteUrlBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
+            attachIosSpringPress(pasteUrlBtn);
+            pasteUrlBtn.setOnClickListener(v -> {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                        CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                        if (cs != null && cs.length() > 0) {
+                            urlEt.setText(cs.toString().trim());
+                            urlEt.setSelection(urlEt.getText().length());
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            });
+            android.widget.LinearLayout.LayoutParams puLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            puLp.rightMargin = dpToPx(8);
+            linkBtnRow.addView(pasteUrlBtn, puLp);
+
+            TextView applyUrlBtn = new TextView(this);
+            applyUrlBtn.setText("Apply Link");
+            applyUrlBtn.setTextColor(Color.WHITE);
+            applyUrlBtn.setTextSize(13.2f);
+            applyUrlBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            applyUrlBtn.setGravity(android.view.Gravity.CENTER);
+            applyUrlBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
+            applyUrlBtn.setPadding(dpToPx(12), dpToPx(9), dpToPx(12), dpToPx(9));
+            attachIosSpringPress(applyUrlBtn);
+            applyUrlBtn.setOnClickListener(v -> {
+                hideSoftKeyboard(urlEt);
+                String u = urlEt.getText() != null ? urlEt.getText().toString().trim() : "";
+                if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                    showIosToast("Enter a valid https:// image link");
+                    return;
+                }
+                try {
+                    getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit()
+                        .putString("custom_wp_url", u).apply();
+                } catch (Throwable ignored) {}
+                String customId = "url:" + u;
+                applyNativeWallpaper(customId, true);
+                emitSheetAction("selectWallpaper", customId);
+                showIosToast("Custom wallpaper applied");
+                dlg.dismiss();
+            });
+            linkBtnRow.addView(applyUrlBtn, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            linkCard.addView(linkBtnRow);
+            body.addView(linkCard, lcLp);
+
+            final String[] liveNames = new String[]{ "Scenic", "Horizon", "Vista", "Nature", "Peak", "Coast" };
+            final String[][] liveBgs = new String[][]{
+                {"#1E3C72", "#2A5298"}, {"#0F2027", "#2C5364"}, {"#2193B0", "#6DD5ED"},
+                {"#134E5E", "#71B280"}, {"#373B44", "#4286F4"}, {"#141E30", "#243B55"}
+            };
             Runnable renderNetBatch = () -> {
                 netGridHolder.removeAllViews();
-                int start = (nativeNetWpBatch % 3) * 6;
                 String[][] slice = new String[6][];
-                for (int k = 0; k < 6; k++) slice[k] = NATIVE_NET_WPS[(start + k) % NATIVE_NET_WPS.length];
+                if (nativeNetWpBatch < 3) {
+                    int start = nativeNetWpBatch * 6;
+                    for (int k = 0; k < 6; k++) slice[k] = NATIVE_NET_WPS[(start + k) % NATIVE_NET_WPS.length];
+                } else {
+                    for (int k = 0; k < 6; k++) {
+                        int num = nativeNetWpBatch * 6 + k + 1;
+                        String seedKey = nativeNetWpBatch + "_" + k;
+                        String url = "https://picsum.photos/seed/sbwp_" + seedKey + "/1080/2400";
+                        slice[k] = new String[]{
+                            "live_" + seedKey,
+                            liveNames[k] + " #" + num,
+                            liveBgs[k][0],
+                            liveBgs[k][1],
+                            url,
+                            "dark"
+                        };
+                    }
+                }
                 addNativeWpGrid3(netGridHolder, slice, true, isDark, cardStroke, accentCol, dlg);
             };
             refreshGridsRef[0] = () -> {
@@ -10736,7 +10871,8 @@ public class MainActivity extends Activity {
             };
             refreshGridsRef[0].run();
             resetBtn.setOnClickListener(v -> {
-                nativeNetWpBatch = (nativeNetWpBatch + 1) % 3;
+                nativeNetWpBatch = nativeNetWpBatch + 1;
+                if (nativeNetWpBatch > 99999) nativeNetWpBatch = 0;
                 try { getSharedPreferences("smart_native_prefs", MODE_PRIVATE).edit().putInt("wp_batch", nativeNetWpBatch).apply(); } catch (Throwable ignored) {}
                 renderNetBatch.run();
             });
@@ -10802,7 +10938,7 @@ public class MainActivity extends Activity {
                     iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
                     iv.setVisibility(View.GONE);
                     tile.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                    String thumbUrl = w[4].replace("w=1080&h=2400", "w=360&h=640");
+                    String thumbUrl = w[4].replace("w=1080&h=2400", "w=360&h=640").replace("/1080/2400", "/360/640");
                     loadImageAsync(thumbUrl, iv);
 
                     // Top-left 1080p pill badge
@@ -16463,6 +16599,8 @@ public class MainActivity extends Activity {
         for (String[] w : NATIVE_ART_WPS) if (w[0].equals(nid)) return w[1];
         for (String[] w : NATIVE_GRAD_WPS) if (w[0].equals(nid)) return w[1];
         for (String[] w : NATIVE_NET_WPS) if (w[0].equals(nid)) return w[1];
+        if (nid != null && nid.startsWith("live_")) return "Live Wallpaper";
+        if (nid != null && nid.startsWith("url:")) return "Custom Image";
         return "Aurora Glass";
     }
 
@@ -16680,6 +16818,33 @@ public class MainActivity extends Activity {
                 }
                 return;
             }
+        }
+
+        // 4. Unlimited Live Fetch (live_<batch>_<slot>) or Custom Image Link (url:https://...)
+        if (nativeActiveWpId != null && (nativeActiveWpId.startsWith("live_") || nativeActiveWpId.startsWith("url:"))) {
+            String dynUrl = nativeActiveWpId.startsWith("url:")
+                ? nativeActiveWpId.substring(4)
+                : ("https://picsum.photos/seed/sbwp_" + nativeActiveWpId.substring(5) + "/1080/2400");
+            boolean dark = nativeToolbarDark;
+            nativeWpEffectiveDark = dark;
+            nativeWpWallpaperDark = true;
+            nativeHomeRoot.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{ Color.parseColor("#141E30"), Color.parseColor("#243B55") }));
+            configureSystemWpPalette(dark, dark ? "#38BDF8" : "#007AFF", dark ? "#141D2E" : "#FFFFFF", dark ? "#101726" : "#EEF3FC");
+            applyCurrentHomeGlassPalette();
+            styleNativeToolbar();
+            if (nativeHomeBgImg != null) {
+                if (nativeToolbarDark) {
+                    nativeHomeBgImg.setColorFilter(Color.argb(142, 10, 14, 24), android.graphics.PorterDuff.Mode.SRC_ATOP);
+                }
+                if (nativeImgCache.get(dynUrl) == null) {
+                    nativeHomeBgImg.setImageDrawable(null);
+                    nativeHomeBgImg.setVisibility(View.GONE);
+                }
+                loadAdaptiveInternetWallpaper(dynUrl, nativeHomeBgImg, nativeActiveWpId);
+            }
+            return;
         }
 
         // Fallback to Aurora Glass (Lumen default)
