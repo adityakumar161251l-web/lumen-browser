@@ -33358,17 +33358,19 @@ public class MainActivity extends Activity {
             renderAllIconSections[0] = () -> {
                 presetGridHost.removeAllViews();
 
-                // 8 Signature Icons (2 rows x 4)
+                // 11 Signature Icons (3 rows x 4 — all classic + new except Wave Dark, Orbit Light, Indigo)
                 final String[] sigIds = new String[]{
-                    "default", "brand_9", "brand_10", "brand_11",
-                    "brand_12", "brand_13", "brand_6", "brand_5"
+                    "default", "brand_1", "brand_2", "brand_4",
+                    "brand_5", "brand_6", "brand_7", "brand_8",
+                    "brand_10", "brand_12", "brand_13"
                 };
                 final String[] sigNames = new String[]{
-                    "Default", "Orbit Light", "Wave Light", "Wave Dark",
-                    "Orbit Dark", "Smart S", "Obsidian", "Aqua"
+                    "Default", "Violet", "Royal", "Frost",
+                    "Aqua", "Obsidian", "Mist", "Atlas",
+                    "Wave Light", "Orbit Dark", "Smart S"
                 };
 
-                // 5 Other Icons (1 single row x 5)
+                // 5 Other Icons (1 single row x 5, enlarged)
                 final String[] utilIds = new String[]{
                     "disguise_phone", "disguise_calc", "disguise_notes", "disguise_weather", "disguise_clock"
                 };
@@ -33380,7 +33382,7 @@ public class MainActivity extends Activity {
                 String[][] groupNames = new String[][]{ sigNames, utilNames };
                 String[] groupTitles = new String[]{ "Signature Icons", "Other Icon" };
                 int[] groupCols = new int[]{ 4, 5 };
-                int[] groupTileDp = new int[]{ 54, 48 };
+                int[] groupTileDp = new int[]{ 60, 54 };
 
                 for (int g = 0; g < 2; g++) {
                     if (g == 1) {
@@ -33469,7 +33471,7 @@ public class MainActivity extends Activity {
                                 TextView subLbl = new TextView(this);
                                 subLbl.setText(label);
                                 subLbl.setTextColor(isSel ? selBlue : ink1);
-                                subLbl.setTextSize(cols == 5 ? 11.2f : 11.6f);
+                                subLbl.setTextSize(cols == 5 ? 11.6f : 12.2f);
                                 subLbl.setTypeface(null, android.graphics.Typeface.BOLD);
                                 subLbl.setGravity(android.view.Gravity.CENTER);
                                 subLbl.setSingleLine(true);
