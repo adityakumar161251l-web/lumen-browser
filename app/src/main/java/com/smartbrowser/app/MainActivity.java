@@ -10720,7 +10720,7 @@ public class MainActivity extends Activity {
             netCard.addView(netGridHolder);
             body.addView(netCard, ncLp);
 
-            // ── Card 5: Selected Wallpaper Website Link Card ──
+            // ── Card 5: Selected Wallpaper Direct Download to Gallery ──
             android.widget.LinearLayout linkCard = new android.widget.LinearLayout(this);
             linkCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             linkCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -10757,35 +10757,34 @@ public class MainActivity extends Activity {
             licLp.rightMargin = dpToPx(10);
             linkCard.addView(linkInfoCol, licLp);
 
-            final TextView visitSiteBtn = new TextView(this);
-            visitSiteBtn.setText("Open Website ↗");
-            visitSiteBtn.setTextSize(12.5f);
-            visitSiteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            visitSiteBtn.setGravity(android.view.Gravity.CENTER);
-            visitSiteBtn.setPadding(dpToPx(13), dpToPx(8), dpToPx(13), dpToPx(8));
-            attachIosSpringPress(visitSiteBtn);
-            linkCard.addView(visitSiteBtn);
+            final TextView downloadWpBtn = new TextView(this);
+            downloadWpBtn.setText("Download ↓");
+            downloadWpBtn.setTextSize(13f);
+            downloadWpBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            downloadWpBtn.setGravity(android.view.Gravity.CENTER);
+            downloadWpBtn.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
+            attachIosSpringPress(downloadWpBtn);
+            linkCard.addView(downloadWpBtn);
             body.addView(linkCard, lcLp);
 
-            final String activeWpSourceUrl = getSelectedWallpaperWebsiteUrl(nativeActiveWpId);
-            final String activeWpName = getNativeWallpaperName(nativeActiveWpId);
-            linkTitle.setText(activeWpName);
-            if (activeWpSourceUrl != null && !activeWpSourceUrl.isEmpty()) {
-                String hostLabel = activeWpSourceUrl.contains("unsplash.com") ? "unsplash.com"
-                    : (activeWpSourceUrl.contains("picsum.photos") ? "picsum.photos" : "Web Image Source");
-                linkSub.setText("Source: " + hostLabel);
-                visitSiteBtn.setTextColor(Color.WHITE);
-                visitSiteBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
-                visitSiteBtn.setOnClickListener(v -> {
-                    dlg.dismiss();
-                    emitSheetAction("openUrl", activeWpSourceUrl);
-                });
-            } else {
-                linkSub.setText("Built-in offline wallpaper");
-                visitSiteBtn.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
-                visitSiteBtn.setBackground(makeRoundBg(isDark ? Color.argb(30, 255, 255, 255) : Color.parseColor("#E2E8F0"), 99, 0, 0));
-                visitSiteBtn.setOnClickListener(v -> showIosToast("Offline wallpaper has no website link"));
-            }
+            final Runnable refreshDownloadCard = () -> {
+                final String curWpId = nativeActiveWpId;
+                final String curWpName = getNativeWallpaperName(curWpId);
+                final String dlUrl = getWallpaperDownloadUrlById(curWpId);
+                linkTitle.setText(curWpName);
+                if (dlUrl != null && !dlUrl.isEmpty()) {
+                    linkSub.setText("1080p HD · Save to Gallery");
+                    downloadWpBtn.setTextColor(Color.WHITE);
+                    downloadWpBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
+                    downloadWpBtn.setOnClickListener(v -> downloadActiveWallpaperToGallery(curWpId, curWpName));
+                } else {
+                    linkSub.setText("Built-in offline wallpaper");
+                    downloadWpBtn.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+                    downloadWpBtn.setBackground(makeRoundBg(isDark ? Color.argb(30, 255, 255, 255) : Color.parseColor("#E2E8F0"), 99, 0, 0));
+                    downloadWpBtn.setOnClickListener(v -> showIosToast("Select an Internet Wallpaper to download"));
+                }
+            };
+            refreshDownloadCard.run();
 
             final String[] liveNames = new String[]{ "Scenic", "Horizon", "Vista", "Nature", "Peak", "Coast" };
             final String[][] liveBgs = new String[][]{
@@ -10821,6 +10820,7 @@ public class MainActivity extends Activity {
                 gradGridHolder.removeAllViews();
                 addNativeWpGrid3(gradGridHolder, NATIVE_GRAD_WPS, false, isDark, cardStroke, accentCol, dlg);
                 renderNetBatch.run();
+                refreshDownloadCard.run();
             };
             refreshGridsRef[0].run();
             resetBtn.setOnClickListener(v -> {
@@ -16693,6 +16693,109 @@ public class MainActivity extends Activity {
                 }
             } catch (Throwable ignored) {}
         }, "SmartWpCleanup").start();
+    }
+
+    private void downloadActiveWallpaperToGallery(final String wpId, final String wpName) {
+        final String dlUrl = getWallpaperDownloadUrlById(wpId);
+        if (dlUrl == null || dlUrl.isEmpty()) {
+            showIosToast("Select an Internet Wallpaper to download");
+            return;
+        }
+        showIosToast("Downloading " + wpName + "...");
+        new Thread(() -> {
+            try {
+                byte[] imgBytes = null;
+                java.io.File savedFile = getSavedWallpaperFile(dlUrl);
+                if (savedFile.exists() && savedFile.length() > 128) {
+                    try (java.io.FileInputStream fis = new java.io.FileInputStream(savedFile)) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[16384];
+                        int r;
+                        while ((r = fis.read(buf)) != -1) baos.write(buf, 0, r);
+                        imgBytes = baos.toByteArray();
+                    }
+                }
+                if (imgBytes == null || imgBytes.length <= 128) {
+                    String curUrl = dlUrl;
+                    java.net.HttpURLConnection conn = null;
+                    for (int hop = 0; hop < 6; hop++) {
+                        conn = (java.net.HttpURLConnection) new java.net.URL(curUrl).openConnection();
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setConnectTimeout(10000);
+                        conn.setReadTimeout(15000);
+                        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                        conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp,*/*");
+                        int code = conn.getResponseCode();
+                        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                            String loc = conn.getHeaderField("Location");
+                            conn.disconnect();
+                            if (loc == null || loc.isEmpty()) break;
+                            curUrl = new java.net.URL(new java.net.URL(curUrl), loc).toString();
+                            continue;
+                        }
+                        break;
+                    }
+                    if (conn != null) {
+                        try (java.io.InputStream is = conn.getInputStream()) {
+                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                            byte[] buf = new byte[16384];
+                            int r;
+                            while ((r = is.read(buf)) != -1) baos.write(buf, 0, r);
+                            imgBytes = baos.toByteArray();
+                        } finally {
+                            conn.disconnect();
+                        }
+                    }
+                }
+                if (imgBytes == null || imgBytes.length <= 128) {
+                    runOnUiThread(() -> showIosToast("Download failed — check internet"));
+                    return;
+                }
+                String safeName = (wpName != null ? wpName : "Wallpaper").replaceAll("[^a-zA-Z0-9_-]+", "_");
+                if (safeName.isEmpty()) safeName = "Wallpaper";
+                String fileName = "SmartBrowser_" + safeName + "_" + (System.currentTimeMillis() / 1000L) + ".jpg";
+                boolean savedOk = false;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName);
+                    cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                    cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Smart Browser");
+                    cv.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+                    android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                    if (uri != null) {
+                        try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                            if (os != null) {
+                                os.write(imgBytes);
+                                os.flush();
+                                savedOk = true;
+                            }
+                        }
+                        cv.clear();
+                        cv.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                        getContentResolver().update(uri, cv, null, null);
+                    }
+                } else {
+                    java.io.File picDir = new java.io.File(
+                        android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES),
+                        "Smart Browser"
+                    );
+                    if (!picDir.exists()) picDir.mkdirs();
+                    java.io.File outFile = new java.io.File(picDir, fileName);
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                        fos.write(imgBytes);
+                        fos.flush();
+                        savedOk = true;
+                    }
+                    android.media.MediaScannerConnection.scanFile(
+                        this, new String[]{ outFile.getAbsolutePath() }, new String[]{ "image/jpeg" }, null);
+                }
+                final boolean ok = savedOk;
+                runOnUiThread(() -> showIosToast(ok ? ("Saved to Gallery: " + wpName) : "Could not save image"));
+            } catch (Throwable t) {
+                android.util.Log.w("SmartWp", "downloadActiveWallpaperToGallery failed", t);
+                runOnUiThread(() -> showIosToast("Download failed — please try again"));
+            }
+        }, "SmartWpGallerySave").start();
     }
 
     private void maybeRunHourlyWallpaperAutoChange(boolean applyNow) {
