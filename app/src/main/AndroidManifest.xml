@@ -199,7 +199,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherWave"
+            android:name=".LauncherOrbitLight"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_brand_9_launcher"
@@ -213,11 +213,53 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherOrbit"
+            android:name=".LauncherWaveLight"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_brand_10_launcher"
             android:roundIcon="@mipmap/ic_brand_10_launcher"
+            android:label="Smart Browser"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherWaveDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_brand_11_launcher"
+            android:roundIcon="@mipmap/ic_brand_11_launcher"
+            android:label="Smart Browser"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOrbitDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_brand_12_launcher"
+            android:roundIcon="@mipmap/ic_brand_12_launcher"
+            android:label="Smart Browser"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherSmartS"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_brand_13_launcher"
+            android:roundIcon="@mipmap/ic_brand_13_launcher"
             android:label="Smart Browser"
             android:targetActivity=".MainActivity">
             <intent-filter>

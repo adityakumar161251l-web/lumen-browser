@@ -32269,12 +32269,12 @@ public class MainActivity extends Activity {
     }
 
     private static final String[] BRAND_ICON_IDS = new String[]{
-        "default", "brand_1", "brand_2", "brand_3", "brand_4", "brand_5", "brand_6", "brand_7", "brand_8", "brand_9", "brand_10",
+        "default", "brand_1", "brand_2", "brand_3", "brand_4", "brand_5", "brand_6", "brand_7", "brand_8", "brand_9", "brand_10", "brand_11", "brand_12", "brand_13",
         "disguise_phone", "disguise_calc", "disguise_notes", "disguise_weather", "disguise_clock",
         "custom_image"
     };
     private static final String[] BRAND_ICON_LABELS = new String[]{
-        "Default", "Violet", "Royal", "Indigo", "Frost", "Aqua", "Obsidian", "Mist", "Atlas", "Wave", "Orbit",
+        "Default", "Violet", "Royal", "Indigo", "Frost", "Aqua", "Obsidian", "Mist", "Atlas", "Orbit Light", "Wave Light", "Wave Dark", "Orbit Dark", "Smart S",
         "Phone", "Calculator", "Notes", "Weather", "Clock",
         "Custom Photo"
     };
@@ -32288,8 +32288,11 @@ public class MainActivity extends Activity {
         "com.smartbrowser.app.LauncherObsidian",
         "com.smartbrowser.app.LauncherMist",
         "com.smartbrowser.app.LauncherAtlas",
-        "com.smartbrowser.app.LauncherWave",
-        "com.smartbrowser.app.LauncherOrbit",
+        "com.smartbrowser.app.LauncherOrbitLight",
+        "com.smartbrowser.app.LauncherWaveLight",
+        "com.smartbrowser.app.LauncherWaveDark",
+        "com.smartbrowser.app.LauncherOrbitDark",
+        "com.smartbrowser.app.LauncherSmartS",
         "com.smartbrowser.app.LauncherPhone",
         "com.smartbrowser.app.LauncherCalc",
         "com.smartbrowser.app.LauncherNotes",
@@ -32417,6 +32420,9 @@ public class MainActivity extends Activity {
         else if ("brand_8".equals(iconId)) exactRes = roundedSquircle ? R.drawable.ic_brand_8_prev : R.drawable.ic_brand_8_art;
         else if ("brand_9".equals(iconId)) exactRes = roundedSquircle ? R.drawable.ic_brand_9_prev : R.drawable.ic_brand_9_art;
         else if ("brand_10".equals(iconId)) exactRes = roundedSquircle ? R.drawable.ic_brand_10_prev : R.drawable.ic_brand_10_art;
+        else if ("brand_11".equals(iconId)) exactRes = roundedSquircle ? R.drawable.ic_brand_11_prev : R.drawable.ic_brand_11_art;
+        else if ("brand_12".equals(iconId)) exactRes = roundedSquircle ? R.drawable.ic_brand_12_prev : R.drawable.ic_brand_12_art;
+        else if ("brand_13".equals(iconId)) exactRes = roundedSquircle ? R.drawable.ic_brand_13_prev : R.drawable.ic_brand_13_art;
         if (exactRes != 0) {
             try {
                 android.graphics.Bitmap raw = android.graphics.BitmapFactory.decodeResource(getResources(), exactRes);
@@ -32693,16 +32699,16 @@ public class MainActivity extends Activity {
             hrLp.bottomMargin = dpToPx(14);
 
             TextView tTv = new TextView(this);
-            tTv.setText("App Identity & Icon");
+            tTv.setText("Icon");
             tTv.setTextColor(ink1);
-            tTv.setTextSize(19.5f);
+            tTv.setTextSize(22f);
             tTv.setTypeface(null, android.graphics.Typeface.BOLD);
             headRow.addView(tTv, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView cancelBtn = new TextView(this);
             cancelBtn.setText("Cancel");
             cancelBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#334155"));
-            cancelBtn.setTextSize(12.5f);
+            cancelBtn.setTextSize(14f);
             cancelBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             cancelBtn.setGravity(android.view.Gravity.CENTER);
             cancelBtn.setBackground(makeIos26GlassDrawable(isDark, 99, true));
@@ -32732,13 +32738,14 @@ public class MainActivity extends Activity {
             prevCol.setOrientation(android.widget.LinearLayout.VERTICAL);
             final TextView prevApkTv = new TextView(this);
             prevApkTv.setTextColor(ink1);
-            prevApkTv.setTextSize(15f);
+            prevApkTv.setTextSize(16.5f);
             prevApkTv.setTypeface(null, android.graphics.Typeface.BOLD);
             prevApkTv.setSingleLine(true);
             prevApkTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             final TextView prevHomeTv = new TextView(this);
             prevHomeTv.setTextColor(ink2);
-            prevHomeTv.setTextSize(11.8f);
+            prevHomeTv.setTextSize(13.5f);
+            prevHomeTv.setTypeface(null, android.graphics.Typeface.BOLD);
             prevHomeTv.setSingleLine(true);
             prevHomeTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             prevHomeTv.setPadding(0, dpToPx(1), 0, 0);
@@ -32747,7 +32754,7 @@ public class MainActivity extends Activity {
             prevCard.addView(prevCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             final TextView prevModePill = new TextView(this);
-            prevModePill.setTextSize(10.2f);
+            prevModePill.setTextSize(12.2f);
             prevModePill.setTypeface(null, android.graphics.Typeface.BOLD);
             prevModePill.setPadding(dpToPx(9), dpToPx(4), dpToPx(9), dpToPx(4));
             prevCard.addView(prevModePill);
@@ -32798,8 +32805,8 @@ public class MainActivity extends Activity {
 
             TextView homeSecTitle = new TextView(this);
             homeSecTitle.setText("HOME PAGE TITLE");
-            homeSecTitle.setTextColor(ink2);
-            homeSecTitle.setTextSize(10.8f);
+            homeSecTitle.setTextColor(ink1);
+            homeSecTitle.setTextSize(13f);
             homeSecTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             if (Build.VERSION.SDK_INT >= 21) homeSecTitle.setLetterSpacing(0.06f);
             secHome.addView(homeSecTitle);
@@ -32807,7 +32814,8 @@ public class MainActivity extends Activity {
             TextView homeSecSub = new TextView(this);
             homeSecSub.setText("Displayed at the top of your browser Home page");
             homeSecSub.setTextColor(ink2);
-            homeSecSub.setTextSize(11.3f);
+            homeSecSub.setTextSize(13.2f);
+            homeSecSub.setTypeface(null, android.graphics.Typeface.BOLD);
             homeSecSub.setPadding(0, dpToPx(2), 0, dpToPx(8));
             secHome.addView(homeSecSub);
 
@@ -32816,7 +32824,8 @@ public class MainActivity extends Activity {
             homeEt.setHint("Smart Browser");
             homeEt.setTextColor(ink1);
             homeEt.setHintTextColor(ink2);
-            homeEt.setTextSize(14.8f);
+            homeEt.setTextSize(15.5f);
+            homeEt.setTypeface(null, android.graphics.Typeface.BOLD);
             homeEt.setSingleLine(true);
             homeEt.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(24) });
             homeEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
@@ -32845,8 +32854,8 @@ public class MainActivity extends Activity {
 
             TextView iconSecTitle = new TextView(this);
             iconSecTitle.setText("APP DRAWER ICON");
-            iconSecTitle.setTextColor(ink2);
-            iconSecTitle.setTextSize(10.8f);
+            iconSecTitle.setTextColor(ink1);
+            iconSecTitle.setTextSize(13f);
             iconSecTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             if (Build.VERSION.SDK_INT >= 21) iconSecTitle.setLetterSpacing(0.06f);
             iconHdr.addView(iconSecTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -32878,8 +32887,8 @@ public class MainActivity extends Activity {
             chLp.bottomMargin = dpToPx(10);
             TextView custTitle = new TextView(this);
             custTitle.setText("CUSTOM NAME & PHOTO");
-            custTitle.setTextColor(ink2);
-            custTitle.setTextSize(10.8f);
+            custTitle.setTextColor(ink1);
+            custTitle.setTextSize(13f);
             custTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             if (Build.VERSION.SDK_INT >= 21) custTitle.setLetterSpacing(0.06f);
             custHdr.addView(custTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -32905,7 +32914,7 @@ public class MainActivity extends Activity {
             TextView apkLbl = new TextView(this);
             apkLbl.setText("Shortcut / Custom App Name");
             apkLbl.setTextColor(ink1);
-            apkLbl.setTextSize(12f);
+            apkLbl.setTextSize(14f);
             apkLbl.setTypeface(null, android.graphics.Typeface.BOLD);
             apkLbl.setPadding(dpToPx(2), 0, 0, dpToPx(5));
             custRight.addView(apkLbl);
@@ -32915,7 +32924,8 @@ public class MainActivity extends Activity {
             apkEt.setHint("Smart Browser");
             apkEt.setTextColor(ink1);
             apkEt.setHintTextColor(ink2);
-            apkEt.setTextSize(14.5f);
+            apkEt.setTextSize(15.5f);
+            apkEt.setTypeface(null, android.graphics.Typeface.BOLD);
             apkEt.setSingleLine(true);
             apkEt.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(24) });
             apkEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
@@ -32932,7 +32942,7 @@ public class MainActivity extends Activity {
             TextView pickPhotoBtn = new TextView(this);
             pickPhotoBtn.setText("Pick Photo");
             pickPhotoBtn.setTextColor(ink1);
-            pickPhotoBtn.setTextSize(11.8f);
+            pickPhotoBtn.setTextSize(13.5f);
             pickPhotoBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             pickPhotoBtn.setGravity(android.view.Gravity.CENTER);
             pickPhotoBtn.setBackground(makeIos26GlassDrawable(isDark, 99, true));
@@ -32946,7 +32956,7 @@ public class MainActivity extends Activity {
             TextView pinNowBtn = new TextView(this);
             pinNowBtn.setText("Add to Home");
             pinNowBtn.setTextColor(Color.WHITE);
-            pinNowBtn.setTextSize(11.8f);
+            pinNowBtn.setTextSize(13.5f);
             pinNowBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             pinNowBtn.setGravity(android.view.Gravity.CENTER);
             pinNowBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
@@ -33019,8 +33029,8 @@ public class MainActivity extends Activity {
                 customPhotoHost.removeAllViews();
                 boolean hasPhoto = hasCustomAppIconFile();
 
-                final String[] sigIds = new String[]{ "default", "brand_1", "brand_2", "brand_3", "brand_4", "brand_5", "brand_6", "brand_7", "brand_8", "brand_9", "brand_10" };
-                final String[] sigNames = new String[]{ "Default", "Violet", "Royal", "Indigo", "Frost", "Aqua", "Obsidian", "Mist", "Atlas", "Wave", "Orbit" };
+                final String[] sigIds = new String[]{ "default", "brand_1", "brand_2", "brand_3", "brand_4", "brand_5", "brand_6", "brand_7", "brand_8", "brand_9", "brand_10", "brand_11", "brand_12", "brand_13" };
+                final String[] sigNames = new String[]{ "Default", "Violet", "Royal", "Indigo", "Frost", "Aqua", "Obsidian", "Mist", "Atlas", "Orbit Light", "Wave Light", "Wave Dark", "Orbit Dark", "Smart S" };
                 final String[] utilIds = new String[]{ "disguise_phone", "disguise_calc", "disguise_notes", "disguise_weather", "disguise_clock" };
                 final String[] utilNames = new String[]{ "Phone", "Calculator", "Notes", "Weather", "Clock" };
 
@@ -33041,7 +33051,7 @@ public class MainActivity extends Activity {
                     TextView gLbl = new TextView(this);
                     gLbl.setText(groupTitles[g]);
                     gLbl.setTextColor(ink1);
-                    gLbl.setTextSize(12.2f);
+                    gLbl.setTextSize(14.5f);
                     gLbl.setTypeface(null, android.graphics.Typeface.BOLD);
                     gLbl.setPadding(dpToPx(2), 0, 0, dpToPx(8));
                     presetGridHost.addView(gLbl);
@@ -33119,9 +33129,9 @@ public class MainActivity extends Activity {
 
                                 TextView subLbl = new TextView(this);
                                 subLbl.setText(label);
-                                subLbl.setTextColor(isSel ? selBlue : ink2);
-                                subLbl.setTextSize(10.5f);
-                                subLbl.setTypeface(null, isSel ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                                subLbl.setTextColor(isSel ? selBlue : ink1);
+                                subLbl.setTextSize(12.2f);
+                                subLbl.setTypeface(null, android.graphics.Typeface.BOLD);
                                 subLbl.setGravity(android.view.Gravity.CENTER);
                                 subLbl.setSingleLine(true);
                                 subLbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
