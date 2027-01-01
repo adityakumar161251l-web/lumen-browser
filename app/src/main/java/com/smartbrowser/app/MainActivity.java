@@ -10511,7 +10511,7 @@ public class MainActivity extends Activity {
             final int accentCol   = Color.parseColor("#0A84FF");
             final int ink1        = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#0F172A");
             final int divCol      = isDark ? Color.argb(26, 255, 255, 255) : Color.argb(22, 15, 23, 42);
-            final int[] th        = resolveHomeThemePalette(isDark);
+            final HomeThemeSpec th = getHomeThemeSpec(getActiveHomeThemeId(), isDark);
 
             android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
             final Runnable[] refreshGridsRef = new Runnable[1];
