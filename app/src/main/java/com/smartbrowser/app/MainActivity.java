@@ -10720,20 +10720,23 @@ public class MainActivity extends Activity {
             netCard.addView(netGridHolder);
             body.addView(netCard, ncLp);
 
-            // ── Card 5: Selected Wallpaper Direct Download to Gallery ──
+            // ── Card 5: Selected Wallpaper Actions (Equal-Size Download + Go Site) ──
             android.widget.LinearLayout linkCard = new android.widget.LinearLayout(this);
-            linkCard.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            linkCard.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            linkCard.setOrientation(android.widget.LinearLayout.VERTICAL);
             linkCard.setBackground(makeIos26GlassDrawable(isDark, 22, true));
-            linkCard.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+            linkCard.setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(12));
             applyHomeSoftShadow(linkCard, 3, th);
             android.widget.LinearLayout.LayoutParams lcLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lcLp.topMargin = dpToPx(4);
             lcLp.bottomMargin = dpToPx(10);
 
-            android.widget.LinearLayout linkInfoCol = new android.widget.LinearLayout(this);
-            linkInfoCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            android.widget.LinearLayout linkHdrRow = new android.widget.LinearLayout(this);
+            linkHdrRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            linkHdrRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            android.widget.LinearLayout.LayoutParams lhrLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lhrLp.bottomMargin = dpToPx(10);
 
             final TextView linkTitle = new TextView(this);
             linkTitle.setTextColor(ink1);
@@ -10741,47 +10744,77 @@ public class MainActivity extends Activity {
             linkTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             linkTitle.setSingleLine(true);
             linkTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            linkInfoCol.addView(linkTitle);
+            linkHdrRow.addView(linkTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             final TextView linkSub = new TextView(this);
             linkSub.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
             linkSub.setTextSize(12f);
             linkSub.setTypeface(null, android.graphics.Typeface.BOLD);
             linkSub.setSingleLine(true);
-            linkSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            linkSub.setPadding(0, dpToPx(2), 0, 0);
-            linkInfoCol.addView(linkSub);
+            linkHdrRow.addView(linkSub);
+            linkCard.addView(linkHdrRow, lhrLp);
 
-            android.widget.LinearLayout.LayoutParams licLp = new android.widget.LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            licLp.rightMargin = dpToPx(10);
-            linkCard.addView(linkInfoCol, licLp);
+            android.widget.LinearLayout wpBtnRow = new android.widget.LinearLayout(this);
+            wpBtnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            wpBtnRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
             final TextView downloadWpBtn = new TextView(this);
-            downloadWpBtn.setText("Download ↓");
-            downloadWpBtn.setTextSize(13f);
+            downloadWpBtn.setText("Download");
+            downloadWpBtn.setTextSize(13.5f);
             downloadWpBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             downloadWpBtn.setGravity(android.view.Gravity.CENTER);
-            downloadWpBtn.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
             attachIosSpringPress(downloadWpBtn);
-            linkCard.addView(downloadWpBtn);
+            android.widget.LinearLayout.LayoutParams dlBtnLp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(42), 1f);
+            dlBtnLp.rightMargin = dpToPx(10);
+            wpBtnRow.addView(downloadWpBtn, dlBtnLp);
+
+            final TextView goSiteBtn = new TextView(this);
+            goSiteBtn.setText("Go Site");
+            goSiteBtn.setTextSize(13.5f);
+            goSiteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            goSiteBtn.setGravity(android.view.Gravity.CENTER);
+            attachIosSpringPress(goSiteBtn);
+            wpBtnRow.addView(goSiteBtn, new android.widget.LinearLayout.LayoutParams(0, dpToPx(42), 1f));
+
+            linkCard.addView(wpBtnRow);
             body.addView(linkCard, lcLp);
 
             final Runnable refreshDownloadCard = () -> {
                 final String curWpId = nativeActiveWpId;
                 final String curWpName = getNativeWallpaperName(curWpId);
                 final String dlUrl = getWallpaperDownloadUrlById(curWpId);
+                final String siteUrl = getSelectedWallpaperWebsiteUrl(curWpId);
                 linkTitle.setText(curWpName);
                 if (dlUrl != null && !dlUrl.isEmpty()) {
-                    linkSub.setText("1080p HD · Save to Gallery");
+                    String hostLabel = (siteUrl != null && siteUrl.contains("unsplash.com")) ? "unsplash.com"
+                        : ((siteUrl != null && siteUrl.contains("picsum.photos")) ? "picsum.photos" : "Web");
+                    linkSub.setText(hostLabel);
                     downloadWpBtn.setTextColor(Color.WHITE);
                     downloadWpBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
                     downloadWpBtn.setOnClickListener(v -> downloadActiveWallpaperToGallery(curWpId, curWpName));
+
+                    goSiteBtn.setTextColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#0F172A"));
+                    goSiteBtn.setBackground(makeRoundBg(
+                        isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#EEF2F7"),
+                        99,
+                        isDark ? Color.argb(56, 255, 255, 255) : Color.parseColor("#CBD5E1"), 1));
+                    goSiteBtn.setOnClickListener(v -> {
+                        if (siteUrl != null && !siteUrl.isEmpty()) {
+                            dlg.dismiss();
+                            emitSheetAction("openUrl", siteUrl);
+                        }
+                    });
                 } else {
-                    linkSub.setText("Built-in offline wallpaper");
-                    downloadWpBtn.setTextColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
-                    downloadWpBtn.setBackground(makeRoundBg(isDark ? Color.argb(30, 255, 255, 255) : Color.parseColor("#E2E8F0"), 99, 0, 0));
+                    linkSub.setText("Offline");
+                    int mutedBg = isDark ? Color.argb(30, 255, 255, 255) : Color.parseColor("#E2E8F0");
+                    int mutedTx = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+                    downloadWpBtn.setTextColor(mutedTx);
+                    downloadWpBtn.setBackground(makeRoundBg(mutedBg, 99, 0, 0));
                     downloadWpBtn.setOnClickListener(v -> showIosToast("Select an Internet Wallpaper to download"));
+
+                    goSiteBtn.setTextColor(mutedTx);
+                    goSiteBtn.setBackground(makeRoundBg(mutedBg, 99, 0, 0));
+                    goSiteBtn.setOnClickListener(v -> showIosToast("Offline wallpaper has no website link"));
                 }
             };
             refreshDownloadCard.run();
@@ -10812,13 +10845,13 @@ public class MainActivity extends Activity {
                         };
                     }
                 }
-                addNativeWpGrid3(netGridHolder, slice, true, isDark, cardStroke, accentCol, dlg);
+                addNativeWpGrid3(netGridHolder, slice, true, isDark, cardStroke, accentCol, refreshGridsRef[0]);
             };
             refreshGridsRef[0] = () -> {
                 artGridHolder.removeAllViews();
-                addNativeWpGrid3(artGridHolder, NATIVE_ART_WPS, false, isDark, cardStroke, accentCol, dlg);
+                addNativeWpGrid3(artGridHolder, NATIVE_ART_WPS, false, isDark, cardStroke, accentCol, refreshGridsRef[0]);
                 gradGridHolder.removeAllViews();
-                addNativeWpGrid3(gradGridHolder, NATIVE_GRAD_WPS, false, isDark, cardStroke, accentCol, dlg);
+                addNativeWpGrid3(gradGridHolder, NATIVE_GRAD_WPS, false, isDark, cardStroke, accentCol, refreshGridsRef[0]);
                 renderNetBatch.run();
                 refreshDownloadCard.run();
             };
@@ -10835,7 +10868,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
-    private void addNativeWpGrid3(android.widget.LinearLayout parent, String[][] items, boolean isNet, boolean isDark, int cardStroke, int accentCol, final android.app.Dialog dlg) {
+    private void addNativeWpGrid3(android.widget.LinearLayout parent, String[][] items, boolean isNet, boolean isDark, int cardStroke, int accentCol, final Runnable onSelectRefresh) {
         for (int i = 0; i < items.length; i += 3) {
             android.widget.LinearLayout row = new android.widget.LinearLayout(this);
             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -10895,29 +10928,7 @@ public class MainActivity extends Activity {
                     String thumbUrl = w[4].replace("w=1080&h=2400", "w=360&h=640").replace("/1080/2400", "/360/640");
                     loadImageAsync(thumbUrl, iv);
 
-                    // Top-left 1080p pill badge
-                    TextView hdTag = new TextView(this);
-                    hdTag.setText("1080p"); hdTag.setTextColor(Color.WHITE); hdTag.setTextSize(9.5f);
-                    hdTag.setTypeface(null, android.graphics.Typeface.BOLD);
-                    hdTag.setBackground(makeRoundBg(Color.argb(150, 15, 23, 42), 99, 0, 0));
-                    hdTag.setPadding(dpToPx(7), dpToPx(2), dpToPx(7), dpToPx(2));
-                    FrameLayout.LayoutParams hdLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    hdLp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
-                    hdLp.topMargin = dpToPx(7); hdLp.leftMargin = dpToPx(7);
-                    tile.addView(hdTag, hdLp);
-
-                    if (!isAct) {
-                        // Top-right dark frosted download circle badge
-                        TextView dlBadge = new TextView(this);
-                        dlBadge.setText("↓"); dlBadge.setTextColor(Color.WHITE); dlBadge.setTextSize(11f);
-                        dlBadge.setTypeface(null, android.graphics.Typeface.BOLD);
-                        dlBadge.setGravity(android.view.Gravity.CENTER);
-                        dlBadge.setBackground(makeRoundBg(Color.argb(150, 15, 23, 42), 99, 0, 0));
-                        FrameLayout.LayoutParams dlLp = new FrameLayout.LayoutParams(dpToPx(22), dpToPx(22));
-                        dlLp.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
-                        dlLp.topMargin = dpToPx(6); dlLp.rightMargin = dpToPx(6);
-                        tile.addView(dlBadge, dlLp);
-                    }
+                    // Clean wallpaper photo tile (no 1080p or download badge)
                 }
 
                 // Bottom gradient scrim + centered bold white caption
@@ -10959,7 +10970,7 @@ public class MainActivity extends Activity {
                     syncIos26ThemeForWallpaper(wid);
                     applyNativeWallpaper(wid, true);
                     emitSheetAction("selectWallpaper", wid);
-                    dlg.dismiss();
+                    if (onSelectRefresh != null) onSelectRefresh.run();
                 });
 
                 android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(0, dpToPx(116), 1f);
