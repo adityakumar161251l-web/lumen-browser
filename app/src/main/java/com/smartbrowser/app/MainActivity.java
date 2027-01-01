@@ -32758,12 +32758,12 @@ public class MainActivity extends Activity {
     }
 
     private static final String[] BRAND_ICON_IDS = new String[]{
-        "default", "brand_1", "brand_2", "brand_3", "brand_4", "brand_5", "brand_6", "brand_7", "brand_8", "brand_9", "brand_10", "brand_11", "brand_12", "brand_13",
+        "default", "brand_1", "brand_2", "brand_3", "brand_4", "brand_5", "brand_6", "brand_7", "brand_8", "brand_9", "brand_10", "brand_11", "brand_12", "brand_13", "brand_chrome",
         "disguise_phone", "disguise_calc", "disguise_notes", "disguise_weather", "disguise_clock",
         "custom_image"
     };
     private static final String[] BRAND_ICON_LABELS = new String[]{
-        "Default", "Violet", "Royal", "Indigo", "Frost", "Aqua", "Obsidian", "Mist", "Atlas", "Orbit Light", "Wave Light", "Wave Dark", "Orbit Dark", "Smart S",
+        "Default", "Violet", "Royal", "Indigo", "Frost", "Aqua", "Obsidian", "Mist", "Atlas", "Orbit Light", "Wave Light", "Wave Dark", "Orbit Dark", "Smart S", "Chrome",
         "Phone", "Calculator", "Notes", "Weather", "Clock",
         "Custom Photo"
     };
@@ -32782,6 +32782,7 @@ public class MainActivity extends Activity {
         "com.smartbrowser.app.LauncherWaveDark",
         "com.smartbrowser.app.LauncherOrbitDark",
         "com.smartbrowser.app.LauncherSmartS",
+        "com.smartbrowser.app.LauncherChrome",
         "com.smartbrowser.app.LauncherPhone",
         "com.smartbrowser.app.LauncherCalc",
         "com.smartbrowser.app.LauncherNotes",
@@ -32853,6 +32854,7 @@ public class MainActivity extends Activity {
         if ("brand_4".equals(iconId)) return new int[]{ R.drawable.ic_brand_4_bg, R.drawable.ic_brand_4_fg };
         if ("brand_5".equals(iconId)) return new int[]{ R.drawable.ic_brand_5_bg, R.drawable.ic_brand_5_fg };
         if ("brand_6".equals(iconId)) return new int[]{ R.drawable.ic_brand_6_bg, R.drawable.ic_brand_6_fg };
+        if ("brand_chrome".equals(iconId)) return new int[]{ R.drawable.ic_brand_chrome_bg, R.drawable.ic_brand_chrome_fg };
         if ("disguise_phone".equals(iconId)) return new int[]{ R.drawable.ic_disguise_phone_bg, R.drawable.ic_disguise_phone_fg };
         if ("disguise_calc".equals(iconId)) return new int[]{ R.drawable.ic_disguise_calc_bg, R.drawable.ic_disguise_calc_fg };
         if ("disguise_notes".equals(iconId)) return new int[]{ R.drawable.ic_disguise_notes_bg, R.drawable.ic_disguise_notes_fg };
@@ -33233,14 +33235,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             s1Lp.bottomMargin = dpToPx(10);
 
-            TextView homeSecTitle = new TextView(this);
-            homeSecTitle.setText("HOME PAGE & FLAG PHOTO");
-            homeSecTitle.setTextColor(ink1);
-            homeSecTitle.setTextSize(12f);
-            homeSecTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-            if (Build.VERSION.SDK_INT >= 21) homeSecTitle.setLetterSpacing(0.05f);
-            homeSecTitle.setPadding(dpToPx(2), 0, 0, dpToPx(8));
-            secHome.addView(homeSecTitle);
+            // Clean minimal Home flag + title card (no redundant heading)
 
             android.widget.LinearLayout homeRow = new android.widget.LinearLayout(this);
             homeRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -33347,19 +33342,10 @@ public class MainActivity extends Activity {
             secIcons.setClipChildren(false);
             secIcons.setClipToPadding(false);
             secIcons.setBackground(makeRoundBg(secCardBg, 20, secCardRim, 1));
-            secIcons.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
+            secIcons.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12));
             android.widget.LinearLayout.LayoutParams s2Lp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             s2Lp.bottomMargin = dpToPx(10);
-
-            TextView iconSecTitle = new TextView(this);
-            iconSecTitle.setText("APP DRAWER ICON");
-            iconSecTitle.setTextColor(ink1);
-            iconSecTitle.setTextSize(12f);
-            iconSecTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-            if (Build.VERSION.SDK_INT >= 21) iconSecTitle.setLetterSpacing(0.05f);
-            iconSecTitle.setPadding(dpToPx(2), 0, 0, dpToPx(6));
-            secIcons.addView(iconSecTitle);
 
             final android.widget.LinearLayout presetGridHost = new android.widget.LinearLayout(this);
             presetGridHost.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -33376,19 +33362,19 @@ public class MainActivity extends Activity {
             renderAllIconSections[0] = () -> {
                 presetGridHost.removeAllViews();
 
-                // 11 Signature Icons (3 rows x 4 — all classic + new except Wave Dark, Orbit Light, Indigo)
+                // 12 Browser Icons (3 full rows x 4 — includes Chrome in 12th slot)
                 final String[] sigIds = new String[]{
                     "default", "brand_1", "brand_2", "brand_4",
                     "brand_5", "brand_6", "brand_7", "brand_8",
-                    "brand_10", "brand_12", "brand_13"
+                    "brand_10", "brand_12", "brand_13", "brand_chrome"
                 };
                 final String[] sigNames = new String[]{
                     "Default", "Violet", "Royal", "Frost",
                     "Aqua", "Obsidian", "Mist", "Atlas",
-                    "Wave Light", "Orbit Dark", "Smart S"
+                    "Wave Light", "Orbit Dark", "Smart S", "Chrome"
                 };
 
-                // 5 Other Icons (1 single row x 5, enlarged)
+                // 5 Utility Icons (1 single row x 5)
                 final String[] utilIds = new String[]{
                     "disguise_phone", "disguise_calc", "disguise_notes", "disguise_weather", "disguise_clock"
                 };
@@ -33398,7 +33384,6 @@ public class MainActivity extends Activity {
 
                 String[][] groupIds = new String[][]{ sigIds, utilIds };
                 String[][] groupNames = new String[][]{ sigNames, utilNames };
-                String[] groupTitles = new String[]{ "Signature Icons", "Other Icon" };
                 int[] groupCols = new int[]{ 4, 5 };
                 int[] groupTileDp = new int[]{ 60, 54 };
 
@@ -33408,17 +33393,10 @@ public class MainActivity extends Activity {
                         div.setBackgroundColor(isDark ? Color.argb(26, 255, 255, 255) : Color.argb(22, 15, 23, 42));
                         android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, 1);
-                        dlp.topMargin = dpToPx(8);
-                        dlp.bottomMargin = dpToPx(8);
+                        dlp.topMargin = dpToPx(10);
+                        dlp.bottomMargin = dpToPx(10);
                         presetGridHost.addView(div, dlp);
                     }
-                    TextView gLbl = new TextView(this);
-                    gLbl.setText(groupTitles[g]);
-                    gLbl.setTextColor(ink1);
-                    gLbl.setTextSize(13.5f);
-                    gLbl.setTypeface(null, android.graphics.Typeface.BOLD);
-                    gLbl.setPadding(dpToPx(2), 0, 0, dpToPx(6));
-                    presetGridHost.addView(gLbl);
 
                     String[] gIds = groupIds[g];
                     String[] gNames = groupNames[g];

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Red top sector -->
+    <path
+        android:fillColor="#EA4335"
+        android:pathData="M 44.30,59.60 L 33.13,40.24 A 25.00,25.00 0 0,1 76.35,42.80 L 54.00,42.80 A 11.20,11.20 0 0,0 44.30,59.60 Z" />
+    <!-- Yellow right sector -->
+    <path
+        android:fillColor="#FBBC05"
+        android:pathData="M 54.00,42.80 L 76.35,42.80 A 25.00,25.00 0 0,1 52.52,78.96 L 63.70,59.60 A 11.20,11.20 0 0,0 54.00,42.80 Z" />
+    <!-- Green bottom-left sector -->
+    <path
+        android:fillColor="#34A853"
+        android:pathData="M 63.70,59.60 L 52.52,78.96 A 25.00,25.00 0 0,1 33.13,40.24 L 44.30,59.60 A 11.20,11.20 0 0,0 63.70,59.60 Z" />
+    <!-- White inner ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,42.80 A11.20,11.20 0 1,1 53.99,42.80 Z" />
+    <!-- Google Blue center circle -->
+    <path
+        android:fillColor="#1A73E8"
+        android:pathData="M54,45.20 A8.80,8.80 0 1,1 53.99,45.20 Z" />
+</vector>
