@@ -16605,8 +16605,16 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private File getSavedWallpaperFile(String url) {
+        File dir = new File(getFilesDir(), "saved_wallpapers_v2");
+        if (!dir.exists()) dir.mkdirs();
+        String key = "wp_" + Integer.toHexString(url.hashCode()) + "_" + Math.abs(url.length()) + ".jpg";
+        return new File(dir, key);
+    }
+
     private void loadAdaptiveInternetWallpaper(final String url, final android.widget.ImageView target, final String expectedWpId) {
         if (url == null || url.isEmpty() || target == null) return;
+        // 1. Instant RAM cache check
         android.graphics.Bitmap cached = nativeImgCache.get(url);
         if (cached != null && !cached.isRecycled()) {
             target.setImageBitmap(cached);
@@ -16614,13 +16622,22 @@ public class MainActivity extends Activity {
             applyAdaptiveBitmapPalette(cached, expectedWpId);
             return;
         }
-        if (suggestionExecutor == null) return;
-        suggestionExecutor.execute(() -> {
+        // 2. Instant thumbnail preview from grid cache while 1080p loads (zero blank gradient flash!)
+        String thumbUrl = url.replace("w=1080&h=2400", "w=360&h=640").replace("/1080/2400", "/360/640");
+        android.graphics.Bitmap thumbCached = nativeImgCache.get(thumbUrl);
+        if (thumbCached != null && !thumbCached.isRecycled()) {
+            target.setImageBitmap(thumbCached);
+            target.setVisibility(View.VISIBLE);
+        }
+        // 3. Dedicated high-priority thread (never blocked by busy suggestionExecutor!)
+        new Thread(() -> {
             try {
-                // 1. Permanent Disk Cache first (instant & works 100% offline on app restart!)
-                File cacheFile = getImgDiskCacheFile(url);
-                if (cacheFile.exists() && cacheFile.length() > 64) {
-                    final android.graphics.Bitmap diskBmp = android.graphics.BitmapFactory.decodeFile(cacheFile.getAbsolutePath());
+                // 3a. Permanent Disk storage in getFilesDir() (never evicted by Android, instant offline on restart!)
+                File savedFile = getSavedWallpaperFile(url);
+                if (savedFile.exists() && savedFile.length() > 128) {
+                    android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                    opts.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+                    final android.graphics.Bitmap diskBmp = android.graphics.BitmapFactory.decodeFile(savedFile.getAbsolutePath(), opts);
                     if (diskBmp != null) {
                         nativeImgCache.put(url, diskBmp);
                         runOnUiThread(() -> {
@@ -16633,21 +16650,38 @@ public class MainActivity extends Activity {
                         return;
                     }
                 }
-                // 2. Download once (following redirects for Picsum/CDN) and save to Disk + RAM cache
-                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-                conn.setInstanceFollowRedirects(true);
-                conn.setConnectTimeout(6000);
-                conn.setReadTimeout(8000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                // 3b. Download with explicit 5-hop redirect following (handles Picsum/Unsplash/CDN cross-host redirects!)
+                String curUrl = url;
+                java.net.HttpURLConnection conn = null;
+                for (int hop = 0; hop < 6; hop++) {
+                    conn = (java.net.HttpURLConnection) new java.net.URL(curUrl).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(15000);
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36");
+                    conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp,*/*");
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || loc.isEmpty()) return;
+                        curUrl = new java.net.URL(new java.net.URL(curUrl), loc).toString();
+                        continue;
+                    }
+                    break;
+                }
+                if (conn == null) return;
                 try (java.io.InputStream is = conn.getInputStream()) {
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
+                    byte[] buf = new byte[16384];
                     int r;
                     while ((r = is.read(buf)) != -1) baos.write(buf, 0, r);
                     byte[] bytes = baos.toByteArray();
-                    final android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                    opts.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+                    final android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
                     if (bmp != null) {
-                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
+                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(savedFile)) {
                             fos.write(bytes);
                         } catch (Throwable ignored) {}
                         nativeImgCache.put(url, bmp);
@@ -16660,8 +16694,10 @@ public class MainActivity extends Activity {
                         });
                     }
                 } finally { conn.disconnect(); }
-            } catch (Throwable ignored) {}
-        });
+            } catch (Throwable t) {
+                android.util.Log.w("SmartWp", "Wallpaper load failed: " + url, t);
+            }
+        }, "SmartWpLoader").start();
     }
 
     /** Fast 16x16 Bitmap pixel sampler for Adaptive Internet Wallpaper Liquid Glass colors! */
