@@ -10423,7 +10423,7 @@ public class MainActivity extends Activity {
             final View dockActivePill = new View(this);
             dockActivePill.setBackground(makeRoundBg(
                 isDark ? Color.argb(66, 56, 189, 248) : Color.parseColor("#E8F2FF"),
-                24,
+                27,
                 isDark ? Color.argb(90, 96, 165, 250) : Color.argb(60, 10, 123, 255),
                 1));
             glassDock.addView(dockActivePill, new FrameLayout.LayoutParams(dpToPx(56), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL));
@@ -10431,11 +10431,12 @@ public class MainActivity extends Activity {
             final android.widget.LinearLayout dockRow = new android.widget.LinearLayout(this);
             dockRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             dockRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            glassDock.addView(dockRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            glassDock.addView(dockRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            final FrameLayout glassDockWrap = wrapWithPureNativeShadow(glassDock, 32, isDark, 5, false, 3, 2, 6, false, 1.45f);
+            final FrameLayout glassDockWrap = wrapWithPureNativeShadow(glassDock, 32, isDark, 5, false, 3, 2, 6, true, 1.45f);
 
-            final FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // Explicit capsule height (66dp dock + 2dp top + 6dp bottom shadow padding) prevents MATCH_PARENT child stretch
+            final FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(74));
             dockLp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
             dockLp.leftMargin = dpToPx(11);
             dockLp.rightMargin = dpToPx(11);
@@ -10477,13 +10478,14 @@ public class MainActivity extends Activity {
             final Runnable syncDockPill = () -> {
                 dockRow.post(() -> {
                     int rowW = dockRow.getWidth();
+                    int rowH = dockRow.getHeight();
                     if (rowW <= 0) return;
                     int segW = rowW / catDefs.length;
                     ViewGroup.LayoutParams pLp = dockActivePill.getLayoutParams();
-                    if (pLp.width != segW) {
-                        pLp.width = segW;
-                        dockActivePill.setLayoutParams(pLp);
-                    }
+                    boolean changed = false;
+                    if (pLp.width != segW) { pLp.width = segW; changed = true; }
+                    if (rowH > 0 && pLp.height != rowH) { pLp.height = rowH; changed = true; }
+                    if (changed) dockActivePill.setLayoutParams(pLp);
                     float targetX = activeDockIdx[0] * segW;
                     if (dockActivePill.getTag() == null) {
                         dockActivePill.setTranslationX(targetX);
