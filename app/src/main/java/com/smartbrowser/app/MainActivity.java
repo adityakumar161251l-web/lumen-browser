@@ -30046,12 +30046,10 @@ public class MainActivity extends Activity {
                 if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
             } catch (Throwable ignored) {}
             int code = conn.getResponseCode();
-            if (code == 403 || code == 405 || code == 501) {
-                // Some CDNs block HEAD only; let probeMediaSizeSmart retry via GET Range: bytes=0-0
-                return new long[]{ -1L, 1L };
-            }
             if (code < 200 || code >= 300) {
-                return new long[]{ -1L, code >= 400 ? 0L : 1L };
+                // Some CDNs (e.g. TikTok CDN) return HTTP 503/403/405 for HEAD while GET Range: bytes=0-0 returns 206!
+                // Never reject solely on HEAD; let probeMediaSizeSmart verify with GET Range: bytes=0-0.
+                return new long[]{ -1L, 1L };
             }
             long len = conn.getContentLengthLong();
             String ct = conn.getContentType();
