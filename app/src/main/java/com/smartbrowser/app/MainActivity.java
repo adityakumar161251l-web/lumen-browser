@@ -35841,7 +35841,64 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
     }
 
+    private android.graphics.Bitmap createSoftBlurBackdrop(android.graphics.Bitmap src) {
+        if (src == null) return null;
+        try {
+            int w = 48;
+            int h = Math.max(24, Math.min(84, Math.round(48f * src.getHeight() / Math.max(1f, src.getWidth()))));
+            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(src, w, h, true);
+            int[] px = new int[w * h];
+            int[] tmp = new int[w * h];
+            small.getPixels(px, 0, w, 0, 0, w, h);
+            int r = 3;
+            for (int pass = 0; pass < 3; pass++) {
+                // Horizontal box pass
+                for (int y = 0; y < h; y++) {
+                    int rowOff = y * w;
+                    for (int x = 0; x < w; x++) {
+                        int sr = 0, sg = 0, sb = 0, cnt = 0;
+                        int x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r);
+                        for (int k = x0; k <= x1; k++) {
+                            int c = px[rowOff + k];
+                            sr += (c >> 16) & 0xFF;
+                            sg += (c >> 8) & 0xFF;
+                            sb += c & 0xFF;
+                            cnt++;
+                        }
+                        tmp[rowOff + x] = 0xFF000000 | ((sr / cnt) << 16) | ((sg / cnt) << 8) | (sb / cnt);
+                    }
+                }
+                // Vertical box pass
+                for (int x = 0; x < w; x++) {
+                    for (int y = 0; y < h; y++) {
+                        int sr = 0, sg = 0, sb = 0, cnt = 0;
+                        int y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r);
+                        for (int k = y0; k <= y1; k++) {
+                            int c = tmp[k * w + x];
+                            sr += (c >> 16) & 0xFF;
+                            sg += (c >> 8) & 0xFF;
+                            sb += c & 0xFF;
+                            cnt++;
+                        }
+                        px[y * w + x] = 0xFF000000 | ((sr / cnt) << 16) | ((sg / cnt) << 8) | (sb / cnt);
+                    }
+                }
+            }
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            out.setPixels(px, 0, w, 0, 0, w, h);
+            if (small != src) small.recycle();
+            return out;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private void loadVdlThumbAsync(final String thumbUrl, final String refererUrl, final android.widget.ImageView target, final View fallbackIcon) {
+        loadVdlThumbAsync(thumbUrl, refererUrl, target, null, fallbackIcon);
+    }
+
+    private void loadVdlThumbAsync(final String thumbUrl, final String refererUrl, final android.widget.ImageView target,
+                                   final android.widget.ImageView blurTarget, final View fallbackIcon) {
         if (thumbUrl == null || !thumbUrl.startsWith("http") || target == null) return;
         final String ua = getActiveWebViewUserAgent();
         new Thread(() -> {
@@ -35866,9 +35923,20 @@ public class MainActivity extends Activity {
                 if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
             }
             if (bmp != null) {
+                final boolean isPortrait = bmp.getHeight() > (bmp.getWidth() * 1.02f);
+                final android.graphics.Bitmap blurBmp = (isPortrait && blurTarget != null) ? createSoftBlurBackdrop(bmp) : null;
                 final android.graphics.Bitmap showBmp = bmp;
                 runOnUiThread(() -> {
                     try {
+                        if (isPortrait && blurTarget != null && blurBmp != null) {
+                            blurTarget.setImageBitmap(blurBmp);
+                            blurTarget.setAlpha(0.92f);
+                            blurTarget.setVisibility(View.VISIBLE);
+                            target.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                        } else {
+                            if (blurTarget != null) blurTarget.setVisibility(View.GONE);
+                            target.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                        }
                         target.setImageBitmap(showBmp);
                         target.setVisibility(View.VISIBLE);
                         if (fallbackIcon != null) fallbackIcon.setVisibility(View.GONE);
@@ -36955,6 +37023,28 @@ public class MainActivity extends Activity {
                     path.cubicTo(23.9f * s, 1.4f * s, 25.1f * s, 3.1f * s, 24.9f * s, 6.1f * s);
                     path.close();
                     c.drawPath(path, fp);
+                } else if ("reddit".equals(kind)) {
+                    // Clean Reddit Snoo-style emblem
+                    sp.setStrokeWidth(1.8f * s);
+                    c.drawCircle(12f * s, 13.5f * s, 7.2f * s, sp);
+                    c.drawCircle(5.0f * s, 11.2f * s, 1.9f * s, sp);
+                    c.drawCircle(19.0f * s, 11.2f * s, 1.9f * s, sp);
+                    c.drawLine(12f * s, 6.3f * s, 13.6f * s, 3.4f * s, sp);
+                    c.drawLine(13.6f * s, 3.4f * s, 16.4f * s, 4.2f * s, sp);
+                    c.drawCircle(17.4f * s, 4.5f * s, 1.15f * s, fp);
+                    c.drawCircle(9.4f * s, 12.6f * s, 1.2f * s, fp);
+                    c.drawCircle(14.6f * s, 12.6f * s, 1.2f * s, fp);
+                    c.drawArc(new android.graphics.RectF(9.0f * s, 14.2f * s, 15.0f * s, 17.6f * s), 18f, 144f, false, sp);
+                } else if ("dailymotion".equals(kind)) {
+                    // Clean bold lowercase "d" mark matching Dailymotion branding
+                    android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    tp.setColor(color);
+                    tp.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD));
+                    tp.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    tp.setTextSize(21.5f * s);
+                    android.graphics.Paint.FontMetrics fm = tp.getFontMetrics();
+                    float cy = 12f * s - (fm.ascent + fm.descent) * 0.5f;
+                    c.drawText("d", 12f * s, cy, tp);
                 }
                 c.restore();
             }
@@ -37185,7 +37275,9 @@ public class MainActivity extends Activity {
             TextView p1Title = new TextView(this);
             p1Title.setText("Video Downloader");
             p1Title.setTextColor(ink1);
-            p1Title.setTextSize(31f);
+            p1Title.setTextSize(23.5f);
+            p1Title.setSingleLine(true);
+            p1Title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             p1Title.setTypeface(null, android.graphics.Typeface.BOLD);
             p1Title.setLetterSpacing(-0.025f);
             p1Title.setIncludeFontPadding(false);
@@ -37194,9 +37286,9 @@ public class MainActivity extends Activity {
             TextView p1Sub = new TextView(this);
             p1Sub.setText("Paste link, download in seconds");
             p1Sub.setTextColor(ink2);
-            p1Sub.setTextSize(15.5f);
+            p1Sub.setTextSize(14f);
             p1Sub.setTypeface(null, android.graphics.Typeface.BOLD);
-            p1Sub.setPadding(0, dpToPx(6), 0, 0);
+            p1Sub.setPadding(0, dpToPx(5), 0, 0);
             p1TitleCol.addView(p1Sub);
             p1Hdr.addView(p1TitleCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -37394,14 +37486,23 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout pfRow = new android.widget.LinearLayout(this);
             pfRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             pfRow.setGravity(android.view.Gravity.CENTER);
-            String[] pfIcons = new String[]{ "tiktok", "instagram", "x", "vimeo" };
+            String[] pfIcons = new String[]{ "tiktok", "instagram", "x", "vimeo", "reddit", "dailymotion" };
             for (int i = 0; i < pfIcons.length; i++) {
-                View piv = makeVdlSvgIcon(pfIcons[i], platInk, 26);
-                android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26));
-                if (i > 0) pLp.leftMargin = dpToPx(34);
+                View piv = makeVdlSvgIcon(pfIcons[i], platInk, 23);
+                android.widget.LinearLayout.LayoutParams pLp = new android.widget.LinearLayout.LayoutParams(dpToPx(23), dpToPx(23));
+                if (i > 0) pLp.leftMargin = dpToPx(21);
                 pfRow.addView(piv, pLp);
             }
             inputCard.addView(pfRow);
+
+            TextView supNote = new TextView(this);
+            supNote.setText("+100s more sites · YouTube excluded");
+            supNote.setTextColor(placeholderCol);
+            supNote.setTextSize(12f);
+            supNote.setTypeface(null, android.graphics.Typeface.BOLD);
+            supNote.setGravity(android.view.Gravity.CENTER);
+            supNote.setPadding(0, dpToPx(12), 0, 0);
+            inputCard.addView(supNote);
 
             // Full-Size Home-Style Native Ad Card (matching Home feed card with MediaView + Sponsored badge + footer)
             final FrameLayout adCardSlot = new FrameLayout(this);
@@ -37451,13 +37552,13 @@ public class MainActivity extends Activity {
                                         float rawAr = ad.getMediaContent().getAspectRatio();
                                         if (rawAr > 0.6f && rawAr < 3.0f) ar = rawAr;
                                     }
-                                    int mediaDp = Math.max(185, Math.min(220, Math.round(350f / ar)));
+                                    int mediaDp = Math.max(185, Math.min(230, Math.round(350f / ar)));
 
                                     FrameLayout mediaWrap = new FrameLayout(MainActivity.this);
                                     mediaWrap.setBackgroundColor(Color.parseColor("#0F172A"));
 
                                     com.google.android.gms.ads.nativead.MediaView mediaView = new com.google.android.gms.ads.nativead.MediaView(MainActivity.this);
-                                    mediaView.setImageScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                                    mediaView.setImageScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                                     if (ad.getMediaContent() != null) {
                                         mediaView.setMediaContent(ad.getMediaContent());
                                     }
@@ -37663,6 +37764,11 @@ public class MainActivity extends Activity {
                 });
                 thumbBox.setClipToOutline(true);
             }
+            final android.widget.ImageView thumbBlurIv = new android.widget.ImageView(this);
+            thumbBlurIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            thumbBlurIv.setVisibility(View.GONE);
+            thumbBox.addView(thumbBlurIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
             final android.widget.ImageView thumbIv = new android.widget.ImageView(this);
             thumbIv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
             thumbIv.setVisibility(View.GONE);
@@ -37691,16 +37797,30 @@ public class MainActivity extends Activity {
 
             previewCard.addView(thumbBox, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, thumbH));
 
+            android.widget.LinearLayout titleRow = new android.widget.LinearLayout(this);
+            titleRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            titleRow.setPadding(dpToPx(4), dpToPx(14), dpToPx(2), dpToPx(4));
+
             final TextView prevTitle = new TextView(this);
             prevTitle.setText("Video Ready");
             prevTitle.setTextColor(ink1);
-            prevTitle.setTextSize(18.5f);
+            prevTitle.setTextSize(18f);
             prevTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             prevTitle.setLineSpacing(dpToPx(2), 1.12f);
             prevTitle.setMaxLines(2);
             prevTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            prevTitle.setPadding(dpToPx(4), dpToPx(16), dpToPx(4), dpToPx(4));
-            previewCard.addView(prevTitle);
+            titleRow.addView(prevTitle, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            final FrameLayout renameBtn = new FrameLayout(this);
+            renameBtn.addView(new NativeLineIconView(this, "edit", ink2, 2.0f),
+                new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), android.view.Gravity.CENTER));
+            attachVdlScalePress(renameBtn, 0.90f);
+            android.widget.LinearLayout.LayoutParams rnLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
+            rnLp.leftMargin = dpToPx(6);
+            titleRow.addView(renameBtn, rnLp);
+
+            previewCard.addView(titleRow);
 
             final TextView metaTv = new TextView(this);
             metaTv.setText("");
@@ -37846,6 +37966,12 @@ public class MainActivity extends Activity {
                 logExpanded[0] = !logExpanded[0];
                 logBoxTv.setText(resolverLog.toString().trim());
                 logBoxTv.setVisibility(logExpanded[0] ? View.VISIBLE : View.GONE);
+                String cur = statusTv.getText() != null ? statusTv.getText().toString() : "";
+                if (cur.startsWith("Protected")) {
+                    statusTv.setText(logExpanded[0] ? "Protected or login-required · Hide ⌄" : "Protected or login-required · Details ›");
+                } else {
+                    statusTv.setText(logExpanded[0] ? "Hide details ⌄" : "Details ›");
+                }
             });
 
             mainWrap.addView(page2);
@@ -37918,6 +38044,8 @@ public class MainActivity extends Activity {
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                     boolean has = s != null && s.length() > 0;
                     clearUrlBtn.setVisibility(has ? View.VISIBLE : View.GONE);
+                    pasteBtn.setVisibility(has ? View.GONE : View.VISIBLE);
+                    captureTabBtn.setVisibility((!has && !activeTabUrl.isEmpty()) ? View.VISIBLE : View.GONE);
                     if (has && errTv.getVisibility() == View.VISIBLE) {
                         errTv.setVisibility(View.GONE);
                         urlPill.setBackground(makeRoundBg(inputBg, 18, lineCol, 1));
@@ -37930,6 +38058,40 @@ public class MainActivity extends Activity {
             final java.util.ArrayList<String[]> resolvedItems = new java.util.ArrayList<>();
             final int[] selectedIdx = new int[]{ -1 };
             final String[] curPlatformRef = new String[]{ "Web" };
+            renameBtn.setOnClickListener(rv -> {
+                try {
+                    String curTitle = prevTitle.getText() != null ? prevTitle.getText().toString().trim() : "";
+                    final android.widget.EditText nameEt = new android.widget.EditText(MainActivity.this);
+                    nameEt.setText(curTitle);
+                    nameEt.setSelection(nameEt.getText().length());
+                    nameEt.setSingleLine(true);
+                    nameEt.setSelectAllOnFocus(true);
+                    int padH = dpToPx(20);
+                    int padV = dpToPx(12);
+                    FrameLayout wrap = new FrameLayout(MainActivity.this);
+                    wrap.setPadding(padH, padV, padH, dpToPx(4));
+                    wrap.addView(nameEt, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    new android.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Rename File")
+                        .setView(wrap)
+                        .setPositiveButton("Save", (d, w) -> {
+                            String nv = nameEt.getText() != null ? nameEt.getText().toString().trim() : "";
+                            if (nv.isEmpty()) return;
+                            prevTitle.setText(nv);
+                            for (String[] row : resolvedItems) {
+                                String oldFn = row[3] != null ? row[3] : "";
+                                String ext = ".mp4";
+                                int dot = oldFn.lastIndexOf('.');
+                                if (dot >= 0 && dot < oldFn.length() - 1) ext = oldFn.substring(dot);
+                                row[3] = sanitizeVdlFileName(nv, curPlatformRef[0], ext);
+                            }
+                            showIosToast("Renamed");
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+                } catch (Throwable ignored) {}
+            });
             final Runnable[] renderGrid = new Runnable[1];
 
             final Runnable syncMetaAndCta = () -> {
@@ -38032,6 +38194,16 @@ public class MainActivity extends Activity {
             dlMgr.addListener(miniDlListener);
 
             final Runnable syncModePills = () -> {
+                int vCnt = 0, aCnt = 0;
+                for (String[] ri : resolvedItems) {
+                    if ("VIDEO".equals(ri[0])) vCnt++;
+                    else if ("AUDIO".equals(ri[0])) aCnt++;
+                }
+                vidTab.setText(vCnt > 0 ? ("Video (" + vCnt + ")") : "Video (0)");
+                audTab.setText(aCnt > 0 ? ("Audio (" + aCnt + ")") : "Audio (0)");
+                vidTab.setAlpha((!audioMode[0] || vCnt > 0) ? 1f : 0.55f);
+                audTab.setAlpha((audioMode[0] || aCnt > 0) ? 1f : 0.55f);
+
                 int innerW = segOuter.getWidth() - segOuter.getPaddingLeft() - segOuter.getPaddingRight();
                 float targetX = (audioMode[0] && innerW > 0) ? (innerW / 2f) : 0f;
                 segIndicator.animate().translationX(targetX).setDuration(260L).setInterpolator(pageInCurve).start();
@@ -38065,14 +38237,15 @@ public class MainActivity extends Activity {
                 }
                 if (!matchIndices.contains(selectedIdx[0])) selectedIdx[0] = matchIndices.get(0);
 
-                // Exact HTML 2-column quality grid (rounded-[22px], border 2dp, gap 14dp)
+                // Single option -> balanced full-width card; 2+ options -> 2-column grid
                 int total = matchIndices.size();
-                for (int r = 0; r < total; r += 2) {
+                int cols = (total == 1) ? 1 : 2;
+                for (int r = 0; r < total; r += cols) {
                     android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
                     row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                     row.setClipChildren(false);
                     row.setClipToPadding(false);
-                    for (int c = 0; c < 2; c++) {
+                    for (int c = 0; c < cols; c++) {
                         int pos = r + c;
                         if (pos >= total) {
                             row.addView(new View(MainActivity.this), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
@@ -38089,7 +38262,7 @@ public class MainActivity extends Activity {
                             card.setBackground(makeIos26GlassDrawable(isDark, 22, true));
                         }
                         applyHomeSoftShadow(card, 3, th);
-                        card.setMinimumHeight(dpToPx(82));
+                        card.setMinimumHeight(dpToPx(cols == 1 ? 76 : 82));
                         card.setPadding(dpToPx(16), dpToPx(15), dpToPx(16), dpToPx(15));
                         attachVdlScalePress(card, 0.98f);
 
@@ -38102,13 +38275,15 @@ public class MainActivity extends Activity {
                         l1.setTextSize(18f);
                         l1.setTypeface(null, android.graphics.Typeface.BOLD);
                         l1.setMaxLines(1); l1.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                        l1.setPadding(0, 0, dpToPx(28), 0);
+                        l1.setPadding(0, 0, dpToPx(32), 0);
 
                         TextView l2 = new TextView(MainActivity.this);
                         String szTxt = (it[5] != null && !it[5].isEmpty()) ? it[5]
                             : (it[2].toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS" : "Auto");
                         String subTag = "VIDEO".equals(it[0])
-                            ? (vdlQualityRank(it[1]) >= 720 ? ("HD · " + szTxt) : ("MP4 · " + szTxt))
+                            ? (vdlQualityRank(it[1]) >= 720
+                                ? ("HD · MP4 · " + szTxt)
+                                : ("MP4 · " + szTxt))
                             : (it[3].toLowerCase(java.util.Locale.US).endsWith(".mp3") ? ("MP3 · " + szTxt) : ("M4A · " + szTxt));
                         l2.setText(subTag);
                         l2.setTextColor(ink2);
@@ -38117,7 +38292,9 @@ public class MainActivity extends Activity {
                         l2.setMaxLines(1); l2.setEllipsize(android.text.TextUtils.TruncateAt.END);
                         l2.setPadding(0, dpToPx(4), 0, 0);
                         col.addView(l1); col.addView(l2);
-                        card.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        card.addView(col, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.Gravity.CENTER_VERTICAL));
 
                         if (isSel) {
                             FrameLayout chk = new FrameLayout(MainActivity.this);
@@ -38127,8 +38304,11 @@ public class MainActivity extends Activity {
                             chk.setBackground(chkBg);
                             chk.addView(new NativeLineIconView(MainActivity.this, "check", Color.WHITE, 2.8f),
                                 new FrameLayout.LayoutParams(dpToPx(12), dpToPx(12), android.view.Gravity.CENTER));
+                            int chkGrav = (cols == 1)
+                                ? (android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.END)
+                                : (android.view.Gravity.TOP | android.view.Gravity.END);
                             FrameLayout.LayoutParams chkLp = new FrameLayout.LayoutParams(
-                                dpToPx(22), dpToPx(22), android.view.Gravity.TOP | android.view.Gravity.END);
+                                dpToPx(23), dpToPx(23), chkGrav);
                             card.addView(chk, chkLp);
                             if (animateNextCheck[0]) {
                                 chk.setScaleX(0.5f); chk.setScaleY(0.5f);
@@ -38144,12 +38324,12 @@ public class MainActivity extends Activity {
                             animateNextCheck[0] = false;
                         });
                         android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                        if (c == 0) cLp.rightMargin = dpToPx(14);
+                        if (cols == 2 && c == 0) cLp.rightMargin = dpToPx(14);
                         row.addView(card, cLp);
                     }
                     android.widget.LinearLayout.LayoutParams rLp = new android.widget.LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    if (r + 2 < total) rLp.bottomMargin = dpToPx(14);
+                    if (r + cols < total) rLp.bottomMargin = dpToPx(14);
                     gridBox.addView(row, rLp);
                 }
                 syncMetaAndCta.run();
@@ -38321,8 +38501,9 @@ public class MainActivity extends Activity {
                         if (!ds.isEmpty()) { durBadge.setText(ds); durBadge.setVisibility(View.VISIBLE); }
                         else durBadge.setVisibility(View.GONE);
                         thumbIv.setVisibility(View.GONE);
+                        thumbBlurIv.setVisibility(View.GONE);
                         thumbPlaceholder.setVisibility(View.VISIBLE);
-                        if (finalThumb != null && !finalThumb.isEmpty()) loadVdlThumbAsync(finalThumb, targetUrl, thumbIv, thumbPlaceholder);
+                        if (finalThumb != null && !finalThumb.isEmpty()) loadVdlThumbAsync(finalThumb, targetUrl, thumbIv, thumbBlurIv, thumbPlaceholder);
 
                         resolvedItems.clear();
                         resolvedItems.addAll(found);
@@ -38336,7 +38517,7 @@ public class MainActivity extends Activity {
 
                         if (found.isEmpty()) {
                             resolverLog.append("• No playable stream found (login/DRM/protected).\n");
-                            statusTv.setText("Protected or login-required · Tap for log");
+                            statusTv.setText("Protected or login-required · Details ›");
                             statusTv.setVisibility(View.VISIBLE);
                             gridBox.removeAllViews();
                             TextView openBtn = new TextView(MainActivity.this);
@@ -38352,7 +38533,7 @@ public class MainActivity extends Activity {
                             syncMetaAndCta.run();
                         } else {
                             resolverLog.append("• Ready: ").append(found.size()).append(" verified stream(s) ranked best-first.\n");
-                            statusTv.setText(found.size() + " clean stream(s) · Tap for log");
+                            statusTv.setText("Details ›");
                             statusTv.setVisibility(View.VISIBLE);
                             syncModePills.run();
                         }
