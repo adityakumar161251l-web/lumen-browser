@@ -5038,7 +5038,8 @@ public class MainActivity extends Activity {
                 final int padTop  = dpToPx(8);
                 final int padBot  = dpToPx(22);
                 final float dens  = getResources().getDisplayMetrics().density;
-                final FrameLayout shadowHost = new FrameLayout(this);
+                final android.widget.LinearLayout shadowHost = new android.widget.LinearLayout(this);
+                shadowHost.setOrientation(android.widget.LinearLayout.VERTICAL);
                 shadowHost.setClipChildren(false);
                 shadowHost.setClipToPadding(false);
                 shadowHost.setPadding(padSide, padTop, padSide, padBot);
@@ -5084,7 +5085,7 @@ public class MainActivity extends Activity {
                 actLp.leftMargin = dpToPx(12);
                 row.addView(actTv, actLp);
                 card.addView(row);
-                shadowHost.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                shadowHost.addView(card, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.gravity = android.view.Gravity.TOP;
