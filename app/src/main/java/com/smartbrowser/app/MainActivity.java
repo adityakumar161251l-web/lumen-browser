@@ -9969,6 +9969,7 @@ public class MainActivity extends Activity {
             navBar.setPadding(dpToPx(14), statusH + dpToPx(10), dpToPx(16), dpToPx(8));
 
             FrameLayout backBtn = makeIconBox("back", ink1, Color.TRANSPARENT, 36, 21, 99);
+            attachIosSpringPress(backBtn);
             backBtn.setOnClickListener(v -> closeDownloadsSmooth.run());
             navBar.addView(backBtn);
 
@@ -10204,7 +10205,7 @@ public class MainActivity extends Activity {
 
             moreBtn.setOnClickListener(v -> {
                 openDownloadsOptionsSheet(isDark, mgr, () -> {
-                    dlg.dismiss();
+                    closeDownloadsSmooth.run();
                     openNativeMediaSnifferDialog(isDark);
                 }, () -> {
                     lastStructKey[0] = "";
@@ -10229,6 +10230,7 @@ public class MainActivity extends Activity {
 
                     // Rebuild Floating Bottom Glass Dock tabs ONLY when selected category changes
                     if (!selectedCat[0].equals(lastDockCat[0])) {
+                    boolean hadPrevTab = !lastDockCat[0].isEmpty();
                     lastDockCat[0] = selectedCat[0];
                     glassDock.removeAllViews();
                     for (int ci = 0; ci < catDefs.length; ci++) {
@@ -10248,6 +10250,13 @@ public class MainActivity extends Activity {
                                 isDark ? Color.parseColor("#344156") : Color.TRANSPARENT,
                                 isDark ? 1 : 0));
                             applyLiquidElevation(tab, 4, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(26, 28, 36, 52));
+                            if (hadPrevTab) {
+                                tab.setScaleX(0.90f);
+                                tab.setScaleY(0.90f);
+                                tab.setAlpha(0.7f);
+                                tab.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(210L)
+                                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.25f)).start();
+                            }
                         }
                         int tint = act ? (isDark ? Color.parseColor("#6BA3F0") : Color.parseColor("#2B6FD6")) : ink2;
                         NativeLineIconView ic = new NativeLineIconView(MainActivity.this, cIcon, tint, 1.85f);
@@ -10264,11 +10273,20 @@ public class MainActivity extends Activity {
                         tv.setGravity(android.view.Gravity.CENTER);
                         tab.addView(tv);
 
+                        attachIosSpringPress(tab);
                         tab.setOnClickListener(v -> {
+                            if (cKey.equals(selectedCat[0])) return;
                             selectedCat[0] = cKey;
                             if (refreshRef[0] != null) refreshRef[0].run();
                         });
                         glassDock.addView(tab, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    }
+                    if (hadPrevTab) {
+                        itemsContainer.animate().cancel();
+                        itemsContainer.setAlpha(0f);
+                        itemsContainer.setTranslationY(dpToPx(10));
+                        itemsContainer.animate().alpha(1f).translationY(0f).setDuration(220L)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
                     }
                     }
 
@@ -10453,6 +10471,7 @@ public class MainActivity extends Activity {
                             row.addView(actBtn, aLp);
 
                             FrameLayout rMenu = makeIconBox("more", ink2, Color.TRANSPARENT, 30, 15, 10);
+                            attachIosSpringPress(rMenu);
                             rMenu.setOnClickListener(v -> {
                                 openDownloadItemActionSheet(isDark, mgr, it, () -> {
                                     lastStructKey[0] = "";
@@ -10494,6 +10513,7 @@ public class MainActivity extends Activity {
                                 }
                             }
 
+                            attachIosSpringPress(card);
                             card.setOnClickListener(v -> {
                                 if (isDone) openDownloadedItemSmart(it);
                                 else if (isRun) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
