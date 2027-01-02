@@ -9705,10 +9705,10 @@ public class MainActivity extends Activity {
                 if (w <= 0 || h <= 0) return;
                 if (isDark) {
                     // Calm matte slate-navy (zero neon glare, zero warm/pink tint)
-                    c.drawColor(amoled ? Color.parseColor("#07090D") : Color.parseColor("#131720"));
+                    c.drawColor(amoled ? Color.parseColor("#07090D") : Color.parseColor("#0F141F"));
                 } else {
-                    // Clean neutral soft white (zero pink/peach/beige tint)
-                    c.drawColor(Color.parseColor("#F5F6F8"));
+                    // Cool Privacy Report blue-lavender backdrop so pure white cards pop
+                    c.drawColor(Color.parseColor("#EBF0FA"));
                 }
                 p.setShader(null);
             }
@@ -9861,8 +9861,8 @@ public class MainActivity extends Activity {
             iconCol = isDark ? Color.parseColor("#818CF8") : Color.parseColor("#4F46E5");
         } else if ("apk".equals(cat)) {
             icKind = "file_apk";
-            tintRgb = Color.parseColor("#8B5CF6");
-            iconCol = isDark ? Color.parseColor("#A78BFA") : Color.parseColor("#7C3AED");
+            tintRgb = Color.parseColor("#22C55E");
+            iconCol = isDark ? Color.parseColor("#4ADE80") : Color.parseColor("#16A34A");
         }
         return makeGeminiCircleBadge(isDark, icKind, iconCol, tintRgb, sizeDp, 22);
     }
@@ -9962,13 +9962,17 @@ public class MainActivity extends Activity {
             final android.widget.LinearLayout mainCol = new android.widget.LinearLayout(this);
             mainCol.setOrientation(android.widget.LinearLayout.VERTICAL);
 
-            // 1. Open-Air Top Header: [<]  Downloads       [...]
+            // 1. Open-Air Top Header: (<)  Downloads  (...)
             final android.widget.LinearLayout navBar = new android.widget.LinearLayout(this);
             navBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             navBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            navBar.setPadding(dpToPx(14), statusH + dpToPx(10), dpToPx(16), dpToPx(8));
+            navBar.setPadding(dpToPx(16), statusH + dpToPx(10), dpToPx(16), dpToPx(10));
+            navBar.setClipChildren(false);
+            navBar.setClipToPadding(false);
 
-            FrameLayout backBtn = makeIconBox("back", ink1, Color.TRANSPARENT, 36, 21, 99);
+            FrameLayout backBtn = makeIconBox("back", ink1, Color.TRANSPARENT, 40, 19, 99);
+            backBtn.setBackground(makeGeminiGlassCard(isDark, 99));
+            applyLiquidElevation(backBtn, 8, shadowCol);
             attachIosSpringPress(backBtn);
             backBtn.setOnClickListener(v -> closeDownloadsSmooth.run());
             navBar.addView(backBtn);
@@ -9976,14 +9980,12 @@ public class MainActivity extends Activity {
             TextView titleTv = new TextView(this);
             titleTv.setText("Downloads");
             titleTv.setTextColor(ink1);
-            titleTv.setTextSize(23.5f);
+            titleTv.setTextSize(21.5f);
             titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+            titleTv.setGravity(android.view.Gravity.CENTER);
             android.widget.LinearLayout.LayoutParams tLpHdr = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tLpHdr.leftMargin = dpToPx(4);
             navBar.addView(titleTv, tLpHdr);
 
-            navBar.setClipChildren(false);
-            navBar.setClipToPadding(false);
             FrameLayout moreBtn = makeIconBox("more_h", ink1, Color.TRANSPARENT, 40, 17, 99);
             moreBtn.setBackground(makeGeminiGlassCard(isDark, 99));
             applyLiquidElevation(moreBtn, 8, shadowCol);
@@ -10249,7 +10251,7 @@ public class MainActivity extends Activity {
                                 24,
                                 isDark ? Color.parseColor("#344156") : Color.TRANSPARENT,
                                 isDark ? 1 : 0));
-                            applyLiquidElevation(tab, 4, isDark ? Color.argb(90, 0, 0, 0) : Color.argb(26, 28, 36, 52));
+                            applyLiquidElevation(tab, 5, isDark ? Color.argb(115, 0, 0, 0) : Color.argb(44, 15, 23, 42));
                             if (hadPrevTab) {
                                 tab.setScaleX(0.90f);
                                 tab.setScaleY(0.90f);
@@ -10386,7 +10388,24 @@ public class MainActivity extends Activity {
                         }
                         itemsContainer.addView(hdrRow);
 
-                        for (final SmartDownloadManager.DownloadItem it : grp) {
+                        android.widget.LinearLayout grpCard = new android.widget.LinearLayout(MainActivity.this);
+                        grpCard.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        grpCard.setBackground(makeGeminiGlassCard(isDark, 24));
+                        applyLiquidElevation(grpCard, 9, shadowCol);
+                        final int divColor = isDark ? Color.argb(30, 255, 255, 255) : Color.parseColor("#EDF0F5");
+                        final int divPx = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.75f));
+
+                        for (int ri = 0; ri < grp.size(); ri++) {
+                            final SmartDownloadManager.DownloadItem it = grp.get(ri);
+                            if (ri > 0) {
+                                View dv = new View(MainActivity.this);
+                                dv.setBackgroundColor(divColor);
+                                android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT, divPx);
+                                dlp.leftMargin = dpToPx(72);
+                                grpCard.addView(dv, dlp);
+                            }
+
                             final String cat = SmartDownloadManager.getCategory(it);
                             final boolean isDone = it.status == SmartDownloadManager.STATUS_COMPLETED;
                             final boolean isRun = it.status == SmartDownloadManager.STATUS_RUNNING;
@@ -10394,9 +10413,7 @@ public class MainActivity extends Activity {
 
                             android.widget.LinearLayout card = new android.widget.LinearLayout(MainActivity.this);
                             card.setOrientation(android.widget.LinearLayout.VERTICAL);
-                            card.setBackground(makeGeminiGlassCard(isDark, 22));
                             card.setPadding(dpToPx(14), dpToPx(13), dpToPx(10), dpToPx(13));
-                            applyLiquidElevation(card, 9, shadowCol);
 
                             android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
                             row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -10415,12 +10432,12 @@ public class MainActivity extends Activity {
 
                             TextView nm = new TextView(MainActivity.this);
                             nm.setText(it.fileName != null ? it.fileName : "Download");
-                            nm.setTextColor(ink1); nm.setTextSize(14.5f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
+                            nm.setTextColor(ink1); nm.setTextSize(14.8f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                             nm.setMaxLines(1); nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                             meta.addView(nm);
 
                             final TextView subTv = new TextView(MainActivity.this);
-                            subTv.setTextSize(12.2f);
+                            subTv.setTextSize(12.4f);
                             subTv.setTextColor(ink2);
                             subTv.setMaxLines(1);
                             subTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -10437,38 +10454,31 @@ public class MainActivity extends Activity {
                             meta.addView(subTv);
                             row.addView(meta, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                            // Inline Glossy Liquid Glass Action Pill Button ("Open" / "‖ Pause" / "Resume")
-                            TextView actBtn = new TextView(MainActivity.this);
-                            actBtn.setText(isDone ? "Open" : (isRun ? "\u2016 Pause" : "Resume"));
-                            actBtn.setTextSize(12.5f);
-                            actBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-                            if (isRun) {
-                                actBtn.setTextColor(isDark ? Color.parseColor("#E5BA67") : Color.parseColor("#9A5B13"));
-                                actBtn.setBackground(makeRoundBg(
-                                    isDark ? Color.parseColor("#33291A") : Color.parseColor("#FBF0D9"),
-                                    99,
-                                    isDark ? Color.parseColor("#4F3F26") : Color.parseColor("#F2DFB6"), 1));
-                            } else {
-                                actBtn.setTextColor(Color.WHITE);
-                                android.graphics.drawable.GradientDrawable opGd = new android.graphics.drawable.GradientDrawable(
-                                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                                    isDark
-                                        ? new int[]{ Color.parseColor("#3B7DD8"), Color.parseColor("#2F6BC2") }
-                                        : new int[]{ Color.parseColor("#3376DB"), Color.parseColor("#2563C2") });
-                                opGd.setCornerRadius(dpToPx(99));
-                                actBtn.setBackground(opGd);
-                                applyLiquidElevation(actBtn, 4, Color.argb(64, 37, 99, 194));
+                            // No "Open" button on completed items — tapping the row opens the file directly!
+                            if (!isDone) {
+                                TextView actBtn = new TextView(MainActivity.this);
+                                actBtn.setText(isRun ? "Pause" : "Resume");
+                                actBtn.setTextSize(12.8f);
+                                actBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                                if (isRun) {
+                                    actBtn.setTextColor(isDark ? Color.parseColor("#93C5FD") : Color.parseColor("#0A6CE6"));
+                                    actBtn.setBackground(makeRoundBg(
+                                        isDark ? Color.parseColor("#1E3A5F") : Color.parseColor("#EBF3FF"),
+                                        99, 0, 0));
+                                } else {
+                                    actBtn.setTextColor(Color.WHITE);
+                                    actBtn.setBackground(makeRoundBg(Color.parseColor("#0A7BFF"), 99, 0, 0));
+                                }
+                                actBtn.setPadding(dpToPx(15), dpToPx(7), dpToPx(15), dpToPx(7));
+                                attachIosSpringPress(actBtn);
+                                actBtn.setOnClickListener(v -> {
+                                    if (isRun) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
+                                    else { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
+                                });
+                                android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                                aLp.leftMargin = dpToPx(8);
+                                row.addView(actBtn, aLp);
                             }
-                            actBtn.setPadding(dpToPx(16), dpToPx(7), dpToPx(16), dpToPx(7));
-                            attachIosSpringPress(actBtn);
-                            actBtn.setOnClickListener(v -> {
-                                if (isDone) openDownloadedItemSmart(it);
-                                else if (isRun) { mgr.pause(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
-                                else { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
-                            });
-                            android.widget.LinearLayout.LayoutParams aLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                            aLp.leftMargin = dpToPx(8);
-                            row.addView(actBtn, aLp);
 
                             FrameLayout rMenu = makeIconBox("more", ink2, Color.TRANSPARENT, 30, 15, 10);
                             attachIosSpringPress(rMenu);
@@ -10482,22 +10492,25 @@ public class MainActivity extends Activity {
 
                             card.addView(row);
 
-                            // Clean full-width Gemini blue-gradient progress bar (live-updated while downloading)
+                            // Clean full-width progress bar tucked under row (live-updated while downloading)
                             if (isRun || isPaused) {
                                 int pct = Math.max(2, Math.min(100, it.getProgressPercent()));
                                 android.widget.LinearLayout pTrack = new android.widget.LinearLayout(MainActivity.this);
                                 pTrack.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                                pTrack.setBackground(makeRoundBg(isDark ? Color.argb(46, 255, 255, 255) : Color.argb(46, 100, 116, 139), 99, 0, 0));
+                                pTrack.setBackground(makeRoundBg(isDark ? Color.argb(46, 255, 255, 255) : Color.parseColor("#E5E9F2"), 99, 0, 0));
                                 final View pFill = new View(MainActivity.this);
-                                pFill.setBackground(makeGeminiBlueProgressFill());
+                                pFill.setBackground(isPaused
+                                    ? makeRoundBg(isDark ? Color.parseColor("#64748B") : Color.parseColor("#94A3B8"), 99, 0, 0)
+                                    : makeGeminiBlueProgressFill());
                                 final android.widget.LinearLayout.LayoutParams fillLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, pct);
                                 final View pRem = new View(MainActivity.this);
                                 final android.widget.LinearLayout.LayoutParams remLp = new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, 100 - pct));
                                 pTrack.addView(pFill, fillLp);
                                 pTrack.addView(pRem, remLp);
-                                android.widget.LinearLayout.LayoutParams ptLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(6));
-                                ptLp.topMargin = dpToPx(12);
-                                ptLp.rightMargin = dpToPx(4);
+                                android.widget.LinearLayout.LayoutParams ptLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(5));
+                                ptLp.topMargin = dpToPx(10);
+                                ptLp.leftMargin = dpToPx(59);
+                                ptLp.rightMargin = dpToPx(8);
                                 card.addView(pTrack, ptLp);
 
                                 if (isRun) {
@@ -10520,10 +10533,14 @@ public class MainActivity extends Activity {
                                 else { mgr.resume(it.id); if (refreshRef[0] != null) refreshRef[0].run(); }
                             });
 
-                            android.widget.LinearLayout.LayoutParams cardLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                            cardLp.bottomMargin = dpToPx(12);
-                            itemsContainer.addView(card, cardLp);
+                            grpCard.addView(card, new android.widget.LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                         }
+
+                        android.widget.LinearLayout.LayoutParams grpLp = new android.widget.LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        grpLp.bottomMargin = dpToPx(16);
+                        itemsContainer.addView(grpCard, grpLp);
                     }
                 } catch (Throwable ignored) {}
             };
@@ -35652,17 +35669,38 @@ public class MainActivity extends Activity {
             hLp.bottomMargin = dpToPx(12);
             sheet.addView(handle, hLp);
 
+            android.widget.LinearLayout sHdr = new android.widget.LinearLayout(this);
+            sHdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            sHdr.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            sHdr.setPadding(0, 0, 0, dpToPx(14));
+
+            FrameLayout sBadge = makeGeminiFileCircleTile(isDark, SmartDownloadManager.getCategory(it), 42);
+            android.widget.LinearLayout.LayoutParams sbLp = new android.widget.LinearLayout.LayoutParams(dpToPx(42), dpToPx(42));
+            sbLp.rightMargin = dpToPx(12);
+            sHdr.addView(sBadge, sbLp);
+
+            android.widget.LinearLayout sTxt = new android.widget.LinearLayout(this);
+            sTxt.setOrientation(android.widget.LinearLayout.VERTICAL);
             TextView fnTv = new TextView(this);
             fnTv.setText(it.fileName != null ? it.fileName : "Download");
             fnTv.setTextColor(ink1); fnTv.setTextSize(15.5f); fnTv.setTypeface(null, android.graphics.Typeface.BOLD);
             fnTv.setMaxLines(1); fnTv.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-            sheet.addView(fnTv);
+            sTxt.addView(fnTv);
 
             TextView szTv = new TextView(this);
             szTv.setText(SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes)) + " \u00b7 " + SmartDownloadManager.formatRelativeTime(it.createdAt));
-            szTv.setTextColor(ink2); szTv.setTextSize(12f);
-            szTv.setPadding(0, dpToPx(2), 0, dpToPx(12));
-            sheet.addView(szTv);
+            szTv.setTextColor(ink2); szTv.setTextSize(12.2f);
+            szTv.setPadding(0, dpToPx(2), 0, 0);
+            sTxt.addView(szTv);
+            sHdr.addView(sTxt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            FrameLayout xBtn = makeIconBox("close", ink2, isDark ? Color.argb(40, 255, 255, 255) : Color.parseColor("#E6EAF2"), 30, 14, 99);
+            attachIosSpringPress(xBtn);
+            xBtn.setOnClickListener(v -> sDlg.dismiss());
+            android.widget.LinearLayout.LayoutParams xlLp = new android.widget.LinearLayout.LayoutParams(dpToPx(30), dpToPx(30));
+            xlLp.leftMargin = dpToPx(8);
+            sHdr.addView(xBtn, xlLp);
+            sheet.addView(sHdr);
 
             android.widget.LinearLayout group = new android.widget.LinearLayout(this);
             group.setOrientation(android.widget.LinearLayout.VERTICAL);
