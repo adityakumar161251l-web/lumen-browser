@@ -4861,7 +4861,7 @@ public class MainActivity extends Activity {
                 } else if (cleanMsg.startsWith("Saving download")) {
                     titleTxt = "Downloading...";
                     String rest = cleanMsg.replace("Saving download", "").replace("...", "").trim();
-                    subTxt = rest.isEmpty() ? "Starting..." : rest;
+                    subTxt = rest.isEmpty() ? "" : rest;
                     isActiveDl = true;
                 } else if (cleanMsg.startsWith("Downloaded ")) {
                     titleTxt = "Downloaded";
@@ -4877,82 +4877,22 @@ public class MainActivity extends Activity {
                 }
 
                 final boolean isFail = "close".equals(iconKind);
-                final int ink1 = Color.WHITE;
-                final int ink2 = dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#E0F2FE");
-                final int cardRadPx = dpToPx(24);
-                final float dens = getResources().getDisplayMetrics().density;
+                final boolean isDone = "check".equals(iconKind);
+                final int cardFill   = dark ? Color.parseColor("#1C2433") : Color.parseColor("#FFFFFF");
+                final int cardStroke = dark ? Color.argb(55, 148, 163, 184) : Color.argb(24, 15, 23, 42);
+                final int ink1       = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+                final int ink2       = dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+                final int cardRadPx  = dpToPx(22);
+                final int strokePx   = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.75f));
 
                 android.widget.LinearLayout card = new android.widget.LinearLayout(this);
                 card.setOrientation(android.widget.LinearLayout.VERTICAL);
-
-                // Day Mode = #3 Vibrant Liquid Blue; Night Mode = #4 Frosted Navy Glass (pure native Canvas)
-                android.graphics.drawable.Drawable notifBg = new android.graphics.drawable.Drawable() {
-                    private final Paint fillP = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    private final Paint rimP  = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    private final Path clipP  = new Path();
-                    private final RectF rf    = new RectF();
-                    @Override public void draw(Canvas c) {
-                        android.graphics.Rect b = getBounds();
-                        float w = b.width(), h = b.height();
-                        if (w <= 0 || h <= 0) return;
-                        float strokeW = Math.max(1f, 1.15f * dens);
-                        float r = cardRadPx;
-                        rf.set(strokeW * 0.5f, strokeW * 0.5f, w - strokeW * 0.5f, h - strokeW * 0.5f);
-                        clipP.reset();
-                        clipP.addRoundRect(rf, r, r, Path.Direction.CW);
-                        c.save();
-                        c.clipPath(clipP);
-                        fillP.setStyle(Paint.Style.FILL);
-                        if (dark) {
-                            // #4 Frosted Navy Glass (elevated steel-navy + bright top specular sheen)
-                            int[] cols = isFail
-                                ? new int[]{ Color.parseColor("#3F1D28"), Color.parseColor("#2A141D"), Color.parseColor("#1D0F16") }
-                                : new int[]{ Color.parseColor("#23385C"), Color.parseColor("#192944"), Color.parseColor("#121E34") };
-                            fillP.setShader(new LinearGradient(0f, 0f, 0f, h, cols, new float[]{ 0f, 0.52f, 1f }, Shader.TileMode.CLAMP));
-                            c.drawRoundRect(rf, r, r, fillP);
-                            float sheenH = Math.min(h * 0.32f, 18f * dens);
-                            fillP.setShader(new LinearGradient(0f, 0f, 0f, sheenH,
-                                new int[]{ Color.argb(52, 224, 242, 254), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
-                            c.drawRect(0f, 0f, w, sheenH, fillP);
-                        } else {
-                            // #3 Vibrant Liquid Blue (horizontal-angled signature Smart Browser blue pill)
-                            int[] cols = isFail
-                                ? new int[]{ Color.parseColor("#F87171"), Color.parseColor("#EF4444"), Color.parseColor("#DC2626") }
-                                : new int[]{ Color.parseColor("#33AEFF"), Color.parseColor("#1482FF"), Color.parseColor("#0062EE") };
-                            fillP.setShader(new LinearGradient(0f, 0f, w, h * 0.6f, cols, new float[]{ 0f, 0.52f, 1f }, Shader.TileMode.CLAMP));
-                            c.drawRoundRect(rf, r, r, fillP);
-                            float sheenH = Math.min(h * 0.28f, 14f * dens);
-                            fillP.setShader(new LinearGradient(0f, 0f, 0f, sheenH,
-                                new int[]{ Color.argb(48, 255, 255, 255), Color.TRANSPARENT }, null, Shader.TileMode.CLAMP));
-                            c.drawRect(0f, 0f, w, sheenH, fillP);
-                        }
-                        c.restore();
-                        fillP.setShader(null);
-                        rimP.setStyle(Paint.Style.STROKE);
-                        rimP.setStrokeWidth(strokeW);
-                        if (dark) {
-                            rimP.setShader(new LinearGradient(0f, 0f, 0f, h,
-                                new int[]{ Color.argb(120, 224, 242, 254), Color.argb(52, 148, 163, 184), Color.argb(68, 191, 219, 254) },
-                                new float[]{ 0f, 0.55f, 1f }, Shader.TileMode.CLAMP));
-                        } else {
-                            rimP.setShader(new LinearGradient(0f, 0f, 0f, h,
-                                new int[]{ Color.argb(125, 255, 255, 255), Color.argb(42, 255, 255, 255) },
-                                null, Shader.TileMode.CLAMP));
-                        }
-                        c.drawRoundRect(rf, r, r, rimP);
-                        rimP.setShader(null);
-                    }
-                    @Override public void getOutline(Outline outline) {
-                        android.graphics.Rect b = getBounds();
-                        if (b.isEmpty()) return;
-                        outline.setRoundRect(b.left, b.top, b.right, b.bottom, cardRadPx);
-                        outline.setAlpha(1.0f);
-                    }
-                    @Override public void setAlpha(int alpha) { fillP.setAlpha(alpha); }
-                    @Override public void setColorFilter(android.graphics.ColorFilter cf) { fillP.setColorFilter(cf); }
-                    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-                };
-                card.setBackground(notifBg);
+                android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+                cardBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                cardBg.setCornerRadius(cardRadPx);
+                cardBg.setColor(cardFill);
+                cardBg.setStroke(strokePx, cardStroke);
+                card.setBackground(cardBg);
                 card.setClipChildren(true);
                 card.setClipToPadding(true);
                 if (Build.VERSION.SDK_INT >= 21) {
@@ -4962,38 +4902,38 @@ public class MainActivity extends Activity {
                         }
                     });
                     card.setClipToOutline(true);
-                    card.setElevation(dpToPx(dark ? 16 : 14));
+                    card.setElevation(dpToPx(dark ? 18 : 16));
                     if (Build.VERSION.SDK_INT >= 28) {
-                        card.setOutlineAmbientShadowColor(dark
-                            ? Color.argb(115, 0, 0, 0)
-                            : (isFail ? Color.argb(72, 220, 38, 38) : Color.argb(68, 0, 98, 238)));
-                        card.setOutlineSpotShadowColor(dark
-                            ? Color.argb(230, 0, 0, 0)
-                            : (isFail ? Color.argb(150, 220, 38, 38) : Color.argb(148, 0, 98, 238)));
+                        card.setOutlineAmbientShadowColor(dark ? Color.argb(110, 0, 0, 0) : Color.argb(72, 15, 23, 42));
+                        card.setOutlineSpotShadowColor(dark ? Color.argb(220, 0, 0, 0) : Color.argb(152, 15, 23, 42));
                     }
                 }
 
+                // Layout 1+3: Compact Single-Row Pill (Done/Failed) + Inline Progress Bar (Downloading)
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
+                row.setPadding(dpToPx(16), dpToPx(13), dpToPx(14), dpToPx(13));
 
-                // Glowing circular badge (Day = frosted white ring; Night = glowing cyan-blue circle)
+                int badgeFill;
+                int badgeIconCol;
+                if (isDone) {
+                    badgeFill    = dark ? Color.parseColor("#143326") : Color.parseColor("#E6F7EC");
+                    badgeIconCol = dark ? Color.parseColor("#4ADE80") : Color.parseColor("#15803D");
+                } else if (isFail) {
+                    badgeFill    = dark ? Color.parseColor("#3B1B1D") : Color.parseColor("#FEECEC");
+                    badgeIconCol = dark ? Color.parseColor("#F87171") : Color.parseColor("#DC2626");
+                } else {
+                    badgeFill    = dark ? Color.parseColor("#172D4F") : Color.parseColor("#E8F2FF");
+                    badgeIconCol = dark ? Color.parseColor("#60A5FA") : Color.parseColor("#0A6CE6");
+                }
+
                 FrameLayout icBadge = new FrameLayout(this);
                 android.graphics.drawable.GradientDrawable badgeBg = new android.graphics.drawable.GradientDrawable();
                 badgeBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                if (dark) {
-                    badgeBg.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TL_BR);
-                    badgeBg.setColors(isFail
-                        ? new int[]{ Color.parseColor("#F87171"), Color.parseColor("#DC2626") }
-                        : new int[]{ Color.parseColor("#38BDF8"), Color.parseColor("#0284C7") });
-                    badgeBg.setStroke(Math.max(1, dpToPx(1)), Color.argb(145, 224, 242, 254));
-                } else {
-                    badgeBg.setColor(Color.argb(58, 255, 255, 255));
-                    badgeBg.setStroke(Math.max(1, dpToPx(1)), Color.argb(135, 255, 255, 255));
-                }
+                badgeBg.setColor(badgeFill);
                 icBadge.setBackground(badgeBg);
-                icBadge.addView(new NativeLineIconView(this, iconKind, Color.WHITE, 2.4f),
+                icBadge.addView(new NativeLineIconView(this, iconKind, badgeIconCol, 2.5f),
                     new FrameLayout.LayoutParams(dpToPx(19), dpToPx(19), android.view.Gravity.CENTER));
                 android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
                 icLp.rightMargin = dpToPx(12);
@@ -5004,13 +4944,60 @@ public class MainActivity extends Activity {
                 TextView t1 = new TextView(this);
                 t1.setText(titleTxt);
                 t1.setTextColor(ink1);
-                t1.setTextSize(16.2f);
+                t1.setTextSize(16.5f);
                 t1.setTypeface(null, android.graphics.Typeface.BOLD);
                 t1.setSingleLine(true);
                 t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 txtCol.addView(t1);
 
-                if (!subTxt.isEmpty()) {
+                if (isActiveDl) {
+                    // Layout #3: Clean 5dp rounded inline progress bar directly below "Downloading..."
+                    FrameLayout progTrack = new FrameLayout(this);
+                    android.graphics.drawable.GradientDrawable trBg = new android.graphics.drawable.GradientDrawable();
+                    trBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                    trBg.setCornerRadius(dpToPx(99));
+                    trBg.setColor(dark ? Color.parseColor("#334155") : Color.parseColor("#E5E7EB"));
+                    progTrack.setBackground(trBg);
+                    progTrack.setClipChildren(true);
+                    if (Build.VERSION.SDK_INT >= 21) {
+                        progTrack.setOutlineProvider(new ViewOutlineProvider() {
+                            @Override public void getOutline(View view, Outline outline) {
+                                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(99));
+                            }
+                        });
+                        progTrack.setClipToOutline(true);
+                    }
+                    final View progFill = new View(this);
+                    android.graphics.drawable.GradientDrawable flBg = new android.graphics.drawable.GradientDrawable();
+                    flBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                    flBg.setCornerRadius(dpToPx(99));
+                    flBg.setColor(dark ? Color.parseColor("#3B82F6") : Color.parseColor("#0A7BFF"));
+                    progFill.setBackground(flBg);
+                    progTrack.addView(progFill, new FrameLayout.LayoutParams(dpToPx(64), ViewGroup.LayoutParams.MATCH_PARENT));
+                    progTrack.post(() -> {
+                        try {
+                            int tw = progTrack.getWidth();
+                            if (tw > 0) {
+                                int fw = Math.max(dpToPx(44), (int) (tw * 0.45f));
+                                progFill.getLayoutParams().width = fw;
+                                progFill.requestLayout();
+                                android.animation.ObjectAnimator anim = android.animation.ObjectAnimator.ofFloat(
+                                    progFill, "translationX", -fw * 0.35f, tw - fw * 0.65f);
+                                anim.setDuration(1150L);
+                                anim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                                anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                                anim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                                anim.start();
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                    android.widget.LinearLayout.LayoutParams ptLp = new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(5));
+                    ptLp.topMargin = dpToPx(7);
+                    ptLp.rightMargin = dpToPx(4);
+                    txtCol.addView(progTrack, ptLp);
+                } else if (!subTxt.isEmpty()) {
+                    // Layout #1: Short bold filename subtitle
                     TextView t2 = new TextView(this);
                     t2.setText(subTxt);
                     t2.setTextColor(ink2);
@@ -5023,27 +5010,29 @@ public class MainActivity extends Activity {
                 }
                 row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                String shortAct = (actionText != null && "Details".equalsIgnoreCase(actionText.trim())) ? "View" : (actionText != null ? actionText.trim() : "Open");
+                int btnBgCol;
+                int btnTxtCol;
+                if (isDone) {
+                    btnBgCol  = Color.parseColor("#0A7BFF");
+                    btnTxtCol = Color.WHITE;
+                } else if (isFail) {
+                    btnBgCol  = Color.parseColor("#DC2626");
+                    btnTxtCol = Color.WHITE;
+                } else {
+                    btnBgCol  = dark ? Color.parseColor("#1E3A5F") : Color.parseColor("#EBF3FF");
+                    btnTxtCol = dark ? Color.parseColor("#93C5FD") : Color.parseColor("#0A6CE6");
+                }
                 TextView actTv = new TextView(this);
-                actTv.setText(shortAct);
-                actTv.setTextSize(14.2f);
+                actTv.setText(actionText != null && !actionText.trim().isEmpty() ? actionText.trim() : (isDone ? "Open" : "Details"));
+                actTv.setTextColor(btnTxtCol);
+                actTv.setTextSize(14f);
                 actTv.setTypeface(null, android.graphics.Typeface.BOLD);
                 actTv.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
-                if (dark) {
-                    actTv.setTextColor(Color.WHITE);
-                    int pTop = isFail ? Color.parseColor("#F87171") : Color.parseColor("#38BDF8");
-                    int pBot = isFail ? Color.parseColor("#DC2626") : Color.parseColor("#0066EE");
-                    actTv.setBackground(makeLiquidAccentPill(pTop, pBot, 99));
-                    applyLiquidElevation(actTv, 4, Color.argb(105, Color.red(pBot), Color.green(pBot), Color.blue(pBot)));
-                } else {
-                    actTv.setTextColor(isFail ? Color.parseColor("#DC2626") : Color.parseColor("#0062EE"));
-                    android.graphics.drawable.GradientDrawable wp = new android.graphics.drawable.GradientDrawable();
-                    wp.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                    wp.setCornerRadius(dpToPx(99));
-                    wp.setColor(Color.WHITE);
-                    actTv.setBackground(wp);
-                    applyLiquidElevation(actTv, 3, Color.argb(65, 15, 23, 42));
-                }
+                android.graphics.drawable.GradientDrawable actBg = new android.graphics.drawable.GradientDrawable();
+                actBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                actBg.setCornerRadius(dpToPx(99));
+                actBg.setColor(btnBgCol);
+                actTv.setBackground(actBg);
                 attachIosSpringPress(actTv);
                 actTv.setOnClickListener(v -> {
                     if (chromeDlSnackbarHide != null) mainHandler.removeCallbacks(chromeDlSnackbarHide);
@@ -5052,20 +5041,9 @@ public class MainActivity extends Activity {
                     if (actionClick != null) actionClick.onClick(v);
                 });
                 android.widget.LinearLayout.LayoutParams actLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                actLp.leftMargin = dpToPx(10);
+                actLp.leftMargin = dpToPx(12);
                 row.addView(actTv, actLp);
                 card.addView(row);
-
-                if (isActiveDl) {
-                    View progStrip = new View(this);
-                    android.graphics.drawable.GradientDrawable pg = new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                        dark
-                            ? new int[]{ Color.parseColor("#38BDF8"), Color.parseColor("#007AFF") }
-                            : new int[]{ Color.argb(235, 255, 255, 255), Color.argb(120, 186, 230, 253) });
-                    progStrip.setBackground(pg);
-                    card.addView(progStrip, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(3)));
-                }
 
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.gravity = android.view.Gravity.TOP;
