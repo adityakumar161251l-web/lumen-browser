@@ -35958,7 +35958,7 @@ public class MainActivity extends Activity {
             final android.content.SharedPreferences sp = getSharedPreferences("smart_native_prefs", MODE_PRIVATE);
             org.json.JSONArray arr = new org.json.JSONArray(sp.getString("vdl_history_json", "[]"));
             final android.widget.LinearLayout[] bodyRef = new android.widget.LinearLayout[1];
-            final android.app.Dialog hDlg = createLiquidNativeSheet(isDark, "Downloader History", null, 0, null, "Close", false, 0.58f, bodyRef);
+            final android.app.Dialog hDlg = createLiquidNativeSheet(isDark, "History", null, 0, null, "Close", false, 0.58f, bodyRef);
             final android.widget.LinearLayout body = bodyRef[0];
             final int ink1 = isDark ? Color.WHITE : Color.parseColor("#0F172A");
             final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
@@ -35974,7 +35974,8 @@ public class MainActivity extends Activity {
                     org.json.JSONObject o = arr.optJSONObject(i);
                     if (o == null) continue;
                     final String u = o.optString("u", "");
-                    final String t = o.optString("t", formatVdlPlatform(u));
+                    final String rawT = o.optString("t", formatVdlPlatform(u));
+                    final String t = (rawT != null && rawT.length() > 22) ? (rawT.substring(0, 22).trim() + "...") : rawT;
                     android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                     row.setOrientation(android.widget.LinearLayout.VERTICAL);
                     row.setBackground(makeRefCard(isDark, 16, "#FFFFFF"));
@@ -37349,6 +37350,8 @@ public class MainActivity extends Activity {
             android.widget.LinearLayout p1Acts = new android.widget.LinearLayout(this);
             p1Acts.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             p1Acts.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            p1Acts.setClipChildren(false);
+            p1Acts.setClipToPadding(false);
             p1Acts.setPadding(dpToPx(6), dpToPx(2), 0, 0);
 
             final FrameLayout histBtn = new FrameLayout(this);
@@ -37470,31 +37473,47 @@ public class MainActivity extends Activity {
             errTv.setVisibility(View.GONE);
             inputCard.addView(errTv);
 
-            // Full-width Liquid Blue Pill CTA ("Fetch And Download  →" / Spinner "Fetching...")
-            final android.widget.LinearLayout fetchBtn = new android.widget.LinearLayout(this);
-            fetchBtn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            fetchBtn.setGravity(android.view.Gravity.CENTER);
+            // Full-width Liquid Blue Pill CTA ("Fetch And Download  →" / Spinner "Fetching..." + progress fill)
+            final FrameLayout fetchBtn = new FrameLayout(this);
             fetchBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
+            if (android.os.Build.VERSION.SDK_INT >= 21) {
+                fetchBtn.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(30));
+                    }
+                });
+                fetchBtn.setClipToOutline(true);
+            }
             applyVdlSoftShadow(fetchBtn, 7, accentShadow);
             attachVdlScalePress(fetchBtn, 0.985f);
+
+            final View fetchProgFill = new View(this);
+            fetchProgFill.setBackgroundColor(Color.argb(72, 255, 255, 255));
+            fetchBtn.addView(fetchProgFill, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START));
+
+            android.widget.LinearLayout fetchContent = new android.widget.LinearLayout(this);
+            fetchContent.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            fetchContent.setGravity(android.view.Gravity.CENTER);
 
             final View fetchSpinner = makeVdlSvgIcon("spinner", Color.WHITE, 20);
             fetchSpinner.setVisibility(View.GONE);
             android.widget.LinearLayout.LayoutParams spLp = new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20));
             spLp.rightMargin = dpToPx(9);
-            fetchBtn.addView(fetchSpinner, spLp);
+            fetchContent.addView(fetchSpinner, spLp);
 
             final TextView fetchTv = new TextView(this);
             fetchTv.setText("Fetch And Download");
             fetchTv.setTextColor(Color.WHITE);
             fetchTv.setTextSize(17.5f);
             fetchTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            fetchBtn.addView(fetchTv);
+            fetchContent.addView(fetchTv);
 
             final View fetchArrow = new NativeLineIconView(this, "arrow_right", Color.WHITE, 2.6f);
             android.widget.LinearLayout.LayoutParams faLp = new android.widget.LinearLayout.LayoutParams(dpToPx(21), dpToPx(21));
             faLp.leftMargin = dpToPx(8);
-            fetchBtn.addView(fetchArrow, faLp);
+            fetchContent.addView(fetchArrow, faLp);
+
+            fetchBtn.addView(fetchContent, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             android.widget.LinearLayout.LayoutParams fbLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(60));
@@ -37506,16 +37525,34 @@ public class MainActivity extends Activity {
             spinAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
             spinAnim.setInterpolator(new android.view.animation.LinearInterpolator());
 
+            final android.animation.ValueAnimator fetchProgAnim = android.animation.ValueAnimator.ofFloat(0f, 0.88f);
+            fetchProgAnim.setDuration(4500L);
+            fetchProgAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f));
+            fetchProgAnim.addUpdateListener(anim -> {
+                int w = fetchBtn.getWidth();
+                if (w > 0) {
+                    float frac = (Float) anim.getAnimatedValue();
+                    ViewGroup.LayoutParams lp = fetchProgFill.getLayoutParams();
+                    lp.width = Math.max(0, Math.round(w * frac));
+                    fetchProgFill.setLayoutParams(lp);
+                }
+            });
+
             final java.util.function.Consumer<String> setFetchingUi = (label) -> {
                 if (label != null) {
                     fetchBtn.setEnabled(false);
-                    fetchBtn.setAlpha(0.9f);
+                    fetchBtn.setAlpha(0.95f);
                     fetchTv.setText(label);
                     fetchArrow.setVisibility(View.GONE);
                     fetchSpinner.setVisibility(View.VISIBLE);
                     if (!spinAnim.isStarted()) spinAnim.start();
+                    if (!fetchProgAnim.isStarted()) fetchProgAnim.start();
                 } else {
                     if (spinAnim.isStarted()) spinAnim.cancel();
+                    if (fetchProgAnim.isStarted()) fetchProgAnim.cancel();
+                    ViewGroup.LayoutParams lp = fetchProgFill.getLayoutParams();
+                    lp.width = 0;
+                    fetchProgFill.setLayoutParams(lp);
                     fetchSpinner.setVisibility(View.GONE);
                     fetchSpinner.setRotation(0f);
                     fetchArrow.setVisibility(View.VISIBLE);
