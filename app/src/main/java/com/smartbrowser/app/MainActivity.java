@@ -4887,7 +4887,7 @@ public class MainActivity extends Activity {
                 card.setOrientation(android.widget.LinearLayout.VERTICAL);
                 android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
                 cardBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                cardBg.setCornerRadius(dpToPx(20));
+                cardBg.setCornerRadius(dpToPx(22));
                 cardBg.setColor(cardFill);
                 if (strokePx > 0) {
                     cardBg.setStroke(strokePx, cardStroke);
@@ -4898,17 +4898,21 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 21) {
                     card.setOutlineProvider(new ViewOutlineProvider() {
                         @Override public void getOutline(View view, Outline outline) {
-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(20));
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(22));
                         }
                     });
                     card.setClipToOutline(true);
+                    card.setElevation(dpToPx(dark ? 14 : 12));
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        card.setOutlineAmbientShadowColor(dark ? Color.argb(65, 0, 0, 0) : Color.argb(46, 15, 23, 42));
+                        card.setOutlineSpotShadowColor(dark ? Color.argb(180, 0, 0, 0) : Color.argb(112, 15, 23, 42));
+                    }
                 }
-                applyLiquidElevation(card, dark ? 10 : 8, shadowCol);
 
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(dpToPx(18), dpToPx(14), dpToPx(18), dpToPx(14));
+                row.setPadding(dpToPx(18), dpToPx(17), dpToPx(18), dpToPx(17));
 
                 boolean isFail = "close".equals(iconKind);
                 int iconTint = isFail
@@ -4916,9 +4920,9 @@ public class MainActivity extends Activity {
                     : (dark ? Color.parseColor("#8AB4F8") : Color.parseColor("#0B57D0"));
                 int actTint = isFail ? iconTint : (dark ? Color.parseColor("#8AB4F8") : Color.parseColor("#0B57D0"));
 
-                View ic = new NativeLineIconView(this, iconKind, iconTint, 2.25f);
-                android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22));
-                icLp.rightMargin = dpToPx(14);
+                View ic = new NativeLineIconView(this, iconKind, iconTint, 2.35f);
+                android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(25), dpToPx(25));
+                icLp.rightMargin = dpToPx(15);
                 row.addView(ic, icLp);
 
                 android.widget.LinearLayout txtCol = new android.widget.LinearLayout(this);
@@ -4926,8 +4930,8 @@ public class MainActivity extends Activity {
                 TextView t1 = new TextView(this);
                 t1.setText(titleTxt);
                 t1.setTextColor(ink1);
-                t1.setTextSize(15f);
-                t1.setTypeface(null, android.graphics.Typeface.NORMAL);
+                t1.setTextSize(16.2f);
+                t1.setTypeface(null, android.graphics.Typeface.BOLD);
                 t1.setSingleLine(true);
                 t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 txtCol.addView(t1);
@@ -4936,10 +4940,10 @@ public class MainActivity extends Activity {
                     TextView t2 = new TextView(this);
                     t2.setText(subTxt);
                     t2.setTextColor(ink2);
-                    t2.setTextSize(12.5f);
+                    t2.setTextSize(13.8f);
                     t2.setSingleLine(true);
                     t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    t2.setPadding(0, dpToPx(1), 0, 0);
+                    t2.setPadding(0, dpToPx(2), 0, 0);
                     txtCol.addView(t2);
                 }
                 row.addView(txtCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -4947,9 +4951,9 @@ public class MainActivity extends Activity {
                 TextView actTv = new TextView(this);
                 actTv.setText(actionText);
                 actTv.setTextColor(actTint);
-                actTv.setTextSize(14f);
+                actTv.setTextSize(15.2f);
                 actTv.setTypeface(null, android.graphics.Typeface.BOLD);
-                actTv.setPadding(dpToPx(12), dpToPx(6), dpToPx(4), dpToPx(6));
+                actTv.setPadding(dpToPx(14), dpToPx(8), dpToPx(6), dpToPx(8));
                 attachIosSpringPress(actTv);
                 actTv.setOnClickListener(v -> {
                     if (chromeDlSnackbarHide != null) mainHandler.removeCallbacks(chromeDlSnackbarHide);
@@ -32832,14 +32836,20 @@ public class MainActivity extends Activity {
                 android.widget.LinearLayout pill = new android.widget.LinearLayout(this);
                 pill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 pill.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                pill.setPadding(dpToPx(16), dpToPx(10), dpToPx(18), dpToPx(10));
+                pill.setPadding(dpToPx(18), dpToPx(11), dpToPx(20), dpToPx(11));
                 pill.setBackground(makeIos26GlassDrawable(dk, 99, true));
-                applyLiquidElevation(pill, dk ? 10 : 8, dk ? Color.argb(145, 0, 0, 0) : Color.argb(42, 15, 23, 42));
+                if (Build.VERSION.SDK_INT >= 21) {
+                    pill.setElevation(dpToPx(dk ? 12 : 10));
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        pill.setOutlineAmbientShadowColor(dk ? Color.argb(60, 0, 0, 0) : Color.argb(42, 15, 23, 42));
+                        pill.setOutlineSpotShadowColor(dk ? Color.argb(175, 0, 0, 0) : Color.argb(104, 15, 23, 42));
+                    }
+                }
 
                 TextView tv = new TextView(this);
                 tv.setText(text);
                 tv.setTextColor(dk ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
-                tv.setTextSize(13.2f);
+                tv.setTextSize(14.2f);
                 tv.setTypeface(null, android.graphics.Typeface.BOLD);
                 tv.setIncludeFontPadding(false);
                 tv.setMaxLines(2);
