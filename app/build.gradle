@@ -10,8 +10,8 @@ android {
         applicationId "com.smartbrowser.app"
         minSdk 26
         targetSdk 37
-        versionCode 268
-        versionName "2.2.44"
+        versionCode 269
+        versionName "2.2.45"
     }
 
     signingConfigs {

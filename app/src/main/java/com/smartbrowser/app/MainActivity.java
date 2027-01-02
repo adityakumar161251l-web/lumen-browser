@@ -36189,46 +36189,57 @@ public class MainActivity extends Activity {
         long[] head = probeMediaHead(url, refUrl, ua, isAudioRow);
         if (head[1] == 0L) return head;
         if (head[0] > 0L) return head;
-        java.net.HttpURLConnection conn = null;
-        try {
-            String clean = stripByteRangeParams(url);
-            conn = (java.net.HttpURLConnection) new java.net.URL(clean).openConnection();
-            conn.setRequestMethod("GET");
-            conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(3500);
-            conn.setReadTimeout(3500);
-            conn.setRequestProperty("Range", "bytes=0-0");
-            conn.setRequestProperty("Accept-Encoding", "identity");
-            if (ua != null && !ua.isEmpty()) conn.setRequestProperty("User-Agent", ua);
-            if (refUrl != null && refUrl.startsWith("http")) conn.setRequestProperty("Referer", refUrl);
+        String clean = stripByteRangeParams(url);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            java.net.HttpURLConnection conn = null;
             try {
-                String ck = android.webkit.CookieManager.getInstance().getCookie(clean);
-                if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
-            } catch (Throwable ignored) {}
-            int code = conn.getResponseCode();
-            if (code >= 400) {
-                // Reject 403/404/410/5xx error pages so their small error body size (e.g. 282 B) is never shown as a video
-                return new long[]{ -1L, 0L };
-            }
-            if (code < 200 || code >= 300) {
-                return head;
-            }
-            String ct = conn.getContentType();
-            boolean badType = SmartVideoExtractHelper.isBadMediaContentType(ct, isAudioRow);
-            if (badType) return new long[]{ -1L, 0L };
-            String cr = conn.getHeaderField("Content-Range");
-            if (cr != null && cr.contains("/")) {
-                String tot = cr.substring(cr.lastIndexOf('/') + 1).trim();
-                if (!"*".equals(tot)) {
-                    long parsed = Long.parseLong(tot);
-                    if (parsed > 0L) return new long[]{ parsed, 1L };
+                conn = (java.net.HttpURLConnection) new java.net.URL(clean).openConnection();
+                conn.setRequestMethod("GET");
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(3500);
+                conn.setReadTimeout(3500);
+                conn.setRequestProperty("Range", "bytes=0-0");
+                conn.setRequestProperty("Accept-Encoding", "identity");
+                if (ua != null && !ua.isEmpty()) conn.setRequestProperty("User-Agent", ua);
+                if (attempt == 0 && refUrl != null && refUrl.startsWith("http")) {
+                    conn.setRequestProperty("Referer", refUrl);
                 }
+                try {
+                    String ck = android.webkit.CookieManager.getInstance().getCookie(clean);
+                    if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                } catch (Throwable ignored) {}
+                int code = conn.getResponseCode();
+                if ((code == 403 || code == 401) && attempt == 0 && refUrl != null && !refUrl.isEmpty()) {
+                    conn.disconnect();
+                    conn = null;
+                    continue;
+                }
+                if (code >= 400) {
+                    // Reject 403/404/410/5xx error pages so their small error body size (e.g. 282 B) is never shown as a video
+                    return new long[]{ -1L, 0L };
+                }
+                if (code < 200 || code >= 300) {
+                    return head;
+                }
+                String ct = conn.getContentType();
+                boolean badType = SmartVideoExtractHelper.isBadMediaContentType(ct, isAudioRow);
+                if (badType) return new long[]{ -1L, 0L };
+                String cr = conn.getHeaderField("Content-Range");
+                if (cr != null && cr.contains("/")) {
+                    String tot = cr.substring(cr.lastIndexOf('/') + 1).trim();
+                    if (!"*".equals(tot)) {
+                        long parsed = Long.parseLong(tot);
+                        if (parsed > 0L) return new long[]{ parsed, 1L };
+                    }
+                }
+                long len = conn.getContentLengthLong();
+                if (len > 0L) return new long[]{ len, 1L };
+                break;
+            } catch (Throwable ignored) {
+                break;
+            } finally {
+                if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
             }
-            long len = conn.getContentLengthLong();
-            if (len > 0L) return new long[]{ len, 1L };
-        } catch (Throwable ignored) {
-        } finally {
-            if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
         }
         return head;
     }
@@ -38115,6 +38126,7 @@ public class MainActivity extends Activity {
                     ctaBtn.setEnabled(true);
                     ctaBtn.setAlpha(1f);
                 } else {
+                    metaTv.setText(curPlatformRef[0] + " · " + (audioMode[0] ? "No separate audio" : "No video stream"));
                     ctaBtn.setBackground(makeRoundBg(ctaIdleBg, 99, ctaIdleBorder, isDark ? 1 : 0));
                     ctaChkIcon.setVisibility(View.GONE);
                     ctaDlIcon.setVisibility(View.VISIBLE);
@@ -39570,6 +39582,18 @@ public class MainActivity extends Activity {
             sheet.addView(sc, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             final FrameLayout hubWrap = wrapFloatingSheet(sheet);
+            attachIosSheetDragDismiss(hubDlg, sheet, handle, hdr);
+            hubDlg.setContentView(hubWrap);
+            attachPredictiveBack(hubDlg, sheet, false);
+            attachIosSheetWindowSetup(hubDlg, hubWrap, sheet, isDark);
+            hubDlg.show();
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "openSmartAddonsHubDialog failed", t);
+        }
+    }
+
+}
+      final FrameLayout hubWrap = wrapFloatingSheet(sheet);
             attachIosSheetDragDismiss(hubDlg, sheet, handle, hdr);
             hubDlg.setContentView(hubWrap);
             attachPredictiveBack(hubDlg, sheet, false);
