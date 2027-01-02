@@ -5017,6 +5017,7 @@ public class MainActivity extends Activity {
             String effectiveUa = (userAgent != null && !userAgent.isEmpty()) ? userAgent : getActiveWebViewUserAgent();
             SmartDownloadManager.DownloadItem item = SmartDownloadManager.getInstance(this)
                 .enqueue(url, effectiveUa, cookies != null ? cookies : "", mimeType, fileName, contentLength, referer);
+            if (item == null) return;
             String ref = "smart:" + item.id;
             // v85: SmartDownloadManager already tracks all downloads natively
         } catch (Exception e) {
@@ -28433,7 +28434,7 @@ public class MainActivity extends Activity {
         if (rawUrl == null || rawUrl.length() < 12) return null;
         String low = rawUrl.toLowerCase(java.util.Locale.US);
         if (!low.startsWith("http://") && !low.startsWith("https://")) return null;
-        if (low.contains("googlevideo.com") || low.contains("youtube.com")) return null;
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(rawUrl)) return null;
         String pathLow = getUrlPathLower(rawUrl);
         if (pathLow.endsWith(".ts") && !low.contains(".m3u8")) return null;
         if (pathLow.endsWith(".m4s") || low.contains(".m4s?")) return null;
@@ -29872,6 +29873,12 @@ public class MainActivity extends Activity {
     }
 
     private void downloadAndMuxDashMp4(final String rawVideoUrl, final String rawAudioUrl, final String suggestedName, final String customReferer) {
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(rawVideoUrl)
+            || SmartStreamParserHelper.isBlockedYouTubeUrl(rawAudioUrl)
+            || SmartStreamParserHelper.isBlockedYouTubeUrl(customReferer)) {
+            showIosToast("YouTube video downloads are not supported");
+            return;
+        }
         final String videoUrl = stripByteRangeParams(rawVideoUrl);
         final String audioUrl = (rawAudioUrl != null && !rawAudioUrl.isEmpty()) ? stripByteRangeParams(rawAudioUrl) : null;
         final String refererUrl = (customReferer != null && customReferer.startsWith("http")) ? customReferer : getActiveHttpReferer();
@@ -29893,7 +29900,7 @@ public class MainActivity extends Activity {
             android.media.MediaMuxer muxer = null;
             boolean muxStarted = false;
             try {
-                boolean vOk = downloadUrlToTempFile(videoUrl, vidTmp, refererUrl, ua, 300L * 1024L * 1024L, dlMgr, dlItem);
+                boolean vOk = downloadUrlToTempFile(videoUrl, vidTmp, refererUrl, ua, 1536L * 1024L * 1024L, dlMgr, dlItem);
                 if (dlItem != null && dlItem.cancelRequested) {
                     dlMgr.failExternalStreamDownload(dlItem, "Cancelled");
                     return;
@@ -29903,7 +29910,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> showIosToast("Video stream unavailable or too small"));
                     return;
                 }
-                boolean aOk = (audioUrl != null) && downloadUrlToTempFile(audioUrl, audTmp, refererUrl, ua, 80L * 1024L * 1024L, null, null) && audTmp.length() >= 1024L;
+                boolean aOk = (audioUrl != null) && downloadUrlToTempFile(audioUrl, audTmp, refererUrl, ua, 300L * 1024L * 1024L, null, null) && audTmp.length() >= 1024L;
                 if (!aOk) {
                     if (dlItem != null) {
                         dlMgr.finishExternalStreamDownload(dlItem, vidTmp, "video/mp4");
@@ -30072,12 +30079,17 @@ public class MainActivity extends Activity {
     }
 
     private void handleDirectVideoAssistantDownloadEx(final String rawUrl, final String assetIdRaw, final String rawAudioUrl, final long playTs) {
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(rawUrl)
+            || SmartStreamParserHelper.isBlockedYouTubeUrl(nativeCurrentPageUrl)) {
+            showIosToast("YouTube video downloads are not supported");
+            return;
+        }
         final String baseName = "SmartVideo_" + System.currentTimeMillis() + ".mp4";
         final String assetId = assetIdRaw != null ? assetIdRaw.trim() : "";
-        final String directAudio = (rawAudioUrl != null && rawAudioUrl.startsWith("http") && !rawAudioUrl.contains("googlevideo.com"))
+        final String directAudio = (rawAudioUrl != null && rawAudioUrl.startsWith("http") && !SmartStreamParserHelper.isBlockedYouTubeUrl(rawAudioUrl))
             ? stripByteRangeParams(rawAudioUrl) : "";
         String cleanDirect = "";
-        if (rawUrl != null && rawUrl.startsWith("http") && !rawUrl.contains("googlevideo.com")) {
+        if (rawUrl != null && rawUrl.startsWith("http") && !SmartStreamParserHelper.isBlockedYouTubeUrl(rawUrl)) {
             String cand = stripByteRangeParams(rawUrl);
             String cls = classifyMediaUrl(cand);
             if (!"AUDIO".equals(cls)) cleanDirect = cand;
@@ -30279,6 +30291,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < variants.size(); i++) {
                 final String label = variants.get(i)[0];
                 final String vUrl = variants.get(i)[1];
+                final String audUrl = variants.get(i).length > 3 ? variants.get(i)[3] : "";
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -30297,7 +30310,7 @@ public class MainActivity extends Activity {
 
                 row.setOnClickListener(v -> {
                     qDlg.dismiss();
-                    startHlsSegmentDownload(vUrl, suggestedName, refUrl, originHdr, cookieHdr);
+                    startHlsSegmentDownload(vUrl, audUrl, suggestedName, refUrl, originHdr, cookieHdr);
                 });
                 android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -30307,20 +30320,25 @@ public class MainActivity extends Activity {
             qDlg.show();
         } catch (Throwable e) {
             if (!variants.isEmpty()) {
-                startHlsSegmentDownload(variants.get(0)[1], suggestedName, refUrl, originHdr, cookieHdr);
+                String audUrl = variants.get(0).length > 3 ? variants.get(0)[3] : "";
+                startHlsSegmentDownload(variants.get(0)[1], audUrl, suggestedName, refUrl, originHdr, cookieHdr);
             }
         }
     }
 
     private void downloadHlsStreamToFile(final String m3u8Url, final String suggestedName) {
-        downloadHlsStreamToFile(m3u8Url, suggestedName, null);
+        downloadHlsStreamToFile(m3u8Url, suggestedName, null, null);
     }
 
     private void downloadHlsStreamToFile(final String m3u8Url, final String suggestedName, final String customReferer) {
+        downloadHlsStreamToFile(m3u8Url, suggestedName, customReferer, null);
+    }
+
+    private void downloadHlsStreamToFile(final String m3u8Url, final String suggestedName,
+                                         final String customReferer, final String pairedAudioPlaylistUrl) {
         if (m3u8Url == null || !m3u8Url.startsWith("http")) return;
-        String low = m3u8Url.toLowerCase(java.util.Locale.US);
-        if (low.contains("youtube.com") || low.contains("googlevideo.com") || low.contains("youtu.be")) {
-            showIosToast("YouTube downloads are not supported");
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(m3u8Url) || SmartStreamParserHelper.isBlockedYouTubeUrl(customReferer)) {
+            showIosToast("YouTube video downloads are not supported");
             return;
         }
         final String refUrl = (customReferer != null && customReferer.startsWith("http"))
@@ -30346,52 +30364,25 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> showIosToast("Could not load stream playlist"));
                     return;
                 }
-                if (text.contains("#EXT-X-KEY") && !text.contains("METHOD=NONE")) {
-                    runOnUiThread(() -> showIosToast("Protected/encrypted stream cannot be downloaded"));
+                SmartStreamParserHelper.HlsMasterPlaylist master = SmartStreamParserHelper.parseHlsMaster(text, m3u8Url);
+                if (master.hasUnsupportedDrm) {
+                    runOnUiThread(() -> showIosToast("DRM-protected stream cannot be downloaded"));
                     return;
                 }
-                // Master playlist -> parse variants and let user choose quality if >1
-                if (text.contains("#EXT-X-STREAM-INF")) {
+                if (master.isMaster && !master.variants.isEmpty()) {
                     final java.util.ArrayList<String[]> variants = new java.util.ArrayList<>();
-                    String[] lines = text.split("\\r?\\n");
-                    long curBw = 0L;
-                    String curRes = "";
-                    for (String ln : lines) {
-                        String t = ln.trim();
-                        if (t.startsWith("#EXT-X-STREAM-INF")) {
-                            curBw = 0L;
-                            curRes = "";
-                            int bi = t.indexOf("BANDWIDTH=");
-                            if (bi >= 0) {
-                                String num = t.substring(bi + 10).split("[,\\s]")[0];
-                                try { curBw = Long.parseLong(num); } catch (Throwable ignored) {}
-                            }
-                            java.util.regex.Matcher rm = java.util.regex.Pattern.compile("RESOLUTION=(\\d+)x(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
-                            if (rm.find()) {
-                                try {
-                                    int rw = Integer.parseInt(rm.group(1));
-                                    int rh = Integer.parseInt(rm.group(2));
-                                    curRes = Math.min(rw, rh) + "p";
-                                } catch (Throwable ignored) { curRes = rm.group(2) + "p"; }
-                            }
-                        } else if (!t.isEmpty() && !t.startsWith("#")) {
-                            String vUrl = new java.net.URL(new java.net.URL(m3u8Url), t).toString();
-                            String label = !curRes.isEmpty() ? (curRes + " (" + Math.max(1, curBw / 1000) + " kbps)") : (Math.max(1, curBw / 1000) + " kbps");
-                            variants.add(new String[]{ label, vUrl, String.valueOf(curBw) });
-                            curBw = 0L;
-                            curRes = "";
-                        }
+                    for (SmartStreamParserHelper.HlsVariant hv : master.variants) {
+                        variants.add(new String[]{ hv.label, hv.url, String.valueOf(hv.bandwidth), hv.audioUrl });
                     }
-                    variants.sort((a, b) -> Long.compare(Long.parseLong(b[2]), Long.parseLong(a[2])));
                     if (variants.size() > 1) {
                         runOnUiThread(() -> openHlsQualityPickerSheet(variants, suggestedName, refUrl, originHdr, cookieHdr));
                         return;
-                    } else if (variants.size() == 1) {
-                        startHlsSegmentDownload(variants.get(0)[1], suggestedName, refUrl, originHdr, cookieHdr);
+                    } else {
+                        startHlsSegmentDownload(variants.get(0)[1], variants.get(0)[3], suggestedName, refUrl, originHdr, cookieHdr);
                         return;
                     }
                 }
-                downloadHlsMediaPlaylistNow(m3u8Url, text, suggestedName, refUrl, originHdr, cookieHdr);
+                downloadHlsMediaPlaylistNow(m3u8Url, text, pairedAudioPlaylistUrl, suggestedName, refUrl, originHdr, cookieHdr);
             } catch (Throwable t) {
                 android.util.Log.w("SmartAddons", "downloadHlsStreamToFile failed", t);
                 runOnUiThread(() -> showIosToast("HLS stream download failed"));
@@ -30401,6 +30392,12 @@ public class MainActivity extends Activity {
 
     private void startHlsSegmentDownload(final String mediaPlaylistUrl, final String suggestedName,
                                          final String refUrl, final String originHdr, final String cookieHdr) {
+        startHlsSegmentDownload(mediaPlaylistUrl, null, suggestedName, refUrl, originHdr, cookieHdr);
+    }
+
+    private void startHlsSegmentDownload(final String mediaPlaylistUrl, final String audioPlaylistUrl,
+                                         final String suggestedName, final String refUrl,
+                                         final String originHdr, final String cookieHdr) {
         ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
         if (pool == null || pool.isShutdown()) return;
         pool.execute(() -> {
@@ -30409,13 +30406,219 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showIosToast("Could not load selected quality stream"));
                 return;
             }
-            downloadHlsMediaPlaylistNow(mediaPlaylistUrl, text, suggestedName, refUrl, originHdr, cookieHdr);
+            downloadHlsMediaPlaylistNow(mediaPlaylistUrl, text, audioPlaylistUrl, suggestedName, refUrl, originHdr, cookieHdr);
         });
     }
 
     private void downloadHlsMediaPlaylistNow(final String mediaPlaylistUrl, final String text,
                                              final String suggestedName, final String refUrl,
                                              final String originHdr, final String cookieHdr) {
+        downloadHlsMediaPlaylistNow(mediaPlaylistUrl, text, null, suggestedName, refUrl, originHdr, cookieHdr);
+    }
+
+    private byte[] fetchBytesRangeWithHeaders(String url, String refUrl, String originHdr, String cookieHdr,
+                                              long rangeStart, long rangeLength) {
+        String ua = (mobileUa != null && !mobileUa.isEmpty())
+            ? mobileUa
+            : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+        for (int attempt = 0; attempt < 3; attempt++) {
+            java.net.HttpURLConnection conn = null;
+            try {
+                String cur = url;
+                for (int hop = 0; hop < 5; hop++) {
+                    conn = (java.net.HttpURLConnection) new java.net.URL(cur).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(18000);
+                    conn.setRequestProperty("User-Agent", ua);
+                    conn.setRequestProperty("Accept", "*/*");
+                    if (attempt < 2) {
+                        if (refUrl != null && !refUrl.isEmpty()) conn.setRequestProperty("Referer", refUrl);
+                        if (originHdr != null && !originHdr.isEmpty()) conn.setRequestProperty("Origin", originHdr);
+                    }
+                    if (rangeLength > 0) {
+                        long end = rangeStart + rangeLength - 1L;
+                        conn.setRequestProperty("Range", "bytes=" + rangeStart + "-" + end);
+                    }
+                    String ck = cookieHdr;
+                    try {
+                        String hostCk = android.webkit.CookieManager.getInstance().getCookie(cur);
+                        if (hostCk != null && !hostCk.isEmpty()) ck = hostCk;
+                    } catch (Throwable ignored) {}
+                    if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                    int code = conn.getResponseCode();
+                    if (code >= 300 && code < 400) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        conn = null;
+                        if (loc == null || loc.isEmpty()) return null;
+                        cur = new java.net.URL(new java.net.URL(cur), loc).toString();
+                        continue;
+                    }
+                    if ((code == 403 || code == 401 || code == 429 || code >= 500) && attempt < 2) {
+                        conn.disconnect();
+                        conn = null;
+                        try { Thread.sleep(250L * (attempt + 1)); } catch (InterruptedException ie) { return null; }
+                        break;
+                    }
+                    if (code < 200 || code >= 300) return null;
+                    java.io.InputStream is = conn.getInputStream();
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n;
+                    long total = 0L;
+                    while ((n = is.read(buf)) > 0) {
+                        total += n;
+                        if (total > 24L * 1024L * 1024L) {
+                            is.close();
+                            return null;
+                        }
+                        bos.write(buf, 0, n);
+                    }
+                    is.close();
+                    return bos.toByteArray();
+                }
+            } catch (Throwable ignored) {
+                if (attempt < 2) {
+                    try { Thread.sleep(250L * (attempt + 1)); } catch (InterruptedException ie) { return null; }
+                }
+            } finally {
+                if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
+            }
+        }
+        return null;
+    }
+
+    private byte[] downloadAndMaybeDecryptHlsSegment(SmartStreamParserHelper.HlsSegment seg,
+                                                     String refUrl, String originHdr, String cookieHdr,
+                                                     java.util.concurrent.ConcurrentHashMap<String, byte[]> keyCache) {
+        byte[] raw = fetchBytesRangeWithHeaders(seg.url, refUrl, originHdr, cookieHdr, seg.byteRangeStart, seg.byteRangeLength);
+        if (raw == null || raw.length == 0) return null;
+        if (seg.key != null && seg.key.isAes128()) {
+            try {
+                byte[] keyBytes = keyCache.get(seg.key.uri);
+                if (keyBytes == null) {
+                    keyBytes = fetchBytesRangeWithHeaders(seg.key.uri, refUrl, originHdr, cookieHdr, 0L, -1L);
+                    if (keyBytes == null || keyBytes.length != 16) return null;
+                    keyCache.put(seg.key.uri, keyBytes);
+                }
+                byte[] iv = (seg.key.ivHex != null && !seg.key.ivHex.isEmpty())
+                    ? SmartStreamParserHelper.parseHexIv(seg.key.ivHex)
+                    : SmartStreamParserHelper.computeSequenceIv(seg.sequenceNumber);
+                return SmartStreamParserHelper.decryptAes128Cbc(raw, keyBytes, iv);
+            } catch (Throwable t) {
+                android.util.Log.w("SmartAddons", "AES-128 segment decrypt failed", t);
+                return null;
+            }
+        }
+        return raw;
+    }
+
+    private int downloadHlsPlaylistToFileParallel(final SmartStreamParserHelper.HlsMediaPlaylist playlist,
+                                                  final java.io.File outFile,
+                                                  final String refUrl, final String originHdr, final String cookieHdr,
+                                                  final SmartDownloadManager dm, final SmartDownloadManager.DownloadItem dlItem,
+                                                  final android.app.NotificationManager nm, final String notifChannel,
+                                                  final int notifId, final String outName, final String stageLabel) throws Exception {
+        final int totalSegs = playlist.segments.size();
+        if (totalSegs <= 0) return 0;
+
+        final java.util.concurrent.ConcurrentHashMap<String, byte[]> keyCache = new java.util.concurrent.ConcurrentHashMap<>();
+        final int threads = Math.min(4, Math.max(1, totalSegs));
+        final java.util.concurrent.ExecutorService segPool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        final int windowSize = threads + 2;
+        final java.util.LinkedList<java.util.concurrent.Future<byte[]>> window = new java.util.LinkedList<>();
+
+        java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile);
+        int okSegs = 0;
+        int lastMapIdx = -1;
+        long lastNotifMs = 0L;
+        long startMs = System.currentTimeMillis();
+        int nextSubmit = 0;
+        int nextWrite = 0;
+
+        try {
+            while (nextWrite < totalSegs) {
+                if (dlItem != null && dlItem.cancelRequested) break;
+                while (nextSubmit < totalSegs && window.size() < windowSize) {
+                    final SmartStreamParserHelper.HlsSegment seg = playlist.segments.get(nextSubmit++);
+                    window.addLast(segPool.submit(() -> downloadAndMaybeDecryptHlsSegment(seg, refUrl, originHdr, cookieHdr, keyCache)));
+                }
+                java.util.concurrent.Future<byte[]> head = window.pollFirst();
+                if (head == null) break;
+                byte[] segBytes = null;
+                try {
+                    segBytes = head.get();
+                } catch (Throwable ignored) {}
+                SmartStreamParserHelper.HlsSegment curSeg = playlist.segments.get(nextWrite);
+                if (segBytes != null && segBytes.length > 0) {
+                    if (curSeg.initMapIndex >= 0 && curSeg.initMapIndex != lastMapIdx && curSeg.initMapIndex < playlist.initMaps.size()) {
+                        SmartStreamParserHelper.HlsInitMap map = playlist.initMaps.get(curSeg.initMapIndex);
+                        byte[] initBytes = fetchBytesRangeWithHeaders(map.url, refUrl, originHdr, cookieHdr, map.byteRangeStart, map.byteRangeLength);
+                        if (initBytes != null && initBytes.length > 0) {
+                            if (map.key != null && map.key.isAes128()) {
+                                try {
+                                    byte[] k = keyCache.get(map.key.uri);
+                                    if (k == null) {
+                                        k = fetchBytesRangeWithHeaders(map.key.uri, refUrl, originHdr, cookieHdr, 0L, -1L);
+                                        if (k != null && k.length == 16) keyCache.put(map.key.uri, k);
+                                    }
+                                    if (k != null && k.length == 16) {
+                                        byte[] iv = (map.key.ivHex != null && !map.key.ivHex.isEmpty())
+                                            ? SmartStreamParserHelper.parseHexIv(map.key.ivHex)
+                                            : SmartStreamParserHelper.computeSequenceIv(0L);
+                                        initBytes = SmartStreamParserHelper.decryptAes128Cbc(initBytes, k, iv);
+                                    }
+                                } catch (Throwable ignored) {}
+                            }
+                            fos.write(initBytes);
+                            lastMapIdx = curSeg.initMapIndex;
+                        }
+                    }
+                    fos.write(segBytes);
+                    okSegs++;
+                }
+                nextWrite++;
+                long nowMs = System.currentTimeMillis();
+                if (nowMs - lastNotifMs >= 650L || nextWrite == totalSegs) {
+                    lastNotifMs = nowMs;
+                    int pct = Math.round((nextWrite * 100f) / totalSegs);
+                    try { fos.flush(); } catch (Throwable ignored) {}
+                    long bytesNow = outFile.length();
+                    long estTotal = Math.max(bytesNow, (long) (bytesNow * ((double) totalSegs / Math.max(1, nextWrite))));
+                    long elapsedMs = Math.max(200L, nowMs - startMs);
+                    long speedBps = (bytesNow * 1000L) / elapsedMs;
+                    long etaSec = speedBps > 0 ? Math.max(0L, (estTotal - bytesNow) / speedBps) : -1L;
+                    if (dlItem != null && dm != null && "video".equals(stageLabel)) {
+                        dm.updateExternalStreamProgress(dlItem, bytesNow, estTotal, speedBps, etaSec);
+                    }
+                    if (nm != null) {
+                        try {
+                            android.app.Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
+                                ? new android.app.Notification.Builder(MainActivity.this, notifChannel)
+                                : new android.app.Notification.Builder(MainActivity.this);
+                            nb.setContentTitle(outName)
+                              .setContentText("Downloading " + stageLabel + " " + pct + "% (" + nextWrite + "/" + totalSegs + ")")
+                              .setSmallIcon(R.drawable.ic_stat_smart_browser)
+                              .setProgress(100, pct, false)
+                              .setOnlyAlertOnce(true)
+                              .setOngoing(true);
+                            nm.notify(notifId, nb.build());
+                        } catch (Throwable ignored) {}
+                    }
+                }
+            }
+        } finally {
+            segPool.shutdownNow();
+            try { fos.flush(); } catch (Throwable ignored) {}
+            try { fos.close(); } catch (Throwable ignored) {}
+        }
+        return okSegs;
+    }
+
+    private void downloadHlsMediaPlaylistNow(final String mediaPlaylistUrl, final String text,
+                                             final String audioPlaylistUrl, final String suggestedName,
+                                             final String refUrl, final String originHdr, final String cookieHdr) {
         final String notifChannel = "smart_hls_dl_v1";
         final int notifId = 5201 + (int) (System.currentTimeMillis() % 500);
         android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -30427,30 +30630,21 @@ public class MainActivity extends Activity {
                 nm.createNotificationChannel(ch);
             }
         } catch (Throwable ignored) {}
+        java.io.File vidTmp = null;
+        java.io.File audTmp = null;
         try {
-            if (text.contains("#EXT-X-KEY") && !text.contains("METHOD=NONE")) {
-                runOnUiThread(() -> showIosToast("Protected/encrypted stream cannot be downloaded"));
+            SmartStreamParserHelper.HlsMediaPlaylist playlist = SmartStreamParserHelper.parseHlsMediaPlaylist(text, mediaPlaylistUrl);
+            if (playlist.hasUnsupportedDrm) {
+                runOnUiThread(() -> showIosToast("DRM-protected stream cannot be downloaded"));
                 return;
             }
-            java.net.URL base = new java.net.URL(mediaPlaylistUrl);
-            String initMapUrl = null;
-            java.util.ArrayList<String> segs = new java.util.ArrayList<>();
-            for (String ln : text.split("\\r?\\n")) {
-                String t = ln.trim();
-                if (t.startsWith("#EXT-X-MAP:")) {
-                    java.util.regex.Matcher mm = java.util.regex.Pattern.compile("URI=\"([^\"]+)\"").matcher(t);
-                    if (mm.find()) initMapUrl = new java.net.URL(base, mm.group(1)).toString();
-                } else if (!t.isEmpty() && !t.startsWith("#")) {
-                    segs.add(new java.net.URL(base, t).toString());
-                }
-            }
-            if (segs.isEmpty()) {
+            if (playlist.segments.isEmpty()) {
                 runOnUiThread(() -> showIosToast("No video segments found in stream"));
                 return;
             }
-            final boolean isFmp4 = (initMapUrl != null) || segs.get(0).toLowerCase(java.util.Locale.US).contains(".m4s");
-            final int totalSegs = Math.min(segs.size(), 3600);
-            final boolean truncated = segs.size() > totalSegs;
+            final boolean isFmp4 = playlist.isFmp4;
+            final int totalSegs = playlist.segments.size();
+            final boolean truncated = playlist.truncated;
             String baseName = (suggestedName != null && !suggestedName.isEmpty() ? suggestedName : ("SmartVideo_" + System.currentTimeMillis()))
                 .replaceAll("[^a-zA-Z0-9._-]", "_");
             String lowBase = baseName.toLowerCase(java.util.Locale.US);
@@ -30463,81 +30657,64 @@ public class MainActivity extends Activity {
             final SmartDownloadManager dm = SmartDownloadManager.getInstance(MainActivity.this);
             final SmartDownloadManager.DownloadItem dlItem = dm.beginExternalStreamDownload(mediaPlaylistUrl, outName, outMime);
 
-            runOnUiThread(() -> showIosToast("Downloading video (" + totalSegs + " parts)..."));
+            boolean hasAes = false;
+            for (SmartStreamParserHelper.HlsSegment s : playlist.segments) {
+                if (s.key != null && s.key.isAes128()) { hasAes = true; break; }
+            }
+            final String startToast = hasAes
+                ? ("Downloading encrypted HLS (" + totalSegs + " parts)...")
+                : ("Downloading video (" + totalSegs + " parts)...");
+            runOnUiThread(() -> showIosToast(startToast));
 
-            java.io.File tmp = new java.io.File(getCacheDir(), outName);
-            java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp);
-            byte[] buf = new byte[16384];
-            if (initMapUrl != null) {
-                downloadSegmentWithHeaders(initMapUrl, refUrl, originHdr, cookieHdr, fos, buf);
-            }
-            int okSegs = 0;
-            long lastNotifMs = 0L;
-            long startMs = System.currentTimeMillis();
-            boolean cancelled = false;
-            for (int i = 0; i < totalSegs; i++) {
-                if (dlItem != null && dlItem.cancelRequested) {
-                    cancelled = true;
-                    break;
-                }
-                boolean segOk = false;
-                for (int attempt = 0; attempt < 2 && !segOk; attempt++) {
-                    segOk = downloadSegmentWithHeaders(segs.get(i), refUrl, originHdr, cookieHdr, fos, buf);
-                }
-                if (segOk) okSegs++;
-                long nowMs = System.currentTimeMillis();
-                if (nowMs - lastNotifMs >= 700L || i == totalSegs - 1) {
-                    lastNotifMs = nowMs;
-                    int pct = Math.round(((i + 1) * 100f) / totalSegs);
-                    try { fos.flush(); } catch (Throwable ignored) {}
-                    long bytesNow = tmp.length();
-                    long estTotal = Math.max(bytesNow, (long) (bytesNow * ((double) totalSegs / Math.max(1, i + 1))));
-                    long elapsedMs = Math.max(200L, nowMs - startMs);
-                    long speedBps = (bytesNow * 1000L) / elapsedMs;
-                    long etaSec = speedBps > 0 ? Math.max(0L, (estTotal - bytesNow) / speedBps) : -1L;
-                    if (dlItem != null) {
-                        dm.updateExternalStreamProgress(dlItem, bytesNow, estTotal, speedBps, etaSec);
-                    }
-                    if (nm != null) {
-                        try {
-                            android.app.Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
-                                ? new android.app.Notification.Builder(MainActivity.this, notifChannel)
-                                : new android.app.Notification.Builder(MainActivity.this);
-                            nb.setContentTitle(outName)
-                              .setContentText("Downloading video " + pct + "% (" + (i + 1) + "/" + totalSegs + ")")
-                              .setSmallIcon(R.drawable.ic_stat_smart_browser)
-                              .setProgress(100, pct, false)
-                              .setOnlyAlertOnce(true)
-                              .setOngoing(true);
-                            nm.notify(notifId, nb.build());
-                        } catch (Throwable ignored) {}
-                    }
-                }
-            }
-            fos.flush();
-            fos.close();
-            if (nm != null) {
-                try { nm.cancel(notifId); } catch (Throwable ignored) {}
-            }
-            if (cancelled) {
-                try { tmp.delete(); } catch (Throwable ignored) {}
-                if (dlItem != null) dm.failExternalStreamDownload(dlItem, "Cancelled");
+            vidTmp = new java.io.File(getCacheDir(), "hls_v_" + System.currentTimeMillis() + ext);
+            int okSegs = downloadHlsPlaylistToFileParallel(
+                playlist, vidTmp, refUrl, originHdr, cookieHdr, dm, dlItem, nm, notifChannel, notifId, outName, "video");
+
+            if (dlItem != null && dlItem.cancelRequested) {
+                if (nm != null) try { nm.cancel(notifId); } catch (Throwable ignored) {}
+                try { vidTmp.delete(); } catch (Throwable ignored) {}
+                dm.failExternalStreamDownload(dlItem, "Cancelled");
                 return;
             }
-            if (okSegs == 0 || tmp.length() < 1024) {
-                try { tmp.delete(); } catch (Throwable ignored) {}
+            if (okSegs == 0 || vidTmp.length() < 1024) {
+                if (nm != null) try { nm.cancel(notifId); } catch (Throwable ignored) {}
+                try { vidTmp.delete(); } catch (Throwable ignored) {}
                 if (dlItem != null) dm.failExternalStreamDownload(dlItem, "Stream download failed");
                 runOnUiThread(() -> showIosToast("HLS stream download failed"));
                 return;
             }
-            // Remux fragmented fMP4 / MPEG-TS into a standard seekable MP4 (fixes Google Photos 0:00 seek lock)
-            java.io.File finalFile = tmp;
+
+            // Download separate HLS #EXT-X-MEDIA:TYPE=AUDIO playlist if paired
+            boolean hasSeparateAudio = false;
+            if (audioPlaylistUrl != null && audioPlaylistUrl.startsWith("http")) {
+                String audText = fetchTextUrlSimple(audioPlaylistUrl, refUrl, originHdr, cookieHdr);
+                if (audText != null && !audText.isEmpty()) {
+                    SmartStreamParserHelper.HlsMediaPlaylist audPl = SmartStreamParserHelper.parseHlsMediaPlaylist(audText, audioPlaylistUrl);
+                    if (!audPl.hasUnsupportedDrm && !audPl.segments.isEmpty()) {
+                        String audExt = audPl.isFmp4 ? ".mp4" : ".ts";
+                        audTmp = new java.io.File(getCacheDir(), "hls_a_" + System.currentTimeMillis() + audExt);
+                        int aOk = downloadHlsPlaylistToFileParallel(
+                            audPl, audTmp, refUrl, originHdr, cookieHdr, dm, dlItem, nm, notifChannel, notifId, outName, "audio");
+                        hasSeparateAudio = (aOk > 0 && audTmp.length() > 1024);
+                    }
+                }
+            }
+
+            if (nm != null) {
+                try { nm.cancel(notifId); } catch (Throwable ignored) {}
+            }
+
+            // Remux (and mux separate audio if present) into a standard seekable MP4
+            java.io.File finalFile = vidTmp;
             String finalOutName = outName;
             String finalOutMime = outMime;
             java.io.File remuxFile = new java.io.File(getCacheDir(), "remux_" + System.currentTimeMillis() + ".mp4");
-            if (remuxToSeekableMp4(tmp, remuxFile)) {
+            boolean remuxOk = hasSeparateAudio
+                ? remuxVideoAndAudioToMp4(vidTmp, audTmp, remuxFile)
+                : remuxToSeekableMp4(vidTmp, remuxFile);
+            if (remuxOk) {
                 finalFile = remuxFile;
-                try { tmp.delete(); } catch (Throwable ignored) {}
+                try { vidTmp.delete(); } catch (Throwable ignored) {}
                 if (!finalOutName.toLowerCase(java.util.Locale.US).endsWith(".mp4")) {
                     int dot = finalOutName.lastIndexOf('.');
                     finalOutName = (dot > 0 ? finalOutName.substring(0, dot) : finalOutName) + ".mp4";
@@ -30546,6 +30723,7 @@ public class MainActivity extends Activity {
             } else {
                 try { remuxFile.delete(); } catch (Throwable ignored) {}
             }
+            if (audTmp != null) { try { audTmp.delete(); } catch (Throwable ignored) {} }
             if (dlItem != null) {
                 dlItem.fileName = finalOutName;
                 dm.finishExternalStreamDownload(dlItem, finalFile, finalOutMime);
@@ -30560,8 +30738,222 @@ public class MainActivity extends Activity {
             if (nm != null) {
                 try { nm.cancel(notifId); } catch (Throwable ignored) {}
             }
+            if (vidTmp != null) try { vidTmp.delete(); } catch (Throwable ignored) {}
+            if (audTmp != null) try { audTmp.delete(); } catch (Throwable ignored) {}
             android.util.Log.w("SmartAddons", "downloadHlsMediaPlaylistNow failed", t);
             runOnUiThread(() -> showIosToast("HLS stream download failed"));
+        }
+    }
+
+    private void downloadDashMpdStreamToFile(final String mpdUrl, final String videoRepId,
+                                             final String suggestedName, final String customReferer) {
+        if (mpdUrl == null || !mpdUrl.startsWith("http")) return;
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(mpdUrl) || SmartStreamParserHelper.isBlockedYouTubeUrl(customReferer)) {
+            showIosToast("YouTube video downloads are not supported");
+            return;
+        }
+        final String refUrl = (customReferer != null && customReferer.startsWith("http"))
+            ? customReferer
+            : ((nativeCurrentPageUrl != null && nativeCurrentPageUrl.startsWith("http")) ? nativeCurrentPageUrl : mpdUrl);
+        String tmpCk = "";
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            String c1 = cm.getCookie(mpdUrl);
+            String c2 = cm.getCookie(refUrl);
+            if (c1 != null && !c1.isEmpty()) tmpCk = c1;
+            else if (c2 != null && !c2.isEmpty()) tmpCk = c2;
+        } catch (Throwable ignored) {}
+        final String cookieHdr = tmpCk;
+        final String originHdr = extractOriginHeader(refUrl);
+        showIosToast("Preparing DASH video stream...");
+
+        ExecutorService pool = (imageExecutor != null && !imageExecutor.isShutdown()) ? imageExecutor : suggestionExecutor;
+        if (pool == null || pool.isShutdown()) return;
+        pool.execute(() -> {
+            java.io.File vidTmp = null;
+            java.io.File audTmp = null;
+            java.io.File outTmp = null;
+            final String notifChannel = "smart_hls_dl_v1";
+            final int notifId = 5401 + (int) (System.currentTimeMillis() % 400);
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            try {
+                String xml = fetchTextUrlSimple(mpdUrl, refUrl, originHdr, cookieHdr);
+                if (xml == null || xml.isEmpty()) {
+                    runOnUiThread(() -> showIosToast("Could not load DASH manifest"));
+                    return;
+                }
+                SmartStreamParserHelper.DashManifest mpd = SmartStreamParserHelper.parseDashMpd(xml, mpdUrl);
+                if (mpd.videos.isEmpty()) {
+                    final String msg = mpd.hasDrm
+                        ? "DRM-protected stream cannot be downloaded"
+                        : "No downloadable DASH video track found";
+                    runOnUiThread(() -> showIosToast(msg));
+                    return;
+                }
+                SmartStreamParserHelper.DashRepresentation chosenVid = mpd.videos.get(0);
+                if (videoRepId != null && !videoRepId.isEmpty()) {
+                    for (SmartStreamParserHelper.DashRepresentation vr : mpd.videos) {
+                        if (videoRepId.equals(vr.id)) { chosenVid = vr; break; }
+                    }
+                }
+                SmartStreamParserHelper.DashRepresentation chosenAud = mpd.audios.isEmpty() ? null : mpd.audios.get(0);
+
+                if (!chosenVid.isSegmented && !chosenVid.directBaseUrl.isEmpty()) {
+                    String directAud = (chosenAud != null && !chosenAud.isSegmented) ? chosenAud.directBaseUrl : null;
+                    downloadAndMuxDashMp4(chosenVid.directBaseUrl, directAud, suggestedName, refUrl);
+                    return;
+                }
+
+                String outName = (suggestedName != null && !suggestedName.isEmpty() ? suggestedName : ("SmartVideo_" + System.currentTimeMillis() + ".mp4"))
+                    .replaceAll("[^a-zA-Z0-9._-]", "_");
+                if (!outName.toLowerCase(java.util.Locale.US).endsWith(".mp4")) outName += ".mp4";
+
+                final SmartDownloadManager dm = SmartDownloadManager.getInstance(MainActivity.this);
+                final SmartDownloadManager.DownloadItem dlItem = dm.beginExternalStreamDownload(mpdUrl, outName, "video/mp4");
+
+                // Convert DashRepresentation segments into HlsMediaPlaylist to reuse our fast 4-thread ordered downloader
+                java.util.ArrayList<SmartStreamParserHelper.HlsInitMap> vMaps = new java.util.ArrayList<>();
+                int vMapIdx = -1;
+                if (!chosenVid.initUrl.isEmpty()) {
+                    vMaps.add(new SmartStreamParserHelper.HlsInitMap(chosenVid.initUrl, 0L, -1L, null));
+                    vMapIdx = 0;
+                }
+                java.util.ArrayList<SmartStreamParserHelper.HlsSegment> vSegs = new java.util.ArrayList<>();
+                for (int i = 0; i < chosenVid.segmentUrls.size(); i++) {
+                    vSegs.add(new SmartStreamParserHelper.HlsSegment(chosenVid.segmentUrls.get(i), 0L, -1L, i, null, vMapIdx));
+                }
+                SmartStreamParserHelper.HlsMediaPlaylist vPl = new SmartStreamParserHelper.HlsMediaPlaylist(
+                    vMaps, vSegs, true, false, false, chosenVid.truncated, "");
+
+                long ts = System.currentTimeMillis();
+                vidTmp = new java.io.File(getCacheDir(), "dash_v_" + ts + ".mp4");
+                int vOk = downloadHlsPlaylistToFileParallel(
+                    vPl, vidTmp, refUrl, originHdr, cookieHdr, dm, dlItem, nm, notifChannel, notifId, outName, "video");
+                if (dlItem != null && dlItem.cancelRequested) {
+                    if (nm != null) try { nm.cancel(notifId); } catch (Throwable ignored) {}
+                    dm.failExternalStreamDownload(dlItem, "Cancelled");
+                    return;
+                }
+                if (vOk == 0 || vidTmp.length() < 4096) {
+                    if (nm != null) try { nm.cancel(notifId); } catch (Throwable ignored) {}
+                    if (dlItem != null) dm.failExternalStreamDownload(dlItem, "DASH video download failed");
+                    runOnUiThread(() -> showIosToast("DASH video download failed"));
+                    return;
+                }
+
+                boolean hasAudio = false;
+                if (chosenAud != null && chosenAud.isSegmented && !chosenAud.segmentUrls.isEmpty()) {
+                    java.util.ArrayList<SmartStreamParserHelper.HlsInitMap> aMaps = new java.util.ArrayList<>();
+                    int aMapIdx = -1;
+                    if (!chosenAud.initUrl.isEmpty()) {
+                        aMaps.add(new SmartStreamParserHelper.HlsInitMap(chosenAud.initUrl, 0L, -1L, null));
+                        aMapIdx = 0;
+                    }
+                    java.util.ArrayList<SmartStreamParserHelper.HlsSegment> aSegs = new java.util.ArrayList<>();
+                    for (int i = 0; i < chosenAud.segmentUrls.size(); i++) {
+                        aSegs.add(new SmartStreamParserHelper.HlsSegment(chosenAud.segmentUrls.get(i), 0L, -1L, i, null, aMapIdx));
+                    }
+                    SmartStreamParserHelper.HlsMediaPlaylist aPl = new SmartStreamParserHelper.HlsMediaPlaylist(
+                        aMaps, aSegs, true, false, false, chosenAud.truncated, "");
+                    audTmp = new java.io.File(getCacheDir(), "dash_a_" + ts + ".mp4");
+                    int aOk = downloadHlsPlaylistToFileParallel(
+                        aPl, audTmp, refUrl, originHdr, cookieHdr, dm, dlItem, nm, notifChannel, notifId, outName, "audio");
+                    hasAudio = (aOk > 0 && audTmp.length() > 1024);
+                }
+
+                if (nm != null) try { nm.cancel(notifId); } catch (Throwable ignored) {}
+
+                outTmp = new java.io.File(getCacheDir(), "dash_out_" + ts + ".mp4");
+                boolean muxOk = hasAudio
+                    ? remuxVideoAndAudioToMp4(vidTmp, audTmp, outTmp)
+                    : remuxToSeekableMp4(vidTmp, outTmp);
+                java.io.File finalFile = muxOk ? outTmp : vidTmp;
+                if (dlItem != null) {
+                    dlItem.fileName = outName;
+                    dm.finishExternalStreamDownload(dlItem, finalFile, "video/mp4");
+                } else {
+                    dm.registerSavedOfflineFile(finalFile, outName, "video/mp4");
+                }
+                final String doneName = outName;
+                runOnUiThread(() -> showIosToast("Saved video: " + doneName));
+            } catch (Throwable t) {
+                if (nm != null) try { nm.cancel(notifId); } catch (Throwable ignored) {}
+                android.util.Log.w("SmartAddons", "downloadDashMpdStreamToFile failed", t);
+                runOnUiThread(() -> showIosToast("DASH stream download failed"));
+            } finally {
+                if (vidTmp != null) try { vidTmp.delete(); } catch (Throwable ignored) {}
+                if (audTmp != null) try { audTmp.delete(); } catch (Throwable ignored) {}
+                if (outTmp != null) try { outTmp.delete(); } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private boolean remuxVideoAndAudioToMp4(java.io.File vidFile, java.io.File audFile, java.io.File dstFile) {
+        if (audFile == null || !audFile.exists() || audFile.length() < 1024) {
+            return remuxToSeekableMp4(vidFile, dstFile);
+        }
+        android.media.MediaExtractor vEx = null;
+        android.media.MediaExtractor aEx = null;
+        android.media.MediaMuxer muxer = null;
+        boolean muxerStarted = false;
+        try {
+            vEx = new android.media.MediaExtractor();
+            vEx.setDataSource(vidFile.getAbsolutePath());
+            int vIdx = -1, vMax = 1024 * 1024;
+            android.media.MediaFormat vFmt = null;
+            for (int i = 0; i < vEx.getTrackCount(); i++) {
+                android.media.MediaFormat fmt = vEx.getTrackFormat(i);
+                String mime = fmt.getString(android.media.MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("video/")) {
+                    vIdx = i;
+                    vFmt = fmt;
+                    if (fmt.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                        vMax = Math.max(vMax, fmt.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE));
+                    }
+                    break;
+                }
+            }
+            if (vIdx < 0 || vFmt == null) return false;
+
+            aEx = new android.media.MediaExtractor();
+            aEx.setDataSource(audFile.getAbsolutePath());
+            int aIdx = -1, aMax = 256 * 1024;
+            android.media.MediaFormat aFmt = null;
+            for (int i = 0; i < aEx.getTrackCount(); i++) {
+                android.media.MediaFormat fmt = aEx.getTrackFormat(i);
+                String mime = fmt.getString(android.media.MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("audio/")) {
+                    aIdx = i;
+                    aFmt = fmt;
+                    if (fmt.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                        aMax = Math.max(aMax, fmt.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE));
+                    }
+                    break;
+                }
+            }
+            if (aIdx < 0 || aFmt == null) return remuxToSeekableMp4(vidFile, dstFile);
+
+            muxer = new android.media.MediaMuxer(dstFile.getAbsolutePath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int outV = muxer.addTrack(vFmt);
+            int outA = muxer.addTrack(aFmt);
+            muxer.start();
+            muxerStarted = true;
+            copyMuxerTrack(vEx, vIdx, muxer, outV, Math.min(vMax, 8 * 1024 * 1024));
+            copyMuxerTrack(aEx, aIdx, muxer, outA, Math.min(aMax, 2 * 1024 * 1024));
+            muxer.stop();
+            muxerStarted = false;
+            return dstFile.exists() && dstFile.length() > Math.max(2048L, vidFile.length() / 4L);
+        } catch (Throwable t) {
+            android.util.Log.w("SmartAddons", "remuxVideoAndAudioToMp4 failed, falling back to video-only remux", t);
+            try { if (dstFile.exists()) dstFile.delete(); } catch (Throwable ignored) {}
+            return remuxToSeekableMp4(vidFile, dstFile);
+        } finally {
+            if (muxer != null) {
+                if (muxerStarted) try { muxer.stop(); } catch (Throwable ignored) {}
+                try { muxer.release(); } catch (Throwable ignored) {}
+            }
+            if (vEx != null) try { vEx.release(); } catch (Throwable ignored) {}
+            if (aEx != null) try { aEx.release(); } catch (Throwable ignored) {}
         }
     }
 
@@ -36065,44 +36457,27 @@ public class MainActivity extends Activity {
 
     private void parseHlsMasterVariantsInto(String m3u8Url, String refUrl, String ua, String cookie, String baseName,
                                             java.util.Set<String> seen, java.util.ArrayList<String[]> out) {
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(m3u8Url)) return;
         String txt = fetchVdlTextWithHeaders(m3u8Url, refUrl, ua, cookie);
-        if (txt != null && txt.contains("#EXT-X-STREAM-INF")) {
-            String[] lines = txt.split("\\r?\\n");
-            String curRes = "";
-            long curBw = 0L;
-            boolean expectUri = false;
-            java.util.LinkedHashMap<String, String[]> byLabel = new java.util.LinkedHashMap<>();
-            for (String ln : lines) {
-                String t = ln.trim();
-                if (t.startsWith("#EXT-X-STREAM-INF")) {
-                    curRes = "";
-                    curBw = 0L;
-                    expectUri = true;
-                    java.util.regex.Matcher rm = java.util.regex.Pattern.compile("RESOLUTION=(\\d+)x(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
-                    if (rm.find()) {
-                        try {
-                            int rw = Integer.parseInt(rm.group(1));
-                            int rh = Integer.parseInt(rm.group(2));
-                            curRes = Math.min(rw, rh) + "p";
-                        } catch (Throwable ignored) { curRes = rm.group(2) + "p"; }
-                    }
-                    java.util.regex.Matcher bm = java.util.regex.Pattern.compile("BANDWIDTH=(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
-                    if (bm.find()) try { curBw = Long.parseLong(bm.group(1)); } catch (Throwable ignored) {}
-                } else if (expectUri && !t.isEmpty() && !t.startsWith("#")) {
-                    expectUri = false;
-                    try {
-                        String vu = new java.net.URL(new java.net.URL(m3u8Url), t).toString();
-                        String ql = !curRes.isEmpty() ? curRes : (curBw > 0 ? (Math.max(1, curBw / 1000) + " kbps") : formatQualityBadge(vu));
-                        if ("Original Quality".equals(ql)) ql = "HLS";
-                        if (!byLabel.containsKey(ql) && seen.add(vu)) {
-                            byLabel.put(ql, makeVdlRow("VIDEO", ql, vu, baseName, refUrl, "HLS", "", 95));
-                        }
-                    } catch (Throwable ignored) {}
-                }
-            }
-            if (!byLabel.isEmpty()) {
-                out.addAll(byLabel.values());
+        if (txt != null && !txt.isEmpty()) {
+            SmartStreamParserHelper.HlsMasterPlaylist master = SmartStreamParserHelper.parseHlsMaster(txt, m3u8Url);
+            if (master.hasUnsupportedDrm) {
                 return;
+            }
+            if (master.isMaster && !master.variants.isEmpty()) {
+                java.util.LinkedHashMap<String, String[]> byLabel = new java.util.LinkedHashMap<>();
+                for (SmartStreamParserHelper.HlsVariant v : master.variants) {
+                    String ql = (v.height > 0) ? (v.height + "p") : (v.bandwidth > 0 ? (Math.max(1L, v.bandwidth / 1000L) + " kbps") : formatQualityBadge(v.url));
+                    if ("Original Quality".equals(ql)) ql = "HLS";
+                    String extraMeta = (v.audioUrl != null && !v.audioUrl.isEmpty()) ? ("HLS_AUDIO:" + v.audioUrl) : "";
+                    if (!byLabel.containsKey(ql) && seen.add(v.url)) {
+                        byLabel.put(ql, makeVdlRow("VIDEO", ql, v.url, baseName, refUrl, "HLS", extraMeta, 95));
+                    }
+                }
+                if (!byLabel.isEmpty()) {
+                    out.addAll(byLabel.values());
+                    return;
+                }
             }
         }
         if (seen.add(m3u8Url) && !isLikelyPreviewClipUrl(m3u8Url)) {
@@ -36112,49 +36487,45 @@ public class MainActivity extends Activity {
 
     private void parseMpdManifestInto(String mpdXml, String baseRef, String videoFileName, String audioFileName,
                                       java.util.Set<String> seen, java.util.ArrayList<String[]> out, String[] outPairedAudio) {
-        if (mpdXml == null) return;
-        String unesc = decodeEscapedMarkup(mpdXml);
-        if (!unesc.contains("<Representation") && !unesc.contains("<representation")) return;
-        java.util.regex.Matcher repM = java.util.regex.Pattern
-            .compile("<Representation\\b([^>]*)>([\\s\\S]*?)</Representation>", java.util.regex.Pattern.CASE_INSENSITIVE)
-            .matcher(unesc);
-        while (repM.find() && out.size() < 20) {
-            String attr = repM.group(1);
-            String rb = repM.group(2);
-            java.util.regex.Matcher bm = java.util.regex.Pattern
-                .compile("<BaseURL>([^<]+)</BaseURL>", java.util.regex.Pattern.CASE_INSENSITIVE)
-                .matcher(rb);
-            if (!bm.find()) continue;
-            String rawBase = bm.group(1).trim();
-            if (!rawBase.startsWith("http")) {
-                try { rawBase = new java.net.URL(new java.net.URL(baseRef), rawBase).toString(); } catch (Throwable ignored) { continue; }
-            }
-            String cand = stripByteRangeParams(rawBase);
-            if (isJunkStaticAudioUrl(cand) || isLikelyPreviewClipUrl(cand) || !seen.add(cand)) continue;
-            String attrLow = attr.toLowerCase(java.util.Locale.US);
-            boolean isAud = attrLow.contains("mimeType=\"audio".toLowerCase(java.util.Locale.US))
-                || attrLow.contains("mimetype='audio") || attrLow.contains("mp4a")
-                || (attrLow.contains("audio") && !attrLow.contains("video"));
-            if (isAud) {
-                if (outPairedAudio[0].isEmpty()) outPairedAudio[0] = cand;
-                out.add(makeVdlRow("AUDIO", "Original Audio", cand, audioFileName, baseRef, "", "", 85));
-            } else {
-                String ql = "Video";
-                java.util.regex.Matcher hm = java.util.regex.Pattern.compile("height=[\"'](\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(attr);
-                if (hm.find()) ql = hm.group(1) + "p";
-                else {
-                    java.util.regex.Matcher bwm = java.util.regex.Pattern.compile("bandwidth=[\"'](\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(attr);
-                    if (bwm.find()) {
-                        try { ql = Math.max(1, Long.parseLong(bwm.group(1)) / 1000L) + " kbps"; } catch (Throwable ignored) {}
-                    }
+        if (mpdXml == null || mpdXml.isEmpty()) return;
+        SmartStreamParserHelper.DashManifest mpd = SmartStreamParserHelper.parseDashMpd(mpdXml, baseRef);
+        if (mpd.videos.isEmpty() && mpd.audios.isEmpty()) return;
+
+        // Direct audio track for single-file DASH muxing
+        String firstDirectAudio = outPairedAudio != null ? outPairedAudio[0] : "";
+        for (SmartStreamParserHelper.DashRepresentation ar : mpd.audios) {
+            if (!ar.isSegmented && !ar.directBaseUrl.isEmpty()) {
+                String cand = stripByteRangeParams(ar.directBaseUrl);
+                if (firstDirectAudio.isEmpty()) firstDirectAudio = cand;
+                if (!isJunkStaticAudioUrl(cand) && !isLikelyPreviewClipUrl(cand) && seen.add(cand)) {
+                    out.add(makeVdlRow("AUDIO", ar.getQualityLabel(), cand, audioFileName, baseRef, "", "", 85));
                 }
-                out.add(makeVdlRow("VIDEO", ql, cand, videoFileName, baseRef, "", outPairedAudio[0], 88));
             }
         }
-        if (!outPairedAudio[0].isEmpty()) {
+        if (outPairedAudio != null && outPairedAudio[0].isEmpty() && !firstDirectAudio.isEmpty()) {
+            outPairedAudio[0] = firstDirectAudio;
+        }
+
+        // Video representations (both direct BaseURL and segmented SegmentTemplate/SegmentList)
+        for (SmartStreamParserHelper.DashRepresentation vr : mpd.videos) {
+            if (out.size() >= 20) break;
+            if (vr.isSegmented) {
+                if (baseRef == null || !baseRef.toLowerCase(java.util.Locale.US).contains(".mpd")) continue;
+                String dedupKey = "DASH_MPD:" + baseRef + "|" + vr.id;
+                if (!seen.add(dedupKey)) continue;
+                String ql = vr.getQualityLabel();
+                out.add(makeVdlRow("VIDEO", ql, baseRef, videoFileName, baseRef, "DASH", dedupKey, 91));
+            } else if (!vr.directBaseUrl.isEmpty()) {
+                String cand = stripByteRangeParams(vr.directBaseUrl);
+                if (SmartStreamParserHelper.isBlockedYouTubeUrl(cand)) continue;
+                if (isJunkStaticAudioUrl(cand) || isLikelyPreviewClipUrl(cand) || !seen.add(cand)) continue;
+                out.add(makeVdlRow("VIDEO", vr.getQualityLabel(), cand, videoFileName, baseRef, "", firstDirectAudio, 88));
+            }
+        }
+        if (!firstDirectAudio.isEmpty()) {
             for (String[] row : out) {
                 if ("VIDEO".equals(row[0]) && row[6].isEmpty() && isLikelyDashVideoOnly(row[2])) {
-                    row[6] = outPairedAudio[0];
+                    row[6] = firstDirectAudio;
                 }
             }
         }
@@ -36452,6 +36823,15 @@ public class MainActivity extends Activity {
                 }
             }
         }
+        // 7. Imgur direct .gifv -> .mp4
+        if (found.isEmpty() && low.contains("imgur.com") && low.contains(".gifv")) {
+            String mp4 = targetUrl.replaceAll("(?i)\\.gifv(\\?.*)?$", ".mp4");
+            if (mp4.startsWith("http") && seen.add(mp4)) {
+                log.append("• Imgur .gifv → direct MP4\n");
+                found.add(makeVdlRow("VIDEO", "HD MP4", mp4, sanitizeVdlFileName(outMeta[0], "Imgur", ".mp4"), targetUrl, "", "", 100));
+                return;
+            }
+        }
         // Fallback info
         if (found.isEmpty() && platform != null) {
             log.append("• ").append(platform).append(" → HTML/embed scan\n");
@@ -36638,13 +37018,21 @@ public class MainActivity extends Activity {
                                              String[] pairedAudioArr) {
         if (textBlob == null || textBlob.isEmpty()) return;
         parseMpdManifestInto(textBlob, pageRef, vidFn, audFn, seenU, found, pairedAudioArr);
+        for (String mpdUrl : SmartVideoExtractHelper.extractMpdManifestUrls(textBlob, pageRef)) {
+            if (seenU.size() >= 24) break;
+            if (!seenU.add("mpd_fetched:" + mpdUrl)) continue;
+            String xml = fetchVdlTextWithHeaders(mpdUrl, pageRef, ua, cookie);
+            if (xml != null && !xml.isEmpty()) {
+                parseMpdManifestInto(xml, mpdUrl, vidFn, audFn, seenU, found, pairedAudioArr);
+            }
+        }
         java.util.List<SmartVideoExtractHelper.Candidate> cands =
             SmartVideoExtractHelper.extractStructuredPlayerMedia(textBlob, pageRef);
         for (SmartVideoExtractHelper.Candidate c : cands) {
             if (seenU.size() >= 24) break;
             String cand = stripByteRangeParams(c.url);
             String cl = cand.toLowerCase(java.util.Locale.US);
-            if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
+            if (SmartStreamParserHelper.isBlockedYouTubeUrl(cand)) continue;
             if (isJunkStaticAudioUrl(cand) || isLikelyPreviewClipUrl(cand) || isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
             if (c.isHls || cl.contains(".m3u8")) {
                 parseHlsMasterVariantsInto(cand, pageRef, ua, cookie, vidFn, seenU, found);
@@ -37764,6 +38152,10 @@ public class MainActivity extends Activity {
                 String fn = sel[3];
                 String ref = sel[4];
                 String metaTag = sel.length > 6 ? sel[6] : "";
+                if (SmartStreamParserHelper.isBlockedYouTubeUrl(u) || SmartStreamParserHelper.isBlockedYouTubeUrl(ref)) {
+                    showIosToast("YouTube video downloads are not supported");
+                    return;
+                }
                 trackedDlUrl[0] = u;
                 trackedDlName[0] = fn;
                 ctaInDoneHold[0] = false;
@@ -37774,6 +38166,15 @@ public class MainActivity extends Activity {
                 ctaBtn.setEnabled(false);
                 if ("EXTRACT_M4A".equals(metaTag)) {
                     downloadAndExtractAudioM4a(u, ref, fn);
+                } else if (metaTag != null && metaTag.startsWith("DASH_MPD:")) {
+                    String spec = metaTag.substring("DASH_MPD:".length());
+                    int sep = spec.indexOf('|');
+                    String mpdUrl = sep >= 0 ? spec.substring(0, sep) : u;
+                    String repId = sep >= 0 ? spec.substring(sep + 1) : "";
+                    downloadDashMpdStreamToFile(mpdUrl, repId, fn, ref);
+                } else if (metaTag != null && metaTag.startsWith("HLS_AUDIO:")) {
+                    String audPlaylist = metaTag.substring("HLS_AUDIO:".length());
+                    downloadHlsStreamToFile(u, fn, ref, audPlaylist);
                 } else if (u.toLowerCase(java.util.Locale.US).contains(".m3u8")) {
                     downloadHlsStreamToFile(u, fn, ref);
                 } else if ("VIDEO".equals(sel[0]) && metaTag != null && metaTag.startsWith("http")) {
@@ -37997,7 +38398,7 @@ public class MainActivity extends Activity {
                             String xml = fetchVdlTextWithHeaders(mu, targetUrl, ua, ckFinal);
                             if (xml != null) {
                                 resolverLog.append("• Parsed intercepted MPD manifest\n");
-                                parseMpdManifestInto(xml, targetUrl, vidFn, audFn, seen, merged, pairedAud);
+                                parseMpdManifestInto(xml, mu, vidFn, audFn, seen, merged, pairedAud);
                             }
                         }
                         int vIdx = 1;
@@ -38034,8 +38435,9 @@ public class MainActivity extends Activity {
                             if (adBlockEnabled && AdBlockEngine.classify(reqU, true, blockTrackers) != AdBlockEngine.BlockType.NONE) {
                                 return new android.webkit.WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream(new byte[0]));
                             }
+                            if (SmartStreamParserHelper.isBlockedYouTubeUrl(reqU)) return null;
                             String rl = reqU.toLowerCase(java.util.Locale.US);
-                            if (rl.contains(".mpd") && !rl.contains("youtube") && !rl.contains("googlevideo")) {
+                            if (rl.contains(".mpd")) {
                                 synchronized (capMpd) { if (capMpd.size() < 4) capMpd.add(reqU); }
                                 hasHighSignal[0] = true;
                                 if (!graceScheduled[0]) {
@@ -38193,9 +38595,14 @@ public class MainActivity extends Activity {
                         .setDuration(450L).start();
                     return;
                 }
-                String lowIn = rawIn.toLowerCase(java.util.Locale.US);
-                if (lowIn.contains("youtube.com") || lowIn.contains("youtu.be")) {
-                    showIosToast("YouTube downloads are not supported");
+                if (SmartStreamParserHelper.isBlockedYouTubeUrl(rawIn)) {
+                    urlPill.setBackground(makeRoundBg(inputBg, 16, errBorder, 1));
+                    errTv.setText("YouTube video downloads are not supported");
+                    errTv.setVisibility(View.VISIBLE);
+                    float d = getResources().getDisplayMetrics().density;
+                    android.animation.ObjectAnimator.ofFloat(urlPill, "translationX", 0f, -6f * d, 6f * d, -4f * d, 4f * d, 0f)
+                        .setDuration(450L).start();
+                    showIosToast("YouTube video downloads are not supported");
                     return;
                 }
                 errTv.setVisibility(View.GONE);
@@ -38232,6 +38639,13 @@ public class MainActivity extends Activity {
                         if (low.contains(".m3u8")) {
                             resolverLog.append("• Direct HLS master playlist detected\n");
                             parseHlsMasterVariantsInto(cleanDirect, targetUrl, ua, initCookie, sanitizeVdlFileName("", platform, ".mp4"), seenU, found);
+                        } else if (low.contains(".mpd")) {
+                            resolverLog.append("• Direct DASH MPD manifest detected\n");
+                            String mpdXml = fetchVdlTextWithHeaders(cleanDirect, targetUrl, ua, initCookie);
+                            if (mpdXml != null && !mpdXml.isEmpty()) {
+                                parseMpdManifestInto(mpdXml, cleanDirect, sanitizeVdlFileName("", platform, ".mp4"), sanitizeVdlFileName("", platform, ".m4a"), seenU, found, pairedAudioArr);
+                                isDirectInputVid = !found.isEmpty();
+                            }
                         } else if (isDirectInputVid) {
                             resolverLog.append("• Direct video file URL detected\n");
                             found.add(makeVdlRow("VIDEO", "Original MP4", cleanDirect, sanitizeVdlFileName("", platform, ".mp4"), targetUrl, "", "", 100));
@@ -38412,7 +38826,7 @@ public class MainActivity extends Activity {
                                             if (SmartVideoExtractHelper.isPreviewContextBeforeKey(unesc, mm.start())) continue;
                                             String cand = stripByteRangeParams(mm.group(1));
                                             String cl = cand.toLowerCase(java.util.Locale.US);
-                                            if (cl.contains("googlevideo.com") || cl.contains("youtube.com")) continue;
+                                            if (SmartStreamParserHelper.isBlockedYouTubeUrl(cand)) continue;
                                             if (isJunkStaticAudioUrl(cand) || isLikelyPreviewClipUrl(cand) || isImageExtensionUrl(cl, getUrlPathLower(cand))) continue;
                                             if (cl.contains(".m3u8")) {
                                                 parseHlsMasterVariantsInto(cand, fetchU, ua, initCookie, vidFn, seenU, found);
