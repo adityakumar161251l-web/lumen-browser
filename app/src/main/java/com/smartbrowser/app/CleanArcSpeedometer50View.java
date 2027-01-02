@@ -3,61 +3,86 @@ package com.smartbrowser.app;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.SweepGradient;
 import android.graphics.Typeface;
 import android.view.View;
 
+/**
+ * iOS 26 Liquid Glass themed 0-50 MB/s analog arc speedometer dial.
+ * Matches the app's Privacy Report cool-blue / cyan / emerald palette in Light, Dark, and AMOLED modes.
+ */
 public class CleanArcSpeedometer50View extends View {
     private float targetRatio = 0f; // 0..1 mapped non-linearly across [0, 2, 5, 10, 25, 50] MB/s
     private float currentRatio = 0f;
     private long speedBytesPerSec = 0L;
     private int activeCount = 0;
     private int pausedCount = 0;
-    private boolean isDark = false;
-    private final android.graphics.Paint arcP    = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint tickP   = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint txtP    = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint unitP   = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint needleP = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint pivotP  = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint indP    = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Paint indRing = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.RectF oval    = new android.graphics.RectF();
+    private final boolean isDark;
 
-    private static final int[] SEG_COLORS = new int[]{
-        0xFFE5484D, // 0-2 MB/s: Red (Slow)
-        0xFFF76B15, // 2-5 MB/s: Orange
-        0xFFF5B700, // 5-10 MB/s: Yellow
-        0xFF46B960, // 10-25 MB/s: Light Green
-        0xFF168A4A  // 25-50 MB/s: Deep Green (Fast)
-    };
+    private final Paint plateP   = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rimP     = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint trackP   = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint arcP     = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glowP    = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tipP     = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tickP    = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint txtP     = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint unitP    = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shadowP  = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint needleP  = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pivotP   = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint indP     = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint indRing  = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF oval     = new RectF();
+    private final Path needlePath = new Path();
+    private final Matrix gradMatrix = new Matrix();
+
+    private float cachedCx = -1f, cachedCy = -1f, cachedRad = -1f;
+    private SweepGradient cachedArcGrad;
+    private RadialGradient cachedPlateGrad;
+
     private static final String[] SCALE_LABELS = new String[]{"0", "2", "5", "10", "25", "50"};
 
-    public CleanArcSpeedometer50View(android.content.Context ctx, boolean dark) {
+    public CleanArcSpeedometer50View(Context ctx, boolean dark) {
         super(ctx);
         this.isDark = dark;
-        arcP.setStyle(android.graphics.Paint.Style.STROKE);
-        arcP.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-        tickP.setStyle(android.graphics.Paint.Style.STROKE);
-        tickP.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-        txtP.setTextAlign(android.graphics.Paint.Align.CENTER);
-        txtP.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        unitP.setTextAlign(android.graphics.Paint.Align.CENTER);
-        needleP.setStyle(android.graphics.Paint.Style.FILL);
-        pivotP.setStyle(android.graphics.Paint.Style.FILL);
-        indP.setStyle(android.graphics.Paint.Style.FILL);
-        indRing.setStyle(android.graphics.Paint.Style.STROKE);
+
+        plateP.setStyle(Paint.Style.FILL);
+        rimP.setStyle(Paint.Style.STROKE);
+        trackP.setStyle(Paint.Style.STROKE);
+        trackP.setStrokeCap(Paint.Cap.ROUND);
+        arcP.setStyle(Paint.Style.STROKE);
+        arcP.setStrokeCap(Paint.Cap.ROUND);
+        glowP.setStyle(Paint.Style.STROKE);
+        glowP.setStrokeCap(Paint.Cap.ROUND);
+        tipP.setStyle(Paint.Style.FILL);
+        tickP.setStyle(Paint.Style.STROKE);
+        tickP.setStrokeCap(Paint.Cap.ROUND);
+        txtP.setTextAlign(Paint.Align.CENTER);
+        txtP.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        unitP.setTextAlign(Paint.Align.CENTER);
+        unitP.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        shadowP.setStyle(Paint.Style.FILL);
+        needleP.setStyle(Paint.Style.FILL);
+        pivotP.setStyle(Paint.Style.FILL);
+        indP.setStyle(Paint.Style.FILL);
+        indRing.setStyle(Paint.Style.STROKE);
     }
 
+    /** App-theme harmonized color for speed readouts (iOS Blue -> Cyan -> Emerald). */
     public static int getZoneColorForSpeed(long bps, boolean dark, int idleInk) {
         if (bps <= 0L) return idleInk;
         double mbps = bps / (1024.0 * 1024.0);
-        if (mbps < 2.0) return Color.parseColor("#E5484D");
-        if (mbps < 5.0) return Color.parseColor("#F76B15");
-        if (mbps < 10.0) return dark ? Color.parseColor("#F5B700") : Color.parseColor("#D99B00");
-        if (mbps < 25.0) return dark ? Color.parseColor("#46B960") : Color.parseColor("#2E9E4B");
-        return dark ? Color.parseColor("#22C55E") : Color.parseColor("#168A4A");
+        if (mbps < 5.0) return dark ? Color.parseColor("#60A5FA") : Color.parseColor("#0A7BFF");
+        if (mbps < 15.0) return dark ? Color.parseColor("#38BDF8") : Color.parseColor("#0284C7");
+        if (mbps < 30.0) return dark ? Color.parseColor("#34D399") : Color.parseColor("#10B981");
+        return dark ? Color.parseColor("#4ADE80") : Color.parseColor("#16A34A");
     }
 
     private static float mapMbpsToRatio(double mbps) {
@@ -75,151 +100,212 @@ public class CleanArcSpeedometer50View extends View {
         this.activeCount = Math.max(0, activeCnt);
         this.pausedCount = Math.max(0, pausedCnt);
         if (bps <= 0L) targetRatio = 0f;
-        else targetRatio = Math.max(0.02f, mapMbpsToRatio(bps / (1024.0 * 1024.0)));
+        else targetRatio = Math.max(0.03f, mapMbpsToRatio(bps / (1024.0 * 1024.0)));
         invalidate();
     }
 
+    private void ensureShaders(float cx, float cy, float rad) {
+        if (cachedArcGrad != null && cachedPlateGrad != null
+                && Math.abs(cx - cachedCx) < 0.5f
+                && Math.abs(cy - cachedCy) < 0.5f
+                && Math.abs(rad - cachedRad) < 0.5f) {
+            return;
+        }
+        cachedCx = cx;
+        cachedCy = cy;
+        cachedRad = rad;
+
+        int[] arcCols = isDark
+            ? new int[]{
+                Color.parseColor("#3B82F6"),
+                Color.parseColor("#38BDF8"),
+                Color.parseColor("#10B981"),
+                Color.parseColor("#22C55E"),
+                Color.parseColor("#3B82F6")
+            }
+            : new int[]{
+                Color.parseColor("#60A5FA"),
+                Color.parseColor("#0A7BFF"),
+                Color.parseColor("#06B6D4"),
+                Color.parseColor("#16A34A"),
+                Color.parseColor("#60A5FA")
+            };
+        float[] arcPos = new float[]{ 0f, 0.22f, 0.45f, 0.67f, 1f };
+        cachedArcGrad = new SweepGradient(cx, cy, arcCols, arcPos);
+        gradMatrix.reset();
+        gradMatrix.setRotate(148f, cx, cy);
+        cachedArcGrad.setLocalMatrix(gradMatrix);
+
+        int plateInner = isDark ? Color.argb(120, 30, 41, 59) : Color.argb(235, 255, 255, 255);
+        int plateOuter = isDark ? Color.argb(150, 15, 23, 42) : Color.argb(220, 232, 240, 252);
+        cachedPlateGrad = new RadialGradient(cx, cy - rad * 0.14f, rad * 1.05f, plateInner, plateOuter, Shader.TileMode.CLAMP);
+    }
+
     @Override
-    protected void onDraw(android.graphics.Canvas c) {
+    protected void onDraw(Canvas c) {
         super.onDraw(c);
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
 
+        final float d = getResources().getDisplayMetrics().density;
         boolean needsAnim = false;
-        if (Math.abs(currentRatio - targetRatio) > 0.005f) {
-            currentRatio += (targetRatio - currentRatio) * 0.22f;
+        if (Math.abs(currentRatio - targetRatio) > 0.004f) {
+            currentRatio += (targetRatio - currentRatio) * 0.18f;
             needsAnim = true;
         } else {
             currentRatio = targetRatio;
         }
 
-        float rad = Math.min(w * 0.45f, h * 0.49f);
+        float rad = Math.min(w * 0.44f, h * 0.48f);
         float cx = w * 0.5f;
-        float cy = h * 0.55f;
-        float sw = Math.max(3.2f, rad * 0.056f);
+        float cy = h * 0.54f;
+        float sw = Math.max(3.6f * d * 0.68f, rad * 0.095f);
+        ensureShaders(cx, cy, rad);
+
+        // 1. Recessed frosted circular dial face plate (clock feel matching iOS 26 Privacy Report glass)
+        float plateR = rad * 0.90f;
+        plateP.setShader(cachedPlateGrad);
+        c.drawCircle(cx, cy, plateR, plateP);
+        plateP.setShader(null);
+
+        rimP.setStrokeWidth(Math.max(1f, 0.9f * d));
+        rimP.setColor(isDark ? Color.argb(46, 255, 255, 255) : Color.argb(26, 15, 23, 42));
+        c.drawCircle(cx, cy, plateR, rimP);
+
+        // 2. Smooth 240° rounded background gauge track
         oval.set(cx - rad, cy - rad, cx + rad, cy + rad);
+        trackP.setStrokeWidth(sw);
+        trackP.setColor(isDark ? Color.argb(80, 148, 163, 184) : Color.parseColor("#E0E8F5"));
+        c.drawArc(oval, 150f, 240f, false, trackP);
 
-        // 5 equal colored segments (240 deg / 5 = 48 deg each: Red -> Orange -> Yellow -> Light Green -> Deep Green)
+        // 3. Active glowing liquid-blue -> cyan -> emerald progress arc
         double liveMbps = speedBytesPerSec / (1024.0 * 1024.0);
-        int activeSeg = -1;
-        if (speedBytesPerSec > 0L) {
-            if (liveMbps < 2.0) activeSeg = 0;
-            else if (liveMbps < 5.0) activeSeg = 1;
-            else if (liveMbps < 10.0) activeSeg = 2;
-            else if (liveMbps < 25.0) activeSeg = 3;
-            else activeSeg = 4;
-        }
-        float segSweep = 48f;
-        float gap = 3.2f;
-        for (int seg = 0; seg < 5; seg++) {
-            float stA = 150f + seg * segSweep + (seg == 0 ? 0f : gap * 0.5f);
-            float swA = segSweep - (seg == 0 || seg == 4 ? gap * 0.5f : gap);
-            int baseCol = SEG_COLORS[seg];
-            if (activeSeg >= 0 && seg == activeSeg) {
-                // Subtle outer glow on active speed zone
-                arcP.setStrokeWidth(sw * 2.1f);
-                arcP.setColor(Color.argb(58, Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
-                c.drawArc(oval, stA, swA, false, arcP);
-                arcP.setStrokeWidth(sw * 1.18f);
-                arcP.setColor(baseCol);
-                c.drawArc(oval, stA, swA, false, arcP);
-            } else {
-                arcP.setStrokeWidth(sw);
-                int alpha = (activeSeg >= 0) ? 105 : 225;
-                arcP.setColor(Color.argb(alpha, Color.red(baseCol), Color.green(baseCol), Color.blue(baseCol)));
-                c.drawArc(oval, stA, swA, false, arcP);
-            }
+        int activeTint = getZoneColorForSpeed(speedBytesPerSec, isDark, isDark ? Color.parseColor("#60A5FA") : Color.parseColor("#0A7BFF"));
+        if (currentRatio > 0.006f) {
+            float sweep = Math.max(3.5f, currentRatio * 240f);
+            // Soft outer halo glow
+            glowP.setStrokeWidth(sw * 1.95f);
+            glowP.setColor(Color.argb(isDark ? 64 : 44, Color.red(activeTint), Color.green(activeTint), Color.blue(activeTint)));
+            c.drawArc(oval, 150f, sweep, false, glowP);
+
+            // Gradient arc stroke
+            arcP.setStrokeWidth(sw);
+            arcP.setShader(cachedArcGrad);
+            c.drawArc(oval, 150f, sweep, false, arcP);
+            arcP.setShader(null);
+
+            // Glowing white-ringed tip bead at arc head
+            double tipRad = Math.toRadians(150.0 + sweep);
+            float tx = cx + (float) Math.cos(tipRad) * rad;
+            float ty = cy + (float) Math.sin(tipRad) * rad;
+            tipP.setColor(Color.WHITE);
+            c.drawCircle(tx, ty, sw * 0.62f, tipP);
+            tipP.setColor(activeTint);
+            c.drawCircle(tx, ty, sw * 0.34f, tipP);
         }
 
-        // Ticks (20 steps: 4 per segment) & 6 Major Labels (0, 2, 5, 10, 25, 50)
-        txtP.setTextSize(Math.max(11f, rad * 0.20f));
-        txtP.setColor(isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B"));
-        float rOut = rad - sw * 1.15f;
-        float rInMaj = rad - sw * 2.95f;
-        float rInMin = rad - sw * 2.15f;
-        float rLbl = rad * 0.67f;
+        // 4. Clock-style ticks & crisp major scale numbers (0, 2, 5, 10, 25, 50)
+        txtP.setTextSize(Math.max(8.5f * d, rad * 0.195f));
+        float rOut = rad - sw * 1.05f;
+        float rInMaj = rad - sw * 2.20f;
+        float rInMin = rad - sw * 1.65f;
+        float rLbl = rad * 0.60f;
 
         for (int step = 0; step <= 20; step++) {
+            float frac = step / 20f;
             boolean isMaj = (step % 4 == 0);
-            double aDeg = 150.0 + (step / 20.0) * 240.0;
-            double aRad = Math.toRadians(aDeg);
+            boolean lit = (currentRatio > 0.01f && frac <= currentRatio + 0.015f);
+            double aRad = Math.toRadians(150.0 + frac * 240.0);
             float cosA = (float) Math.cos(aRad);
             float sinA = (float) Math.sin(aRad);
-            int segIdx = Math.min(4, step / 4);
+
             if (isMaj) {
-                tickP.setColor(SEG_COLORS[step == 20 ? 4 : segIdx]);
-                tickP.setStrokeWidth(Math.max(2.0f, sw * 0.50f));
+                tickP.setColor(lit ? activeTint : (isDark ? Color.argb(145, 226, 232, 240) : Color.argb(135, 71, 85, 105)));
+                tickP.setStrokeWidth(Math.max(1.6f * d * 0.72f, sw * 0.34f));
             } else {
-                tickP.setColor(isDark ? Color.argb(85, 226, 232, 240) : Color.argb(72, 100, 116, 139));
-                tickP.setStrokeWidth(Math.max(1.1f, sw * 0.28f));
+                tickP.setColor(lit
+                    ? Color.argb(180, Color.red(activeTint), Color.green(activeTint), Color.blue(activeTint))
+                    : (isDark ? Color.argb(60, 226, 232, 240) : Color.argb(54, 100, 116, 139)));
+                tickP.setStrokeWidth(Math.max(1.0f, sw * 0.18f));
             }
             float ri = isMaj ? rInMaj : rInMin;
             c.drawLine(cx + cosA * ri, cy + sinA * ri, cx + cosA * rOut, cy + sinA * rOut, tickP);
+
             if (isMaj) {
                 int lblIdx = step / 4;
+                txtP.setColor(lit
+                    ? activeTint
+                    : (isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#334155")));
                 float lx = cx + cosA * rLbl;
                 float ly = cy + sinA * rLbl + txtP.getTextSize() * 0.35f;
                 c.drawText(SCALE_LABELS[lblIdx], lx, ly, txtP);
             }
         }
 
-        // Small "MB/s" unit label inside lower-right (+ "50+" badge when above 50 MB/s)
-        unitP.setTextSize(Math.max(9.5f, rad * 0.145f));
+        // 5. Unit badge inside lower dial cavity
+        unitP.setTextSize(Math.max(7.8f * d, rad * 0.145f));
         if (liveMbps > 50.0) {
-            unitP.setColor(Color.parseColor("#168A4A"));
-            c.drawText("50+ MB/s", cx + rad * 0.30f, cy + rad * 0.22f, unitP);
+            unitP.setColor(isDark ? Color.parseColor("#4ADE80") : Color.parseColor("#16A34A"));
+            c.drawText("50+ MB/s", cx, cy + rad * 0.30f, unitP);
         } else {
             unitP.setColor(isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
-            c.drawText("MB/s", cx + rad * 0.34f, cy + rad * 0.22f, unitP);
+            c.drawText("MB/s", cx, cy + rad * 0.30f, unitP);
         }
 
-        // Sleek tapered needle pointing from 150 deg + currentRatio * 240 deg
+        // 6. Sleek tapered iOS needle with soft drop shadow
         float needleAngle = 150f + currentRatio * 240f;
-        float nLen = rad * 0.66f;
-        float nBase = Math.max(2.6f, rad * 0.056f);
+        float nLen = rad * 0.67f;
+        float nBase = Math.max(2.6f, rad * 0.068f);
+        needlePath.reset();
+        needlePath.moveTo(nLen, 0f);
+        needlePath.lineTo(-nBase * 1.15f, -nBase);
+        needlePath.lineTo(-nBase * 1.95f, 0f);
+        needlePath.lineTo(-nBase * 1.15f, nBase);
+        needlePath.close();
+
+        // Shadow layer
+        c.save();
+        c.translate(cx, cy + 1.4f * d);
+        c.rotate(needleAngle);
+        shadowP.setColor(isDark ? Color.argb(95, 0, 0, 0) : Color.argb(44, 15, 23, 42));
+        c.drawPath(needlePath, shadowP);
+        c.restore();
+
+        // Needle body
         c.save();
         c.translate(cx, cy);
         c.rotate(needleAngle);
-        android.graphics.Path np = new android.graphics.Path();
-        np.moveTo(nLen, 0f);
-        np.lineTo(-nBase * 1.4f, -nBase);
-        np.lineTo(-nBase * 2.1f, 0f);
-        np.lineTo(-nBase * 1.4f, nBase);
-        np.close();
-        int idleNeedle = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#334155");
+        int idleNeedle = isDark ? Color.parseColor("#E2E8F0") : Color.parseColor("#1E293B");
         needleP.setColor(getZoneColorForSpeed(speedBytesPerSec, isDark, idleNeedle));
-        c.drawPath(np, needleP);
+        c.drawPath(needlePath, needleP);
         c.restore();
 
-        // Clean center pivot hub
-        pivotP.setColor(isDark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569"));
-        c.drawCircle(cx, cy, Math.max(4.5f, rad * 0.115f), pivotP);
-        pivotP.setColor(isDark ? Color.parseColor("#334155") : Color.parseColor("#94A3B8"));
-        c.drawCircle(cx, cy, Math.max(2.0f, rad * 0.048f), pivotP);
+        // 7. Frosted jewel pivot cap
+        float pivR = Math.max(4.5f, rad * 0.125f);
+        pivotP.setColor(isDark ? Color.argb(90, 0, 0, 0) : Color.argb(38, 15, 23, 42));
+        c.drawCircle(cx, cy + 0.9f * d, pivR * 1.12f, pivotP);
+        pivotP.setColor(isDark ? Color.parseColor("#334155") : Color.WHITE);
+        c.drawCircle(cx, cy, pivR, pivotP);
+        pivotP.setColor(getZoneColorForSpeed(speedBytesPerSec, isDark, isDark ? Color.parseColor("#60A5FA") : Color.parseColor("#0A7BFF")));
+        c.drawCircle(cx, cy, pivR * 0.54f, pivotP);
+        pivotP.setColor(Color.argb(215, 255, 255, 255));
+        c.drawCircle(cx - pivR * 0.22f, cy - pivR * 0.22f, pivR * 0.20f, pivotP);
 
-        // Single Priority Indicator Light directly below center pivot:
-        // Priority 1: Active Downloading ->
-        //   >= 25 MB/s : Deep Green Slow Car-Indicator ON->OFF Blink (1.25s cycle)
-        //   <  25 MB/s : Steady Green
-        // Priority 2: No active downloads & paused files exist -> Steady Yellow
-        // Priority 3: Idle -> White Light Glass jewel
+        // 8. Single priority indicator jewel directly below unit label
         float ix = cx;
-        float iy = cy + rad * 0.48f;
-        float ir = Math.max(4.2f, rad * 0.092f);
-        double mbps = speedBytesPerSec / (1024.0 * 1024.0);
+        float iy = cy + rad * 0.58f;
+        float ir = Math.max(3.6f, rad * 0.088f);
 
-        // Always draw subtle White Light Glass bulb housing underneath
-        indP.setColor(isDark ? Color.argb(42, 255, 255, 255) : Color.argb(38, 148, 163, 184));
+        indP.setColor(isDark ? Color.argb(40, 255, 255, 255) : Color.argb(32, 100, 116, 139));
         c.drawCircle(ix, iy, ir * 1.48f, indP);
-        indP.setColor(isDark ? Color.argb(210, 241, 245, 249) : Color.argb(245, 255, 255, 255));
+        indP.setColor(isDark ? Color.argb(200, 226, 232, 240) : Color.argb(245, 255, 255, 255));
         c.drawCircle(ix, iy, ir, indP);
-        indRing.setStrokeWidth(Math.max(1.2f, ir * 0.24f));
-        indRing.setColor(isDark ? Color.argb(130, 255, 255, 255) : Color.argb(135, 148, 163, 184));
+        indRing.setStrokeWidth(Math.max(1.1f, ir * 0.24f));
+        indRing.setColor(isDark ? Color.argb(120, 255, 255, 255) : Color.argb(115, 148, 163, 184));
         c.drawCircle(ix, iy, ir, indRing);
 
         if (activeCount > 0) {
-            if (mbps >= 25.0) {
-                // High Speed (25+ MB/s): Deep Green Slow Car-Indicator ON -> fade OFF -> pause OFF -> ramp ON
+            if (liveMbps >= 25.0) {
                 double ph = (System.currentTimeMillis() % 1250L) / 1250.0;
                 float lvl;
                 if (ph < 0.20) lvl = (float) (ph / 0.20);
@@ -227,29 +313,26 @@ public class CleanArcSpeedometer50View extends View {
                 else if (ph < 0.74) lvl = (float) ((0.74 - ph) / 0.22);
                 else lvl = 0f;
                 if (lvl > 0.01f) {
-                    indP.setColor(Color.argb((int) (118 * lvl), 22, 138, 74));
+                    indP.setColor(Color.argb((int) (115 * lvl), 22, 163, 74));
                     c.drawCircle(ix, iy, ir * 2.0f, indP);
-                    indP.setColor(Color.argb((int) (255 * lvl), 22, 138, 74));
+                    indP.setColor(Color.argb((int) (255 * lvl), 22, 163, 74));
                     c.drawCircle(ix, iy, ir, indP);
                 }
                 needsAnim = true;
             } else {
-                // Steady Green
-                indP.setColor(Color.argb(68, 34, 197, 94));
-                c.drawCircle(ix, iy, ir * 1.75f, indP);
+                indP.setColor(Color.argb(72, 34, 197, 94));
+                c.drawCircle(ix, iy, ir * 1.80f, indP);
                 indP.setColor(Color.parseColor("#22C55E"));
                 c.drawCircle(ix, iy, ir, indP);
             }
         } else if (pausedCount > 0) {
-            // Steady Yellow (paused files only, no active downloads)
-            indP.setColor(Color.argb(72, 250, 204, 21));
-            c.drawCircle(ix, iy, ir * 1.75f, indP);
-            indP.setColor(Color.parseColor("#EAB308"));
+            indP.setColor(Color.argb(74, 245, 158, 11));
+            c.drawCircle(ix, iy, ir * 1.80f, indP);
+            indP.setColor(Color.parseColor("#F59E0B"));
             c.drawCircle(ix, iy, ir, indP);
         }
-        // Glass specular highlight dot on top-left of bulb
-        indP.setColor(Color.argb(200, 255, 255, 255));
-        c.drawCircle(ix - ir * 0.28f, iy - ir * 0.28f, ir * 0.26f, indP);
+        indP.setColor(Color.argb(205, 255, 255, 255));
+        c.drawCircle(ix - ir * 0.26f, iy - ir * 0.26f, ir * 0.25f, indP);
 
         if (needsAnim) {
             postInvalidateOnAnimation();
