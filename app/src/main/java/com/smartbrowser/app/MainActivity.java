@@ -35752,6 +35752,55 @@ public class MainActivity extends Activity {
     }
 
     /** Probe candidate sizes in parallel (capped ~2.6s), drop tiny preview clips, deduplicate audio, and rank real main video first. */
+    private String inferVdlQualityTagFromUrl(String url) {
+        if (url == null || url.isEmpty()) return "";
+        String low = url.toLowerCase(java.util.Locale.US);
+        if (low.contains("2160p") || low.contains("3840x2160") || low.contains("2160x3840")) return "4K (2160p)";
+        if (low.contains("1440p") || low.contains("2560x1440") || low.contains("1440x2560")) return "2K (1440p)";
+        if (low.contains("1080p") || low.contains("1920x1080") || low.contains("1080x1920") || low.contains("adapt_1080") || low.contains("_1080_")) return "1080p HD";
+        if (low.contains("720p") || low.contains("1280x720") || low.contains("720x1280") || low.contains("adapt_720") || low.contains("_720_")) return "720p HD";
+        if (low.contains("576p") || low.contains("576x1024") || low.contains("1024x576")) return "576p";
+        if (low.contains("540p") || low.contains("540x960") || low.contains("960x540") || low.contains("adapt_540")) return "540p";
+        if (low.contains("480p") || low.contains("854x480") || low.contains("480x854")) return "480p SD";
+        if (low.contains("360p") || low.contains("640x360") || low.contains("360x640")) return "360p SD";
+        return "";
+    }
+
+    private String probeVdlVideoResolutionTag(String url, String referer, String ua) {
+        android.media.MediaMetadataRetriever mmr = null;
+        try {
+            mmr = new android.media.MediaMetadataRetriever();
+            java.util.HashMap<String, String> hdrs = new java.util.HashMap<>();
+            if (ua != null && !ua.isEmpty()) hdrs.put("User-Agent", ua);
+            if (referer != null && !referer.isEmpty()) hdrs.put("Referer", referer);
+            try {
+                String ck = android.webkit.CookieManager.getInstance().getCookie(url);
+                if (ck != null && !ck.isEmpty()) hdrs.put("Cookie", ck);
+            } catch (Throwable ignored) {}
+            mmr.setDataSource(url, hdrs);
+            String ws = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+            String hs = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+            int w = (ws != null && !ws.isEmpty()) ? Integer.parseInt(ws.trim()) : 0;
+            int h = (hs != null && !hs.isEmpty()) ? Integer.parseInt(hs.trim()) : 0;
+            int shortSide = Math.min(w, h);
+            if (shortSide <= 0) shortSide = Math.max(w, h);
+            if (shortSide >= 2000) return "4K (2160p)";
+            if (shortSide >= 1350) return "2K (1440p)";
+            if (shortSide >= 1000) return "1080p HD";
+            if (shortSide >= 680) return "720p HD";
+            if (shortSide >= 520) return "540p";
+            if (shortSide >= 440) return "480p SD";
+            if (shortSide >= 320) return "360p SD";
+            if (shortSide > 0) return shortSide + "p";
+        } catch (Throwable ignored) {
+        } finally {
+            if (mmr != null) {
+                try { mmr.release(); } catch (Throwable ignored) {}
+            }
+        }
+        return "";
+    }
+
     private void filterProbeAndRankVdlItems(java.util.ArrayList<String[]> items, String ua) {
         if (items == null || items.isEmpty()) return;
         // 1. Parallel size probing for non-HLS direct URLs (up to 10 candidates)
@@ -35761,23 +35810,39 @@ public class MainActivity extends Activity {
             if (row[2] == null || !row[2].startsWith("http")) continue;
             if (row[2].toLowerCase(java.util.Locale.US).contains(".m3u8")) continue;
             if ("EXTRACT_M4A".equals(row[6])) continue;
-            if (row.length > 8 && row[8] != null && !row[8].isEmpty()) continue;
-            if (row[5] != null && !row[5].isEmpty() && !"Auto".equals(row[5])) continue;
-            toProbe.add(row);
+            boolean needsSize = (row.length <= 8 || row[8] == null || row[8].isEmpty())
+                && (row[5] == null || row[5].isEmpty() || "Auto".equals(row[5]) || "M4A".equals(row[5]) || "MP3".equals(row[5]) || "Audio".equals(row[5]));
+            boolean needsRes = "VIDEO".equals(row[0]) && vdlQualityRank(row[1]) <= 0;
+            if (needsSize || needsRes) toProbe.add(row);
         }
         if (!toProbe.isEmpty()) {
             final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(toProbe.size());
+            final java.util.concurrent.atomic.AtomicInteger mmrBudget = new java.util.concurrent.atomic.AtomicInteger(4);
             for (final String[] row : toProbe) {
                 new Thread(() -> {
                     try {
-                        long[] pr = probeMediaSizeSmart(row[2], row[4], ua);
-                        if (pr[1] == 0L) {
-                            if (row.length > 8) row[8] = "-2";
-                        } else if (pr[0] > 0L) {
-                            row[5] = SmartDownloadManager.formatSize(pr[0]);
-                            if (row.length > 8) row[8] = String.valueOf(pr[0]);
-                        } else {
-                            if (row.length > 8) row[8] = "-1";
+                        boolean needsSize = (row.length <= 8 || row[8] == null || row[8].isEmpty())
+                            && (row[5] == null || row[5].isEmpty() || "Auto".equals(row[5]) || "M4A".equals(row[5]) || "MP3".equals(row[5]) || "Audio".equals(row[5]));
+                        if (needsSize) {
+                            long[] pr = probeMediaSizeSmart(row[2], row[4], ua);
+                            if (pr[1] == 0L) {
+                                if (row.length > 8) row[8] = "-2";
+                            } else if (pr[0] > 0L) {
+                                row[5] = SmartDownloadManager.formatSize(pr[0]);
+                                if (row.length > 8) row[8] = String.valueOf(pr[0]);
+                            } else {
+                                if (row.length > 8) row[8] = "-1";
+                            }
+                        }
+                        // Detect real video resolution for generic "Video" cards (URL hint first, then MediaMetadataRetriever)
+                        if ("VIDEO".equals(row[0]) && vdlQualityRank(row[1]) <= 0 && !(row.length > 8 && "-2".equals(row[8]))) {
+                            String urlQ = inferVdlQualityTagFromUrl(row[2]);
+                            if (!urlQ.isEmpty()) {
+                                row[1] = urlQ;
+                            } else if (mmrBudget.getAndDecrement() > 0) {
+                                String mmrQ = probeVdlVideoResolutionTag(row[2], row[4], ua);
+                                if (!mmrQ.isEmpty()) row[1] = mmrQ;
+                            }
                         }
                     } catch (Throwable ignored) {
                         if (row.length > 8 && (row[8] == null || row[8].isEmpty())) row[8] = "-1";
@@ -35786,7 +35851,7 @@ public class MainActivity extends Activity {
                     }
                 }).start();
             }
-            try { latch.await(2600L, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (Throwable ignored) {}
+            try { latch.await(3200L, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (Throwable ignored) {}
         }
 
         // 2. Determine if ANY substantial main video (HLS or >= 500 KB) exists on this page
@@ -35857,6 +35922,22 @@ public class MainActivity extends Activity {
             filtered.add(aRow);
             aCount++;
         }
+
+        // 4b. Deduplicate identical video CDN mirrors (same resolution label & same file size within 4KB)
+        java.util.ArrayList<String[]> deduped = new java.util.ArrayList<>();
+        java.util.HashSet<String> seenVidSig = new java.util.HashSet<>();
+        for (String[] row : filtered) {
+            if ("VIDEO".equals(row[0])) {
+                long sz = getVdlRowBytes(row);
+                String qKey = row[1] != null ? row[1].trim().toLowerCase(java.util.Locale.US) : "";
+                if (sz > 0L) {
+                    String sig = qKey + "|" + (sz / 4096L);
+                    if (!seenVidSig.add(sig)) continue;
+                }
+            }
+            deduped.add(row);
+        }
+        filtered = deduped;
 
         // 5. Sort videos strictly: real main video -> highest confidence -> verified resolution -> largest size!
         sortVdlQualityItems(filtered);
@@ -37582,12 +37663,13 @@ public class MainActivity extends Activity {
 
                         FrameLayout card = new FrameLayout(MainActivity.this);
                         if (isSel) {
-                            card.setBackground(makeRoundBg(accentSoft, 22, accent, 2));
+                            card.setBackground(makeIos26SelectedGlassDrawable(isDark, 22, accent));
                         } else {
                             card.setBackground(makeIos26GlassDrawable(isDark, 22, true));
                         }
                         applyHomeSoftShadow(card, 3, th);
-                        card.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
+                        card.setMinimumHeight(dpToPx(82));
+                        card.setPadding(dpToPx(16), dpToPx(15), dpToPx(16), dpToPx(15));
                         attachVdlScalePress(card, 0.98f);
 
                         android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
@@ -37599,7 +37681,7 @@ public class MainActivity extends Activity {
                         l1.setTextSize(18f);
                         l1.setTypeface(null, android.graphics.Typeface.BOLD);
                         l1.setMaxLines(1); l1.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                        l1.setPadding(0, 0, dpToPx(24), 0);
+                        l1.setPadding(0, 0, dpToPx(28), 0);
 
                         TextView l2 = new TextView(MainActivity.this);
                         String szTxt = (it[5] != null && !it[5].isEmpty()) ? it[5]
@@ -37618,12 +37700,14 @@ public class MainActivity extends Activity {
 
                         if (isSel) {
                             FrameLayout chk = new FrameLayout(MainActivity.this);
-                            chk.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
-                            chk.addView(new NativeLineIconView(MainActivity.this, "check", Color.WHITE, 3.0f),
-                                new FrameLayout.LayoutParams(dpToPx(14), dpToPx(14), android.view.Gravity.CENTER));
+                            android.graphics.drawable.GradientDrawable chkBg = new android.graphics.drawable.GradientDrawable();
+                            chkBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                            chkBg.setColor(accent);
+                            chk.setBackground(chkBg);
+                            chk.addView(new NativeLineIconView(MainActivity.this, "check", Color.WHITE, 2.8f),
+                                new FrameLayout.LayoutParams(dpToPx(12), dpToPx(12), android.view.Gravity.CENTER));
                             FrameLayout.LayoutParams chkLp = new FrameLayout.LayoutParams(
-                                dpToPx(24), dpToPx(24), android.view.Gravity.TOP | android.view.Gravity.END);
-                            chkLp.topMargin = dpToPx(-4); chkLp.rightMargin = dpToPx(-4);
+                                dpToPx(22), dpToPx(22), android.view.Gravity.TOP | android.view.Gravity.END);
                             card.addView(chk, chkLp);
                             if (animateNextCheck[0]) {
                                 chk.setScaleX(0.5f); chk.setScaleY(0.5f);
@@ -37759,7 +37843,15 @@ public class MainActivity extends Activity {
                         }
                     }
                     if (!hasAud && !firstDirectVid.isEmpty() && (firstDirectVidBytes <= 0L || firstDirectVidBytes >= 480_000L)) {
-                        found.add(makeVdlRow("AUDIO", "Extract M4A", firstDirectVid, firstVidName, firstVidRef, "M4A", "EXTRACT_M4A", 50));
+                        long estAudBytes = -1L;
+                        if (finalDur > 0) {
+                            estAudBytes = Math.max(48_000L, finalDur * 16_000L);
+                            if (firstDirectVidBytes > 0L) estAudBytes = Math.min(estAudBytes, Math.max(48_000L, firstDirectVidBytes / 2L));
+                        } else if (firstDirectVidBytes > 0L) {
+                            estAudBytes = Math.max(48_000L, firstDirectVidBytes / 8L);
+                        }
+                        String estAudLbl = estAudBytes > 0L ? ("~" + SmartDownloadManager.formatSize(estAudBytes)) : "M4A";
+                        found.add(makeVdlRow("AUDIO", "Extract M4A", firstDirectVid, firstVidName, firstVidRef, estAudLbl, "EXTRACT_M4A", 50));
                     }
                     final boolean fHasVid = hasVid;
                     final boolean fHasAud = hasAud;
