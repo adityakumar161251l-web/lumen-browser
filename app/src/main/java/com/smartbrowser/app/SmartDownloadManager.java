@@ -367,6 +367,7 @@ public class SmartDownloadManager {
         item.etaSeconds = -1L;
         savePersisted();
         notifyUpdated();
+        if (item.status == STATUS_FAILED) SmartDownloadService.notifyFailed(appCtx, item);
         SmartDownloadService.notifyProgress(appCtx);
     }
 
@@ -420,6 +421,7 @@ public class SmartDownloadManager {
             it.status = STATUS_PAUSED;
             savePersisted();
             notifyUpdated();
+            SmartDownloadService.notifyPaused(appCtx, it);
             SmartDownloadService.notifyProgress(appCtx);
         }
     }
@@ -432,6 +434,7 @@ public class SmartDownloadManager {
             it.cancelRequested = false;
             it.errorMsg = "";
             it.status = STATUS_RUNNING;
+            SmartDownloadService.cancelItemNotification(appCtx, id);
             savePersisted();
             startForegroundServiceSafe();
             notifyUpdated();
@@ -448,6 +451,7 @@ public class SmartDownloadManager {
         it.etaSeconds = -1;
         it.status = STATUS_CANCELLED;
         deleteTempFile(it);
+        SmartDownloadService.cancelItemNotification(appCtx, id);
         savePersisted();
         notifyUpdated();
         SmartDownloadService.notifyProgress(appCtx);
@@ -850,6 +854,7 @@ public class SmartDownloadManager {
                 item.status = STATUS_FAILED;
                 item.errorMsg = e.getMessage() != null ? e.getMessage() : "Download error";
                 notifyFailed(item, item.errorMsg);
+                SmartDownloadService.notifyFailed(appCtx, item);
             }
             item.speedBytesPerSec = 0;
             item.etaSeconds = -1;

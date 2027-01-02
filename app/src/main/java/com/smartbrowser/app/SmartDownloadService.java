@@ -8,29 +8,128 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 
+import java.io.File;
+import java.io.InputStream;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Smart Browser v70 — Foreground Download Service with Chrome-style Live Notification
- * Shows real-time speed, progress bar, ETA, Pause/Cancel actions, and Completion alert.
+ * Smart Browser — Foreground Download Service with Chrome-style System Notifications
+ * Supports all 4 states: Downloading (ETA in header + clean size), Paused (Resume/Cancel),
+ * Completed (1-line filename + media thumbnail), and Failed (Retry/Cancel).
  */
 public class SmartDownloadService extends Service {
 
     public static final String ACTION_START  = "com.smartbrowser.app.DL_START";
     public static final String ACTION_UPDATE = "com.smartbrowser.app.DL_UPDATE";
     public static final String ACTION_PAUSE  = "com.smartbrowser.app.DL_PAUSE";
+    public static final String ACTION_RESUME = "com.smartbrowser.app.DL_RESUME";
     public static final String ACTION_CANCEL = "com.smartbrowser.app.DL_CANCEL";
     public static final String EXTRA_DL_ID   = "dl_id";
 
     private static final String CH_PROGRESS  = "smart_dl_progress_v1";
-    private static final String CH_COMPLETE  = "smart_dl_complete_v1";
+    private static final String CH_COMPLETE  = "smart_dl_complete_v2";
     private static final int NOTIF_PROGRESS_ID = 7001;
 
     private boolean foregroundStarted = false;
     private long lastNotifMs = 0L;
+
+    private static int itemNotifId(String id) {
+        return 7100 + Math.abs((id != null ? id.hashCode() : 0) % 900);
+    }
+
+    private static String formatNotifFileName(String raw) {
+        if (raw == null) return "Download";
+        String name = raw.trim();
+        if (name.length() <= 30) return name;
+        int dot = name.lastIndexOf('.');
+        if (dot > 0 && dot >= name.length() - 6 && dot < name.length() - 1) {
+            String ext = name.substring(dot); // e.g. ".jpeg"
+            int keep = Math.max(10, 26 - ext.length());
+            if (keep < dot) {
+                return name.substring(0, keep) + "..." + ext;
+            }
+        }
+        return name.substring(0, 27) + "...";
+    }
+
+    private static String formatChromeEta(long sec) {
+        if (sec <= 0) return "";
+        if (sec < 60) return sec + (sec == 1 ? " sec left" : " secs left");
+        long mins = (sec + 30) / 60;
+        if (mins < 60) return mins + (mins == 1 ? " min left" : " mins left");
+        long hrs = mins / 60;
+        long rem = mins % 60;
+        return rem > 0 ? (hrs + "h " + rem + "m left") : (hrs + (hrs == 1 ? " hr left" : " hrs left"));
+    }
+
+    private static Bitmap loadMediaThumbnail(Context ctx, SmartDownloadManager.DownloadItem item) {
+        if (ctx == null || item == null || item.savedUri == null || item.savedUri.isEmpty()) return null;
+        String mime = item.mimeType != null ? item.mimeType.toLowerCase(Locale.US) : "";
+        String fn = item.fileName != null ? item.fileName.toLowerCase(Locale.US) : "";
+        boolean isImg = mime.startsWith("image/") || fn.endsWith(".jpg") || fn.endsWith(".jpeg") || fn.endsWith(".png") || fn.endsWith(".webp");
+        boolean isVid = mime.startsWith("video/") || fn.endsWith(".mp4") || fn.endsWith(".mkv") || fn.endsWith(".webm");
+        if (!isImg && !isVid) return null;
+
+        try {
+            Uri uri = item.savedUri.startsWith("content://") || item.savedUri.startsWith("file://")
+                    ? Uri.parse(item.savedUri)
+                    : Uri.fromFile(new File(item.savedUri));
+            Bitmap bmp = null;
+            if (isImg) {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                try (InputStream is = ctx.getContentResolver().openInputStream(uri)) {
+                    if (is != null) BitmapFactory.decodeStream(is, null, bounds);
+                }
+                if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                    int sample = 1;
+                    int target = 160;
+                    while ((bounds.outWidth / (sample * 2)) >= target && (bounds.outHeight / (sample * 2)) >= target) {
+                        sample *= 2;
+                    }
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inSampleSize = sample;
+                    try (InputStream is2 = ctx.getContentResolver().openInputStream(uri)) {
+                        if (is2 != null) bmp = BitmapFactory.decodeStream(is2, null, opts);
+                    }
+                }
+            } else {
+                MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+                try {
+                    mmr.setDataSource(ctx, uri);
+                    bmp = mmr.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                } finally {
+                    try { mmr.release(); } catch (Throwable ignored) {}
+                }
+            }
+            if (bmp != null) {
+                int w = bmp.getWidth(), h = bmp.getHeight();
+                int side = Math.min(w, h);
+                Bitmap sq = Bitmap.createBitmap(bmp, Math.max(0, (w - side) / 2), Math.max(0, (h - side) / 2), side, side);
+                Bitmap scaled = Bitmap.createScaledBitmap(sq, 128, 128, true);
+                if (sq != bmp && sq != scaled) sq.recycle();
+                if (bmp != scaled) bmp.recycle();
+                return scaled;
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    public static void cancelItemNotification(Context ctx, String id) {
+        if (ctx == null || id == null || id.isEmpty()) return;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(itemNotifId(id));
+        } catch (Throwable ignored) {}
+    }
 
     public static void notifyProgress(Context ctx) {
         try {
@@ -46,7 +145,94 @@ public class SmartDownloadService extends Service {
         } catch (Throwable ignored) {}
     }
 
+    public static void notifyPaused(Context ctx, SmartDownloadManager.DownloadItem item) {
+        if (ctx == null || item == null) return;
+        try {
+            ensureChannels(ctx);
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            int reqBase = Math.abs(item.id.hashCode() % 10000);
+
+            Intent openIntent = new Intent(ctx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            openIntent.putExtra("open_downloads", true);
+            openIntent.putExtra("open_download_id", item.id);
+            PendingIntent contentPi = PendingIntent.getActivity(ctx, 10000 + reqBase, openIntent, piFlags);
+
+            Intent resumeInt = new Intent(ctx, SmartDownloadService.class);
+            resumeInt.setAction(ACTION_RESUME);
+            resumeInt.putExtra(EXTRA_DL_ID, item.id);
+            PendingIntent resumePi = PendingIntent.getService(ctx, 20000 + reqBase, resumeInt, piFlags);
+
+            Intent cancelInt = new Intent(ctx, SmartDownloadService.class);
+            cancelInt.setAction(ACTION_CANCEL);
+            cancelInt.putExtra(EXTRA_DL_ID, item.id);
+            PendingIntent cancelPi = PendingIntent.getService(ctx, 30000 + reqBase, cancelInt, piFlags);
+
+            Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
+                    ? new Notification.Builder(ctx, CH_COMPLETE)
+                    : new Notification.Builder(ctx);
+            b.setSmallIcon(android.R.drawable.ic_media_pause)
+                    .setContentTitle(formatNotifFileName(item.fileName))
+                    .setContentText("Download paused")
+                    .setOngoing(false)
+                    .setAutoCancel(false)
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(contentPi)
+                    .addAction(new Notification.Action.Builder(null, "Resume", resumePi).build())
+                    .addAction(new Notification.Action.Builder(null, "Cancel", cancelPi).build());
+
+            nm.notify(itemNotifId(item.id), b.build());
+        } catch (Throwable ignored) {}
+    }
+
+    public static void notifyFailed(Context ctx, SmartDownloadManager.DownloadItem item) {
+        if (ctx == null || item == null) return;
+        try {
+            ensureChannels(ctx);
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            int reqBase = Math.abs(item.id.hashCode() % 10000);
+
+            Intent openIntent = new Intent(ctx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            openIntent.putExtra("open_downloads", true);
+            openIntent.putExtra("open_download_id", item.id);
+            PendingIntent contentPi = PendingIntent.getActivity(ctx, 40000 + reqBase, openIntent, piFlags);
+
+            Intent retryInt = new Intent(ctx, SmartDownloadService.class);
+            retryInt.setAction(ACTION_RESUME);
+            retryInt.putExtra(EXTRA_DL_ID, item.id);
+            PendingIntent retryPi = PendingIntent.getService(ctx, 50000 + reqBase, retryInt, piFlags);
+
+            Intent cancelInt = new Intent(ctx, SmartDownloadService.class);
+            cancelInt.setAction(ACTION_CANCEL);
+            cancelInt.putExtra(EXTRA_DL_ID, item.id);
+            PendingIntent cancelPi = PendingIntent.getService(ctx, 60000 + reqBase, cancelInt, piFlags);
+
+            Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
+                    ? new Notification.Builder(ctx, CH_COMPLETE)
+                    : new Notification.Builder(ctx);
+            b.setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setContentTitle(formatNotifFileName(item.fileName))
+                    .setContentText("Download failed")
+                    .setOngoing(false)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(contentPi)
+                    .addAction(new Notification.Action.Builder(null, "Retry", retryPi).build())
+                    .addAction(new Notification.Action.Builder(null, "Cancel", cancelPi).build());
+
+            nm.notify(itemNotifId(item.id), b.build());
+        } catch (Throwable ignored) {}
+    }
+
     public static void notifyCompleted(Context ctx, SmartDownloadManager.DownloadItem item) {
+        if (ctx == null || item == null) return;
         try {
             ensureChannels(ctx);
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -63,12 +249,17 @@ public class SmartDownloadService extends Service {
                     ? new Notification.Builder(ctx, CH_COMPLETE)
                     : new Notification.Builder(ctx);
             b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle(item.fileName)
+                    .setContentTitle(formatNotifFileName(item.fileName))
                     .setContentText("Download complete · " + SmartDownloadManager.formatSize(Math.max(item.totalBytes, item.downloadedBytes)))
                     .setAutoCancel(true)
                     .setContentIntent(pi);
 
-            nm.notify(7100 + Math.abs(item.id.hashCode() % 900), b.build());
+            Bitmap thumb = loadMediaThumbnail(ctx, item);
+            if (thumb != null) {
+                b.setLargeIcon(thumb);
+            }
+
+            nm.notify(itemNotifId(item.id), b.build());
             notifyProgress(ctx);
         } catch (Throwable ignored) {}
     }
@@ -79,13 +270,14 @@ public class SmartDownloadService extends Service {
             if (nm == null) return;
             if (nm.getNotificationChannel(CH_PROGRESS) == null) {
                 NotificationChannel ch = new NotificationChannel(CH_PROGRESS, "Active Downloads", NotificationManager.IMPORTANCE_LOW);
-                ch.setDescription("Live download progress and speed");
+                ch.setDescription("Live download progress");
                 ch.setShowBadge(false);
                 nm.createNotificationChannel(ch);
             }
             if (nm.getNotificationChannel(CH_COMPLETE) == null) {
-                NotificationChannel ch2 = new NotificationChannel(CH_COMPLETE, "Completed Downloads", NotificationManager.IMPORTANCE_DEFAULT);
-                ch2.setDescription("Notifications when downloads finish");
+                NotificationChannel ch2 = new NotificationChannel(CH_COMPLETE, "Download Updates", NotificationManager.IMPORTANCE_LOW);
+                ch2.setDescription("Completed, paused, and failed downloads");
+                ch2.setShowBadge(false);
                 nm.createNotificationChannel(ch2);
             }
         }
@@ -111,13 +303,23 @@ public class SmartDownloadService extends Service {
                     if (it.status == SmartDownloadManager.STATUS_RUNNING) dm.pause(it.id);
                 }
             }
+        } else if (ACTION_RESUME.equals(action)) {
+            String id = intent.getStringExtra(EXTRA_DL_ID);
+            if (id != null && !id.isEmpty()) {
+                cancelItemNotification(this, id);
+                dm.resume(id);
+            }
         } else if (ACTION_CANCEL.equals(action)) {
             String id = intent.getStringExtra(EXTRA_DL_ID);
             if (id != null && !id.isEmpty()) {
+                cancelItemNotification(this, id);
                 dm.cancel(id);
             } else {
                 for (SmartDownloadManager.DownloadItem it : dm.getAllItems()) {
-                    if (it.status == SmartDownloadManager.STATUS_RUNNING) dm.cancel(it.id);
+                    if (it.status == SmartDownloadManager.STATUS_RUNNING) {
+                        cancelItemNotification(this, it.id);
+                        dm.cancel(it.id);
+                    }
                 }
             }
         }
@@ -183,28 +385,22 @@ public class SmartDownloadService extends Service {
         }
 
         String title;
-        String sub;
+        String body;
         int pct = 0;
         boolean indeterminate = !hasKnownTotal || totalSize <= 0;
-        long speed = dm.getTotalActiveSpeedBytesPerSec();
         long eta = dm.getTotalEtaSeconds();
 
         if (activeCount == 1 && first != null) {
-            title = first.fileName;
+            title = formatNotifFileName(first.fileName);
             pct = first.getProgressPercent();
             indeterminate = first.totalBytes <= 0;
-            StringBuilder sb = new StringBuilder();
-            if (!indeterminate) sb.append(pct).append("% · ");
-            sb.append(SmartDownloadManager.formatSpeed(speed));
-            sb.append(" · ").append(SmartDownloadManager.formatSize(first.downloadedBytes));
-            if (first.totalBytes > 0) sb.append("/").append(SmartDownloadManager.formatSize(first.totalBytes));
-            if (eta > 0) sb.append(" · ").append(SmartDownloadManager.formatEta(eta)).append(" left");
-            sub = sb.toString();
+            body = SmartDownloadManager.formatSize(first.downloadedBytes)
+                    + (first.totalBytes > 0 ? ("/" + SmartDownloadManager.formatSize(first.totalBytes)) : "");
         } else {
             title = "Downloading " + activeCount + " files";
             if (!indeterminate && totalSize > 0) pct = (int) Math.min(100L, (totalDown * 100L) / totalSize);
-            sub = SmartDownloadManager.formatSpeed(speed) + " · " + SmartDownloadManager.formatSize(totalDown)
-                    + (eta > 0 ? (" · " + SmartDownloadManager.formatEta(eta) + " left") : "");
+            body = SmartDownloadManager.formatSize(totalDown)
+                    + (!indeterminate && totalSize > 0 ? ("/" + SmartDownloadManager.formatSize(totalSize)) : "");
         }
 
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
@@ -228,9 +424,14 @@ public class SmartDownloadService extends Service {
                 ? new Notification.Builder(this, CH_PROGRESS)
                 : new Notification.Builder(this);
 
+        String etaSub = formatChromeEta(eta);
+        if (!etaSub.isEmpty()) {
+            b.setSubText(etaSub);
+        }
+
         b.setSmallIcon(android.R.drawable.stat_sys_download)
                 .setContentTitle(title)
-                .setContentText(sub)
+                .setContentText(body)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setProgress(100, pct, indeterminate)
