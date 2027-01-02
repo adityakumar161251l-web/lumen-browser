@@ -4902,10 +4902,10 @@ public class MainActivity extends Activity {
                         }
                     });
                     card.setClipToOutline(true);
-                    card.setElevation(dpToPx(dark ? 18 : 16));
+                    card.setElevation(dpToPx(dark ? 24 : 22));
                     if (Build.VERSION.SDK_INT >= 28) {
-                        card.setOutlineAmbientShadowColor(dark ? Color.argb(110, 0, 0, 0) : Color.argb(72, 15, 23, 42));
-                        card.setOutlineSpotShadowColor(dark ? Color.argb(220, 0, 0, 0) : Color.argb(152, 15, 23, 42));
+                        card.setOutlineAmbientShadowColor(dark ? Color.argb(190, 0, 0, 0) : Color.argb(145, 15, 23, 42));
+                        card.setOutlineSpotShadowColor(dark ? Color.argb(255, 0, 0, 0) : Color.argb(255, 15, 23, 42));
                     }
                 }
 
@@ -5034,40 +5034,79 @@ public class MainActivity extends Activity {
                 actBg.setColor(btnBgCol);
                 actTv.setBackground(actBg);
                 attachIosSpringPress(actTv);
+                final int padSide = dpToPx(14);
+                final int padTop  = dpToPx(8);
+                final int padBot  = dpToPx(22);
+                final float dens  = getResources().getDisplayMetrics().density;
+                final FrameLayout shadowHost = new FrameLayout(this);
+                shadowHost.setClipChildren(false);
+                shadowHost.setClipToPadding(false);
+                shadowHost.setPadding(padSide, padTop, padSide, padBot);
+                shadowHost.setBackground(new android.graphics.drawable.Drawable() {
+                    private final Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    private final RectF rf = new RectF();
+                    @Override public void draw(Canvas c) {
+                        android.graphics.Rect b = getBounds();
+                        float cl = padSide;
+                        float ct = padTop;
+                        float cr = b.width() - padSide;
+                        float cb = b.height() - padBot;
+                        if (cr <= cl || cb <= ct) return;
+                        int baseR = dark ? 0 : 15;
+                        int baseG = dark ? 0 : 23;
+                        int baseB = dark ? 0 : 42;
+                        // 10 smooth concentric hardware-accelerated shadow passes for deep 3D floating elevation
+                        int[] alphas = dark
+                            ? new int[]{ 24, 22, 20, 17, 14, 11, 9, 7, 5, 3 }
+                            : new int[]{ 18, 16, 14, 12, 10, 8, 6, 5, 3, 2 };
+                        for (int i = 0; i < alphas.length; i++) {
+                            float t = (i + 1) / (float) alphas.length;
+                            float spread = (1.5f + t * 10.5f) * dens;
+                            float dy = (2.0f + t * 11.5f) * dens;
+                            float rad = cardRadPx + spread * 0.65f;
+                            sp.setColor(Color.argb(alphas[i], baseR, baseG, baseB));
+                            rf.set(cl - spread * 0.55f, ct + dy * 0.35f, cr + spread * 0.55f, cb + dy);
+                            c.drawRoundRect(rf, rad, rad, sp);
+                        }
+                    }
+                    @Override public void setAlpha(int alpha) { sp.setAlpha(alpha); }
+                    @Override public void setColorFilter(android.graphics.ColorFilter cf) { sp.setColorFilter(cf); }
+                    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+                });
+
                 actTv.setOnClickListener(v -> {
                     if (chromeDlSnackbarHide != null) mainHandler.removeCallbacks(chromeDlSnackbarHide);
-                    try { rootLayout.removeView(card); } catch (Throwable ignored) {}
-                    if (chromeDlSnackbar == card) chromeDlSnackbar = null;
+                    try { rootLayout.removeView(shadowHost); } catch (Throwable ignored) {}
+                    if (chromeDlSnackbar == shadowHost) chromeDlSnackbar = null;
                     if (actionClick != null) actionClick.onClick(v);
                 });
                 android.widget.LinearLayout.LayoutParams actLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 actLp.leftMargin = dpToPx(12);
                 row.addView(actTv, actLp);
                 card.addView(row);
+                shadowHost.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.gravity = android.view.Gravity.TOP;
-                lp.leftMargin = dpToPx(14);
-                lp.rightMargin = dpToPx(14);
-                lp.topMargin = Math.max(dpToPx(36), statusInsetPx + dpToPx(8));
-                chromeDlSnackbar = card;
-                card.setAlpha(0f);
-                card.setTranslationY(-dpToPx(24));
-                rootLayout.addView(card, lp);
-                bringToFrontIfNeeded(card);
-                card.animate().alpha(1f).translationY(0f).setDuration(240).start();
+                lp.topMargin = Math.max(dpToPx(28), statusInsetPx);
+                chromeDlSnackbar = shadowHost;
+                shadowHost.setAlpha(0f);
+                shadowHost.setTranslationY(-dpToPx(24));
+                rootLayout.addView(shadowHost, lp);
+                bringToFrontIfNeeded(shadowHost);
+                shadowHost.animate().alpha(1f).translationY(0f).setDuration(240).start();
 
-                attachHorizontalSwipeDismiss(card, () -> {
+                attachHorizontalSwipeDismiss(shadowHost, () -> {
                     if (chromeDlSnackbarHide != null) mainHandler.removeCallbacks(chromeDlSnackbarHide);
-                    try { rootLayout.removeView(card); } catch (Throwable ignored) {}
-                    if (chromeDlSnackbar == card) chromeDlSnackbar = null;
+                    try { rootLayout.removeView(shadowHost); } catch (Throwable ignored) {}
+                    if (chromeDlSnackbar == shadowHost) chromeDlSnackbar = null;
                 });
 
                 chromeDlSnackbarHide = () -> {
-                    if (chromeDlSnackbar == card) {
-                        card.animate().alpha(0f).translationY(-dpToPx(20)).setDuration(210).withEndAction(() -> {
-                            try { rootLayout.removeView(card); } catch (Throwable ignored) {}
-                            if (chromeDlSnackbar == card) chromeDlSnackbar = null;
+                    if (chromeDlSnackbar == shadowHost) {
+                        shadowHost.animate().alpha(0f).translationY(-dpToPx(20)).setDuration(210).withEndAction(() -> {
+                            try { rootLayout.removeView(shadowHost); } catch (Throwable ignored) {}
+                            if (chromeDlSnackbar == shadowHost) chromeDlSnackbar = null;
                         }).start();
                     }
                 };
