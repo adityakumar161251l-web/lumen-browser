@@ -36593,30 +36593,30 @@ public class MainActivity extends Activity {
         try {
             final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
             final boolean amoled = isDark && isAmoledBlackEnabled();
+            final HomeThemeSpec th = getHomeThemeSpec(getActiveHomeThemeId(), isDark);
 
-            // Exact HTML palette (Day: #F4F5F0 / #FFFFFF / #111111 / #8A8F8A / #E8EAE3 / #0E9F6E / #E6F6EF)
-            final int bgPage = isDark ? (amoled ? Color.parseColor("#000000") : Color.parseColor("#0B0E0C")) : Color.parseColor("#F4F5F0");
-            final int cardBg = isDark ? (amoled ? Color.parseColor("#0C0F0E") : Color.parseColor("#151917")) : Color.parseColor("#FFFFFF");
-            final int ink1 = isDark ? Color.parseColor("#F3F5F2") : Color.parseColor("#111111");
-            final int ink2 = isDark ? Color.parseColor("#8E9690") : Color.parseColor("#8A8F8A");
-            final int lineCol = isDark ? (amoled ? Color.parseColor("#1E2521") : Color.parseColor("#252C28")) : Color.parseColor("#E8EAE3");
-            final int green = Color.parseColor(isDark ? "#10B981" : "#0E9F6E");
-            final int greenSoft = isDark ? Color.parseColor("#112A22") : Color.parseColor("#E6F6EF");
-            final int inputBg = isDark ? Color.parseColor("#1B211E") : Color.parseColor("#F7F8F4");
-            final int placeholderCol = isDark ? Color.parseColor("#68716B") : Color.parseColor("#A6AAA3");
-            final int pasteBg = isDark ? Color.parseColor("#252D28") : Color.parseColor("#ECEEE7");
-            final int pasteInk = isDark ? Color.parseColor("#C8D0CA") : Color.parseColor("#555A54");
-            final int platInk = isDark ? Color.parseColor("#7A847D") : Color.parseColor("#9AA098");
-            final int segBg = isDark ? Color.parseColor("#1B211E") : Color.parseColor("#E9EBE3");
-            final int segOffInk = isDark ? Color.parseColor("#8E9690") : Color.parseColor("#7C817A");
-            final int ctaIdleBg = isDark ? Color.parseColor("#1F2824") : Color.parseColor("#111111");
-            final int ctaIdleBorder = isDark ? Color.parseColor("#2E3A34") : Color.TRANSPARENT;
+            // iOS 26 Liquid Glass palette matching Home & Privacy Report
+            final int bgPage = isDark ? (amoled ? Color.parseColor("#000000") : Color.parseColor("#0B1120")) : Color.parseColor("#EDF3FC");
+            final int cardBg = isDark ? (amoled ? Color.parseColor("#0F172A") : Color.parseColor("#162033")) : Color.parseColor("#FFFFFF");
+            final int ink1 = isDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            final int ink2 = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int lineCol = isDark ? Color.argb(38, 255, 255, 255) : Color.parseColor("#DCE6F5");
+            final int accent = Color.parseColor(isDark ? "#38BDF8" : "#007AFF");
+            final int accentSoft = isDark ? Color.argb(46, 56, 189, 248) : Color.parseColor("#E8F2FF");
+            final int green = Color.parseColor(isDark ? "#4ADE80" : "#16A34A");
+            final int greenSoft = isDark ? Color.argb(44, 74, 222, 128) : Color.parseColor("#E6F9EE");
+            final int inputBg = isDark ? Color.argb(120, 15, 23, 42) : Color.parseColor("#F1F5FB");
+            final int placeholderCol = isDark ? Color.parseColor("#64748B") : Color.parseColor("#94A3B8");
+            final int pasteBg = isDark ? Color.argb(56, 148, 163, 184) : Color.parseColor("#E2EBF8");
+            final int pasteInk = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1E293B");
+            final int platInk = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            final int segBg = isDark ? Color.argb(135, 15, 23, 42) : Color.parseColor("#E2EBF8");
+            final int segOffInk = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569");
+            final int ctaIdleBg = isDark ? Color.parseColor("#1E293B") : Color.parseColor("#0F172A");
+            final int ctaIdleBorder = isDark ? Color.argb(48, 255, 255, 255) : Color.TRANSPARENT;
             final int errRed = Color.parseColor(isDark ? "#F87171" : "#EF4444");
             final int errBorder = Color.parseColor(isDark ? "#7F1D1D" : "#FCA5A5");
-            final int adTagBg = isDark ? Color.parseColor("#1E2521") : Color.parseColor("#F0F1EB");
-            final int adTagInk = isDark ? Color.parseColor("#7A847D") : Color.parseColor("#9AA098");
-            final int softCardShadow = isDark ? Color.argb(120, 0, 0, 0) : Color.argb(18, 0, 0, 0);
-            final int greenShadow = Color.argb(isDark ? 90 : 72, 14, 159, 110);
+            final int accentShadow = Color.argb(isDark ? 96 : 74, 10, 123, 255);
 
             final android.view.animation.PathInterpolator pageInCurve = new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f);
             final int screenW = Math.max(320, getResources().getDisplayMetrics().widthPixels);
@@ -36643,7 +36643,7 @@ public class MainActivity extends Activity {
             mainWrap.setClipToPadding(false);
             int topPad = Math.max(dpToPx(32), getStatusBarHeight() + dpToPx(18));
             int botPad = Math.max(dpToPx(24), getNavBarHeight() + dpToPx(24));
-            mainWrap.setPadding(dpToPx(20), topPad, dpToPx(20), botPad);
+            mainWrap.setPadding(dpToPx(18), topPad, dpToPx(18), botPad);
             centerHost.addView(mainWrap, new FrameLayout.LayoutParams(colWidth, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER_HORIZONTAL));
             sv.addView(centerHost, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             root.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -36667,13 +36667,13 @@ public class MainActivity extends Activity {
                 target.animate().alpha(1f).translationY(0f).setDuration(380L).setInterpolator(pageInCurve).start();
             };
 
-            // ==================== PAGE 1: VIDEO DOWNLOADER (Exact HTML Layout) ====================
+            // ==================== PAGE 1: VIDEO DOWNLOADER (iOS 26 Liquid Glass) ====================
             final android.widget.LinearLayout page1 = new android.widget.LinearLayout(this);
             page1.setOrientation(android.widget.LinearLayout.VERTICAL);
             page1.setClipChildren(false);
             page1.setClipToPadding(false);
 
-            // Header ("Video Downloader" + "Paste link, download in seconds" + subtle compact right actions)
+            // Header ("Video Downloader" + "Paste link, download in seconds" + Liquid Glass circular actions)
             android.widget.LinearLayout p1Hdr = new android.widget.LinearLayout(this);
             p1Hdr.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             p1Hdr.setGravity(android.view.Gravity.TOP);
@@ -36686,89 +36686,91 @@ public class MainActivity extends Activity {
             TextView p1Title = new TextView(this);
             p1Title.setText("Video Downloader");
             p1Title.setTextColor(ink1);
-            p1Title.setTextSize(30f);
+            p1Title.setTextSize(31f);
             p1Title.setTypeface(null, android.graphics.Typeface.BOLD);
-            p1Title.setLetterSpacing(-0.028f);
+            p1Title.setLetterSpacing(-0.025f);
             p1Title.setIncludeFontPadding(false);
             p1TitleCol.addView(p1Title);
 
             TextView p1Sub = new TextView(this);
             p1Sub.setText("Paste link, download in seconds");
             p1Sub.setTextColor(ink2);
-            p1Sub.setTextSize(14.5f);
+            p1Sub.setTextSize(15.5f);
+            p1Sub.setTypeface(null, android.graphics.Typeface.BOLD);
             p1Sub.setPadding(0, dpToPx(6), 0, 0);
             p1TitleCol.addView(p1Sub);
             p1Hdr.addView(p1TitleCol, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            // Compact iOS circular icon actions (History, Downloads w/ live green dot, Close)
+            // Liquid Glass circular icon actions (History, Downloads w/ live badge, Close)
             android.widget.LinearLayout p1Acts = new android.widget.LinearLayout(this);
             p1Acts.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             p1Acts.setGravity(android.view.Gravity.CENTER_VERTICAL);
             p1Acts.setPadding(dpToPx(6), dpToPx(2), 0, 0);
 
             final FrameLayout histBtn = new FrameLayout(this);
-            histBtn.setBackground(makeRoundBg(cardBg, 99, lineCol, 1));
-            applyVdlSoftShadow(histBtn, 3, softCardShadow);
-            histBtn.addView(new NativeLineIconView(this, "clock", ink1, 1.9f),
-                new FrameLayout.LayoutParams(dpToPx(16), dpToPx(16), android.view.Gravity.CENTER));
+            histBtn.setBackground(makeIos26GlassDrawable(isDark, 99, true));
+            applyHomeSoftShadow(histBtn, 3, th);
+            histBtn.addView(new NativeLineIconView(this, "clock", ink1, 2.0f),
+                new FrameLayout.LayoutParams(dpToPx(17), dpToPx(17), android.view.Gravity.CENTER));
             attachVdlScalePress(histBtn, 0.95f);
-            android.widget.LinearLayout.LayoutParams haLp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
-            haLp.rightMargin = dpToPx(6);
+            android.widget.LinearLayout.LayoutParams haLp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+            haLp.rightMargin = dpToPx(7);
             p1Acts.addView(histBtn, haLp);
 
             final FrameLayout dlBtn1 = new FrameLayout(this);
-            dlBtn1.setBackground(makeRoundBg(cardBg, 99, lineCol, 1));
-            applyVdlSoftShadow(dlBtn1, 3, softCardShadow);
-            dlBtn1.addView(new NativeLineIconView(this, "download", ink1, 1.95f),
-                new FrameLayout.LayoutParams(dpToPx(16), dpToPx(16), android.view.Gravity.CENTER));
+            dlBtn1.setBackground(makeIos26GlassDrawable(isDark, 99, true));
+            applyHomeSoftShadow(dlBtn1, 3, th);
+            dlBtn1.addView(new NativeLineIconView(this, "download", ink1, 2.05f),
+                new FrameLayout.LayoutParams(dpToPx(17), dpToPx(17), android.view.Gravity.CENTER));
             final View dlDot1 = new View(this);
-            dlDot1.setBackground(makeRoundBg(green, 99, cardBg, 1));
+            dlDot1.setBackground(makeRoundBg(accent, 99, cardBg, 1));
             FrameLayout.LayoutParams dot1Lp = new FrameLayout.LayoutParams(dpToPx(8), dpToPx(8), android.view.Gravity.TOP | android.view.Gravity.END);
             dot1Lp.topMargin = dpToPx(3); dot1Lp.rightMargin = dpToPx(3);
             dlDot1.setVisibility(View.GONE);
             dlBtn1.addView(dlDot1, dot1Lp);
             attachVdlScalePress(dlBtn1, 0.95f);
-            android.widget.LinearLayout.LayoutParams d1Lp = new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34));
-            d1Lp.rightMargin = dpToPx(6);
+            android.widget.LinearLayout.LayoutParams d1Lp = new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+            d1Lp.rightMargin = dpToPx(7);
             p1Acts.addView(dlBtn1, d1Lp);
 
             final FrameLayout closeBtn1 = new FrameLayout(this);
-            closeBtn1.setBackground(makeRoundBg(cardBg, 99, lineCol, 1));
-            applyVdlSoftShadow(closeBtn1, 3, softCardShadow);
-            closeBtn1.addView(new NativeLineIconView(this, "close", ink1, 2.0f),
-                new FrameLayout.LayoutParams(dpToPx(15), dpToPx(15), android.view.Gravity.CENTER));
+            closeBtn1.setBackground(makeIos26GlassDrawable(isDark, 99, true));
+            applyHomeSoftShadow(closeBtn1, 3, th);
+            closeBtn1.addView(new NativeLineIconView(this, "close", ink1, 2.1f),
+                new FrameLayout.LayoutParams(dpToPx(16), dpToPx(16), android.view.Gravity.CENTER));
             attachVdlScalePress(closeBtn1, 0.95f);
-            p1Acts.addView(closeBtn1, new android.widget.LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)));
+            p1Acts.addView(closeBtn1, new android.widget.LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)));
 
             p1Hdr.addView(p1Acts);
             page1.addView(p1Hdr);
 
-            // Main White Card (rounded-[28px], border lineCol, p-5, shadow-[0_12px_36px_rgba(0,0,0,0.05)])
+            // Main Liquid Glass Input Card (matching Home & Privacy Report)
             final android.widget.LinearLayout inputCard = new android.widget.LinearLayout(this);
             inputCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            inputCard.setBackground(makeRoundBg(cardBg, 28, lineCol, 1));
-            inputCard.setPadding(dpToPx(20), dpToPx(20), dpToPx(20), dpToPx(22));
-            applyVdlSoftShadow(inputCard, 6, softCardShadow);
+            inputCard.setBackground(makeIos26GlassDrawable(isDark, 24, true));
+            inputCard.setPadding(dpToPx(18), dpToPx(20), dpToPx(18), dpToPx(22));
+            applyHomeSoftShadow(inputCard, 4, th);
             android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            icLp.topMargin = dpToPx(28);
+            icLp.topMargin = dpToPx(22);
             page1.addView(inputCard, icLp);
 
-            // Input Well (min-h-[60px], rounded-2xl = 16dp, bg #F7F8F4, border lineCol, pl-4 pr-2)
+            // Input Well (min-h-[60px], rounded 18dp, frosted recessed well)
             final android.widget.LinearLayout urlPill = new android.widget.LinearLayout(this);
             urlPill.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             urlPill.setGravity(android.view.Gravity.CENTER_VERTICAL);
             urlPill.setMinimumHeight(dpToPx(60));
-            urlPill.setBackground(makeRoundBg(inputBg, 16, lineCol, 1));
-            urlPill.setPadding(dpToPx(16), dpToPx(6), dpToPx(8), dpToPx(6));
-            urlPill.addView(new NativeLineIconView(this, "link", ink2, 1.95f),
+            urlPill.setBackground(makeRoundBg(inputBg, 18, lineCol, 1));
+            urlPill.setPadding(dpToPx(14), dpToPx(6), dpToPx(8), dpToPx(6));
+            urlPill.addView(new NativeLineIconView(this, "link", ink2, 2.1f),
                 new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)));
 
             final android.widget.EditText urlEt = new android.widget.EditText(this);
             urlEt.setHint("Paste video link...");
             urlEt.setTextColor(ink1);
             urlEt.setHintTextColor(placeholderCol);
-            urlEt.setTextSize(15f);
+            urlEt.setTextSize(16f);
+            urlEt.setTypeface(null, android.graphics.Typeface.BOLD);
             urlEt.setSingleLine(true);
             urlEt.setBackground(null);
             urlEt.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -36777,20 +36779,20 @@ public class MainActivity extends Activity {
             urlPill.addView(urlEt, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             final FrameLayout clearUrlBtn = new FrameLayout(this);
-            clearUrlBtn.addView(new NativeLineIconView(this, "close", ink2, 2.0f),
-                new FrameLayout.LayoutParams(dpToPx(13), dpToPx(13), android.view.Gravity.CENTER));
+            clearUrlBtn.addView(new NativeLineIconView(this, "close", ink2, 2.1f),
+                new FrameLayout.LayoutParams(dpToPx(14), dpToPx(14), android.view.Gravity.CENTER));
             clearUrlBtn.setVisibility(View.GONE);
             clearUrlBtn.setOnClickListener(v -> urlEt.setText(""));
-            urlPill.addView(clearUrlBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(26), dpToPx(26)));
+            urlPill.addView(clearUrlBtn, new android.widget.LinearLayout.LayoutParams(dpToPx(28), dpToPx(28)));
 
-            // Optional compact "Tab" pill only when user is on a live webpage (keeps HTML silhouette intact!)
+            // Optional compact "Tab" pill only when user is on a live webpage
             final TextView captureTabBtn = new TextView(this);
             captureTabBtn.setText("Tab");
-            captureTabBtn.setTextColor(green);
-            captureTabBtn.setTextSize(12.2f);
+            captureTabBtn.setTextColor(accent);
+            captureTabBtn.setTextSize(13.5f);
             captureTabBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            captureTabBtn.setBackground(makeRoundBg(greenSoft, 99, 0, 0));
-            captureTabBtn.setPadding(dpToPx(11), dpToPx(8), dpToPx(11), dpToPx(8));
+            captureTabBtn.setBackground(makeRoundBg(accentSoft, 99, 0, 0));
+            captureTabBtn.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8));
             captureTabBtn.setVisibility(activeTabUrl.isEmpty() ? View.GONE : View.VISIBLE);
             attachVdlScalePress(captureTabBtn, 0.95f);
             android.widget.LinearLayout.LayoutParams ctLp = new android.widget.LinearLayout.LayoutParams(
@@ -36801,7 +36803,7 @@ public class MainActivity extends Activity {
             final TextView pasteBtn = new TextView(this);
             pasteBtn.setText("Paste");
             pasteBtn.setTextColor(pasteInk);
-            pasteBtn.setTextSize(13f);
+            pasteBtn.setTextSize(14.5f);
             pasteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
             pasteBtn.setBackground(makeRoundBg(pasteBg, 99, 0, 0));
             pasteBtn.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
@@ -36818,17 +36820,18 @@ public class MainActivity extends Activity {
             final TextView errTv = new TextView(this);
             errTv.setText("Pehle link paste karo");
             errTv.setTextColor(errRed);
-            errTv.setTextSize(13f);
+            errTv.setTextSize(14f);
+            errTv.setTypeface(null, android.graphics.Typeface.BOLD);
             errTv.setPadding(dpToPx(4), dpToPx(10), dpToPx(4), 0);
             errTv.setVisibility(View.GONE);
             inputCard.addView(errTv);
 
-            // Full-width Green Pill CTA ("Fetch And Download  →" / Spinner "Fetching...")
+            // Full-width Liquid Blue Pill CTA ("Fetch And Download  →" / Spinner "Fetching...")
             final android.widget.LinearLayout fetchBtn = new android.widget.LinearLayout(this);
             fetchBtn.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             fetchBtn.setGravity(android.view.Gravity.CENTER);
-            fetchBtn.setBackground(makeRoundBg(green, 99, 0, 0));
-            applyVdlSoftShadow(fetchBtn, 8, greenShadow);
+            fetchBtn.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
+            applyVdlSoftShadow(fetchBtn, 7, accentShadow);
             attachVdlScalePress(fetchBtn, 0.985f);
 
             final View fetchSpinner = makeVdlSvgIcon("spinner", Color.WHITE, 20);
@@ -36840,12 +36843,12 @@ public class MainActivity extends Activity {
             final TextView fetchTv = new TextView(this);
             fetchTv.setText("Fetch And Download");
             fetchTv.setTextColor(Color.WHITE);
-            fetchTv.setTextSize(16.8f);
+            fetchTv.setTextSize(17.5f);
             fetchTv.setTypeface(null, android.graphics.Typeface.BOLD);
             fetchBtn.addView(fetchTv);
 
-            final View fetchArrow = new NativeLineIconView(this, "arrow_right", Color.WHITE, 2.5f);
-            android.widget.LinearLayout.LayoutParams faLp = new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20));
+            final View fetchArrow = new NativeLineIconView(this, "arrow_right", Color.WHITE, 2.6f);
+            android.widget.LinearLayout.LayoutParams faLp = new android.widget.LinearLayout.LayoutParams(dpToPx(21), dpToPx(21));
             faLp.leftMargin = dpToPx(8);
             fetchBtn.addView(fetchArrow, faLp);
 
@@ -36878,14 +36881,15 @@ public class MainActivity extends Activity {
                 }
             };
 
-            // Supported Platforms (Exact HTML style: centered 26dp monochrome icons, generous gap!)
+            // Supported Platforms (centered 26dp monochrome icons, bold label)
             TextView supLbl = new TextView(this);
             supLbl.setText("Supported Platforms");
             supLbl.setTextColor(ink2);
-            supLbl.setTextSize(12f);
+            supLbl.setTextSize(13.5f);
+            supLbl.setTypeface(null, android.graphics.Typeface.BOLD);
             supLbl.setLetterSpacing(0.02f);
             supLbl.setGravity(android.view.Gravity.CENTER);
-            supLbl.setPadding(0, dpToPx(28), 0, dpToPx(16));
+            supLbl.setPadding(0, dpToPx(24), 0, dpToPx(14));
             inputCard.addView(supLbl);
 
             android.widget.LinearLayout pfRow = new android.widget.LinearLayout(this);
@@ -36900,20 +36904,12 @@ public class MainActivity extends Activity {
             }
             inputCard.addView(pfRow);
 
-            // Real AdMob Card matching HTML's rounded-[28px] 110dp card (collapses cleanly if offline / no fill)
+            // Full-Size Home-Style Native Ad Card (matching Home feed card with MediaView + Sponsored badge + footer)
             final FrameLayout adCardSlot = new FrameLayout(this);
-            adCardSlot.setBackground(makeRoundBg(cardBg, 28, lineCol, 1));
-            applyVdlSoftShadow(adCardSlot, 5, softCardShadow);
-            adCardSlot.setMinimumHeight(dpToPx(110));
+            adCardSlot.setBackground(makeIos26GlassDrawable(isDark, 24, true));
+            applyHomeSoftShadow(adCardSlot, 4, th);
+            adCardSlot.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
             adCardSlot.setVisibility(View.GONE);
-            if (Build.VERSION.SDK_INT >= 21) {
-                adCardSlot.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                    @Override public void getOutline(View view, android.graphics.Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(28));
-                    }
-                });
-                adCardSlot.setClipToOutline(true);
-            }
             android.widget.LinearLayout.LayoutParams adSlotLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             adSlotLp.topMargin = dpToPx(20);
@@ -36935,76 +36931,125 @@ public class MainActivity extends Activity {
                                 try {
                                     if (dlgClosed[0] || !dlg.isShowing()) return;
                                     adCardSlot.removeAllViews();
+
                                     NativeAdView nav = new NativeAdView(MainActivity.this);
-                                    FrameLayout inner = new FrameLayout(MainActivity.this);
-                                    inner.setMinimumHeight(dpToPx(110));
-                                    inner.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
-
-                                    TextView adBadge = new TextView(MainActivity.this);
-                                    adBadge.setText("AD");
-                                    adBadge.setTextColor(adTagInk);
-                                    adBadge.setTextSize(10f);
-                                    adBadge.setTypeface(null, android.graphics.Typeface.BOLD);
-                                    adBadge.setLetterSpacing(0.08f);
-                                    adBadge.setBackground(makeRoundBg(adTagBg, 6, 0, 0));
-                                    adBadge.setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(2));
-                                    inner.addView(adBadge, new FrameLayout.LayoutParams(
-                                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                                        android.view.Gravity.TOP | android.view.Gravity.START));
-
-                                    android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
-                                    row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                                    row.setPadding(0, dpToPx(22), 0, 0);
-
-                                    if (ad.getIcon() != null && ad.getIcon().getDrawable() != null) {
-                                        android.widget.ImageView ic = new android.widget.ImageView(MainActivity.this);
-                                        ic.setImageDrawable(ad.getIcon().getDrawable());
-                                        ic.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                                        if (Build.VERSION.SDK_INT >= 21) {
-                                            ic.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                                                @Override public void getOutline(View view, android.graphics.Outline outline) {
-                                                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(12));
-                                                }
-                                            });
-                                            ic.setClipToOutline(true);
-                                        }
-                                        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(dpToPx(44), dpToPx(44));
-                                        ilp.rightMargin = dpToPx(12);
-                                        row.addView(ic, ilp);
-                                        nav.setIconView(ic);
+                                    if (Build.VERSION.SDK_INT >= 21) {
+                                        nav.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                                            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                                                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(21));
+                                            }
+                                        });
+                                        nav.setClipToOutline(true);
                                     }
+
+                                    android.widget.LinearLayout cardCol = new android.widget.LinearLayout(MainActivity.this);
+                                    cardCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+                                    cardCol.setBackgroundColor(cardBg);
+
+                                    // Top MediaView container matching Home Native Ad Card height (185dp - 220dp)
+                                    float ar = 1.77f;
+                                    if (ad.getMediaContent() != null) {
+                                        float rawAr = ad.getMediaContent().getAspectRatio();
+                                        if (rawAr > 0.6f && rawAr < 3.0f) ar = rawAr;
+                                    }
+                                    int mediaDp = Math.max(185, Math.min(220, Math.round(350f / ar)));
+
+                                    FrameLayout mediaWrap = new FrameLayout(MainActivity.this);
+                                    mediaWrap.setBackgroundColor(Color.parseColor("#0F172A"));
+
+                                    com.google.android.gms.ads.nativead.MediaView mediaView = new com.google.android.gms.ads.nativead.MediaView(MainActivity.this);
+                                    mediaView.setImageScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                                    if (ad.getMediaContent() != null) {
+                                        mediaView.setMediaContent(ad.getMediaContent());
+                                    }
+                                    mediaWrap.addView(mediaView, new FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                                    nav.setMediaView(mediaView);
+
+                                    TextView sponsoredBadge = new TextView(MainActivity.this);
+                                    sponsoredBadge.setText("Sponsored");
+                                    sponsoredBadge.setTextSize(11.5f);
+                                    sponsoredBadge.setTextColor(Color.WHITE);
+                                    sponsoredBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+                                    sponsoredBadge.setPadding(dpToPx(11), dpToPx(4), dpToPx(11), dpToPx(4));
+                                    android.graphics.drawable.GradientDrawable badgeBg = new android.graphics.drawable.GradientDrawable();
+                                    badgeBg.setColor(Color.argb(184, 15, 23, 42));
+                                    badgeBg.setCornerRadius(dpToPx(99));
+                                    badgeBg.setStroke(dpToPx(1), Color.argb(64, 255, 255, 255));
+                                    sponsoredBadge.setBackground(badgeBg);
+                                    FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                                        android.view.Gravity.TOP | android.view.Gravity.START);
+                                    badgeLp.setMargins(dpToPx(10), dpToPx(10), 0, 0);
+                                    mediaWrap.addView(sponsoredBadge, badgeLp);
+
+                                    com.google.android.gms.ads.nativead.AdChoicesView adChoices = new com.google.android.gms.ads.nativead.AdChoicesView(MainActivity.this);
+                                    FrameLayout.LayoutParams acLp = new FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                                        android.view.Gravity.TOP | android.view.Gravity.END);
+                                    acLp.setMargins(0, dpToPx(8), dpToPx(8), 0);
+                                    mediaWrap.addView(adChoices, acLp);
+                                    nav.setAdChoicesView(adChoices);
+
+                                    cardCol.addView(mediaWrap, new android.widget.LinearLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(mediaDp)));
+
+                                    // Bottom Footer (Headline + Body + Indigo Pill INSTALL CTA matching Home)
+                                    android.widget.LinearLayout footer = new android.widget.LinearLayout(MainActivity.this);
+                                    footer.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                                    footer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                                    footer.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
+
                                     android.widget.LinearLayout tx = new android.widget.LinearLayout(MainActivity.this);
                                     tx.setOrientation(android.widget.LinearLayout.VERTICAL);
                                     TextView hl = new TextView(MainActivity.this);
                                     hl.setText(ad.getHeadline() != null ? ad.getHeadline() : "Sponsored");
-                                    hl.setTextColor(ink1); hl.setTextSize(14f); hl.setTypeface(null, android.graphics.Typeface.BOLD);
-                                    hl.setMaxLines(1); hl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                                    hl.setTextColor(ink1);
+                                    hl.setTextSize(15.5f);
+                                    hl.setTypeface(null, android.graphics.Typeface.BOLD);
+                                    hl.setSingleLine(true);
+                                    hl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+
                                     TextView bd = new TextView(MainActivity.this);
-                                    bd.setText(ad.getBody() != null ? ad.getBody() : "Learn more");
-                                    bd.setTextColor(ink2); bd.setTextSize(12f);
-                                    bd.setMaxLines(1); bd.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                                    tx.addView(hl); tx.addView(bd);
-                                    row.addView(tx, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                                    nav.setHeadlineView(hl); nav.setBodyView(bd);
+                                    String sub = ad.getBody() != null ? ad.getBody() : (ad.getAdvertiser() != null ? ad.getAdvertiser() : "Learn more");
+                                    bd.setText(sub);
+                                    bd.setTextColor(ink2);
+                                    bd.setTextSize(13f);
+                                    bd.setTypeface(null, android.graphics.Typeface.BOLD);
+                                    bd.setSingleLine(true);
+                                    bd.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                                    bd.setPadding(0, dpToPx(2), 0, 0);
+
+                                    tx.addView(hl);
+                                    tx.addView(bd);
+                                    android.widget.LinearLayout.LayoutParams txLp = new android.widget.LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                                    txLp.rightMargin = dpToPx(10);
+                                    footer.addView(tx, txLp);
+                                    nav.setHeadlineView(hl);
+                                    nav.setBodyView(bd);
 
                                     android.widget.Button cta = new android.widget.Button(MainActivity.this);
-                                    cta.setText(ad.getCallToAction() != null ? ad.getCallToAction() : "OPEN");
-                                    cta.setTextColor(Color.WHITE); cta.setTextSize(12f); cta.setTypeface(null, android.graphics.Typeface.BOLD);
-                                    cta.setAllCaps(false);
-                                    cta.setMinHeight(0); cta.setMinimumHeight(0); cta.setMinWidth(0); cta.setMinimumWidth(0);
-                                    cta.setPadding(dpToPx(14), dpToPx(8), dpToPx(14), dpToPx(8));
-                                    cta.setBackground(makeRoundBg(green, 99, 0, 0));
-                                    android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
-                                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                                    clp.leftMargin = dpToPx(10);
-                                    row.addView(cta, clp);
+                                    cta.setAllCaps(true);
+                                    cta.setText(ad.getCallToAction() != null ? ad.getCallToAction() : "INSTALL");
+                                    cta.setTextColor(Color.WHITE);
+                                    cta.setTextSize(13f);
+                                    cta.setTypeface(null, android.graphics.Typeface.BOLD);
+                                    cta.setMinHeight(0); cta.setMinimumHeight(0);
+                                    cta.setMinWidth(0); cta.setMinimumWidth(0);
+                                    cta.setPadding(dpToPx(18), dpToPx(10), dpToPx(18), dpToPx(10));
+                                    android.graphics.drawable.GradientDrawable ctaBg = new android.graphics.drawable.GradientDrawable();
+                                    ctaBg.setColor(Color.parseColor("#4F46E5"));
+                                    ctaBg.setCornerRadius(dpToPx(99));
+                                    cta.setBackground(ctaBg);
+                                    footer.addView(cta, new android.widget.LinearLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                                     nav.setCallToActionView(cta);
 
-                                    inner.addView(row, new FrameLayout.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                                        android.view.Gravity.CENTER_VERTICAL));
-                                    nav.addView(inner, new FrameLayout.LayoutParams(
+                                    cardCol.addView(footer, new android.widget.LinearLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(72)));
+
+                                    nav.addView(cardCol, new FrameLayout.LayoutParams(
                                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                                     nav.setNativeAd(ad);
                                     adCardSlot.addView(nav, new FrameLayout.LayoutParams(
@@ -37029,47 +37074,24 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
             }, 340L);
 
-            // Subtle Recent Downloads Strip below Ad Card (only visible when user has downloads)
-            final android.widget.LinearLayout recHdrRow = new android.widget.LinearLayout(this);
-            recHdrRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            recHdrRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            recHdrRow.setPadding(dpToPx(4), dpToPx(22), dpToPx(4), dpToPx(10));
-            TextView recHdr = new TextView(this);
-            recHdr.setText("Recent Downloads");
-            recHdr.setTextColor(ink1); recHdr.setTextSize(15.5f); recHdr.setTypeface(null, android.graphics.Typeface.BOLD);
-            recHdrRow.addView(recHdr, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            TextView seeAllBtn = new TextView(this);
-            seeAllBtn.setText("See all");
-            seeAllBtn.setTextColor(green); seeAllBtn.setTextSize(13f); seeAllBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            seeAllBtn.setPadding(dpToPx(8), dpToPx(4), dpToPx(2), dpToPx(4));
-            recHdrRow.addView(seeAllBtn);
-            recHdrRow.setVisibility(View.GONE);
-            page1.addView(recHdrRow);
-
-            final android.widget.LinearLayout recList = new android.widget.LinearLayout(this);
-            recList.setOrientation(android.widget.LinearLayout.VERTICAL);
-            recList.setClipChildren(false);
-            recList.setClipToPadding(false);
-            page1.addView(recList);
-
             mainWrap.addView(page1);
 
-            // ==================== PAGE 2: DOWNLOADER READY (Exact HTML Layout) ====================
+            // ==================== PAGE 2: DOWNLOADER READY (iOS 26 Liquid Glass) ====================
             final android.widget.LinearLayout page2 = new android.widget.LinearLayout(this);
             page2.setOrientation(android.widget.LinearLayout.VERTICAL);
             page2.setClipChildren(false);
             page2.setClipToPadding(false);
             page2.setVisibility(View.GONE);
 
-            // Centered Header w/ circular Back pill (left) + Downloads pill (right)
+            // Centered Header w/ Liquid Glass Back pill (left) + Downloads pill (right)
             FrameLayout p2Hdr = new FrameLayout(this);
             p2Hdr.setClipChildren(false);
             p2Hdr.setClipToPadding(false);
 
             final FrameLayout backBtn2 = new FrameLayout(this);
-            backBtn2.setBackground(makeRoundBg(cardBg, 99, lineCol, 1));
-            applyVdlSoftShadow(backBtn2, 4, softCardShadow);
-            backBtn2.addView(new NativeLineIconView(this, "back", ink1, 2.2f),
+            backBtn2.setBackground(makeIos26GlassDrawable(isDark, 99, true));
+            applyHomeSoftShadow(backBtn2, 3, th);
+            backBtn2.addView(new NativeLineIconView(this, "back", ink1, 2.3f),
                 new FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), android.view.Gravity.CENTER));
             attachVdlScalePress(backBtn2, 0.95f);
             p2Hdr.addView(backBtn2, new FrameLayout.LayoutParams(dpToPx(44), dpToPx(44), android.view.Gravity.TOP | android.view.Gravity.START));
@@ -37078,35 +37100,41 @@ public class MainActivity extends Activity {
             p2TitleCol.setOrientation(android.widget.LinearLayout.VERTICAL);
             p2TitleCol.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             TextView p2Title = new TextView(this);
-            p2Title.setText("Downloader");
+            p2Title.setText("Download");
             p2Title.setTextColor(ink1);
-            p2Title.setTextSize(22f);
+            p2Title.setTextSize(24f);
             p2Title.setTypeface(null, android.graphics.Typeface.BOLD);
             p2Title.setLetterSpacing(-0.02f);
-            p2Title.setPadding(0, dpToPx(8), 0, 0);
+            p2Title.setSingleLine(true);
+            p2Title.setMaxLines(1);
+            p2Title.setGravity(android.view.Gravity.CENTER);
+            p2Title.setPadding(0, dpToPx(6), 0, 0);
             p2TitleCol.addView(p2Title);
 
             final TextView readyPill = new TextView(this);
             readyPill.setText("Ready");
             readyPill.setTextColor(green);
-            readyPill.setTextSize(12f);
+            readyPill.setTextSize(13.5f);
             readyPill.setTypeface(null, android.graphics.Typeface.BOLD);
             readyPill.setBackground(makeRoundBg(greenSoft, 99, 0, 0));
-            readyPill.setPadding(dpToPx(14), dpToPx(4), dpToPx(14), dpToPx(4));
+            readyPill.setPadding(dpToPx(15), dpToPx(4), dpToPx(15), dpToPx(4));
             android.widget.LinearLayout.LayoutParams rpLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rpLp.topMargin = dpToPx(10);
+            rpLp.topMargin = dpToPx(8);
             p2TitleCol.addView(readyPill, rpLp);
-            p2Hdr.addView(p2TitleCol, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER_HORIZONTAL));
+            FrameLayout.LayoutParams p2TitleLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER_HORIZONTAL);
+            p2TitleLp.leftMargin = dpToPx(54);
+            p2TitleLp.rightMargin = dpToPx(54);
+            p2Hdr.addView(p2TitleCol, p2TitleLp);
 
             final FrameLayout dlBtn2 = new FrameLayout(this);
-            dlBtn2.setBackground(makeRoundBg(cardBg, 99, lineCol, 1));
-            applyVdlSoftShadow(dlBtn2, 4, softCardShadow);
-            dlBtn2.addView(new NativeLineIconView(this, "download", ink1, 2.0f),
+            dlBtn2.setBackground(makeIos26GlassDrawable(isDark, 99, true));
+            applyHomeSoftShadow(dlBtn2, 3, th);
+            dlBtn2.addView(new NativeLineIconView(this, "download", ink1, 2.1f),
                 new FrameLayout.LayoutParams(dpToPx(19), dpToPx(19), android.view.Gravity.CENTER));
             final View dlDot2 = new View(this);
-            dlDot2.setBackground(makeRoundBg(green, 99, cardBg, 1));
+            dlDot2.setBackground(makeRoundBg(accent, 99, cardBg, 1));
             FrameLayout.LayoutParams dot2Lp = new FrameLayout.LayoutParams(dpToPx(9), dpToPx(9), android.view.Gravity.TOP | android.view.Gravity.END);
             dot2Lp.topMargin = dpToPx(4); dot2Lp.rightMargin = dpToPx(4);
             dlDot2.setVisibility(View.GONE);
@@ -37115,23 +37143,23 @@ public class MainActivity extends Activity {
             p2Hdr.addView(dlBtn2, new FrameLayout.LayoutParams(dpToPx(44), dpToPx(44), android.view.Gravity.TOP | android.view.Gravity.END));
             page2.addView(p2Hdr);
 
-            // Preview Card (rounded-[28px], border lineCol, p-4, soft shadow)
+            // Liquid Glass Preview Card
             final android.widget.LinearLayout previewCard = new android.widget.LinearLayout(this);
             previewCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            previewCard.setBackground(makeRoundBg(cardBg, 28, lineCol, 1));
+            previewCard.setBackground(makeIos26GlassDrawable(isDark, 24, true));
             previewCard.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(18));
-            applyVdlSoftShadow(previewCard, 6, softCardShadow);
+            applyHomeSoftShadow(previewCard, 4, th);
             android.widget.LinearLayout.LayoutParams pcLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            pcLp.topMargin = dpToPx(28);
+            pcLp.topMargin = dpToPx(24);
             page2.addView(previewCard, pcLp);
 
             FrameLayout thumbBox = new FrameLayout(this);
-            thumbBox.setBackground(makeRoundBg(isDark ? Color.parseColor("#1D2521") : Color.parseColor("#E9EBE3"), 20, 0, 0));
+            thumbBox.setBackground(makeRoundBg(isDark ? Color.parseColor("#1E293B") : Color.parseColor("#E2EBF8"), 18, 0, 0));
             if (Build.VERSION.SDK_INT >= 21) {
                 thumbBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
                     @Override public void getOutline(View view, android.graphics.Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(20));
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(18));
                     }
                 });
                 thumbBox.setClipToOutline(true);
@@ -37141,7 +37169,6 @@ public class MainActivity extends Activity {
             thumbIv.setVisibility(View.GONE);
             thumbBox.addView(thumbIv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            // Exact HTML 64dp translucent play circle (bg-black/45, white icon nudged right)
             final FrameLayout thumbPlaceholder = new FrameLayout(this);
             thumbPlaceholder.setBackground(makeRoundBg(Color.argb(115, 0, 0, 0), 99, 0, 0));
             View playIco = new NativeLineIconView(this, "play_filled", Color.WHITE, 1.8f);
@@ -37152,10 +37179,10 @@ public class MainActivity extends Activity {
 
             final TextView durBadge = new TextView(this);
             durBadge.setTextColor(Color.WHITE);
-            durBadge.setTextSize(12f);
+            durBadge.setTextSize(12.5f);
             durBadge.setTypeface(null, android.graphics.Typeface.BOLD);
-            durBadge.setBackground(makeRoundBg(Color.argb(166, 0, 0, 0), 6, 0, 0));
-            durBadge.setPadding(dpToPx(8), dpToPx(2), dpToPx(8), dpToPx(2));
+            durBadge.setBackground(makeRoundBg(Color.argb(176, 15, 23, 42), 8, 0, 0));
+            durBadge.setPadding(dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3));
             durBadge.setVisibility(View.GONE);
             FrameLayout.LayoutParams dbLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -37168,7 +37195,7 @@ public class MainActivity extends Activity {
             final TextView prevTitle = new TextView(this);
             prevTitle.setText("Video Ready");
             prevTitle.setTextColor(ink1);
-            prevTitle.setTextSize(17f);
+            prevTitle.setTextSize(18.5f);
             prevTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             prevTitle.setLineSpacing(dpToPx(2), 1.12f);
             prevTitle.setMaxLines(2);
@@ -37179,36 +37206,44 @@ public class MainActivity extends Activity {
             final TextView metaTv = new TextView(this);
             metaTv.setText("");
             metaTv.setTextColor(ink2);
-            metaTv.setTextSize(14f);
+            metaTv.setTextSize(14.8f);
+            metaTv.setTypeface(null, android.graphics.Typeface.BOLD);
             metaTv.setMaxLines(1);
             metaTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             metaTv.setPadding(dpToPx(4), 0, dpToPx(4), dpToPx(2));
             previewCard.addView(metaTv);
 
-            // Segmented Video | Audio Toggle (bg #E9EBE3, p-1.5 = 6dp, sliding emerald pill!)
+            // Liquid Glass Segmented Video | Audio Toggle (fixed z-order so Video/Audio labels always sit above indicator!)
             final FrameLayout segOuter = new FrameLayout(this);
-            segOuter.setBackground(makeRoundBg(segBg, 99, 0, 0));
-            segOuter.setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(6));
+            segOuter.setBackground(makeRoundBg(segBg, 99, lineCol, 1));
+            segOuter.setPadding(dpToPx(5), dpToPx(5), dpToPx(5), dpToPx(5));
             segOuter.setClipChildren(false);
             segOuter.setClipToPadding(false);
 
             final View segIndicator = new View(this);
-            segIndicator.setBackground(makeRoundBg(green, 99, 0, 0));
-            applyVdlSoftShadow(segIndicator, 5, greenShadow);
-            segOuter.addView(segIndicator, new FrameLayout.LayoutParams(dpToPx(120), dpToPx(44), android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL));
+            segIndicator.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
+            if (Build.VERSION.SDK_INT >= 21) segIndicator.setElevation(0f);
+            segOuter.addView(segIndicator, new FrameLayout.LayoutParams(dpToPx(120), dpToPx(46), android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL));
 
             android.widget.LinearLayout segRow = new android.widget.LinearLayout(this);
             segRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            if (Build.VERSION.SDK_INT >= 21) segRow.setElevation(dpToPx(2));
             final boolean[] audioMode = new boolean[]{ false };
             final TextView vidTab = new TextView(this);
-            vidTab.setText("Video"); vidTab.setTextSize(15f); vidTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            vidTab.setText("Video");
+            vidTab.setTextColor(Color.WHITE);
+            vidTab.setTextSize(16f);
+            vidTab.setTypeface(null, android.graphics.Typeface.BOLD);
             vidTab.setGravity(android.view.Gravity.CENTER);
             final TextView audTab = new TextView(this);
-            audTab.setText("Audio"); audTab.setTextSize(15f); audTab.setTypeface(null, android.graphics.Typeface.BOLD);
+            audTab.setText("Audio");
+            audTab.setTextColor(segOffInk);
+            audTab.setTextSize(16f);
+            audTab.setTypeface(null, android.graphics.Typeface.BOLD);
             audTab.setGravity(android.view.Gravity.CENTER);
-            segRow.addView(vidTab, new android.widget.LinearLayout.LayoutParams(0, dpToPx(44), 1f));
-            segRow.addView(audTab, new android.widget.LinearLayout.LayoutParams(0, dpToPx(44), 1f));
-            segOuter.addView(segRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(44)));
+            segRow.addView(vidTab, new android.widget.LinearLayout.LayoutParams(0, dpToPx(46), 1f));
+            segRow.addView(audTab, new android.widget.LinearLayout.LayoutParams(0, dpToPx(46), 1f));
+            segOuter.addView(segRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(46)));
 
             segOuter.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
                 @Override public void onGlobalLayout() {
@@ -37227,20 +37262,20 @@ public class MainActivity extends Activity {
 
             android.widget.LinearLayout.LayoutParams segLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            segLp.topMargin = dpToPx(24);
+            segLp.topMargin = dpToPx(22);
             page2.addView(segOuter, segLp);
 
-            // 2-Column Quality Cards Grid (rounded-[22px], border 2dp, gap 14dp)
+            // 2-Column Liquid Glass Quality Cards Grid
             final android.widget.LinearLayout gridBox = new android.widget.LinearLayout(this);
             gridBox.setOrientation(android.widget.LinearLayout.VERTICAL);
             gridBox.setClipChildren(false);
             gridBox.setClipToPadding(false);
             android.widget.LinearLayout.LayoutParams gbLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            gbLp.topMargin = dpToPx(20);
+            gbLp.topMargin = dpToPx(18);
             page2.addView(gridBox, gbLp);
 
-            // Full-width Download Pill CTA (h-62dp, #111111 idle -> sweeping emerald progress -> #0E9F6E "Downloaded")
+            // Full-width Download Pill CTA (h-62dp, sleek slate idle -> sweeping liquid blue progress -> green "Downloaded")
             final FrameLayout ctaBtn = new FrameLayout(this);
             ctaBtn.setBackground(makeRoundBg(ctaIdleBg, 99, ctaIdleBorder, isDark ? 1 : 0));
             if (Build.VERSION.SDK_INT >= 21) {
@@ -37251,42 +37286,43 @@ public class MainActivity extends Activity {
                 });
                 ctaBtn.setClipToOutline(true);
             }
-            applyVdlSoftShadow(ctaBtn, 7, softCardShadow);
+            applyHomeSoftShadow(ctaBtn, 5, th);
             attachVdlScalePress(ctaBtn, 0.985f);
 
             final View ctaProgFill = new View(this);
-            ctaProgFill.setBackgroundColor(green);
+            ctaProgFill.setBackgroundColor(accent);
             ctaBtn.addView(ctaProgFill, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START));
 
             android.widget.LinearLayout ctaContent = new android.widget.LinearLayout(this);
             ctaContent.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             ctaContent.setGravity(android.view.Gravity.CENTER);
-            final View ctaDlIcon = new NativeLineIconView(this, "download", Color.WHITE, 2.5f);
+            final View ctaDlIcon = new NativeLineIconView(this, "download", Color.WHITE, 2.6f);
             final View ctaChkIcon = new NativeLineIconView(this, "check", Color.WHITE, 3.0f);
             ctaChkIcon.setVisibility(View.GONE);
-            android.widget.LinearLayout.LayoutParams ciLp = new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20));
-            ciLp.rightMargin = dpToPx(8);
+            android.widget.LinearLayout.LayoutParams ciLp = new android.widget.LinearLayout.LayoutParams(dpToPx(21), dpToPx(21));
+            ciLp.rightMargin = dpToPx(9);
             ctaContent.addView(ctaDlIcon, ciLp);
-            ctaContent.addView(ctaChkIcon, new android.widget.LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)));
-            ((android.widget.LinearLayout.LayoutParams) ctaChkIcon.getLayoutParams()).rightMargin = dpToPx(8);
+            ctaContent.addView(ctaChkIcon, new android.widget.LinearLayout.LayoutParams(dpToPx(21), dpToPx(21)));
+            ((android.widget.LinearLayout.LayoutParams) ctaChkIcon.getLayoutParams()).rightMargin = dpToPx(9);
 
             final TextView ctaTv = new TextView(this);
             ctaTv.setText("Download");
             ctaTv.setTextColor(Color.WHITE);
-            ctaTv.setTextSize(16f);
+            ctaTv.setTextSize(17f);
             ctaTv.setTypeface(null, android.graphics.Typeface.BOLD);
             ctaContent.addView(ctaTv);
             ctaBtn.addView(ctaContent, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             android.widget.LinearLayout.LayoutParams ctaLp = new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(62));
-            ctaLp.topMargin = dpToPx(24);
+            ctaLp.topMargin = dpToPx(22);
             page2.addView(ctaBtn, ctaLp);
 
-            // Subtle Status & Collapsible Resolver Log (kept discreet below CTA!)
+            // Subtle Status & Collapsible Resolver Log
             final TextView statusTv = new TextView(this);
             statusTv.setTextColor(ink2);
-            statusTv.setTextSize(11.8f);
+            statusTv.setTextSize(13f);
+            statusTv.setTypeface(null, android.graphics.Typeface.BOLD);
             statusTv.setGravity(android.view.Gravity.CENTER);
             statusTv.setPadding(dpToPx(6), dpToPx(14), dpToPx(6), dpToPx(4));
             statusTv.setVisibility(View.GONE);
@@ -37294,9 +37330,9 @@ public class MainActivity extends Activity {
 
             final TextView logBoxTv = new TextView(this);
             logBoxTv.setTextColor(ink2);
-            logBoxTv.setTextSize(10.8f);
+            logBoxTv.setTextSize(11.5f);
             logBoxTv.setTypeface(android.graphics.Typeface.MONOSPACE);
-            logBoxTv.setBackground(makeRoundBg(cardBg, 16, lineCol, 1));
+            logBoxTv.setBackground(makeIos26GlassDrawable(isDark, 16, false));
             logBoxTv.setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10));
             logBoxTv.setVisibility(View.GONE);
             android.widget.LinearLayout.LayoutParams lbLp = new android.widget.LinearLayout.LayoutParams(
@@ -37382,7 +37418,7 @@ public class MainActivity extends Activity {
                     clearUrlBtn.setVisibility(has ? View.VISIBLE : View.GONE);
                     if (has && errTv.getVisibility() == View.VISIBLE) {
                         errTv.setVisibility(View.GONE);
-                        urlPill.setBackground(makeRoundBg(inputBg, 16, lineCol, 1));
+                        urlPill.setBackground(makeRoundBg(inputBg, 18, lineCol, 1));
                     }
                 }
                 @Override public void afterTextChanged(android.text.Editable s) {}
@@ -37480,80 +37516,6 @@ public class MainActivity extends Activity {
                         }
                     }
 
-                    // Render compact Recent Downloads strip (max 3 clean cards matching HTML!)
-                    recList.removeAllViews();
-                    if (all.isEmpty()) {
-                        recHdrRow.setVisibility(View.GONE);
-                        return;
-                    }
-                    recHdrRow.setVisibility(View.VISIBLE);
-                    int maxShow = Math.min(3, all.size());
-                    for (int i = 0; i < maxShow; i++) {
-                        final SmartDownloadManager.DownloadItem it = all.get(i);
-                        boolean isDone = it.status == SmartDownloadManager.STATUS_COMPLETED;
-                        boolean isRun = it.status == SmartDownloadManager.STATUS_RUNNING;
-                        android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
-                        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                        row.setBackground(makeRoundBg(cardBg, 22, lineCol, 1));
-                        row.setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12));
-                        applyVdlSoftShadow(row, 4, softCardShadow);
-                        attachVdlScalePress(row, 0.985f);
-
-                        FrameLayout ico = makeGeminiFileCircleTile(isDark, SmartDownloadManager.getCategory(it), 40);
-                        android.widget.LinearLayout.LayoutParams icLpRow = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
-                        icLpRow.rightMargin = dpToPx(12);
-                        row.addView(ico, icLpRow);
-
-                        android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
-                        col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                        TextView nm = new TextView(MainActivity.this);
-                        nm.setText(it.fileName != null ? it.fileName : "Download");
-                        nm.setTextColor(ink1); nm.setTextSize(13.5f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
-                        nm.setMaxLines(1); nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-                        col.addView(nm);
-
-                        if (isRun) {
-                            android.widget.LinearLayout pTrack = new android.widget.LinearLayout(MainActivity.this);
-                            pTrack.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                            pTrack.setBackground(makeRoundBg(segBg, 99, 0, 0));
-                            int pct = Math.max(4, Math.min(100, it.getProgressPercent()));
-                            View pFill = new View(MainActivity.this);
-                            pFill.setBackground(makeRoundBg(green, 99, 0, 0));
-                            pTrack.addView(pFill, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, pct));
-                            if (pct < 100) pTrack.addView(new View(MainActivity.this), new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100 - pct));
-                            android.widget.LinearLayout.LayoutParams ptLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(4));
-                            ptLp.topMargin = dpToPx(6); ptLp.bottomMargin = dpToPx(4);
-                            col.addView(pTrack, ptLp);
-                        }
-
-                        TextView sub = new TextView(MainActivity.this);
-                        sub.setTextColor(ink2); sub.setTextSize(11.8f);
-                        sub.setPadding(0, isRun ? 0 : dpToPx(2), 0, 0);
-                        sub.setText(isDone ? ("Completed · " + SmartDownloadManager.formatSize(Math.max(it.totalBytes, it.downloadedBytes)))
-                            : (isRun ? (it.getProgressPercent() + "% · " + SmartDownloadManager.formatSpeed(it.speedBytesPerSec)) : "Paused"));
-                        col.addView(sub);
-                        row.addView(col, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                        if (isDone) {
-                            FrameLayout chk = new FrameLayout(MainActivity.this);
-                            chk.setBackground(makeRoundBg(green, 99, 0, 0));
-                            chk.addView(new NativeLineIconView(MainActivity.this, "check", Color.WHITE, 2.8f),
-                                new FrameLayout.LayoutParams(dpToPx(12), dpToPx(12), android.view.Gravity.CENTER));
-                            android.widget.LinearLayout.LayoutParams cLp = new android.widget.LinearLayout.LayoutParams(dpToPx(22), dpToPx(22));
-                            cLp.leftMargin = dpToPx(10);
-                            row.addView(chk, cLp);
-                        }
-
-                        row.setOnClickListener(v -> {
-                            if (isDone) openDownloadedItemSmart(it);
-                            else openNativeDownloadsDialog("{}");
-                        });
-                        android.widget.LinearLayout.LayoutParams rlLp = new android.widget.LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                        rlLp.bottomMargin = dpToPx(10);
-                        recList.addView(row, rlLp);
-                    }
                 } catch (Throwable ignored) {}
             };
             syncMiniDownloads.run();
@@ -37592,7 +37554,7 @@ public class MainActivity extends Activity {
                         em.setText(audioMode[0]
                             ? "No separate audio track found — switch to Video tab."
                             : "No video stream captured — try Tab capture while playing, or switch to Audio.");
-                        em.setTextColor(ink2); em.setTextSize(13f);
+                        em.setTextColor(ink2); em.setTextSize(14f); em.setTypeface(null, android.graphics.Typeface.BOLD);
                         em.setGravity(android.view.Gravity.CENTER);
                         em.setPadding(dpToPx(12), dpToPx(18), dpToPx(12), dpToPx(18));
                         gridBox.addView(em);
@@ -37619,11 +37581,12 @@ public class MainActivity extends Activity {
                         final boolean isSel = (itemIdx == selectedIdx[0]);
 
                         FrameLayout card = new FrameLayout(MainActivity.this);
-                        card.setBackground(makeRoundBg(
-                            isSel ? greenSoft : cardBg,
-                            22,
-                            isSel ? green : lineCol,
-                            2));
+                        if (isSel) {
+                            card.setBackground(makeRoundBg(accentSoft, 22, accent, 2));
+                        } else {
+                            card.setBackground(makeIos26GlassDrawable(isDark, 22, true));
+                        }
+                        applyHomeSoftShadow(card, 3, th);
                         card.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
                         attachVdlScalePress(card, 0.98f);
 
@@ -37633,7 +37596,7 @@ public class MainActivity extends Activity {
                         TextView l1 = new TextView(MainActivity.this);
                         l1.setText(it[1]);
                         l1.setTextColor(ink1);
-                        l1.setTextSize(17f);
+                        l1.setTextSize(18f);
                         l1.setTypeface(null, android.graphics.Typeface.BOLD);
                         l1.setMaxLines(1); l1.setEllipsize(android.text.TextUtils.TruncateAt.END);
                         l1.setPadding(0, 0, dpToPx(24), 0);
@@ -37646,7 +37609,8 @@ public class MainActivity extends Activity {
                             : (it[3].toLowerCase(java.util.Locale.US).endsWith(".mp3") ? ("MP3 · " + szTxt) : ("M4A · " + szTxt));
                         l2.setText(subTag);
                         l2.setTextColor(ink2);
-                        l2.setTextSize(13f);
+                        l2.setTextSize(14f);
+                        l2.setTypeface(null, android.graphics.Typeface.BOLD);
                         l2.setMaxLines(1); l2.setEllipsize(android.text.TextUtils.TruncateAt.END);
                         l2.setPadding(0, dpToPx(4), 0, 0);
                         col.addView(l1); col.addView(l2);
@@ -37654,7 +37618,7 @@ public class MainActivity extends Activity {
 
                         if (isSel) {
                             FrameLayout chk = new FrameLayout(MainActivity.this);
-                            chk.setBackground(makeRoundBg(green, 99, 0, 0));
+                            chk.setBackground(makeLiquidAccentPill(Color.parseColor("#3B9BFF"), Color.parseColor("#0A7BFF"), 99));
                             chk.addView(new NativeLineIconView(MainActivity.this, "check", Color.WHITE, 3.0f),
                                 new FrameLayout.LayoutParams(dpToPx(14), dpToPx(14), android.view.Gravity.CENTER));
                             FrameLayout.LayoutParams chkLp = new FrameLayout.LayoutParams(
@@ -37706,7 +37670,6 @@ public class MainActivity extends Activity {
             };
             closeBtn1.setOnClickListener(v -> safeDismiss.run());
             backBtn2.setOnClickListener(v -> returnToInput.run());
-            seeAllBtn.setOnClickListener(v -> { safeDismiss.run(); openNativeDownloadsDialog("{}"); });
             dlBtn1.setOnClickListener(v -> { safeDismiss.run(); openNativeDownloadsDialog("{}"); });
             dlBtn2.setOnClickListener(v -> { safeDismiss.run(); openNativeDownloadsDialog("{}"); });
 
@@ -37839,9 +37802,9 @@ public class MainActivity extends Activity {
                             gridBox.removeAllViews();
                             TextView openBtn = new TextView(MainActivity.this);
                             openBtn.setText("Open in Browser & Capture");
-                            openBtn.setTextColor(green); openBtn.setTextSize(14f); openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+                            openBtn.setTextColor(accent); openBtn.setTextSize(15f); openBtn.setTypeface(null, android.graphics.Typeface.BOLD);
                             openBtn.setGravity(android.view.Gravity.CENTER);
-                            openBtn.setBackground(makeRoundBg(greenSoft, 22, green, 2));
+                            openBtn.setBackground(makeRoundBg(accentSoft, 22, accent, 2));
                             openBtn.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
                             attachVdlScalePress(openBtn, 0.98f);
                             openBtn.setOnClickListener(ov -> { safeDismiss.run(); emitToolbarAction("navigate", targetUrl); });
