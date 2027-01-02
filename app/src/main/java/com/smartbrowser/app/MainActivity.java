@@ -4848,13 +4848,13 @@ public class MainActivity extends Activity {
                     try { rootLayout.removeView(chromeDlSnackbar); } catch (Throwable ignored) {}
                     chromeDlSnackbar = null;
                 }
-                boolean dark = nativeToolbarDark;
-                int topFill = dark ? Color.argb(232, 24, 33, 52) : Color.argb(242, 255, 255, 255);
-                int botFill = dark ? Color.argb(238, 15, 23, 40) : Color.argb(236, 243, 248, 255);
-                int stroke  = dark ? Color.argb(66, 255, 255, 255) : Color.argb(245, 255, 255, 255);
-                int spec    = dark ? Color.argb(56, 147, 197, 253) : Color.argb(220, 255, 255, 255);
-                int ink1    = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
-                int ink2    = dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569");
+                boolean dark = isCurrentDark();
+                int cardFill   = dark ? Color.parseColor("#1E293B") : Color.parseColor("#FFFFFF");
+                int cardStroke = dark ? Color.parseColor("#475569") : Color.parseColor("#CBD5E1");
+                int ink1       = dark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+                int ink2       = dark ? Color.parseColor("#CBD5E1") : Color.parseColor("#475569");
+                int shadowCol  = dark ? Color.argb(200, 0, 0, 0) : Color.argb(85, 15, 23, 42);
+                int strokePx   = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 1.25f));
 
                 String cleanMsg = message != null ? message.trim() : "Download update";
                 String titleTxt = "Download Update";
@@ -4881,26 +4881,35 @@ public class MainActivity extends Activity {
 
                 android.widget.LinearLayout card = new android.widget.LinearLayout(this);
                 card.setOrientation(android.widget.LinearLayout.VERTICAL);
-                card.setBackground(makeGeminiGlassCard(dark, 24));
+                android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+                cardBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                cardBg.setCornerRadius(dpToPx(22));
+                cardBg.setColor(cardFill);
+                cardBg.setStroke(strokePx, cardStroke);
+                card.setBackground(cardBg);
                 card.setClipChildren(true);
                 card.setClipToPadding(true);
                 if (Build.VERSION.SDK_INT >= 21) {
                     card.setOutlineProvider(new ViewOutlineProvider() {
                         @Override public void getOutline(View view, Outline outline) {
-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(24));
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dpToPx(22));
                         }
                     });
                     card.setClipToOutline(true);
                 }
-                applyLiquidElevation(card, 14, dark ? Color.argb(150, 0, 0, 0) : Color.argb(46, 15, 23, 42));
+                applyLiquidElevation(card, dark ? 18 : 16, shadowCol);
 
                 android.widget.LinearLayout row = new android.widget.LinearLayout(this);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 row.setPadding(dpToPx(14), dpToPx(13), dpToPx(14), dpToPx(13));
 
-                int badgeBg = Color.argb(dark ? 54 : 30, Color.red(actionColor), Color.green(actionColor), Color.blue(actionColor));
-                FrameLayout ic = makeIconBox(iconKind, actionColor, badgeBg, 40, 19, 99);
+                int badgeBg = Color.argb(dark ? 58 : 34, Color.red(actionColor), Color.green(actionColor), Color.blue(actionColor));
+                int iconTint = dark
+                    ? (actionColor == Color.parseColor("#10B981") ? Color.parseColor("#34D399")
+                        : (actionColor == Color.parseColor("#EF4444") ? Color.parseColor("#F87171") : Color.parseColor("#60A5FA")))
+                    : actionColor;
+                FrameLayout ic = makeIconBox(iconKind, iconTint, badgeBg, 40, 19, 99);
                 android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dpToPx(40), dpToPx(40));
                 icLp.rightMargin = dpToPx(12);
                 row.addView(ic, icLp);
