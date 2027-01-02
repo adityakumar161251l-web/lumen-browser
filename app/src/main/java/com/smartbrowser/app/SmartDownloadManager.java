@@ -246,6 +246,14 @@ public class SmartDownloadManager {
     }
 
     public DownloadItem enqueue(String url, String userAgent, String cookies, String mimeType, String rawFileName, long contentLength, String referer) {
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(url) || SmartStreamParserHelper.isBlockedYouTubeUrl(referer)) {
+            mainHandler.post(() -> {
+                try {
+                    Toast.makeText(appCtx, "YouTube video downloads are not supported", Toast.LENGTH_SHORT).show();
+                } catch (Throwable ignored) {}
+            });
+            return null;
+        }
         String safeName = sanitizeFileName(rawFileName);
         safeName = makeUniqueFileName(safeName);
 

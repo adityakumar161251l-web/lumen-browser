@@ -48,7 +48,7 @@ public final class SmartVideoExtractHelper {
     );
 
     private static final Pattern PAT_HLS_KEY_STRING = Pattern.compile(
-        "\"(?:hls_url|hlsUrl|hls|manifest_url|manifestUrl|playlist_url|m3u8_url|stream_url)\"\\s*:\\s*\"((?:https?:)?//[^\"]+|/[^\"]+\\.m3u8[^\"]*)\"",
+        "\"(?:hls_url|hlsUrl|hls_playlist|hlsPlaylist|hls_manifest|hlsManifest|hls|manifest_url|manifestUrl|playlist_url|playlistUrl|m3u8_url|m3u8Url|stream_url|streamUrl)\"\\s*:\\s*\"((?:https?:)?//[^\"]+|/[^\"]+\\.m3u8[^\"]*)\"",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -73,12 +73,27 @@ public final class SmartVideoExtractHelper {
     );
 
     private static final Pattern PAT_GENERIC_MEDIA_KV = Pattern.compile(
-        "\"(?:url|src|file|fallback|video_url|mp4_url|hd_url|sd_url|hd_src|sd_src|contentUrl|playAddr|downloadAddr|playable_url_quality_hd|playable_url)\"\\s*:\\s*\"((?:https?:)?//[^\"]+)\"",
+        "\"(?:url|src|file|fallback|video_url|videoUrl|video_src|mp4_url|mp4Url|mp4_hd|mp4_sd|hd_url|sd_url|hd_src|sd_src|file_url|fileUrl|media_url|mediaUrl|download_url|downloadUrl|contentUrl|playAddr|downloadAddr|playable_url_quality_hd|playable_url|video_alt_url[0-9]*|video_(?:2160|1440|1080|720|540|480|360)p|quality_(?:2160|1440|1080|720|540|480|360)p|video_high|video_low)\"\\s*:\\s*\"((?:https?:)?//[^\"]+)\"",
         Pattern.CASE_INSENSITIVE
     );
 
     private static final Pattern PAT_HTML_VIDEO_SOURCE = Pattern.compile(
-        "<(?:video|source)\\b[^>]{0,600}?(?:src|data-src)=[\"']((?:https?:)?//[^\"']+|/[^\"']+\\.(?:mp4|m3u8|webm)(?:\\?[^\"']*)?)[\"']",
+        "<(?:video|source)\\b[^>]{0,600}?(?:src|data-src)=[\"']((?:https?:)?//[^\"']+|/[^\"']+\\.(?:mp4|m3u8|webm|m4v)(?:\\?[^\"']*)?)[\"']",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern PAT_HTML_HLS_SOURCE = Pattern.compile(
+        "<source\\b(?=[^>]{0,600}type=[\"']application/(?:vnd\\.apple\\.mpegurl|x-mpegurl)[\"'])[^>]{0,600}?(?:src|data-src)=[\"']((?:https?:)?//[^\"']+)[\"']",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern PAT_MPD_KEY_STRING = Pattern.compile(
+        "\"(?:mpd_url|mpdUrl|dash_url|dashUrl|dash_manifest_url|dashManifestUrl)\"\\s*:\\s*\"((?:https?:)?//[^\"]+)\"",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern PAT_RAW_MPD_URL = Pattern.compile(
+        "(https?://[^\\s\"'<>\\\\]+\\.mpd(?:\\?[^\\s\"'<>\\\\]*)?)",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -269,8 +284,8 @@ public final class SmartVideoExtractHelper {
 
     private static boolean isExcludedNonVideoUrl(String cleanUrl) {
         if (cleanUrl == null || cleanUrl.length() < 12) return true;
+        if (SmartStreamParserHelper.isBlockedYouTubeUrl(cleanUrl)) return true;
         String low = cleanUrl.toLowerCase(Locale.US);
-        if (low.contains("googlevideo.com") || low.contains("youtube.com") || low.contains("youtu.be")) return true;
         if (low.contains(".m4s") || low.contains("/init-") || low.contains("/init_")
             || low.contains("/seg-") || low.contains("/chunk-") || low.contains("/frag-")) return true;
         String path = low;
@@ -399,8 +414,15 @@ public final class SmartVideoExtractHelper {
             putBest(map, u, lbl, isHls, isHls ? 90 : 70);
         }
 
+        Matcher hhs = PAT_HTML_HLS_SOURCE.matcher(text);
+        while (hhs.find() && map.size() < 40) {
+            if (isPreviewContextBeforeKey(text, hhs.start())) continue;
+            String u = resolveUrlAgainst(hhs.group(1), basePageUrl);
+            if (!u.isEmpty()) putBest(map, u, "HLS Stream", true, 90);
+        }
+
         Matcher rm = PAT_RAW_MEDIA_URL.matcher(text);
-        while (rm.find() && map.size() < 40) {
+        while (rm.find() && map.size() < 44) {
             if (isPreviewContextBeforeKey(text, rm.start())) continue;
             String u = resolveUrlAgainst(rm.group(1), basePageUrl);
             if (u.isEmpty()) continue;
@@ -411,5 +433,70 @@ public final class SmartVideoExtractHelper {
         }
 
         return new ArrayList<>(map.values());
+    }
+
+    /**
+     * Extract non-YouTube DASH (.mpd) manifest URLs from HTML or inline player JSON configs.
+     */
+    public static List<String> extractMpdManifestUrls(String rawText, String basePageUrl) {
+        Map<String, Boolean> map = new LinkedHashMap<>();
+        if (rawText == null || rawText.isEmpty()) return new ArrayList<>();
+        String text = decodeEscapedText(rawText);
+
+        Matcher m1 = PAT_MPD_KEY_STRING.matcher(text);
+        while (m1.find() && map.size() < 12) {
+            if (isPreviewContextBeforeKey(text, m1.start())) continue;
+            String u = resolveUrlAgainst(m1.group(1), basePageUrl);
+            if (!u.isEmpty() && !SmartStreamParserHelper.isBlockedYouTubeUrl(u)
+                && u.toLowerCase(Locale.US).contains(".mpd")) {
+                map.put(u, Boolean.TRUE);
+            }
+        }
+        Matcher m2 = PAT_RAW_MPD_URL.matcher(text);
+        while (m2.find() && map.size() < 12) {
+            if (isPreviewContextBeforeKey(text, m2.start())) continue;
+            String u = resolveUrlAgainst(m2.group(1), basePageUrl);
+            if (!u.isEmpty() && !SmartStreamParserHelper.isBlockedYouTubeUrl(u)) {
+                map.put(u, Boolean.TRUE);
+            }
+        }
+        return new ArrayList<>(map.keySet());
+    }
+
+    /**
+     * Checks whether a probed HTTP Content-Type indicates a non-media error/document body.
+     * Audio MIME types (audio/mpeg, audio/mp4, etc.) are only rejected for VIDEO rows.
+     */
+    public static boolean isBadMediaContentType(String contentType, boolean isAudioRow) {
+        if (contentType == null) return false;
+        String ct = contentType.trim().toLowerCase(Locale.US);
+        if (ct.isEmpty()) return false;
+        int semi = ct.indexOf(';');
+        if (semi >= 0) ct = ct.substring(0, semi).trim();
+        if (ct.startsWith("image/") || ct.startsWith("text/")) return true;
+        if (ct.equals("application/json") || ct.equals("application/xml")
+            || ct.equals("application/xhtml+xml") || ct.equals("application/javascript")
+            || ct.equals("application/x-javascript")) {
+            return true;
+        }
+        return !isAudioRow && ct.startsWith("audio/");
+    }
+
+    /**
+     * Shortens redundant "Full HD (1080p)" / "HD (720p)" / "SD (480p)" wrappers for the CTA button
+     * without stripping closing parentheses from labels like "720p (No WM)", "4K (2160p)", or "2K (1440p)".
+     */
+    public static String formatShortQualityLabel(String rawLabel, boolean isAudio, String audioExt) {
+        if (isAudio) return audioExt != null ? audioExt : "Audio";
+        if (rawLabel == null) return "Video";
+        String s = rawLabel.trim();
+        if (s.isEmpty()) return "Video";
+        String[] prefixes = { "Full HD (", "HD (", "SD (" };
+        for (String p : prefixes) {
+            if (s.startsWith(p) && s.endsWith(")") && s.length() > p.length() + 1) {
+                return s.substring(p.length(), s.length() - 1).trim();
+            }
+        }
+        return s;
     }
 }
