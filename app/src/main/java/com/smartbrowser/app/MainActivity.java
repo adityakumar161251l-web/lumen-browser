@@ -39593,15 +39593,3 @@ public class MainActivity extends Activity {
     }
 
 }
-      final FrameLayout hubWrap = wrapFloatingSheet(sheet);
-            attachIosSheetDragDismiss(hubDlg, sheet, handle, hdr);
-            hubDlg.setContentView(hubWrap);
-            attachPredictiveBack(hubDlg, sheet, false);
-            attachIosSheetWindowSetup(hubDlg, hubWrap, sheet, isDark);
-            hubDlg.show();
-        } catch (Throwable t) {
-            android.util.Log.w("SmartAddons", "openSmartAddonsHubDialog failed", t);
-        }
-    }
-
-}
