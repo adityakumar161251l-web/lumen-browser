@@ -10324,29 +10324,16 @@ public class MainActivity extends Activity {
             scLp.rightMargin = dpToPx(6);
             bentoRow.addView(storCardWrap, scLp);
 
-            // 2b. Right Bento Card: Upgraded App-Themed Analog Speedometer Dial ("घड़ी")
+            // 2b. Right Bento Card: Clean Minimal Semicircular Speed Arc Gauge (no ticks/needle, speed inside)
             android.widget.LinearLayout speedCard = new android.widget.LinearLayout(this);
             speedCard.setOrientation(android.widget.LinearLayout.VERTICAL);
-            speedCard.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            speedCard.setGravity(android.view.Gravity.CENTER);
             speedCard.setBackground(makeGeminiGlassCard(isDark, 24));
-            speedCard.setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(11));
+            speedCard.setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(6));
 
             final CleanArcSpeedometer50View dial = new CleanArcSpeedometer50View(this, isDark);
-            android.widget.LinearLayout.LayoutParams dialLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-            speedCard.addView(dial, dialLp);
-
-            final TextView spVal = new TextView(this);
-            spVal.setText("0 KB/s");
-            spVal.setTextColor(ink1);
-            spVal.setTextSize(14.5f);
-            spVal.setTypeface(null, android.graphics.Typeface.BOLD);
-            spVal.setIncludeFontPadding(false);
-            spVal.setGravity(android.view.Gravity.CENTER);
-            spVal.setMaxLines(1);
-            android.widget.LinearLayout.LayoutParams svLp = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            svLp.topMargin = dpToPx(2);
-            speedCard.addView(spVal, svLp);
+            speedCard.addView(dial, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             FrameLayout speedCardWrap = wrapWithPureNativeShadow(speedCard, 24, isDark, 4, false, 2, 1, 5, true, 1.15f);
             bentoRow.addView(speedCardWrap, new android.widget.LinearLayout.LayoutParams(0, dpToPx(156), 1f));
@@ -10566,10 +10553,8 @@ public class MainActivity extends Activity {
                         if (d.status == SmartDownloadManager.STATUS_PAUSED) pausedCnt++;
                     }
 
-                    // Update Themed Speedometer Dial + Live Speed Readout
+                    // Update Minimal Semicircular Speed Arc Gauge (renders B/s, KB/s, MB/s, GB/s inside)
                     dial.setDownloadState(totalSpeed, activeCnt, pausedCnt);
-                    spVal.setText(totalSpeed > 0 ? SmartDownloadManager.formatSpeed(totalSpeed) : "0 KB/s");
-                    spVal.setTextColor(CleanArcSpeedometer50View.getZoneColorForSpeed(totalSpeed, isDark, ink1));
 
                     // Smoothly slide persistent dock pill & re-tint icons/labels when category changes
                     if (!selectedCat[0].equals(lastDockCat[0])) {
