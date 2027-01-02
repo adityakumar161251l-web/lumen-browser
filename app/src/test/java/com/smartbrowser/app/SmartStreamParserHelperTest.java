@@ -235,4 +235,33 @@ public class SmartStreamParserHelperTest {
         assertEquals(1, mpds.size());
         assertEquals("https://cdn.example.com/dash/stream.mpd", mpds.get(0));
     }
+
+    @Test
+    public void validatesMediaContentTypesAndShortQualityLabels() {
+        // Error/document responses must always be rejected
+        assertTrue(SmartVideoExtractHelper.isBadMediaContentType("text/html; charset=utf-8", false));
+        assertTrue(SmartVideoExtractHelper.isBadMediaContentType("text/html", true));
+        assertTrue(SmartVideoExtractHelper.isBadMediaContentType("application/xml", false));
+        assertTrue(SmartVideoExtractHelper.isBadMediaContentType("application/json", false));
+        assertTrue(SmartVideoExtractHelper.isBadMediaContentType("image/jpeg", false));
+
+        // Audio MIME types must be VALID for AUDIO rows and rejected for VIDEO rows
+        assertTrue(SmartVideoExtractHelper.isBadMediaContentType("audio/mpeg", false));
+        assertFalse(SmartVideoExtractHelper.isBadMediaContentType("audio/mpeg", true));
+        assertFalse(SmartVideoExtractHelper.isBadMediaContentType("audio/mp4; codecs=mp4a.40.2", true));
+
+        // Video MIME types and octet-stream are valid
+        assertFalse(SmartVideoExtractHelper.isBadMediaContentType("video/mp4", false));
+        assertFalse(SmartVideoExtractHelper.isBadMediaContentType("application/octet-stream", false));
+        assertFalse(SmartVideoExtractHelper.isBadMediaContentType("", false));
+
+        // CTA button short quality labels must preserve balanced parentheses
+        assertEquals("720p (No WM)", SmartVideoExtractHelper.formatShortQualityLabel("720p (No WM)", false, "MP4"));
+        assertEquals("4K (2160p)", SmartVideoExtractHelper.formatShortQualityLabel("4K (2160p)", false, "MP4"));
+        assertEquals("2K (1440p)", SmartVideoExtractHelper.formatShortQualityLabel("2K (1440p)", false, "MP4"));
+        assertEquals("1080p", SmartVideoExtractHelper.formatShortQualityLabel("Full HD (1080p)", false, "MP4"));
+        assertEquals("720p", SmartVideoExtractHelper.formatShortQualityLabel("HD (720p)", false, "MP4"));
+        assertEquals("480p", SmartVideoExtractHelper.formatShortQualityLabel("SD (480p)", false, "MP4"));
+        assertEquals("MP3", SmartVideoExtractHelper.formatShortQualityLabel("Original MP3", true, "MP3"));
+    }
 }

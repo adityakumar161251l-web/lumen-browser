@@ -30021,7 +30021,11 @@ public class MainActivity extends Activity {
     }
 
     private long[] probeMediaHead(String url, String refUrl, String userAgent) {
-        // Returns { contentLength, isValidVideo (1=yes, 0=no/audio/image) }
+        return probeMediaHead(url, refUrl, userAgent, false);
+    }
+
+    private long[] probeMediaHead(String url, String refUrl, String userAgent, boolean isAudioRow) {
+        // Returns { contentLength, isValidMedia (1=yes, 0=no) }
         java.net.HttpURLConnection conn = null;
         try {
             String clean = stripByteRangeParams(url);
@@ -30041,11 +30045,19 @@ public class MainActivity extends Activity {
                 String ck = android.webkit.CookieManager.getInstance().getCookie(clean);
                 if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
             } catch (Throwable ignored) {}
+            int code = conn.getResponseCode();
+            if (code == 403 || code == 405 || code == 501) {
+                // Some CDNs block HEAD only; let probeMediaSizeSmart retry via GET Range: bytes=0-0
+                return new long[]{ -1L, 1L };
+            }
+            if (code < 200 || code >= 300) {
+                return new long[]{ -1L, code >= 400 ? 0L : 1L };
+            }
             long len = conn.getContentLengthLong();
             String ct = conn.getContentType();
-            String ctLow = ct != null ? ct.toLowerCase(java.util.Locale.US) : "";
-            boolean badType = ctLow.startsWith("image/") || ctLow.startsWith("audio/") || ctLow.startsWith("text/");
-            return new long[]{ len, badType ? 0L : 1L };
+            boolean badType = SmartVideoExtractHelper.isBadMediaContentType(ct, isAudioRow);
+            if (badType) return new long[]{ -1L, 0L };
+            return new long[]{ len, 1L };
         } catch (Throwable ignored) {
             return new long[]{ -1L, 1L };
         } finally {
@@ -36102,7 +36114,12 @@ public class MainActivity extends Activity {
 
     /** Probe real byte size via HEAD, falling back to Range: bytes=0-0 GET when CDN hides Content-Length. */
     private long[] probeMediaSizeSmart(String url, String refUrl, String ua) {
-        long[] head = probeMediaHead(url, refUrl, ua);
+        return probeMediaSizeSmart(url, refUrl, ua, false);
+    }
+
+    private long[] probeMediaSizeSmart(String url, String refUrl, String ua, boolean isAudioRow) {
+        long[] head = probeMediaHead(url, refUrl, ua, isAudioRow);
+        if (head[1] == 0L) return head;
         if (head[0] > 0L) return head;
         java.net.HttpURLConnection conn = null;
         try {
@@ -36121,21 +36138,26 @@ public class MainActivity extends Activity {
                 if (ck != null && !ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
             } catch (Throwable ignored) {}
             int code = conn.getResponseCode();
+            if (code >= 400) {
+                // Reject 403/404/410/5xx error pages so their small error body size (e.g. 282 B) is never shown as a video
+                return new long[]{ -1L, 0L };
+            }
+            if (code < 200 || code >= 300) {
+                return head;
+            }
             String ct = conn.getContentType();
-            String ctLow = ct != null ? ct.toLowerCase(java.util.Locale.US) : "";
-            boolean badType = ctLow.startsWith("image/") || ctLow.startsWith("text/");
+            boolean badType = SmartVideoExtractHelper.isBadMediaContentType(ct, isAudioRow);
+            if (badType) return new long[]{ -1L, 0L };
             String cr = conn.getHeaderField("Content-Range");
             if (cr != null && cr.contains("/")) {
                 String tot = cr.substring(cr.lastIndexOf('/') + 1).trim();
                 if (!"*".equals(tot)) {
                     long parsed = Long.parseLong(tot);
-                    if (parsed > 0L) return new long[]{ parsed, badType ? 0L : 1L };
+                    if (parsed > 0L) return new long[]{ parsed, 1L };
                 }
             }
-            if (code >= 200 && code < 300) {
-                long len = conn.getContentLengthLong();
-                if (len > 0L) return new long[]{ len, badType ? 0L : 1L };
-            }
+            long len = conn.getContentLengthLong();
+            if (len > 0L) return new long[]{ len, 1L };
         } catch (Throwable ignored) {
         } finally {
             if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
@@ -36216,7 +36238,7 @@ public class MainActivity extends Activity {
                         boolean needsSize = (row.length <= 8 || row[8] == null || row[8].isEmpty())
                             && (row[5] == null || row[5].isEmpty() || "Auto".equals(row[5]) || "M4A".equals(row[5]) || "MP3".equals(row[5]) || "Audio".equals(row[5]));
                         if (needsSize) {
-                            long[] pr = probeMediaSizeSmart(row[2], row[4], ua);
+                            long[] pr = probeMediaSizeSmart(row[2], row[4], ua, "AUDIO".equals(row[0]));
                             if (pr[1] == 0L) {
                                 if (row.length > 8) row[8] = "-2";
                             } else if (pr[0] > 0L) {
@@ -36260,7 +36282,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        // 3. Remove tiny preview clips, non-media HTML/image responses & broken/tiny audio SFX
+        // 3. Remove tiny preview clips, broken (<50KB) error responses, non-media HTML/image responses & tiny audio SFX
         java.util.ArrayList<String[]> filtered = new java.util.ArrayList<>();
         java.util.HashSet<String> seenAudioKey = new java.util.HashSet<>();
         java.util.ArrayList<String[]> audioPool = new java.util.ArrayList<>();
@@ -36271,6 +36293,8 @@ public class MainActivity extends Activity {
             boolean isPrev = isLikelyPreviewClipUrl(row[2]);
             if ("VIDEO".equals(row[0])) {
                 if (badMime) continue;
+                // Always reject tiny (<50 KB) non-HLS responses (e.g. 282 B CDN block/error pages)!
+                if (!isHls && sz > 0L && sz < 50_000L) continue;
                 // Drop tiny preview clips (76 KB, 105 KB, 250 KB, etc.)!
                 if (isPrev && (hasRealBigVideo || (sz > 0L && sz < 480_000L))) continue;
                 if (!isHls && sz > 0L) {
@@ -36285,10 +36309,16 @@ public class MainActivity extends Activity {
                 audioPool.add(row);
             }
         }
-        // Fallback safety: never leave video list empty if filtering accidentally dropped the only clip
+        // Fallback safety: never leave video list empty with valid candidates, but NEVER re-add badMime or <50 KB broken errors
         if (filtered.isEmpty()) {
             for (String[] row : items) {
-                if ("VIDEO".equals(row[0]) && (!isLikelyPreviewClipUrl(row[2]) || getVdlRowBytes(row) >= 150_000L)) {
+                if (!"VIDEO".equals(row[0])) continue;
+                boolean badMime = (row.length > 8 && "-2".equals(row[8]));
+                if (badMime) continue;
+                boolean isHls = row[2].toLowerCase(java.util.Locale.US).contains(".m3u8");
+                long sz = getVdlRowBytes(row);
+                if (!isHls && sz > 0L && sz < 50_000L) continue;
+                if (!isLikelyPreviewClipUrl(row[2]) || sz >= 150_000L) {
                     filtered.add(row);
                 }
             }
@@ -37824,6 +37854,9 @@ public class MainActivity extends Activity {
             final boolean[] inPage2 = new boolean[]{ false };
             final Runnable[] stopHiddenWv = new Runnable[1];
             final int[] fetchSeq = new int[]{ 0 };
+            final int[] lastWebViewSeq = new int[]{ -1 };
+            @SuppressWarnings("unchecked")
+            final java.util.function.Consumer<Object[]>[] hwvRef = new java.util.function.Consumer[1];
 
             // Track live download bound to the CTA button sweep bar
             final String[] trackedDlUrl = new String[]{ "" };
@@ -37909,7 +37942,7 @@ public class MainActivity extends Activity {
                         ? (sel[3].toLowerCase(java.util.Locale.US).endsWith(".mp3") ? "MP3" : "M4A")
                         : (sel[2].toLowerCase(java.util.Locale.US).contains(".m3u8") ? "HLS" : "MP4");
                     boolean hasRealSz = sz != null && !sz.isEmpty() && !"Auto".equals(sz) && !"HLS".equals(sz) && !"M4A".equals(sz);
-                    String qShort = isAud ? extLbl : sel[1].replace("Full HD (", "").replace("HD (", "").replace("SD (", "").replace(")", "");
+                    String qShort = SmartVideoExtractHelper.formatShortQualityLabel(sel[1], isAud, extLbl);
                     metaTv.setText(curPlatformRef[0] + " · " + extLbl + " · " + sel[1] + (hasRealSz ? (" · " + sz) : ""));
 
                     ctaBtn.setBackground(makeRoundBg(ctaIdleBg, 99, ctaIdleBorder, isDark ? 1 : 0));
@@ -38221,6 +38254,7 @@ public class MainActivity extends Activity {
                 final String ua = getActiveWebViewUserAgent();
 
                 new Thread(() -> {
+                    final int myFinishSeq = fetchSeq[0];
                     filterProbeAndRankVdlItems(found, ua);
                     int dropped = Math.max(0, beforeCount - found.size());
                     if (dropped > 0) resolverLog.append("• Filtered out ").append(dropped).append(" preview/duplicate clip(s)\n");
@@ -38242,6 +38276,18 @@ public class MainActivity extends Activity {
                         } else if ("AUDIO".equals(row[0])) {
                             hasAud = true;
                         }
+                    }
+                    boolean isDirectAudLink = targetUrl != null && targetUrl.toLowerCase(java.util.Locale.US).matches(".*\\.(mp3|m4a|aac|ogg|wav)(\\?.*)?$");
+                    if (!hasVid && !isDirectAudLink && lastWebViewSeq[0] != myFinishSeq && hwvRef[0] != null) {
+                        lastWebViewSeq[0] = myFinishSeq;
+                        resolverLog.append("• No valid video yet → backup JS WebView scan\n");
+                        final java.util.ArrayList<String[]> seedList = new java.util.ArrayList<>(found);
+                        runOnUiThread(() -> {
+                            if (myFinishSeq == fetchSeq[0]) {
+                                hwvRef[0].accept(new Object[]{ targetUrl, myFinishSeq, rawTitle, finalThumb, finalDur, seedList });
+                            }
+                        });
+                        return;
                     }
                     if (!hasAud && !firstDirectVid.isEmpty() && (firstDirectVidBytes <= 0L || firstDirectVidBytes >= 480_000L)) {
                         long estAudBytes = -1L;
@@ -38565,6 +38611,7 @@ public class MainActivity extends Activity {
                 hwv.loadUrl(loadUrl);
                 mainHandler.postDelayed(pollRef[0], 1400L);
             };
+            hwvRef[0] = runHiddenWebViewResolver;
 
             final Runnable triggerEmptyShake = () -> {
                 urlPill.setBackground(makeRoundBg(inputBg, 16, errBorder, 1));
@@ -38889,19 +38936,26 @@ public class MainActivity extends Activity {
                     } catch (Throwable ignored) {}
 
                     boolean hasStrongVideo = isDirectInputVid;
+                    boolean isTikTokTarget = low.contains("tiktok.com");
                     if (!hasStrongVideo) {
                         for (String[] r : found) {
                             if (!"VIDEO".equals(r[0])) continue;
+                            if (r.length > 8 && "-2".equals(r[8])) continue;
                             if (r[2].toLowerCase(java.util.Locale.US).contains(".m3u8")) {
                                 hasStrongVideo = true;
                                 break;
                             }
                             long sz = getVdlRowBytes(r);
+                            if (sz > 0L && sz < 50_000L) continue;
                             if (sz >= 650_000L) {
                                 hasStrongVideo = true;
                                 break;
                             }
-                            if (vdlSourceScore(r) >= 95 && (sz < 0L || sz >= 120_000L)) {
+                            if (vdlSourceScore(r) >= 95 && sz >= 120_000L) {
+                                hasStrongVideo = true;
+                                break;
+                            }
+                            if (!isTikTokTarget && vdlSourceScore(r) >= 95 && sz < 0L) {
                                 hasStrongVideo = true;
                                 break;
                             }
@@ -38916,6 +38970,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         if (mySeq != fetchSeq[0]) return;
                         if (needWebView) {
+                            lastWebViewSeq[0] = mySeq;
                             runHiddenWebViewResolver.accept(new Object[]{ targetUrl, mySeq, fTitle, fThumb, fDur, found });
                         } else {
                             finishVdlUi.accept(new Object[]{ found, fTitle, fThumb, fDur, targetUrl });

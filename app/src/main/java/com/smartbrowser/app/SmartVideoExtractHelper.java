@@ -462,4 +462,41 @@ public final class SmartVideoExtractHelper {
         }
         return new ArrayList<>(map.keySet());
     }
+
+    /**
+     * Checks whether a probed HTTP Content-Type indicates a non-media error/document body.
+     * Audio MIME types (audio/mpeg, audio/mp4, etc.) are only rejected for VIDEO rows.
+     */
+    public static boolean isBadMediaContentType(String contentType, boolean isAudioRow) {
+        if (contentType == null) return false;
+        String ct = contentType.trim().toLowerCase(Locale.US);
+        if (ct.isEmpty()) return false;
+        int semi = ct.indexOf(';');
+        if (semi >= 0) ct = ct.substring(0, semi).trim();
+        if (ct.startsWith("image/") || ct.startsWith("text/")) return true;
+        if (ct.equals("application/json") || ct.equals("application/xml")
+            || ct.equals("application/xhtml+xml") || ct.equals("application/javascript")
+            || ct.equals("application/x-javascript")) {
+            return true;
+        }
+        return !isAudioRow && ct.startsWith("audio/");
+    }
+
+    /**
+     * Shortens redundant "Full HD (1080p)" / "HD (720p)" / "SD (480p)" wrappers for the CTA button
+     * without stripping closing parentheses from labels like "720p (No WM)", "4K (2160p)", or "2K (1440p)".
+     */
+    public static String formatShortQualityLabel(String rawLabel, boolean isAudio, String audioExt) {
+        if (isAudio) return audioExt != null ? audioExt : "Audio";
+        if (rawLabel == null) return "Video";
+        String s = rawLabel.trim();
+        if (s.isEmpty()) return "Video";
+        String[] prefixes = { "Full HD (", "HD (", "SD (" };
+        for (String p : prefixes) {
+            if (s.startsWith(p) && s.endsWith(")") && s.length() > p.length() + 1) {
+                return s.substring(p.length(), s.length() - 1).trim();
+            }
+        }
+        return s;
+    }
 }
